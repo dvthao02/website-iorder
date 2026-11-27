@@ -88,6 +88,7 @@ export const navigationGroups = ensureUniqueNavigationPaths([
       { href: "/admin/resources", label: "Tệp cài đặt", icon: Download, matchesChildRoutes: true, permission: "support_downloads.view" },
       { href: "/admin/partners", label: "Đối tác & Đánh giá", icon: Star, permission: "supporting.view" },
       { href: "/admin/media", label: "Thư viện hình ảnh & tệp", icon: Image, permission: "media.view" },
+      { href: "/admin/footer", label: "Chân trang website", icon: PanelBottom, permission: "settings.view" },
     ],
   },
   {
@@ -107,7 +108,6 @@ export const navigationGroups = ensureUniqueNavigationPaths([
     icon: Settings2,
     items: [
       { href: "/admin/company-profile", label: "Thông tin doanh nghiệp", icon: Building2, permission: "settings.view" },
-      { href: "/admin/footer", label: "Chân trang website", icon: PanelBottom, permission: "settings.view" },
       { href: "/admin/seo", label: "Tên miền & SEO", icon: Globe, permission: "settings.view" },
       { href: "/admin/external-links", label: "Liên kết & Mạng xã hội", icon: LinkIcon, permission: "settings.view" },
       { href: "/admin/translations", label: "Đa ngôn ngữ", icon: Languages, permission: "settings.view" },
