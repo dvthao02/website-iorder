@@ -4,20 +4,16 @@ import { CircleCheck, Phone, ShieldCheck, X } from "lucide-react";
 import React, { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 
-import type { EquipmentAvailability } from "@iorder/shared/server/equipment/equipment-availability";
-import type { UiMessageKey } from "@iorder/shared/server/translations/ui-messages";
 // Đường dẫn tương đối (không dùng "@/"): bài kiểm thử chạy từ thư mục gốc, nơi bí danh "@/" chưa được khai báo.
 import { submitLead, warmLeadToken } from "../../lib/submit-lead";
-import { AvailabilityBadge } from "./availability-badge";
 import { Field, controlClassName, inputClassName } from "./lead-form";
 import { useT } from "./messages-provider";
 import { PhoneInput } from "./phone-input";
 
 const focusable = 'a[href], button:not([disabled]), input:not([disabled]):not([tabindex="-1"]), select:not([disabled]), textarea:not([disabled])';
-const priceFormatter = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" });
 
-/** Thiết bị khách đang xem. Chỉ mã (slug) được gửi lên: Backend tự tra lại tên, giá, tình trạng hàng và lưu theo thời điểm gửi. */
-export type InquiryEquipment = { slug: string; name: string; modelCode: string | null; priceVnd: number; availability?: EquipmentAvailability | null };
+/** Thiết bị khách đang xem. Chỉ mã (slug) được gửi lên: Backend tự tra lại tên, giá, tình trạng hàng và lưu theo thời điểm gửi. Website không hiện giá và tình trạng hàng nên không nhận hai thứ này ở đây. */
+export type InquiryEquipment = { slug: string; name: string; modelCode: string | null };
 
 // Nút "Liên hệ mua hàng" của thiết bị: mở ngay biểu mẫu tư vấn ở trang đang xem (không chuyển sang trang Liên hệ chung) và gắn thiết bị
 // vào liên hệ. Nhân viên thấy khách hỏi mua máy nào, giá và tình trạng hàng lúc đó ngay trong CMS › Khách hàng tiềm năng.
@@ -32,14 +28,6 @@ export function EquipmentInquiry({ equipment, label, className = "button button-
   </>;
 }
 
-// Thiết bị chưa bán được ngay: nói rõ để khách biết trước, nhân viên sẽ báo thời gian có hàng hoặc gợi ý thiết bị thay thế.
-const availabilityNoteKeys: Partial<Record<EquipmentAvailability, UiMessageKey>> = {
-  limited: "inquiry.limited",
-  pre_order: "inquiry.preOrder",
-  out_of_stock: "inquiry.outOfStock",
-  discontinued: "inquiry.discontinued",
-};
-
 // Xuất để kiểm thử dựng đúng các trường mà Backend chấp nhận; trong ứng dụng chỉ EquipmentInquiry dùng.
 export function InquiryDialog({ equipment, hotline, close }: { equipment: InquiryEquipment; hotline: string | null; close: () => void }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -48,9 +36,6 @@ export function InquiryDialog({ equipment, hotline, close }: { equipment: Inquir
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState(false);
   const [message, setMessage] = useState("");
-  const availability = equipment.availability ?? "in_stock";
-  const noteKey = availabilityNoteKeys[availability];
-  const note = noteKey ? t(noteKey) : null;
 
   // Xin mã phiên gửi ngay khi hộp mở để lúc bấm Gửi mã đã đủ tuổi (chống gửi tự động, xem leads.guard.ts).
   useEffect(() => { warmLeadToken(); }, []);
@@ -101,12 +86,7 @@ export function InquiryDialog({ equipment, hotline, close }: { equipment: Inquir
           <p className="consult-popup__eyebrow">{t("inquiry.eyebrow")}</p>
           <div className="consult-popup__copy">
             <h2 className="mb-0 text-h3 font-bold tracking-tight text-balance text-ink" id={titleId}>{equipment.name}</h2>
-            <p className="mb-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted" data-testid="equipment-inquiry-summary">
-              {equipment.modelCode ? <span>{t("inquiry.modelCode")} <strong className="font-semibold text-ink">{equipment.modelCode}</strong></span> : null}
-              <strong className="font-bold text-brand-700">{priceFormatter.format(equipment.priceVnd)}</strong>
-              <AvailabilityBadge always availability={availability} t={t} />
-            </p>
-            {note ? <p className="mb-0 text-small text-muted" data-testid="equipment-inquiry-note">{note}</p> : null}
+            {equipment.modelCode ? <p className="mb-0 text-small text-muted" data-testid="equipment-inquiry-summary">{t("inquiry.modelCode")} <strong className="font-semibold text-ink">{equipment.modelCode}</strong></p> : null}
           </div>
           <form aria-label={t("inquiry.formLabel", { name: equipment.name })} className="grid gap-4" onSubmit={submit}>
             <Field label={t("form.name")} required><input autoComplete="name" className={inputClassName} enterKeyHint="next" maxLength={180} minLength={2} name="name" placeholder={t("form.namePlaceholder")} required /></Field>

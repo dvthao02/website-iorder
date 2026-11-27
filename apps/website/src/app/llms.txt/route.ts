@@ -1,4 +1,3 @@
-import { equipmentAvailabilityNotice } from "@iorder/shared/server/equipment/equipment-availability";
 import { getFixedWebsitePage } from "@iorder/shared/server/pages/pages.contract";
 import { isSitemapEligible } from "@iorder/shared/server/shared/content-seo";
 import { getEquipment, getExternalLinks, getPublishedOfferingSummaries, getPublishedPage, getPublishedPageSummaries, getPublishedPostSummaries, getPublishingConfig, getSiteProfile } from "@/lib/backend";
@@ -14,7 +13,6 @@ const catalogs = [
 // Trang pháp lý ít giúp AI trả lời câu hỏi về sản phẩm, xếp vào mục phụ cuối tệp.
 const legalSlugs = new Set(["terms", "privacy-policy", "complaint-policy", "pricing-policy", "payment-policy", "supply-conditions", "delivery-return-policy", "online-support"]);
 const maxPerSection = 60;
-const priceFormatter = new Intl.NumberFormat("vi-VN");
 
 const notFound = () => new Response("Not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300" } });
 
@@ -55,7 +53,7 @@ export async function GET() {
     sections: [
       { title: "Trang chính", links: visiblePages.filter((entry) => !entry.legal).map((entry) => entry.link) },
       ...catalogs.map((catalog, index) => ({ title: catalog.title, links: offeringLists[index].filter((item) => isSitemapEligible(item.seo)).slice(0, maxPerSection).map((item) => ({ title: item.title, url: url(`${catalog.prefix}/${item.slug}`), description: item.summary })) })),
-      { title: "Thiết bị bán hàng", links: equipment.filter((item) => isSitemapEligible(item.seo)).slice(0, maxPerSection).map((item) => ({ title: item.name, url: url(`/equipment/${item.slug}`), description: [item.summary, item.priceVnd ? `Giá ${priceFormatter.format(item.priceVnd)} ₫.` : "", equipmentAvailabilityNotice(item.availability) ? `${equipmentAvailabilityNotice(item.availability)}.` : ""].filter(Boolean).join(" ") })) },
+      { title: "Thiết bị bán hàng", links: equipment.filter((item) => isSitemapEligible(item.seo)).slice(0, maxPerSection).map((item) => ({ title: item.name, url: url(`/equipment/${item.slug}`), description: item.summary ?? "" })) },
       { title: "Hướng dẫn sử dụng", links: eligiblePosts.filter((post) => post.type === "guide").slice(0, maxPerSection).map((post) => ({ title: post.title, url: url(`/support/guides/${post.slug}`), description: post.excerpt })) },
       { title: "Tin tức", links: eligiblePosts.filter((post) => post.type !== "guide").slice(0, 20).map((post) => ({ title: post.title, url: url(`/news/${post.slug}`), description: post.excerpt })) },
       { title: "Kênh chính thức", links: official },

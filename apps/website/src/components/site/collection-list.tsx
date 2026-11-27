@@ -1,4 +1,3 @@
-import { AvailabilityBadge } from "./availability-badge";
 import Image from "next/image";
 import { BookOpen, Check, Inbox } from "lucide-react";
 import type { PublicPostSummary } from "@iorder/shared/server/posts/posts.contract";
@@ -28,7 +27,6 @@ const emptyKeys: Record<CollectionSource, UiMessageKey> = {
   solution: "empty.solution",
 };
 const dateFormatter = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" });
-const priceFormatter = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" });
 // Thẻ ảnh dùng chung với Lưới thẻ: ảnh sát mép trên cùng, phần chữ đệm đều, nhãn dạng chip, dòng cuối thẻ luôn sát đáy.
 // Có bóng nhẹ và nổi lên khi rê chuột (.feature-card), cùng kiểu với thẻ ở các khối khác.
 const cardClass = "feature-card group flex h-full flex-col overflow-hidden rounded-card border border-line bg-white shadow-card";
@@ -96,8 +94,7 @@ export async function EquipmentCard({ item, Heading = "h3" }: { item: EquipmentI
       <Heading className="equipment-tile__name mb-0 line-clamp-2">{item.name}</Heading>
       {item.summary ? <p className="equipment-tile__meta m-0 line-clamp-2">{item.summary}</p> : null}
       <div className="mt-auto flex flex-col items-center gap-1 pt-3">
-        <p className="equipment-tile__price mb-0">{priceFormatter.format(item.priceVnd)}</p>
-        <AvailabilityBadge availability={item.availability} t={t} />
+        <p className="equipment-tile__price mb-0">{t("equipment.priceContact")}</p>
         <span className="equipment-tile__meta">{t("common.warranty", { months: item.warrantyMonths })}</span>
         <span className="text-small font-semibold text-brand-700 group-hover:underline">{t("common.viewDetail")}</span>
       </div>
@@ -141,7 +138,7 @@ async function renderItems(data: CollectionListData, Card: "h2" | "h3", dark: bo
       // Ảnh thiết bị cùng khung 4:3 nền nhạt sát mép thẻ, ảnh nằm gọn bên trong (ảnh nền trong suốt vẫn đều nhau); 4 cột trên màn rộng.
       // Lưới chọn thiết bị: bấm thẻ mở chi tiết ngay dưới hàng. Hiện tất cả (trang Thiết bị) thì chia theo nhóm.
       const grouped = !data.limit && new Set(equipment.map(item => item.groupName)).size > 1;
-      return equipment.length ? <EquipmentExplorer dark={dark} grouped={grouped} Heading={Card} items={equipment.map(item => ({ id: item.id, slug: item.slug, name: item.name, modelCode: item.modelCode ?? null, priceVnd: item.priceVnd, availability: item.availability, warrantyMonths: item.warrantyMonths, summary: item.summary ?? null, groupName: item.groupName, coverUrl: item.coverUrl, coverAlt: item.coverAlt ?? null, specificationGroups: item.specificationGroups }))} /> : null;
+      return equipment.length ? <EquipmentExplorer dark={dark} grouped={grouped} Heading={Card} items={equipment.map(item => ({ id: item.id, slug: item.slug, name: item.name, modelCode: item.modelCode ?? null, warrantyMonths: item.warrantyMonths, summary: item.summary ?? null, groupName: item.groupName, coverUrl: item.coverUrl, coverAlt: item.coverAlt ?? null, specificationGroups: item.specificationGroups }))} /> : null;
     }
     case "software":
     case "solution": {

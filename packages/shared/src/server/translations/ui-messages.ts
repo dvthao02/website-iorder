@@ -89,10 +89,6 @@ export const uiMessages = {
   "inquiry.submit": "Gửi yêu cầu tư vấn",
   "inquiry.receivedTitle": "Đã nhận yêu cầu của bạn",
   "inquiry.receivedText": "iOrder sẽ gọi lại về {name} trong giờ làm việc.",
-  "inquiry.limited": "Thiết bị sắp hết hàng, iOrder sẽ xác nhận số lượng còn lại khi gọi lại.",
-  "inquiry.preOrder": "Thiết bị đang nhận đặt trước, iOrder sẽ báo thời gian dự kiến có hàng.",
-  "inquiry.outOfStock": "Thiết bị đang hết hàng, iOrder sẽ báo thời gian có hàng hoặc gợi ý thiết bị thay thế.",
-  "inquiry.discontinued": "Thiết bị đã ngừng kinh doanh, iOrder sẽ gợi ý thiết bị thay thế phù hợp.",
   // Đường dẫn trang (breadcrumb) và nhãn loại bài
   "crumb.home": "Trang chủ",
   "crumb.news": "Tin tức",
@@ -253,6 +249,7 @@ export const uiMessages = {
   "equipment.closeDetails": "Đóng chi tiết",
   "equipment.detailsOf": "Chi tiết {name}",
   "equipment.viewPage": "Xem trang chi tiết",
+  "equipment.priceContact": "Giá liên hệ",
   "equipment.metaTitle": "{name} | Thiết bị bán hàng iOrder",
   // Tình trạng hàng của thiết bị (nhãn trên thẻ và trang chi tiết)
   "availability.inStock": "Còn hàng",

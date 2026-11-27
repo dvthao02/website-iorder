@@ -4,20 +4,17 @@ import Image from "next/image";
 import { ArrowRight, BadgeCheck, ShieldCheck, X } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
 
-import { AvailabilityBadge } from "./availability-badge";
 import { EquipmentImagePlaceholder } from "./equipment-image-placeholder";
 import { EquipmentInquiry } from "./equipment-inquiry";
 import { SiteLink as Link } from "./site-link";
-import type { EquipmentAvailability } from "@iorder/shared/server/equipment/equipment-availability";
 import { useT } from "./messages-provider";
 
 export type ExplorerEquipment = {
-  id: string; slug: string; name: string; modelCode: string | null; priceVnd: number; availability?: EquipmentAvailability | null; warrantyMonths: number; summary: string | null;
+  id: string; slug: string; name: string; modelCode: string | null; warrantyMonths: number; summary: string | null;
   groupName: string; coverUrl: string | null; coverAlt: string | null;
   specificationGroups: Array<{ title: string; items: Array<{ label: string; value: string }> }>;
 };
 
-const priceFormatter = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" });
 // Số cột của lưới thẻ theo bề ngang (khớp class grid bên dưới) — để chèn khung chi tiết ngay sau hàng có thẻ đang chọn.
 const columnQueries = [["(min-width: 1280px)", 5], ["(min-width: 1024px)", 4], ["(min-width: 640px)", 3]] as const;
 const gap = 20; // gap-5
@@ -31,7 +28,7 @@ const columnsNow = () => columnQueries.find(([query]) => window.matchMedia(query
 const freeText = (label: string) => /^Thông tin \d+$/.test(label);
 
 /**
- * Danh sách thiết bị dạng lưới theo nhóm; bấm một thẻ thì khung chi tiết (ảnh, giá, bảo hành, thông số) mở ngay dưới
+ * Danh sách thiết bị dạng lưới theo nhóm; bấm một thẻ thì khung chi tiết (ảnh, bảo hành, thông số) mở ngay dưới
  * hàng chứa thẻ đó, có mũi nhọn chỉ lên thẻ. Thẻ vẫn là liên kết tới trang chi tiết: Ctrl/chuột giữa mở trang riêng,
  * trình duyệt không chạy JavaScript và công cụ tìm kiếm vẫn theo liên kết như thường. Esc hoặc ✕ đóng và trả focus về thẻ.
  */
@@ -84,8 +81,7 @@ export function EquipmentExplorer({ items, grouped, dark = false, Heading = "h3"
               <span className="equipment-tile__media">{item.coverUrl ? <Image alt={item.coverAlt ?? item.name} className="equipment-tile__image" height={360} sizes="(min-width: 1280px) 260px, (min-width: 640px) 30vw, 45vw" src={item.coverUrl} width={480} /> : <EquipmentImagePlaceholder label={t("common.noImage")} />}</span>
               <span className="equipment-tile__body">
                 <span className="equipment-tile__name">{item.name}</span>
-                <span className="equipment-tile__price">{priceFormatter.format(item.priceVnd)}</span>
-                <AvailabilityBadge availability={item.availability} className="mt-1" t={t} />
+                <span className="equipment-tile__price">{t("equipment.priceContact")}</span>
                 <span className="equipment-tile__meta">{t("common.warranty", { months: item.warrantyMonths })}</span>
               </span>
             </Link>
@@ -97,7 +93,7 @@ export function EquipmentExplorer({ items, grouped, dark = false, Heading = "h3"
               <div className="equipment-panel__body">
                 <p className="mb-1 text-small font-semibold text-brand-700">{active.groupName}</p>
                 <PanelHeading className="mb-0 text-[1.375rem] leading-tight font-bold tracking-tight text-ink sm:text-[1.625rem]">{active.name}</PanelHeading>
-                <p className="mt-1.5 mb-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[1.25rem] font-bold text-brand-600 sm:text-[1.375rem]">{priceFormatter.format(active.priceVnd)}<AvailabilityBadge always availability={active.availability} t={t} /></p>
+                <p className="mt-1.5 mb-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[1.25rem] font-bold text-brand-600 sm:text-[1.375rem]">{t("equipment.priceContact")}</p>
                 <ul className="mt-3 mb-0 flex list-none flex-wrap gap-x-6 gap-y-2 p-0 text-small text-muted">
                   {active.modelCode ? <li className="flex items-center gap-2"><BadgeCheck aria-hidden="true" className="text-brand-600" size={18} />{t("equipment.modelCode")} <strong className="font-semibold text-ink">{active.modelCode}</strong></li> : null}
                   <li className="flex items-center gap-2"><ShieldCheck aria-hidden="true" className="text-accent-green" size={18} />{t("common.warrantyLabel")} <strong className="font-semibold text-ink">{t("common.months", { months: active.warrantyMonths })}</strong></li>
@@ -108,7 +104,7 @@ export function EquipmentExplorer({ items, grouped, dark = false, Heading = "h3"
                   <ul className="m-0 grid list-none gap-1.5 p-0">{spec.items.map((row, rowIndex) => <li className="text-body text-ink/85" key={rowIndex}>{freeText(row.label) ? row.value : <><span className="text-muted">{row.label}:</span> {row.value}</>}</li>)}</ul>
                 </section>)}</div> : null}
                 <div className="mt-5 flex flex-wrap gap-3">
-                  <EquipmentInquiry equipment={{ slug: active.slug, name: active.name, modelCode: active.modelCode, priceVnd: active.priceVnd, availability: active.availability }} />
+                  <EquipmentInquiry equipment={{ slug: active.slug, name: active.name, modelCode: active.modelCode }} />
                   <Link className="button button--secondary" href={`/equipment/${active.slug}`}>{t("equipment.viewPage")}<ArrowRight aria-hidden="true" size={18} /></Link>
                 </div>
               </div>

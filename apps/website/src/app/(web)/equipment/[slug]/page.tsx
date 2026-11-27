@@ -17,17 +17,15 @@ import { ContentJsonLd } from "@/components/site/content-json-ld";
 import { PageBlockRenderer } from "@/components/site/page-block-renderer";
 import { BuilderAnchor } from "@/components/site/builder-anchor";
 import { getBuilderPreviewContext } from "@/lib/builder-preview";
-import { AvailabilityBadge } from "@/components/site/availability-badge";
 import { breadcrumbJsonLd, faqItemsOfBlocks, productJsonLd } from "@/lib/structured-data";
 export const revalidate = 0;
 type Props = { params: Promise<{ slug: string }> };
-const priceFormatter = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" });
 export async function generateMetadata({ params }: Props, parent: ResolvingMetadata) {
   const { slug } = await params;
   const item = (await getEquipment(true)).find(row => row.slug === slug);
   return item ? contentMetadata({ title: item.seoTitle || (await getT())("equipment.metaTitle", { name: item.name }), description: item.seoDescription || item.summary, path: `/equipment/${item.slug}`, canonicalUrl: item.canonicalUrl, seo: item.seo, image: item.coverUrl ? { url: item.coverUrl, alt: item.coverAlt } : null }, parent) : { title: (await getT())("equipment.notFoundTitle") };
 }
-// Trang chi tiết thiết bị: phần đầu một màn hình (ảnh trong khung, giá, bảo hành, nút liên hệ) → thông số kỹ thuật theo nhóm
+// Trang chi tiết thiết bị: phần đầu một màn hình (ảnh trong khung, "Giá liên hệ", bảo hành, nút liên hệ; không hiện giá và tình trạng hàng) → thông số kỹ thuật theo nhóm
 // → thiết bị khác (ưu tiên cùng nhóm, tối đa 4) → dải tư vấn chọn thiết bị (hotline từ Cài đặt).
 export default async function EquipmentDetail({ params }: Props) {
   const t = await getT();
@@ -39,7 +37,7 @@ export default async function EquipmentDetail({ params }: Props) {
   const [config, profile] = await Promise.all([getPublishingConfig(), getSiteProfile()]);
   const site = config.siteUrl;
   // Thiết bị đang xem cho nút Liên hệ mua hàng: chỉ mã gửi lên Backend, phần còn lại để hộp thoại hiển thị cho khách.
-  const inquiry = { slug: item.slug, name: item.name, modelCode: item.modelCode ?? null, priceVnd: item.priceVnd, availability: item.availability };
+  const inquiry = { slug: item.slug, name: item.name, modelCode: item.modelCode ?? null };
   // Trong canvas CMS: phần đầu trang là mục 1 (chỉ số -1), thông số kỹ thuật là mục 2 (chỉ số -2) của trình dựng.
   const inBuilder = Boolean(await getBuilderPreviewContext());
   // Giao diện (Bố cục khối) của các phần cố định; ảnh nền lưu theo mã media nên phải tra thành địa chỉ ảnh.
@@ -51,13 +49,12 @@ export default async function EquipmentDetail({ params }: Props) {
   const relatedDark = relatedFrame.tone === "dark";
   // Ảnh trượt thêm của phần đầu trang (CMS: Bố cục khối › Ảnh trượt thêm).
   const heroExtraImages = (await loadBlockImages(item.pageLayout?.hero?.extraMediaIds ?? [])).map(media => ({ url: media.url, alt: media.altText ?? item.name, width: media.width, height: media.height }));
-  return <><SiteHeader />{site ? <ContentJsonLd seo={item.seo} title={item.name} description={item.seoDescription || item.summary} path={`/equipment/${item.slug}`} faq={faqItemsOfBlocks(item.blocks ?? [])} defaults={[productJsonLd(site, { name: item.name, description: item.seoDescription || item.summary, path: `/equipment/${item.slug}`, imagePath: item.coverUrl ?? null, sku: item.modelCode, priceVnd: item.priceVnd, availability: item.availability, brand: item.brand }), breadcrumbJsonLd(site, [{ name: t("crumb.home"), path: "/" }, { name: t("equipment.title"), path: "/equipment" }, { name: item.name, path: `/equipment/${item.slug}` }])]} /> : null}
+  return <><SiteHeader />{site ? <ContentJsonLd seo={item.seo} title={item.name} description={item.seoDescription || item.summary} path={`/equipment/${item.slug}`} faq={faqItemsOfBlocks(item.blocks ?? [])} defaults={[productJsonLd(site, { name: item.name, description: item.seoDescription || item.summary, path: `/equipment/${item.slug}`, imagePath: item.coverUrl ?? null, sku: item.modelCode, brand: item.brand }), breadcrumbJsonLd(site, [{ name: t("crumb.home"), path: "/" }, { name: t("equipment.title"), path: "/equipment" }, { name: item.name, path: `/equipment/${item.slug}` }])]} /> : null}
     <main id="noi-dung">
       <BuilderAnchor active={inBuilder} index={-1}>
       <DetailHero extraImages={heroExtraImages} background={item.pageLayout?.hero?.background} height={item.pageLayout?.hero?.height} layout={item.pageLayout?.hero?.layout} appearance={item.pageLayout?.hero?.appearance} back={{ href: "/equipment", label: t("equipment.all") }} image={item.coverUrl ? { url: item.coverUrl, alt: item.coverAlt ?? item.name } : null} imageStyle="product" label={item.groupName} primaryNode={<EquipmentInquiry equipment={inquiry} field="primaryAction" hotline={profile?.hotline ?? null} />} secondary={{ label: t("equipment.viewOthers"), href: "/equipment" }} summary={item.summary} title={item.name}>
         <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <p className="m-0 text-3xl font-bold tracking-tight text-brand-700" data-builder-field="priceVnd">{priceFormatter.format(item.priceVnd)}</p>
-          <span data-builder-field="availability"><AvailabilityBadge always availability={item.availability} t={t} /></span>
+          <p className="m-0 text-3xl font-bold tracking-tight text-brand-700">{t("equipment.priceContact")}</p>
         </div>
         <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
           {item.modelCode ? <li className="flex items-center gap-2" data-builder-field="modelCode"><BadgeCheck aria-hidden="true" className="text-brand-600" size={18} />{t("equipment.modelCode")} <strong className="font-semibold text-ink">{item.modelCode}</strong></li> : null}
