@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Link2, MapPin, Menu, Phone, Save, Share2, Smartphone } from "lucide-react";
+import { Building2, Eye, Link2, MapPin, Menu, Phone, Save, Share2, Smartphone, X } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 
@@ -78,6 +78,7 @@ function FooterPreview({ config, profile, links, navigation, seoDescription }: {
 export function FooterSettingsManager({ initial, initialVersion, profile, links, navigation, seoDescription }: { initial: FooterConfig; initialVersion: number; profile: ProfileInput | null; links: ExternalLinks | null; navigation: NavigationItems; seoDescription: string | null }) {
   const version = useRef(initialVersion);
   const saving = useRef(false);
+  const previewDialog = useRef<HTMLDialogElement>(null);
   const { can } = useAdminPermissions();
   const canUpdate = can("settings.update");
   const [config, setConfig] = useState(initial);
@@ -118,18 +119,13 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
 
   return <SettingsDetailPage bare className="admin-footer-settings" description="Quản lý tập trung nội dung và các vùng hiển thị ở cuối website. Thay đổi chỉ áp dụng sau khi bấm Lưu." title="Chân trang website">
     <div className="admin-footer-settings__layout">
-      <section className="admin-settings-page__section admin-footer-settings__preview" aria-labelledby="footer-preview-title">
-        <header><div><h2 id="footer-preview-title">Xem trước chân trang</h2><p>Dữ liệu doanh nghiệp, menu và mạng xã hội được lấy từ các màn quản lý hiện có.</p></div></header>
-        <FooterPreview config={config} links={links} navigation={navigation} profile={profile} seoDescription={seoDescription} />
-        <div className="admin-footer-settings__links">
+      <form className="admin-settings-page__section admin-footer-settings__form" noValidate onSubmit={save}>
+        <header className="admin-footer-settings__heading"><div><h2>Nội dung và cách hiển thị</h2><p>Giữ bố cục, màu và kiểu chữ theo giao diện website để chân trang luôn đồng nhất.</p></div><AdminButton data-testid="open-footer-preview" leadingIcon={<Eye aria-hidden="true" size={16} />} onClick={() => previewDialog.current?.showModal()} variant="secondary">Xem trước chân trang</AdminButton></header>
+        <div className="admin-footer-settings__links" aria-label="Dữ liệu dùng trong chân trang">
           <AdminButton href="/admin/company-profile" leadingIcon={<Building2 aria-hidden="true" size={15} />} size="sm" variant="secondary">Thông tin doanh nghiệp</AdminButton>
           <AdminButton href="/admin/menu?location=footer" leadingIcon={<Menu aria-hidden="true" size={15} />} size="sm" variant="secondary">Menu chân trang</AdminButton>
           <AdminButton href="/admin/external-links" leadingIcon={<Link2 aria-hidden="true" size={15} />} size="sm" variant="secondary">Liên kết & Mạng xã hội</AdminButton>
         </div>
-      </section>
-
-      <form className="admin-settings-page__section admin-footer-settings__form" noValidate onSubmit={save}>
-        <header><div><h2>Nội dung và cách hiển thị</h2><p>Giữ bố cục, màu và kiểu chữ theo giao diện website để chân trang luôn đồng nhất.</p></div></header>
         <fieldset className="grid gap-4" disabled={locked}>
           <AdminFormField error={validation.message("description")} hint="Để trống thì dùng Mô tả mặc định trong mục Tên miền & SEO. Tắt vùng mô tả nếu không muốn hiện dòng này." id={validation.props("description").id} label="Mô tả ngắn dưới tên doanh nghiệp" wide>
             <textarea {...validation.props("description")} className="block w-full" maxLength={500} onChange={(event) => update("description", event.target.value || null)} rows={3} value={config.description ?? ""} />
@@ -167,6 +163,13 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
           <AdminButton disabled={busy || !isDirty} leadingIcon={<Save aria-hidden="true" size={16} />} permission="settings.update" type="submit">{busy ? "Đang lưu…" : "Lưu chân trang"}</AdminButton>
         </AdminEditorActions>
       </form>
+
+      <dialog aria-labelledby="footer-preview-title" className="admin-footer-preview-dialog" data-testid="footer-preview-dialog" onMouseDown={(event) => { if (event.target === event.currentTarget) previewDialog.current?.close(); }} ref={previewDialog}>
+        <header><div><h2 id="footer-preview-title">Xem trước chân trang</h2><p>Dữ liệu doanh nghiệp, menu và mạng xã hội được lấy từ các màn quản lý hiện có.</p></div><AdminButton leadingIcon={<X aria-hidden="true" size={16} />} onClick={() => previewDialog.current?.close()} variant="secondary">Đóng xem trước</AdminButton></header>
+        <div className="admin-footer-preview-dialog__body">
+          <FooterPreview config={config} links={links} navigation={navigation} profile={profile} seoDescription={seoDescription} />
+        </div>
+      </dialog>
     </div>
   </SettingsDetailPage>;
 }
