@@ -26,6 +26,8 @@ export function rateLimitFor(rawPathname: string, method: string): RouteRateLimi
     const [resource, second, third] = pathname.slice(adminPrefix.length).split("/");
     // Chặn dò mật khẩu hàng loạt trước khi tới quota PostgreSQL (mỗi lần thử tốn một lần ghi DB và một lần băm scrypt).
     if (resource === "session" && verb === "POST") return perMinute("login", 20);
+    // Tải bản sao lưu lên theo từng mảnh 4 MB (tệp 1 GB là 256 request): nhóm riêng. Mở phiên (có mật khẩu) và hoàn tất vẫn là "sensitive" bên dưới.
+    if (resource === "backup" && second === "upload" && verb === "PUT") return perMinute("backup-upload", 600);
     // Đổi mật khẩu/ảnh đại diện, khóa API, sao lưu & phục hồi, dọn nhật ký: hiếm khi dùng, thao tác nặng hoặc nhạy cảm.
     if ((resource === "account" || resource === "secrets" || resource === "backup" || resource === "audit") && write) return perMinute("sensitive", 20);
     // Tác vụ tốn CPU/băng thông: tải tệp từ link ngoài, nhập Word, nhập/xuất bảng, kiểm tra SEO.

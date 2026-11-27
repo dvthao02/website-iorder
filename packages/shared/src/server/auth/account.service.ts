@@ -57,15 +57,21 @@ export async function removeOwnAvatar(actor: Pick<AccountActor, "userId">) {
 }
 
 /**
- * Tài khoản tự đổi mật khẩu. Sai mật khẩu hiện tại tính chung giới hạn thử với đăng nhập
- * (theo tên đăng nhập và IP) để phiên bị lộ không dò được mật khẩu. Trả về số phiên khác đã bị đăng xuất.
+ * Xác nhận lại mật khẩu của chính tài khoản đang đăng nhập trước thao tác nhạy cảm (đổi mật khẩu, phục hồi/tải bản sao lưu lên):
+ * phiên bị lộ một mình không đủ. Sai mật khẩu tính chung giới hạn thử với đăng nhập (theo tên đăng nhập và IP) nên không dò được;
+ * đúng thì xóa bộ đếm. Ném CurrentPasswordMismatchError khi sai, LoginRateLimitError khi bị chặn tạm.
  */
-export async function changeOwnPassword(actor: AccountActor, input: unknown, ipAddress: string | null) {
-  const values = changeOwnPasswordSchema.parse(input);
-  const attempt = { username: actor.username, password: values.currentPassword };
+export async function confirmOwnPassword(actor: Pick<AccountActor, "userId" | "username">, password: string, ipAddress: string | null) {
+  const attempt = { username: actor.username, password };
   await consumeAdministratorLoginAttempt(attempt, ipAddress);
   const storedHash = await findActivePasswordHash(actor.userId);
-  if (!storedHash || !(await verifyPassword(values.currentPassword, storedHash))) throw new CurrentPasswordMismatchError();
+  if (!password || !storedHash || !(await verifyPassword(password, storedHash))) throw new CurrentPasswordMismatchError();
   await clearAdministratorLoginAttempt(attempt, ipAddress);
+}
+
+/** Tài khoản tự đổi mật khẩu (xác nhận mật khẩu hiện tại như confirmOwnPassword). Trả về số phiên khác đã bị đăng xuất. */
+export async function changeOwnPassword(actor: AccountActor, input: unknown, ipAddress: string | null) {
+  const values = changeOwnPasswordSchema.parse(input);
+  await confirmOwnPassword(actor, values.currentPassword, ipAddress);
   return replaceOwnPassword(actor.userId, actor.sessionId, await hashPassword(values.newPassword));
 }

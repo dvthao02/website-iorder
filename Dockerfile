@@ -45,6 +45,9 @@ FROM node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18
 WORKDIR /app
 
 ARG APP_NAME
+# "1" thêm pg_dump/pg_restore/psql vào ảnh (chỉ Backend ở compose.yaml): CMS tự sao lưu/phục hồi database qua mạng,
+# không cần gắn docker.sock. Bản 17 cùng dòng với image postgres của db (pg_dump không được cũ hơn server).
+ARG WITH_PG_CLIENT=0
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -53,11 +56,14 @@ ENV HOSTNAME="0.0.0.0"
 
 RUN addgroup --system --gid 1001 nodejs \
   && adduser --system --uid 1001 --ingroup nodejs nextjs \
-  && mkdir -p /data/secrets && chown -R nextjs:nodejs /data && chmod 700 /data/secrets
+  && mkdir -p /data/secrets && chown -R nextjs:nodejs /data && chmod 700 /data/secrets \
+  && if [ "$WITH_PG_CLIENT" = "1" ]; then apk add --no-cache postgresql17-client; fi
 
 COPY --from=build --chown=nextjs:nodejs /app/apps/${APP_NAME}/.next/standalone ./
 COPY --from=build --chown=nextjs:nodejs /app/apps/${APP_NAME}/.next/static ./apps/${APP_NAME}/.next/static
 COPY --from=build --chown=nextjs:nodejs /app/apps/${APP_NAME}/public ./apps/${APP_NAME}/public
+# Script sao lưu media mà CMS (Backend) chạy khi bấm "Sao lưu ngay"/"Phục hồi"; dùng @aws-sdk/client-s3 đã có trong node_modules của Backend.
+COPY --from=build --chown=nextjs:nodejs /app/scripts/backup-media.mjs ./scripts/backup-media.mjs
 
 # Thư mục cache của Next (ảnh đã tối ưu, cache dữ liệu). Tạo sẵn với đúng chủ sở hữu để volume được mount vào đây thừa hưởng quyền ghi của
 # người dùng không đặc quyền (volume rỗng được Docker chép chủ sở hữu từ thư mục trong image); không có volume thì vẫn chạy như cũ.

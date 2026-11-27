@@ -3,13 +3,15 @@
 # giu N ban moi nhat, roi ghi ket qua vao site_settings (scripts/backup-status.sql) de CMS hien o Tong quan.
 #   powershell -ExecutionPolicy Bypass -File scripts/backup.ps1
 #   powershell -ExecutionPolicy Bypass -File scripts/backup.ps1 -BackupDir E:\iorder-backups -Keep 30
+# Mac dinh luu vao thu muc backups ngay trong ma nguon (.gitignore va .dockerignore da loai ra): do cung la thu muc ma
+# CMS chay trong Docker doc/ghi (compose.yaml gan ./backups vao /backups) nen ban do CMS tao va ban do script tao hien chung mot danh sach.
 #   -NoVerify  bo buoc thu khoi phuc      -NoMedia  chi sao luu database      -EnvFile  file .env khac
 #   -VerifyMedia  bam lai moi tep media tren dia de bat tep hong (cham hon, nen chay thi thoang)
 #   -Keep N  so ban database giu lai; khong dat thi lay so Super Admin chinh trong CMS (man Sao luu), mac dinh 14
 # Can container db (va storage neu sao luu media) dang chay: scripts/dev.ps1 bat chung.
 # Chu khong dau: Windows PowerShell 5.1 doc sai file .ps1 UTF-8 khong BOM.
 param(
-  [string]$BackupDir = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) "iorder-backups"),
+  [string]$BackupDir = (Join-Path (Split-Path -Parent $PSScriptRoot) "backups"),
   [string]$EnvFile = (Join-Path (Split-Path -Parent $PSScriptRoot) ".env"),
   [int]$Keep = 0,
   [switch]$NoVerify,

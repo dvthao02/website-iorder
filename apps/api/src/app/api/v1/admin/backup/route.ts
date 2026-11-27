@@ -1,12 +1,18 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { CurrentPasswordMismatchError } from "@iorder/shared/server/auth/account.contract";
+import { confirmOwnPassword } from "@iorder/shared/server/auth/account.service";
+import { LoginRateLimitError } from "@iorder/shared/server/auth/login-throttle";
 import { getRequestAdministrator } from "@iorder/shared/server/auth/request-administrator";
 import { backupKeepSchema, updateBackupKeep } from "@iorder/shared/server/backup/backup-retention";
+import { cancelBackupUpload } from "@iorder/shared/server/backup/backup-upload";
+import { backupUploadIdSchema, backupUploadPasswordSchema, backupUploadStartSchema } from "@iorder/shared/server/backup/backup-upload-contract";
 import { backupStampSchema, clearBackupHistory, getBackupOverview } from "@iorder/shared/server/backup/backup-status";
-import { deleteLocalBackup, isNightlyBackupScheduled, isOneClickBackupSupported, listLocalBackups, runLocalBackup, restoreLocalBackup, scheduleNightlyBackup, unscheduleNightlyBackup } from "@iorder/shared/server/backup/local-ops";
+import { deleteLocalBackup, finishLocalBackupUpload, isNightlyBackupScheduled, isNightlyScheduleSupported, isOneClickBackupSupported, listLocalBackups, runLocalBackup, restoreLocalBackup, scheduleNightlyBackup, startLocalBackupUpload, unscheduleNightlyBackup } from "@iorder/shared/server/backup/local-ops";
 import { ContentVersionConflictError, expectedVersionSchema } from "@iorder/shared/server/shared/content-version";
 import { logger } from "@iorder/shared/server/shared/logger";
+import { getClientAddress } from "@/lib/client-address";
 import { withRequestContext } from "@/lib/request-context";
 
 export const runtime = "nodejs";
@@ -19,17 +25,23 @@ async function handleGET(request: Request) {
   try {
     // local: các bản sao lưu đang nằm trên đĩa máy này (null khi database không chạy cục bộ, CMS ẩn mục tương ứng).
     const [backup, scheduled, local] = await Promise.all([getBackupOverview(), isNightlyBackupScheduled().catch(() => false), listLocalBackups()]);
-    // oneClick: nút Sao lưu ngay, lịch tự động và phục hồi chỉ dùng được khi CMS chạy cùng máy với database (không phải trong Docker).
-    return NextResponse.json({ backup, scheduled, local, oneClick: isOneClickBackupSupported() });
+    // oneClick: nút Sao lưu ngay và phục hồi dùng được (database ở localhost, hoặc Backend trong Docker đã gắn thư mục sao lưu).
+    // scheduleSupported: bật/tắt lịch hằng đêm từ CMS chỉ làm được khi Backend chạy thẳng trên máy Windows; trong Docker đăng ký bằng pnpm backup:schedule.
+    return NextResponse.json({ backup, scheduled, local, oneClick: isOneClickBackupSupported(), scheduleSupported: isNightlyScheduleSupported() });
   } catch (error) {
     logger.error("Không đọc được trạng thái sao lưu.", { request, error });
     return fail("INTERNAL_ERROR", "Không đọc được trạng thái sao lưu. Vui lòng thử lại.", 500);
   }
 }
 
+// restore và upload-start ghi đè hoặc đưa dữ liệu vào hệ thống nên đòi thêm mật khẩu của chính tài khoản Super Admin đang đăng nhập
+// (phiên bị lộ một mình không đủ). upload-finish/upload-cancel không cần: chỉ dùng được với mã phiên do upload-start cấp cho đúng tài khoản đó.
 const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("run") }),
-  z.object({ action: z.literal("restore"), stamp: backupStampSchema }),
+  z.object({ action: z.literal("restore"), stamp: backupStampSchema, password: backupUploadPasswordSchema }),
+  z.object({ action: z.literal("upload-start") }).merge(backupUploadStartSchema),
+  z.object({ action: z.literal("upload-finish"), uploadId: backupUploadIdSchema }),
+  z.object({ action: z.literal("upload-cancel"), uploadId: backupUploadIdSchema }),
   z.object({ action: z.literal("delete"), stamp: backupStampSchema }),
   z.object({ action: z.literal("clear-history") }),
   z.object({ action: z.literal("set-keep"), keep: backupKeepSchema, expectedVersion: expectedVersionSchema }),
@@ -37,20 +49,68 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("schedule-off") }),
 ]);
 
+/** null nếu mật khẩu đúng; không thì phản hồi lỗi để trả thẳng cho CMS (sai mật khẩu 400, nhập sai quá nhiều 429). */
+async function rejectedPassword(request: Request, administrator: NonNullable<Awaited<ReturnType<typeof getRequestAdministrator>>>, password: string) {
+  try {
+    await confirmOwnPassword(administrator, password, getClientAddress(request.headers.get("x-forwarded-for"), request.headers.get("x-real-ip")));
+    return null;
+  } catch (error) {
+    if (error instanceof CurrentPasswordMismatchError) {
+      logger.warn("Sai mật khẩu xác nhận thao tác sao lưu.", { request, userId: administrator.userId });
+      return fail("INVALID_PASSWORD", "Mật khẩu không đúng. Hãy nhập mật khẩu của tài khoản bạn đang đăng nhập.", 400);
+    }
+    if (error instanceof LoginRateLimitError) {
+      const response = fail("RATE_LIMITED", "Nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút.", 429);
+      response.headers.set("retry-after", String(error.retryAfterSeconds));
+      return response;
+    }
+    logger.error("Không xác nhận được mật khẩu cho thao tác sao lưu.", { request, error });
+    return fail("INTERNAL_ERROR", "Không xác nhận được mật khẩu lúc này. Vui lòng thử lại.", 500);
+  }
+}
+
 // Chỉ Super Admin gọi được (admin-permission.ts: POST /api/v1/admin/backup không map permission nào).
-// "run"/"restore" chỉ chạy một cú bấm khi database đang ở localhost (local-ops.ts tự kiểm tra lại).
+// "run"/"restore" chỉ chạy một cú bấm khi local-ops.ts nhận ra môi trường (database ở localhost hoặc Backend trong Docker đã cấu hình).
 async function handlePOST(request: Request) {
   const administrator = await getRequestAdministrator();
   if (!administrator) return fail("UNAUTHORIZED", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.", 401);
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return fail("INVALID_INPUT", "Yêu cầu không hợp lệ.", 400);
+  if (!parsed.success) {
+    // Thiếu mật khẩu là lỗi người dùng nhìn thấy được: nói rõ thay vì "Yêu cầu không hợp lệ".
+    const missingPassword = parsed.error.issues.some((issue) => issue.path[0] === "password");
+    return fail("INVALID_INPUT", missingPassword ? "Hãy nhập mật khẩu của bạn để xác nhận." : "Yêu cầu không hợp lệ.", 400);
+  }
   const body = parsed.data;
 
   if (body.action === "run") {
     const result = await runLocalBackup(administrator.userId);
     return result.ok ? NextResponse.json(result) : fail("BACKUP_FAILED", result.message, 500);
   }
+  if (body.action === "upload-start") {
+    const rejected = await rejectedPassword(request, administrator, body.password);
+    if (rejected) return rejected;
+    const result = await startLocalBackupUpload({ userId: administrator.userId, fileName: body.fileName, size: body.size });
+    if (!result.ok) {
+      if (!result.refused) logger.error("Không mở được phiên tải bản sao lưu lên.", { request, error: new Error(result.message) });
+      return fail(result.refused ? "UPLOAD_REFUSED" : "UPLOAD_FAILED", result.message, result.refused ? 400 : 500);
+    }
+    return NextResponse.json({ uploadId: result.uploadId, chunkBytes: result.chunkBytes });
+  }
+  if (body.action === "upload-finish") {
+    const result = await finishLocalBackupUpload(body.uploadId, administrator.userId);
+    if (!result.ok) {
+      if (!result.refused) logger.error("Không hoàn tất được việc tải bản sao lưu lên.", { request, error: new Error(result.message) });
+      return fail(result.refused ? "UPLOAD_REFUSED" : "UPLOAD_FAILED", result.message, result.refused ? 400 : 500);
+    }
+    return NextResponse.json({ stamp: result.stamp, bytes: result.bytes, kind: result.kind });
+  }
+  if (body.action === "upload-cancel") {
+    await cancelBackupUpload(body.uploadId, administrator.userId);
+    return NextResponse.json({ cancelled: true });
+  }
   if (body.action === "restore") {
+    const rejected = await rejectedPassword(request, administrator, body.password);
+    if (rejected) return rejected;
     const result = await restoreLocalBackup(body.stamp, administrator.userId);
     return result.ok ? NextResponse.json(result) : fail("RESTORE_FAILED", result.message, 500);
   }

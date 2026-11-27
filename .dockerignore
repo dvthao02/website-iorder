@@ -35,3 +35,5 @@ e2e
 **/*.test.tsx
 **/*.test.mjs
 **/*.spec.ts
+# Sao lưu database/media (dữ liệu thật, hàng trăm MB): không đưa vào context build và không để lọt vào lớp ảnh.
+backups

@@ -44,7 +44,7 @@ function Steps({ steps }: { steps: BackupStep[] }) {
  * Sao lưu ngay, lịch tự động mỗi đêm, số bản giữ lại, danh sách bản trên máy (phục hồi, tải về, xóa, nhập) và
  * lịch sử 30 lần gần nhất (xóa được). Mọi thao tác chỉ Super Admin làm được; người chỉ có quyền xem thấy lịch sử.
  */
-export function BackupManager({ canOperate, history, keep, local, oneClick, scheduled: initialScheduled }: { canOperate: boolean; history: BackupHistoryEntry[]; keep: BackupKeepSetting; local: LocalBackupLibrary | null; oneClick: boolean; scheduled: boolean }) {
+export function BackupManager({ canOperate, history, keep, local, oneClick, scheduleSupported, scheduled: initialScheduled }: { canOperate: boolean; history: BackupHistoryEntry[]; keep: BackupKeepSetting; local: LocalBackupLibrary | null; oneClick: boolean; scheduleSupported: boolean; scheduled: boolean }) {
   const router = useRouter();
   const { show } = useAdminToast();
   const { confirm } = useAdminConfirm();
@@ -156,11 +156,12 @@ export function BackupManager({ canOperate, history, keep, local, oneClick, sche
       {canOperate ? <>
         {oneClick ? <div className="admin-backup__actions">
           <AdminButton leadingIcon={running ? <LoaderCircle aria-hidden="true" className="admin-content-actions__spinner" size={16} /> : <Save aria-hidden="true" size={16} />} disabled={running} onClick={() => void runNow()}>{running ? "Đang sao lưu…" : "Sao lưu ngay"}</AdminButton>
-          <AdminButton leadingIcon={scheduling ? <LoaderCircle aria-hidden="true" className="admin-content-actions__spinner" size={16} /> : <History aria-hidden="true" size={16} />} disabled={scheduling} onClick={() => void toggleSchedule()} variant="secondary">
+          {scheduleSupported ? <AdminButton leadingIcon={scheduling ? <LoaderCircle aria-hidden="true" className="admin-content-actions__spinner" size={16} /> : <History aria-hidden="true" size={16} />} disabled={scheduling} onClick={() => void toggleSchedule()} variant="secondary">
             {scheduled ? "Tắt tự động sao lưu mỗi đêm" : "Bật tự động sao lưu mỗi đêm 21:00"}
-          </AdminButton>
-          {scheduled ? <AdminStatusBadge tone="success">Đang tự động chạy mỗi đêm</AdminStatusBadge> : null}
-        </div> : <AdminNotice tone="info"><strong>Sao lưu một cú bấm không dùng được ở đây.</strong> CMS đang chạy trong Docker (hoặc ở máy khác với database) nên không điều khiển được sao lưu, phục hồi và lịch tự động. Hãy sao lưu bằng lệnh trên máy: <code>pnpm backup:local</code> (Windows) hoặc <code>scripts/backup.sh</code> (VPS). Muốn tự động mỗi đêm: chạy <code>pnpm backup:schedule</code> một lần trên máy Windows (gỡ bằng <code>pnpm backup:unschedule</code>), hoặc lên lịch cron trên VPS theo hướng dẫn bên dưới. Kết quả mỗi lần chạy hiện ở Lịch sử và Tình trạng. Số bản giữ lại bên dưới vẫn áp dụng cho các lệnh này.</AdminNotice>}
+          </AdminButton> : null}
+          {scheduleSupported && scheduled ? <AdminStatusBadge tone="success">Đang tự động chạy mỗi đêm</AdminStatusBadge> : null}
+        </div> : <AdminNotice tone="info"><strong>Sao lưu một cú bấm không dùng được ở đây.</strong> CMS đang chạy ở máy khác với database, hoặc trong Docker mà chưa gắn thư mục sao lưu (<code>BACKUP_LOCAL_DIR</code>), nên không điều khiển được sao lưu, phục hồi và lịch tự động. Hãy sao lưu bằng lệnh trên máy: <code>pnpm backup:local</code> (Windows) hoặc <code>scripts/backup.sh</code> (VPS). Muốn tự động mỗi đêm: chạy <code>pnpm backup:schedule</code> một lần trên máy Windows (gỡ bằng <code>pnpm backup:unschedule</code>), hoặc lên lịch cron trên VPS theo hướng dẫn bên dưới. Kết quả mỗi lần chạy hiện ở Lịch sử và Tình trạng. Số bản giữ lại bên dưới vẫn áp dụng cho các lệnh này.</AdminNotice>}
+        {oneClick && !scheduleSupported ? <p className="admin-help">Lịch tự động mỗi đêm: CMS chạy trong Docker không tự đăng ký được. Chạy <code>pnpm backup:schedule</code> một lần trên máy Windows (gỡ bằng <code>pnpm backup:unschedule</code>); bản chạy theo lịch lưu vào cùng thư mục và hiện ở Lịch sử.</p> : null}
         <form className="admin-backup__keep" onSubmit={(event) => void saveKeep(event)}>
           <label htmlFor="backup-keep">Số bản database giữ lại</label>
           <AdminInput aria-describedby="backup-keep-help" id="backup-keep" inputMode="numeric" max={keep.max} min={keep.min} onChange={(event) => setKeepInput(event.target.value)} step={1} type="number" value={keepInput} />
