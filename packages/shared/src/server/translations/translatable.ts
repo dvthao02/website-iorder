@@ -22,7 +22,7 @@ export const translatableKeys: ReadonlySet<string> = new Set([
   // Đánh giá khách hàng, tác giả
   "authorRole", "company",
   // SEO và thông tin công ty
-  "seoTitle", "seoDescription", "defaultTitle", "defaultDescription", "address", "workingHours",
+  "seoTitle", "seoDescription", "defaultTitle", "defaultDescription", "address", "workingHours", "copyrightName", "developerName", "dmcaLabel",
 ]);
 
 const maxUnitLength = 8000;

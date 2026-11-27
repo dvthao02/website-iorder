@@ -1,0 +1,172 @@
+"use client";
+
+import { Building2, Link2, MapPin, Menu, Phone, Save, Share2, Smartphone } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import { z } from "zod";
+
+import { requestAdminJson } from "@/lib/admin-api";
+import type { NavigationItems } from "@iorder/shared/server/navigation/navigation.contract";
+import type { ExternalLinks } from "@iorder/shared/server/settings/external-links.contract";
+import { footerConfigSchema, type FooterConfig } from "@iorder/shared/server/settings/footer-config.contract";
+import type { ProfileInput } from "@iorder/shared/server/settings/profile.contract";
+import { expectedVersionSchema } from "@iorder/shared/server/shared/content-version";
+import { SettingsDetailPage } from "./settings-detail-page";
+import { AdminButton } from "./ui/admin-button";
+import { AdminEditorActions } from "./ui/admin-editor-actions";
+import { useAdminToast } from "./ui/admin-feedback";
+import { AdminFormField } from "./ui/admin-form-field";
+import { AdminInput } from "./ui/admin-input";
+import { useAdminPermissions } from "./ui/admin-permissions";
+import { AdminSwitch } from "./ui/admin-switch";
+import { useAdminFormValidation } from "./ui/use-admin-form-validation";
+import { useNavigationGuard } from "./ui/use-navigation-guard";
+import { useUnsavedChanges } from "./ui/use-unsaved-changes";
+
+const saveResponseSchema = z.object({ config: footerConfigSchema, version: expectedVersionSchema });
+const fields = {
+  description: { label: "Mô tả ngắn", message: "Mô tả không vượt quá 500 ký tự." },
+  copyrightName: { label: "Tên chủ sở hữu bản quyền", message: "Nhập tên từ 1 đến 180 ký tự." },
+  developerName: { label: "Đơn vị phát triển", message: "Tên đơn vị phát triển không vượt quá 180 ký tự." },
+  developerUrl: { label: "Liên kết đơn vị phát triển", message: "Nhập URL đầy đủ hợp lệ hoặc để trống." },
+  dmcaLabel: { label: "Tên chứng nhận bảo vệ", message: "Nhập tên từ 1 đến 80 ký tự." },
+  dmcaUrl: { label: "Liên kết chứng nhận bảo vệ", message: "Nhập URL đầy đủ hợp lệ hoặc để trống." },
+} as const;
+
+function descendants(items: NavigationItems, key: string) {
+  const result: NavigationItems = [];
+  const visit = (parentKey: string) => {
+    for (const item of items) if (item.parentKey === parentKey && item.isEnabled) { result.push(item); visit(item.key); }
+  };
+  visit(key);
+  return result;
+}
+
+function FooterPreview({ config, profile, links, navigation, seoDescription }: { config: FooterConfig; profile: ProfileInput | null; links: ExternalLinks | null; navigation: NavigationItems; seoDescription: string | null }) {
+  const items = config.showNavigation ? navigation.filter((item) => item.isEnabled) : [];
+  const groups = items.filter((item) => item.parentKey === null);
+  const description = config.showDescription ? config.description || seoDescription : null;
+  const contacts = config.showContact ? [profile?.hotline, profile?.salesEmail, profile?.supportEmail, profile?.workingHours].filter(Boolean) : [];
+  const socials = config.showSocials ? [["Facebook", links?.facebook], ["Zalo", links?.zalo], ["YouTube", links?.youtube]].filter(([, url]) => Boolean(url)) : [];
+  const stores = config.showAppDownloads ? [["App Store", links?.appStore], ["Google Play", links?.googlePlay]].filter(([, url]) => Boolean(url)) : [];
+  const addresses = config.showAddresses ? (profile?.address ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean) : [];
+  const showProfile = config.showCompanyInfo || Boolean(description) || contacts.length > 0 || socials.length > 0;
+
+  return <figure className="admin-footer-preview" data-testid="footer-preview">
+    <div className="admin-footer-preview__canvas">
+      {showProfile || groups.length ? <div className="admin-footer-preview__main">
+        {showProfile ? <section className="admin-footer-preview__brand">
+          {config.showCompanyInfo ? <><strong>{profile?.companyName || "iOrder"}</strong>{profile?.legalName ? <span>{profile.legalName}</span> : null}</> : null}
+          {description ? <p>{description}</p> : null}
+          {contacts.length ? <ul>{profile?.hotline ? <li><Phone aria-hidden="true" size={13} />{profile.hotline}</li> : null}{profile?.salesEmail ? <li>{profile.salesEmail}</li> : null}{profile?.supportEmail && profile.supportEmail !== profile.salesEmail ? <li>{profile.supportEmail}</li> : null}{profile?.workingHours ? <li>{profile.workingHours}</li> : null}</ul> : null}
+          {socials.length ? <div className="admin-footer-preview__chips">{socials.map(([label]) => <span key={label}>{label}</span>)}</div> : null}
+        </section> : null}
+        {groups.map((group) => <section className="admin-footer-preview__menu" key={group.key}><strong>{group.label}</strong><ul>{descendants(items, group.key).map((item) => <li key={item.key}>{item.label}</li>)}</ul></section>)}
+      </div> : null}
+      {addresses.length || stores.length ? <div className="admin-footer-preview__sub">
+        {addresses.map((address) => <span key={address}><MapPin aria-hidden="true" size={13} />{address}</span>)}
+        {stores.length ? <span><Smartphone aria-hidden="true" size={13} />{stores.map(([label]) => label).join(" · ")}</span> : null}
+      </div> : null}
+      {config.showCopyright || config.showDmca ? <div className="admin-footer-preview__bottom">
+        {config.showCopyright ? <span>© {new Date().getFullYear()} {config.copyrightName}{config.developerName ? ` · Phát triển bởi ${config.developerName}` : ""}</span> : null}
+        {config.showDmca ? <span>Bản quyền được bảo vệ bởi {config.dmcaLabel}</span> : null}
+      </div> : null}
+    </div>
+    <figcaption>Xem trước cập nhật ngay theo nội dung đang nhập. Màu sắc và khoảng cách trên website vẫn theo giao diện chung.</figcaption>
+  </figure>;
+}
+
+export function FooterSettingsManager({ initial, initialVersion, profile, links, navigation, seoDescription }: { initial: FooterConfig; initialVersion: number; profile: ProfileInput | null; links: ExternalLinks | null; navigation: NavigationItems; seoDescription: string | null }) {
+  const version = useRef(initialVersion);
+  const saving = useRef(false);
+  const { can } = useAdminPermissions();
+  const canUpdate = can("settings.update");
+  const [config, setConfig] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const { isDirty, markSaved, getSavedValue } = useUnsavedChanges(config);
+  const { show } = useAdminToast();
+  const validation = useAdminFormValidation<keyof typeof fields>("footer-settings", fields);
+  useNavigationGuard(isDirty || busy, () => show(busy ? "Đang lưu chân trang. Vui lòng chờ trước khi rời trang." : "Bạn có thay đổi chân trang chưa lưu.", "warning"));
+
+  const update = <Key extends keyof FooterConfig>(key: Key, value: FooterConfig[Key]) => setConfig((current) => ({ ...current, [key]: value }));
+  const locked = busy || !canUpdate;
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving.current || locked || !isDirty) return;
+    const prepared = {
+      ...config,
+      description: config.description?.trim() || null,
+      copyrightName: config.copyrightName.trim(),
+      developerName: config.developerName?.trim() || null,
+      developerUrl: config.developerUrl?.trim() || null,
+      dmcaLabel: config.dmcaLabel.trim(),
+      dmcaUrl: config.dmcaUrl?.trim() || null,
+    };
+    const parsed = footerConfigSchema.safeParse(prepared);
+    if (!parsed.success) { validation.report(parsed.error.issues); return; }
+    validation.reset(); saving.current = true; setBusy(true);
+    try {
+      const body = await requestAdminJson("/api/v1/admin/footer-config", "PUT", { values: parsed.data, expectedVersion: version.current }, "Không thể lưu cấu hình chân trang.");
+      const saved = saveResponseSchema.safeParse(body);
+      if (!saved.success) throw new Error("Phản hồi lưu chân trang không hợp lệ. Hãy tải lại trước khi lưu tiếp.");
+      version.current = saved.data.version; setConfig(saved.data.config); markSaved(saved.data.config);
+      show("Đã cập nhật chân trang website.", "success");
+    } catch (error) {
+      show(error instanceof Error ? error.message : "Không kết nối được máy chủ.", "error");
+    } finally { saving.current = false; setBusy(false); }
+  }
+
+  return <SettingsDetailPage bare className="admin-footer-settings" description="Quản lý tập trung nội dung và các vùng hiển thị ở cuối website. Thay đổi chỉ áp dụng sau khi bấm Lưu." title="Chân trang website">
+    <div className="admin-footer-settings__layout">
+      <section className="admin-settings-page__section admin-footer-settings__preview" aria-labelledby="footer-preview-title">
+        <header><div><h2 id="footer-preview-title">Xem trước chân trang</h2><p>Dữ liệu doanh nghiệp, menu và mạng xã hội được lấy từ các màn quản lý hiện có.</p></div></header>
+        <FooterPreview config={config} links={links} navigation={navigation} profile={profile} seoDescription={seoDescription} />
+        <div className="admin-footer-settings__links">
+          <AdminButton href="/admin/company-profile" leadingIcon={<Building2 aria-hidden="true" size={15} />} size="sm" variant="secondary">Thông tin doanh nghiệp</AdminButton>
+          <AdminButton href="/admin/menu?location=footer" leadingIcon={<Menu aria-hidden="true" size={15} />} size="sm" variant="secondary">Menu chân trang</AdminButton>
+          <AdminButton href="/admin/external-links" leadingIcon={<Link2 aria-hidden="true" size={15} />} size="sm" variant="secondary">Liên kết & Mạng xã hội</AdminButton>
+        </div>
+      </section>
+
+      <form className="admin-settings-page__section admin-footer-settings__form" noValidate onSubmit={save}>
+        <header><div><h2>Nội dung và cách hiển thị</h2><p>Giữ bố cục, màu và kiểu chữ theo giao diện website để chân trang luôn đồng nhất.</p></div></header>
+        <fieldset className="grid gap-4" disabled={locked}>
+          <AdminFormField error={validation.message("description")} hint="Để trống thì dùng Mô tả mặc định trong mục Tên miền & SEO. Tắt vùng mô tả nếu không muốn hiện dòng này." id={validation.props("description").id} label="Mô tả ngắn dưới tên doanh nghiệp" wide>
+            <textarea {...validation.props("description")} className="block w-full" maxLength={500} onChange={(event) => update("description", event.target.value || null)} rows={3} value={config.description ?? ""} />
+          </AdminFormField>
+          <div className="admin-footer-settings__switches">
+            <AdminSwitch checked={config.showCompanyInfo} description="Logo, tên doanh nghiệp và tên pháp lý." disabled={locked} label="Thông tin doanh nghiệp" onChange={(value) => update("showCompanyInfo", value)} />
+            <AdminSwitch checked={config.showDescription} description="Mô tả riêng phía trên hoặc mô tả SEO mặc định." disabled={locked} label="Mô tả ngắn" onChange={(value) => update("showDescription", value)} />
+            <AdminSwitch checked={config.showContact} description="Hotline, email kinh doanh, email hỗ trợ và giờ làm việc." disabled={locked} label="Thông tin liên hệ" onChange={(value) => update("showContact", value)} />
+            <AdminSwitch checked={config.showSocials} description="Facebook, Zalo và YouTube đã được khai báo." disabled={locked} label="Mạng xã hội" onChange={(value) => update("showSocials", value)} />
+            <AdminSwitch checked={config.showNavigation} description="Các cột trong Menu chân trang." disabled={locked} label="Menu chân trang" onChange={(value) => update("showNavigation", value)} />
+            <AdminSwitch checked={config.showAddresses} description="Mỗi dòng địa chỉ là một văn phòng hoặc chi nhánh." disabled={locked} label="Địa chỉ văn phòng" onChange={(value) => update("showAddresses", value)} />
+            <AdminSwitch checked={config.showAppDownloads} description="App Store và Google Play đã được khai báo." disabled={locked} label="Nút tải ứng dụng" onChange={(value) => update("showAppDownloads", value)} />
+          </div>
+        </fieldset>
+
+        <section className="admin-footer-settings__group" aria-labelledby="footer-copyright-title">
+          <header><Share2 aria-hidden="true" size={17} /><div><h3 id="footer-copyright-title">Bản quyền và đơn vị phát triển</h3><p>Năm bản quyền tự cập nhật theo năm hiện tại.</p></div></header>
+          <fieldset className="grid gap-4" disabled={locked}>
+            <AdminSwitch checked={config.showCopyright} disabled={locked} label="Hiện dòng bản quyền" onChange={(value) => update("showCopyright", value)} />
+            <div className="admin-form-grid">
+              <AdminFormField error={validation.message("copyrightName")} id={validation.props("copyrightName").id} label="Tên chủ sở hữu bản quyền"><AdminInput {...validation.props("copyrightName")} maxLength={180} onChange={(event) => update("copyrightName", event.target.value)} value={config.copyrightName} /></AdminFormField>
+              <AdminFormField error={validation.message("developerName")} id={validation.props("developerName").id} label="Đơn vị phát triển"><AdminInput {...validation.props("developerName")} maxLength={180} onChange={(event) => update("developerName", event.target.value || null)} value={config.developerName ?? ""} /></AdminFormField>
+              <AdminFormField error={validation.message("developerUrl")} id={validation.props("developerUrl").id} label="Liên kết đơn vị phát triển" wide><AdminInput {...validation.props("developerUrl")} onChange={(event) => update("developerUrl", event.target.value || null)} placeholder="https://…" type="url" value={config.developerUrl ?? ""} /></AdminFormField>
+            </div>
+            <AdminSwitch checked={config.showDmca} disabled={locked} label="Hiện chứng nhận bảo vệ bản quyền" onChange={(value) => update("showDmca", value)} />
+            <div className="admin-form-grid">
+              <AdminFormField error={validation.message("dmcaLabel")} id={validation.props("dmcaLabel").id} label="Tên chứng nhận bảo vệ"><AdminInput {...validation.props("dmcaLabel")} maxLength={80} onChange={(event) => update("dmcaLabel", event.target.value)} value={config.dmcaLabel} /></AdminFormField>
+              <AdminFormField error={validation.message("dmcaUrl")} id={validation.props("dmcaUrl").id} label="Liên kết chứng nhận bảo vệ"><AdminInput {...validation.props("dmcaUrl")} onChange={(event) => update("dmcaUrl", event.target.value || null)} placeholder="https://…" type="url" value={config.dmcaUrl ?? ""} /></AdminFormField>
+            </div>
+          </fieldset>
+        </section>
+
+        <AdminEditorActions variant="inline"><p role="status">{busy ? "Đang lưu chân trang…" : isDirty ? "Có thay đổi chưa lưu." : "Không có thay đổi chưa lưu."}</p>
+          {isDirty ? <AdminButton disabled={busy} onClick={() => { setConfig(getSavedValue()); validation.reset(); }} variant="secondary">Bỏ thay đổi</AdminButton> : null}
+          <AdminButton disabled={busy || !isDirty} leadingIcon={<Save aria-hidden="true" size={16} />} permission="settings.update" type="submit">{busy ? "Đang lưu…" : "Lưu chân trang"}</AdminButton>
+        </AdminEditorActions>
+      </form>
+    </div>
+  </SettingsDetailPage>;
+}

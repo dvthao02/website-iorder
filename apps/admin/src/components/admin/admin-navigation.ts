@@ -26,6 +26,7 @@ import {
   Megaphone,
   Newspaper,
   Package,
+  PanelBottom,
   PanelsTopLeft,
   SearchCheck,
   Settings2,
@@ -106,6 +107,7 @@ export const navigationGroups = ensureUniqueNavigationPaths([
     icon: Settings2,
     items: [
       { href: "/admin/company-profile", label: "Thông tin doanh nghiệp", icon: Building2, permission: "settings.view" },
+      { href: "/admin/footer", label: "Chân trang website", icon: PanelBottom, permission: "settings.view" },
       { href: "/admin/seo", label: "Tên miền & SEO", icon: Globe, permission: "settings.view" },
       { href: "/admin/external-links", label: "Liên kết & Mạng xã hội", icon: LinkIcon, permission: "settings.view" },
       { href: "/admin/translations", label: "Đa ngôn ngữ", icon: Languages, permission: "settings.view" },

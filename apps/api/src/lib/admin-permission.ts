@@ -27,6 +27,7 @@ const resourceModules: Record<string, CmsModuleKey> = {
   roles: "roles",
   profile: "settings",
   "publishing-config": "settings",
+  "footer-config": "settings",
   "external-links": "settings",
   "consult-popup": "settings",
   "consult-form": "settings",

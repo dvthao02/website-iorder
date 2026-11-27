@@ -7,6 +7,7 @@ import { getPublishedPostBySlug, getPublishedPostSummaries } from "../posts/post
 import { getCatalogContent } from "../settings/catalog-content.service";
 import { getConsultPopup } from "../settings/consult-popup.service";
 import { getExternalLinks } from "../settings/external-links.service";
+import { getFooterConfig } from "../settings/footer-config.service";
 import { getListingContent } from "../settings/listing-content.service";
 import { getSiteProfile } from "../settings/profile.service";
 import { getPublishingConfig } from "../settings/publishing.service";
@@ -42,13 +43,14 @@ export async function collectSourceUnits(): Promise<Map<string, SourceUnit>> {
     }, scope);
   };
 
-  const [config, profile, externalLinks, consultPopup, catalogContent, listingContent, header, headerCta, footer] = await Promise.all([
-    getPublishingConfig(), getSiteProfile(), getExternalLinks(), getConsultPopup(), getCatalogContent(), getListingContent(),
+  const [config, profile, externalLinks, footerConfig, consultPopup, catalogContent, listingContent, header, headerCta, footer] = await Promise.all([
+    getPublishingConfig(), getSiteProfile(), getExternalLinks(), getFooterConfig(), getConsultPopup(), getCatalogContent(), getListingContent(),
     getNavigation("header"), getNavigation("header_cta"), getNavigation("footer"),
   ]);
   add("shared.config", config, "site");
   add("shared.profile", profile, "site");
   add("shared.externalLinks", externalLinks, "site");
+  add("shared.footerConfig", footerConfig, "site");
   add("shared.consultPopup", consultPopup, "site");
   add("shared.catalogContent", catalogContent, "site");
   add("shared.listingContent", listingContent, "site");

@@ -194,10 +194,10 @@ function usePreviewHidden() {
   return useSyncExternalStore((listener) => { previewListeners.add(listener); return () => { previewListeners.delete(listener); }; }, readPreviewHidden, () => false);
 }
 
-export function NavigationEditor({ menus, targets }: { menus: Record<NavigationLocation, NavigationDocument>; targets: NavigationTarget[] }) {
+export function NavigationEditor({ menus, targets, initialLocation = "header" }: { menus: Record<NavigationLocation, NavigationDocument>; targets: NavigationTarget[]; initialLocation?: NavigationLocation }) {
   const previewHidden = usePreviewHidden();
   const { show: showToast } = useAdminToast();
-  const [activeLocation, setActiveLocation] = useState<NavigationLocation>("header");
+  const [activeLocation, setActiveLocation] = useState<NavigationLocation>(initialLocation);
   const [documents, setDocuments] = useState(menus);
   const [savedDocuments, setSavedDocuments] = useState(menus);
   // Mục đang mở trong khung sửa trượt bên phải; null = khung đóng, cây menu rộng toàn màn.

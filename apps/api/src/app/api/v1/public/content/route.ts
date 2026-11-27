@@ -10,6 +10,7 @@ import { getPublishedPostBySlug, getPublishedPostsByTaxonomy, getPublishedPostSu
 import { getCatalogContent } from "@iorder/shared/server/settings/catalog-content.service";
 import { getConsultPopup } from "@iorder/shared/server/settings/consult-popup.service";
 import { getExternalLinks } from "@iorder/shared/server/settings/external-links.service";
+import { getFooterConfig } from "@iorder/shared/server/settings/footer-config.service";
 import { getListingContent } from "@iorder/shared/server/settings/listing-content.service";
 import { getPublishingConfig } from "@iorder/shared/server/settings/publishing.service";
 import { getCmsSecret } from "@iorder/shared/server/secrets/secrets";
@@ -62,13 +63,13 @@ export async function GET(request: Request) {
     }
     switch (resource.data) {
       case "shared": {
-        const [config, profile, externalLinks, consultPopup, catalogContent, listingContent, header, headerCta, footer] = await Promise.all([
-          getPublishingConfig(), getSiteProfile(), getExternalLinks(), getConsultPopup(), getCatalogContent(), getListingContent(),
+        const [config, profile, externalLinks, footerConfig, consultPopup, catalogContent, listingContent, header, headerCta, footer] = await Promise.all([
+          getPublishingConfig(), getSiteProfile(), getExternalLinks(), getFooterConfig(), getConsultPopup(), getCatalogContent(), getListingContent(),
           getNavigation("header"), getNavigation("header_cta"), getNavigation("footer"),
         ]);
         // Mã website Umami (không bí mật) để website gắn thẻ theo dõi: biến môi trường thắng, không có thì lấy mã Super Admin nhập ở CMS.
         const umamiId = process.env.UMAMI_WEBSITE_ID?.trim() || await getCmsSecret("umami_website_id").catch(() => undefined);
-        return json({ settings: { config, profile, externalLinks, consultPopup, catalogContent, listingContent }, navigation: { header, headerCta, footer }, i18n: { defaultLocale, locales: await getSiteLocales() }, integrations: { umamiWebsiteId: umamiId && /^[0-9a-f-]{36}$/i.test(umamiId) ? umamiId : null } });
+        return json({ settings: { config, profile, externalLinks, footerConfig, consultPopup, catalogContent, listingContent }, navigation: { header, headerCta, footer }, i18n: { defaultLocale, locales: await getSiteLocales() }, integrations: { umamiWebsiteId: umamiId && /^[0-9a-f-]{36}$/i.test(umamiId) ? umamiId : null } });
       }
       case "page":
         if (!slug) return invalidRequest("Cần slug trang.");

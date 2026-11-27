@@ -42,6 +42,8 @@ import type { SeoAuditResult } from "@iorder/shared/server/seo-audit/seo-audit";
 import type { getRedirects as getRedirectsFromCore } from "@iorder/shared/server/redirects/redirects.service";
 import type { getConsultForm as getConsultFormFromCore, getPromotionPopup as getPromotionPopupFromCore } from "@iorder/shared/server/settings/consult-popup.service";
 import type { getExternalLinks as getExternalLinksFromCore } from "@iorder/shared/server/settings/external-links.service";
+import type { getFooterConfig as getFooterConfigFromCore } from "@iorder/shared/server/settings/footer-config.service";
+import { defaultFooterConfig } from "@iorder/shared/server/settings/footer-config.contract";
 import type { TranslationOverview } from "@iorder/shared/server/translations/translations.contract";
 import type { getSiteProfile as getSiteProfileFromCore } from "@iorder/shared/server/settings/profile.service";
 import type { getPublishingConfig as getPublishingConfigFromCore } from "@iorder/shared/server/settings/publishing.service";
@@ -72,6 +74,7 @@ type NavigationTargets = Awaited<ReturnType<typeof getPublishedNavigationTargets
 type SiteProfile = Awaited<ReturnType<typeof getSiteProfileFromCore>>;
 type PublishingConfig = Awaited<ReturnType<typeof getPublishingConfigFromCore>>;
 type ExternalLinks = Awaited<ReturnType<typeof getExternalLinksFromCore>>;
+type FooterConfig = Awaited<ReturnType<typeof getFooterConfigFromCore>>;
 type ConsultForm = Awaited<ReturnType<typeof getConsultFormFromCore>>;
 type PromotionPopup = Awaited<ReturnType<typeof getPromotionPopupFromCore>>;
 type Redirects = Awaited<ReturnType<typeof getRedirectsFromCore>>;
@@ -269,6 +272,7 @@ export async function getPublishingConfig(): Promise<PublishingConfig> { return 
 /** Tổng quan bản dịch (số câu cần dịch, mỗi ngôn ngữ đã dịch bao nhiêu); null khi Backend không trả được. */
 export async function getTranslationOverview(): Promise<TranslationOverview | null> { return (await getData<{ overview: TranslationOverview }>("/api/v1/admin/translations"))?.overview ?? null; }
 export async function getExternalLinks(): Promise<ExternalLinks> { return (await getData<{ links: ExternalLinks }>("/api/v1/admin/external-links"))?.links ?? null; }
+export async function getFooterConfig(): Promise<FooterConfig> { return (await getData<{ config: FooterConfig }>("/api/v1/admin/footer-config"))?.config ?? defaultFooterConfig; }
 // Phiên bản dữ liệu cấu hình cho optimistic concurrency; dùng lại response đã cache ở cùng request.
 async function getSettingVersion(path: string) { const version = (await getData<{ version?: unknown }>(path))?.version; return typeof version === "number" ? version : 0; }
 export async function getSiteProfileVersion() { return getSettingVersion("/api/v1/admin/profile"); }
@@ -278,6 +282,7 @@ export async function getConsultFormVersion() { return getSettingVersion("/api/v
 export async function getPromotionPopup(): Promise<PromotionPopup> { return (await getData<{ promotion: PromotionPopup }>("/api/v1/admin/promotion-popup"))?.promotion ?? null; }
 export async function getPromotionPopupVersion() { return getSettingVersion("/api/v1/admin/promotion-popup"); }
 export async function getExternalLinksVersion() { return getSettingVersion("/api/v1/admin/external-links"); }
+export async function getFooterConfigVersion() { return getSettingVersion("/api/v1/admin/footer-config"); }
 export async function getRedirects(): Promise<Redirects> { return (await getData<{ redirects: Redirects }>("/api/v1/admin/redirects"))?.redirects ?? []; }
 export async function getPartnersPage(input: PartnerListQuery) {
   const query = partnerListQuerySchema.parse(input);

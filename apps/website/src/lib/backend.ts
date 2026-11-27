@@ -8,6 +8,8 @@ import type { getPublishedPage as getPublishedPageFromService, getPublishedPageS
 import type { getCatalogContent as getCatalogContentFromService } from "@iorder/shared/server/settings/catalog-content.service";
 import type { getConsultPopup as getConsultPopupFromService } from "@iorder/shared/server/settings/consult-popup.service";
 import type { getExternalLinks as getExternalLinksFromService } from "@iorder/shared/server/settings/external-links.service";
+import type { getFooterConfig as getFooterConfigFromService } from "@iorder/shared/server/settings/footer-config.service";
+import { defaultFooterConfig } from "@iorder/shared/server/settings/footer-config.contract";
 import type { getListingContent as getListingContentFromService } from "@iorder/shared/server/settings/listing-content.service";
 import type { getPublishingConfig as getPublishingConfigFromService } from "@iorder/shared/server/settings/publishing.service";
 import type { getSiteProfile as getSiteProfileFromService } from "@iorder/shared/server/settings/profile.service";
@@ -28,6 +30,7 @@ type SharedContent = {
     config: Awaited<ReturnType<typeof getPublishingConfigFromService>>;
     profile: Awaited<ReturnType<typeof getSiteProfileFromService>>;
     externalLinks: Awaited<ReturnType<typeof getExternalLinksFromService>>;
+    footerConfig?: Awaited<ReturnType<typeof getFooterConfigFromService>>;
     consultPopup?: Awaited<ReturnType<typeof getConsultPopupFromService>>;
     catalogContent: Awaited<ReturnType<typeof getCatalogContentFromService>>;
     listingContent: Awaited<ReturnType<typeof getListingContentFromService>>;
@@ -121,6 +124,7 @@ export async function getUmamiWebsiteId() { return (await getSharedContent()).in
 export async function getPublishingConfig() { return (await getSharedContent()).settings.config; }
 export async function getSiteProfile() { return (await getSharedContent()).settings.profile; }
 export async function getExternalLinks() { return (await getSharedContent()).settings.externalLinks; }
+export async function getFooterConfig() { return (await getSharedContent()).settings.footerConfig ?? defaultFooterConfig; }
 /** Biểu mẫu tư vấn và quảng cáo đã lưu ở CMS (mỗi phần có dữ liệu và lịch riêng); chưa lưu gì thì null (website dùng `defaultConsultPopup`). */
 export async function getConsultPopup() { return (await getSharedContent()).settings.consultPopup ?? null; }
 export async function getCatalogContent() { return (await getSharedContent()).settings.catalogContent; }

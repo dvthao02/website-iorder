@@ -9,7 +9,7 @@ export const auditEntityLabels: Record<string, string> = {
 const actionSubjects: Record<string, string> = {
   ...auditEntityLabels, lead: "Liên hệ khách hàng", navigation: "Menu điều hướng",
   profile: "Thông tin doanh nghiệp", publishing_config: "SEO và xuất bản",
-  external_links: "Liên kết ngoài", consult_popup: "Cửa sổ tư vấn", consult_form: "Biểu mẫu tư vấn", promotion_popup: "Quảng cáo", catalog_content: "Nội dung danh mục", listing_content: "Nội dung trang danh sách",
+  footer_config: "Chân trang website", external_links: "Liên kết ngoài", consult_popup: "Cửa sổ tư vấn", consult_form: "Biểu mẫu tư vấn", promotion_popup: "Quảng cáo", catalog_content: "Nội dung danh mục", listing_content: "Nội dung trang danh sách",
 };
 const verbs: Record<string, string> = {
   create: "Tạo", update: "Cập nhật", delete: "Xóa", archive: "Lưu trữ", restore: "Khôi phục",
@@ -58,6 +58,7 @@ const fieldLabels: Record<string, string> = {
   promotionStartAt: "Bắt đầu khuyến mãi", promotionEndAt: "Kết thúc khuyến mãi", template: "Mẫu trang", label: "Nhãn", href: "Liên kết",
   companyName: "Tên doanh nghiệp", legalName: "Tên pháp lý", hotline: "Hotline", supportEmail: "Email hỗ trợ", salesEmail: "Email kinh doanh",
   workingHours: "Giờ làm việc", siteUrl: "Địa chỉ website", defaultTitle: "Tiêu đề mặc định", defaultDescription: "Mô tả mặc định",
+  showCompanyInfo: "Hiện thông tin doanh nghiệp", showDescription: "Hiện mô tả", showContact: "Hiện liên hệ", showSocials: "Hiện mạng xã hội", showNavigation: "Hiện menu", showAddresses: "Hiện địa chỉ", showAppDownloads: "Hiện nút tải ứng dụng", showCopyright: "Hiện bản quyền", copyrightName: "Tên chủ sở hữu bản quyền", developerName: "Đơn vị phát triển", developerUrl: "Liên kết đơn vị phát triển", showDmca: "Hiện bảo vệ bản quyền", dmcaLabel: "Tên chứng nhận bản quyền", dmcaUrl: "Liên kết chứng nhận bản quyền",
   allowSearchIndexing: "Cho phép tìm kiếm", defaultOgMediaId: "Ảnh chia sẻ mặc định", originalName: "Tên tệp", caption: "Chú thích", mimeType: "Loại tệp",
   stamp: "Bản sao lưu", databaseBytes: "Dung lượng", fromStamp: "Phục hồi từ bản", preBackupStamp: "Bản sao lưu an toàn",
   scope: "Phạm vi xóa", deleted: "Số dòng đã xóa", cleared: "Số dòng đã xóa", keepDays: "Giữ lại (ngày)", cutoff: "Xóa các dòng trước", filter: "Bộ lọc", selectedCount: "Số dòng đã chọn",

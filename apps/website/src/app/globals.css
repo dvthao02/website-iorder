@@ -606,53 +606,82 @@ body:has([data-hero-top="dark"]) .site-header:not(.site-header--scrolled) .brand
 }
 
 /*
- * Chân trang kiểu thông thường, phẳng: nền xám rất nhạt, không sóng/bóng/viên thuốc.
- * Cột thương hiệu (logo, mô tả, liên hệ dạng chữ, mạng xã hội, kho ứng dụng) → các cột menu từ CMS (tiêu đề chữ thường,
- * không biểu tượng) → dải cuối căn giữa: © – đơn vị phát triển và DMCA.
+ * Chân trang ba vùng, cùng khung (--site-width) và token màu/chữ với header:
+ * 1) vùng chính: cột thông tin công ty (rộng hơn) cạnh các cột menu từ CMS; từ 1024px một hàng, 768–1023px hai cột,
+ *    dưới 768px các nhóm menu thành accordion (components/site/footer-group.tsx; chưa có JavaScript thì danh sách vẫn hiện đủ);
+ * 2) vùng phụ: địa chỉ từng chi nhánh và nút tải ứng dụng, số cột tự co theo số mục;
+ * 3) dải cuối: bản quyền và chứng nhận DMCA. Từ 1025px khung đã chừa làn cho cụm nút nổi (--float-reserve),
+ *    dưới 1025px dải cuối chừa thêm chiều cao của cụm nút nổi để không bị che.
  */
-.site-footer { border-top: 1px solid var(--color-line); background: #f7f9fc; color: var(--color-muted); }
-.site-footer__frame { width: 100%; max-width: var(--site-width); margin: 0 auto; padding: 56px var(--gutter) 0; }
-.site-footer__inner { display: grid; grid-template-columns: minmax(240px, 1.1fr) minmax(0, 3fr); gap: 48px; padding-bottom: 48px; }
-.site-footer__profile { display: grid; align-content: start; gap: 18px; }
+.site-footer { border-top: 1px solid var(--color-line); background: #f7f9fc; color: var(--color-muted); font-size: .875rem; line-height: 1.55; }
+.site-footer__frame { width: 100%; max-width: var(--site-width); margin: 0 auto; padding: 44px var(--gutter) 0; }
+.site-footer a:focus-visible, .site-footer button:focus-visible { border-radius: 4px; outline: 2px solid var(--color-brand-600); outline-offset: 3px; }
+.site-footer__main { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(var(--footer-columns, 4), minmax(0, 1fr)); gap: 32px clamp(24px, 3vw, 32px); padding-bottom: 36px; }
+.site-footer__main--profile-only { grid-template-columns: minmax(0, 40rem); }
+.site-footer__main--menus-only { grid-template-columns: repeat(var(--footer-columns, 1), minmax(0, 1fr)); }
+.site-footer__profile { display: grid; align-content: start; gap: 14px; min-width: 0; }
 .site-footer__logo { display: inline-flex; width: fit-content; }
-.site-footer__logo strong { color: var(--color-ink); font-size: 1.75rem; }
-.site-footer__tagline { margin: 0; color: var(--color-muted); font-size: .95rem; line-height: 1.6; }
-.site-footer__contact-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: .95rem; }
-.site-footer__contact-list li { display: flex; flex-wrap: wrap; gap: 0 6px; }
-.site-footer__contact-list span { color: var(--color-muted); }
-.site-footer__contact-list a, .site-footer__contact-list strong { color: var(--color-ink); font-weight: 600; }
-.site-footer__contact-list a:hover { color: var(--color-brand-700); text-decoration: underline; }
-.site-footer__addresses { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: .95rem; line-height: 1.5; color: var(--color-ink); }
-.site-footer__addresses li { display: flex; align-items: flex-start; gap: 8px; }
-.site-footer__addresses svg { flex: none; margin-top: 3px; color: var(--color-brand-600); }
+.site-footer__logo img { width: 150px; height: auto; }
+.site-footer__logo strong { color: var(--color-ink); font-size: 1.5rem; }
+.site-footer__legal { margin: 0; color: var(--color-muted); }
+.site-footer__legal strong { color: var(--color-ink); font-weight: 600; }
+.site-footer__tagline { margin: 0; max-width: 36ch; color: var(--color-muted); }
+.site-footer__contacts { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.site-footer__contacts li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+.site-footer__contact-icon { display: inline-flex; flex: none; color: var(--color-brand-600); }
+.site-footer__contact-value { color: var(--color-ink); }
+a.site-footer__contact-value { transition: color 150ms ease; }
+a.site-footer__contact-value:hover { color: var(--color-brand-700); text-decoration: underline; }
+.site-footer__contacts li[data-kind="hotline"] .site-footer__contact-value { font-size: 1rem; font-weight: 600; }
 .site-footer__socials, .site-footer__stores { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.site-footer__socials a { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid var(--color-line); border-radius: 8px; background: white; transition: border-color 150ms ease; }
-.site-footer__socials a:hover { border-color: var(--color-brand-300); }
+.site-footer__socials a { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: white; transition: border-color 150ms ease, background-color 150ms ease; }
+.site-footer__socials a:hover { border-color: var(--color-brand-300); background: var(--color-brand-50); }
 .site-footer__socials svg { width: 20px; height: 20px; }
-.site-footer__stores a { display: inline-flex; height: 42px; align-items: center; gap: 8px; border-radius: 8px; background: #0b0d12; padding: 0 12px 0 10px; color: white; transition: background 150ms ease; }
-.site-footer__stores a:hover { background: #262d3b; }
-.site-footer__stores span { display: grid; font-size: .95rem; font-weight: 600; line-height: 1.05; }
-.site-footer__stores small { font-size: .58rem; font-weight: 500; letter-spacing: .02em; }
-.site-footer__columns { display: grid; grid-template-columns: repeat(var(--footer-columns, 3), minmax(0, 1fr)); gap: 32px clamp(20px, 2.5vw, 40px); }
-.site-footer__heading { display: block; margin: 0 0 14px; color: var(--color-ink); font-size: .95rem; font-weight: 700; line-height: 1.4; }
+.site-footer__column { min-width: 0; }
+.site-footer__heading { display: block; margin: 0 0 12px; color: var(--color-ink); font-size: 1rem; font-weight: 600; line-height: 1.5; }
+a.site-footer__heading { transition: color 150ms ease; }
 a.site-footer__heading:hover { color: var(--color-brand-700); }
-.site-footer__column ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.site-footer__column ul a { display: inline-block; min-height: 24px; padding-block: 2px; color: #4b5565; font-size: .95rem; line-height: 1.45; text-wrap: pretty; transition: color 150ms ease; }
-.site-footer__column ul a:hover { color: var(--color-brand-700); text-decoration: underline; }
-.site-footer__bottom { display: flex; align-items: center; justify-content: center; border-top: 1px solid var(--color-line); padding: 20px 0 24px; font-size: .9rem; text-align: center; }
-.site-footer__copyright { margin: 0; color: var(--color-muted); }
-.site-footer__developer { color: var(--color-ink); font-weight: 600; }
-.site-footer__developer:hover { color: var(--color-brand-700); text-decoration: underline; }
-.site-footer__dmca { color: var(--color-muted); }
-.site-footer__dmca:hover { color: var(--color-ink); text-decoration: underline; }
+.site-footer__toggle { display: none; }
+.site-footer__panel ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.site-footer__panel a { display: inline-block; padding-block: 2px; color: #4b5565; line-height: 1.5; text-wrap: pretty; transition: color 150ms ease; }
+.site-footer__panel a:hover { color: var(--color-brand-700); text-decoration: underline; }
+.site-footer__sub { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 24px clamp(24px, 3vw, 32px); border-top: 1px solid var(--color-line); padding-block: 24px; }
+.site-footer__sub-column { min-width: 0; }
+.site-footer__sub-title { margin: 0 0 10px; color: var(--color-ink); font-size: 1rem; font-weight: 600; line-height: 1.5; }
+.site-footer__address { display: inline-flex; align-items: flex-start; gap: 8px; color: #4b5565; line-height: 1.5; transition: color 150ms ease; }
+.site-footer__address svg { flex: none; margin-top: 3px; color: var(--color-brand-600); }
+.site-footer__address:hover { color: var(--color-brand-700); text-decoration: underline; }
+.site-footer__stores a { display: inline-flex; height: 42px; align-items: center; gap: 8px; border-radius: var(--radius-control); background: #0b0d12; padding: 0 12px 0 10px; color: white; transition: background-color 150ms ease; }
+.site-footer__stores a:hover { background: #262d3b; }
+.site-footer__stores span { display: grid; font-size: .875rem; font-weight: 600; line-height: 1.05; }
+.site-footer__stores small { font-size: .58rem; font-weight: 500; letter-spacing: .02em; }
+.site-footer__bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px; border-top: 1px solid var(--color-line); padding: 16px 0 20px; font-size: .8125rem; line-height: 1.5; }
+.site-footer__copyright, .site-footer__certification { margin: 0; color: var(--color-muted); }
+.site-footer__developer, .site-footer__dmca { color: var(--color-ink); font-weight: 600; transition: color 150ms ease; }
+.site-footer__developer:hover, .site-footer__dmca:hover { color: var(--color-brand-700); text-decoration: underline; }
 @media (max-width: 1023px) {
-  .site-footer__inner { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .site-footer__main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .site-footer__profile { grid-column: 1 / -1; }
+  .site-footer__contacts { grid-template-columns: repeat(auto-fit, minmax(15rem, max-content)); gap: 8px 32px; }
 }
-@media (max-width: 767px) { .site-footer__columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) {
-  .site-footer__frame { padding-top: 40px; }
-  .site-footer__bottom { padding-bottom: 84px; }
+@media (max-width: 1024px) {
+  .site-footer__bottom { padding-bottom: calc(var(--float-edge) + var(--float-zalo-size) + var(--float-gap) + var(--float-size) + var(--float-gap)); }
 }
+@media (max-width: 767px) {
+  .site-footer__frame { padding-top: 32px; }
+  .site-footer__main { grid-template-columns: minmax(0, 1fr); gap: 0; padding-bottom: 8px; }
+  .site-footer__profile { padding-bottom: 24px; }
+  .site-footer__contacts { grid-template-columns: minmax(0, 1fr); }
+  .site-footer__column { border-top: 1px solid var(--color-line); }
+  .site-footer__group[data-ready] .site-footer__group-head { display: none; }
+  .site-footer__group[data-ready] .site-footer__toggle { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: space-between; gap: 12px; padding: 0; border: 0; background: none; color: var(--color-ink); font: inherit; font-size: 1rem; font-weight: 600; text-align: left; cursor: pointer; }
+  .site-footer__group[data-ready] .site-footer__toggle svg { flex: none; color: var(--color-muted); transition: transform 200ms ease; }
+  .site-footer__group[data-ready][data-open] .site-footer__toggle svg { transform: rotate(180deg); }
+  .site-footer__group[data-ready] .site-footer__panel { display: none; padding-bottom: 14px; }
+  .site-footer__group[data-ready][data-open] .site-footer__panel { display: block; }
+  .site-footer__sub { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .site-footer__toggle svg { transition: none; } }
 
 /* Nút nổi: cụm liên hệ (phải: nút Zalo luôn hiện, to hơn 1,25 lần --float-zalo-size, và bong bóng mở Facebook/Email/Gọi) và lên đầu trang (trái). Cỡ nút --float-size nhỏ dần theo màn hình. */
 :root { --float-size: 48px; --float-gap: 10px; --float-edge: 20px; --float-zalo-size: calc(var(--float-size) * 1.25); }

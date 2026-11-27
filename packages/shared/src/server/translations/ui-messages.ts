@@ -32,6 +32,8 @@ export const uiMessages = {
   "footer.developedBy": "Phát triển bởi",
   "footer.copyrightProtectedBy": "Bản quyền được bảo vệ bởi",
   "footer.dmcaTitle": "Trạng thái bảo vệ bản quyền DMCA",
+  "footer.downloadApp": "Tải ứng dụng iOrder",
+  "footer.openMap": "Xem trên Google Maps",
   // Nút nổi liên hệ nhanh
   "floating.quickContact": "Liên hệ nhanh",
   "floating.call": "Gọi {hotline}",
