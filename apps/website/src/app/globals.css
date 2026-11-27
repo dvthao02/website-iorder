@@ -355,14 +355,14 @@ html { font-size: clamp(16px, calc(16px + (100vw - 1440px) * 0.0033), 24px); }
 /* Bài viết liên quan: danh sách ngay dưới bài (ảnh, chủ đề · ngày, tiêu đề, tóm tắt), ngăn bằng đường kẻ. */
 .article-related { margin-top: 48px; }
 /*
- * Chính sách / điều khoản (hồ sơ "document", khối Văn bản có mục lục): cột nội dung tối đa 56rem sát mép trái khung site, mục lục bám theo 20rem
- * sát mép phải (từ 1024px), cùng bề rộng với đầu trang và các phần khác (như trang bài viết). Dưới 1024px cột bên ẩn,
- * mục lục là hộp RichTableOfContents phía trên nội dung.
+ * Chính sách / điều khoản (hồ sơ "document", khối Văn bản có mục lục): hai cột là nội dung (tối đa 56rem) và mục lục (tối đa 20rem), đứng sát nhau
+ * và căn giữa khung site, khoảng cách giữa hai cột co theo màn hình (từ 1024px). Trước đây hai cột bị đẩy về hai mép khung nên màn rộng để trống
+ * một khoảng lớn ở giữa. Dưới 1024px cột bên ẩn, mục lục là hộp RichTableOfContents phía trên nội dung.
  */
 .document-layout { display: grid; }
 .document-layout__toc { display: none; }
 @media (min-width: 1024px) {
-  .document-layout { grid-template-columns: minmax(0, 56rem) 20rem; justify-content: space-between; gap: 64px; }
+  .document-layout { grid-template-columns: minmax(0, 56rem) minmax(15rem, 20rem); justify-content: center; gap: clamp(40px, 5vw, 96px); }
   .document-layout__toc { display: block; }
   .document-layout__sticky { position: sticky; top: calc(var(--header-height) + 24px); max-height: calc(100svh - var(--header-height) - 48px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 }
