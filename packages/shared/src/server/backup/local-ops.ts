@@ -205,11 +205,11 @@ async function loadDumpAndCount(repoRoot: string, envFile: string, target: strin
   const countsFile = path.join(path.dirname(dumpFile), ".counts");
   try {
     await runInDbContainer(repoRoot, envFile,
-      `psql -U '${user}' -d '${target}' -tA -F ' ' -c "select (select count(*) from drizzle.__drizzle_migrations), (select count(*) from users u where to_jsonb(u)->>'deleted_at' is null), (select count(*) from media_assets)"`,
+      `psql -U '${user}' -d '${target}' -tA -F ' ' -c "select (select count(*) from drizzle.__drizzle_migrations), (select coalesce(max(created_at), 0) from drizzle.__drizzle_migrations), (select count(*) from users u where to_jsonb(u)->>'deleted_at' is null), (select count(*) from media_assets)"`,
       { output: countsFile });
-    const [migrations = "0", users = "0", media = "0"] = (await readFile(countsFile, "utf8")).trim().split(" ");
+    const [migrations = "0", latestMigration = "0", users = "0", media = "0"] = (await readFile(countsFile, "utf8")).trim().split(" ");
     if (Number(migrations) === 0 || Number(users) === 0) throw new Error("Bản sao lưu phục hồi thử ra một cơ sở dữ liệu trống.");
-    return { users: Number(users), mediaAssets: Number(media), migrations: Number(migrations) };
+    return { users: Number(users), mediaAssets: Number(media), migrations: Number(migrations), latestMigration: Number(latestMigration) };
   } finally {
     await rm(countsFile, { force: true });
   }
@@ -230,12 +230,21 @@ async function currentKeep() {
   return getBackupKeep().then((setting) => setting.keep, () => backupKeepDefault);
 }
 
-/** Bản sao lưu từ phiên bản hệ thống mới hơn (nhiều migration hơn mã đang chạy) có thể làm website lỗi: từ chối. */
-async function assertSchemaNotNewer(repoRoot: string, migrations: number) {
-  const journal = await readFile(path.join(repoRoot, "drizzle", "meta", "_journal.json"), "utf8").then((text) => JSON.parse(text) as { entries?: unknown[] }, () => null);
-  const known = Array.isArray(journal?.entries) ? journal.entries.length : null;
-  if (known !== null && migrations > known) {
-    throw new Error(`Bản sao lưu này tạo từ phiên bản hệ thống mới hơn (${migrations} migration, bản đang chạy chỉ có ${known}). Hãy cập nhật hệ thống lên bản mới trước khi phục hồi.`);
+/**
+ * Bản sao lưu có migration mới hơn migration mới nhất của mã đang chạy (so created_at của sổ migration với when trong journal, đúng cách
+ * drizzle quyết định migration nào đã chạy). So theo thời gian chứ không theo số hàng: sau khi gộp migration, database cũ có nhiều hàng hơn journal nhưng không mới hơn.
+ */
+export function isSchemaNewerThanSource(latestAppliedMs: number, journalTimes: readonly number[]) {
+  return journalTimes.length > 0 && latestAppliedMs > Math.max(...journalTimes);
+}
+
+/** Bản sao lưu từ phiên bản hệ thống mới hơn có thể làm website lỗi: từ chối. */
+async function assertSchemaNotNewer(repoRoot: string, latestAppliedMs: number) {
+  const journal = await readFile(path.join(repoRoot, "drizzle", "meta", "_journal.json"), "utf8").then((text) => JSON.parse(text) as { entries?: { when?: unknown }[] }, () => null);
+  const times = Array.isArray(journal?.entries) ? journal.entries.map((entry) => Number(entry.when)).filter(Number.isFinite) : [];
+  if (isSchemaNewerThanSource(latestAppliedMs, times)) {
+    const when = (ms: number) => new Date(ms).toISOString();
+    throw new Error(`Bản sao lưu này tạo từ phiên bản hệ thống mới hơn (có migration lúc ${when(latestAppliedMs)}, bản đang chạy chỉ tới ${when(Math.max(...times))}). Hãy cập nhật hệ thống lên bản mới trước khi phục hồi.`);
   }
 }
 
@@ -369,7 +378,7 @@ export async function restoreLocalBackup(stamp: string, actorId?: string): Promi
       remove: name => runInDbContainer(repoRoot, envFile, `dropdb -U '${user}' --if-exists '${name}'`),
       use: async (staging) => {
         const loaded = await loadDumpAndCount(repoRoot, envFile, staging, dumpFile); // bản muốn phục hồi dùng được thì mới đi tiếp
-        await assertSchemaNotNewer(repoRoot, loaded.migrations);
+        await assertSchemaNotNewer(repoRoot, loaded.latestMigration);
         // Media chỉ bổ sung tệp thiếu nên làm trước khi đổi database: lỗi ở đây không để lại gì cần dọn.
         const restoredMedia = await runMediaScript<MediaRestoreSummary>(repoRoot, "restore", path.join(backupDir, "media"));
         await swapDatabases({ run: runMaintenanceSql, live: database, staging, previous: previousDatabase });

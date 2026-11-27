@@ -18,12 +18,12 @@ import { createSystemStatusService } from "./system-status.service";
 
 export type { SystemStatus } from "./system-status.contract";
 
-/** Số migration trong mã nguồn: đếm entries của drizzle/meta/_journal.json nếu image có tệp này (tìm từ thư mục chạy lên 3 cấp). */
-async function countJournalMigrations() {
+/** Dấu thời gian (when) của từng migration trong mã nguồn: entries của drizzle/meta/_journal.json nếu image có tệp này (tìm từ thư mục chạy lên 3 cấp). */
+async function readJournalMigrationTimes() {
   for (const base of [".", "..", "../..", "../../.."]) {
     try {
-      const journal = JSON.parse(await readFile(path.resolve(process.cwd(), base, "drizzle/meta/_journal.json"), "utf8")) as { entries?: unknown[] };
-      if (Array.isArray(journal.entries)) return journal.entries.length;
+      const journal = JSON.parse(await readFile(path.resolve(process.cwd(), base, "drizzle/meta/_journal.json"), "utf8")) as { entries?: { when?: unknown }[] };
+      if (Array.isArray(journal.entries)) return journal.entries.map((entry) => Number(entry.when)).filter(Number.isFinite);
     } catch {
       // thử thư mục tiếp theo
     }
@@ -63,7 +63,7 @@ const service = createSystemStatusService({
   fetch: (...args) => fetch(...args),
   queryDatabase,
   queryMigrations,
-  expectedMigrations: countJournalMigrations,
+  expectedMigrations: readJournalMigrationTimes,
   pingStorage: pingMediaBucket,
   // Umami gọi chưa cấu hình là "not_connected"; thống nhất tên với Search Console.
   analyticsConnection: async () => { const { connection } = await getAnalyticsOverview(); return connection === "not_connected" ? "not_configured" : connection; },

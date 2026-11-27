@@ -1,3 +1,8 @@
+-- Gộp từ 11 migration (0000_initial_schema … 0010_error_logs) ngày 27/11/2026, giữ nguyên thứ tự và nội dung từng câu lệnh.
+-- Dấu thời gian (when) trong meta/_journal.json giữ bằng của migration cuối cũ để database đã áp dụng chuỗi cũ coi bản gộp là đã chạy (drizzle chỉ so created_at).
+-- Bỏ câu UPDATE điền phone_digits cho liên hệ cũ của 0001: bản gộp chỉ chạy trên database trống nên không có hàng nào để điền; mọi database cũ đã chạy nó rồi.
+
+-- Gốc: 0000_initial_schema
 CREATE TYPE "public"."content_status" AS ENUM('draft', 'review', 'scheduled', 'published', 'archived');--> statement-breakpoint
 CREATE TYPE "public"."equipment_availability" AS ENUM('in_stock', 'limited', 'pre_order', 'out_of_stock', 'discontinued');--> statement-breakpoint
 CREATE TYPE "public"."lead_status" AS ENUM('new', 'contacted', 'closed');--> statement-breakpoint
@@ -615,3 +620,80 @@ CREATE INDEX "testimonials_enabled_sort_index" ON "testimonials" USING btree ("i
 CREATE INDEX "testimonials_deleted_at_index" ON "testimonials" USING btree ("deleted_at");--> statement-breakpoint
 CREATE INDEX "builder_previews_expiry_index" ON "builder_previews" USING btree ("expires_at");--> statement-breakpoint
 CREATE INDEX "builder_previews_owner_index" ON "builder_previews" USING btree ("owner_id");
+--> statement-breakpoint
+-- Gốc: 0001_lead_equipment_context
+ALTER TABLE "contact_leads" ADD COLUMN "phone_digits" varchar(20);--> statement-breakpoint
+ALTER TABLE "contact_leads" ADD COLUMN "context" jsonb;--> statement-breakpoint
+CREATE INDEX "contact_leads_phone_created_index" ON "contact_leads" USING btree ("phone_digits","created_at");
+--> statement-breakpoint
+-- Gốc: 0002_lead_internal_note
+ALTER TABLE "contact_leads" ADD COLUMN "internal_note" text;
+--> statement-breakpoint
+-- Gốc: 0003_lead_assignment_and_trash
+ALTER TABLE "contact_leads" ADD COLUMN "assigned_to" uuid;--> statement-breakpoint
+ALTER TABLE "contact_leads" ADD COLUMN "assigned_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "contact_leads" ADD COLUMN "deleted_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "contact_leads" ADD COLUMN "deleted_by" uuid;--> statement-breakpoint
+ALTER TABLE "contact_leads" ADD CONSTRAINT "contact_leads_assigned_to_users_id_fk" FOREIGN KEY ("assigned_to") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "contact_leads" ADD CONSTRAINT "contact_leads_deleted_by_users_id_fk" FOREIGN KEY ("deleted_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "contact_leads_assigned_to_index" ON "contact_leads" USING btree ("assigned_to");--> statement-breakpoint
+CREATE INDEX "contact_leads_deleted_by_index" ON "contact_leads" USING btree ("deleted_by");
+--> statement-breakpoint
+-- Gốc: 0004_admin_notification_states
+CREATE TYPE "public"."admin_notification_state" AS ENUM('read', 'dismissed');--> statement-breakpoint
+CREATE TABLE "admin_notification_states" (
+	"user_id" uuid NOT NULL,
+	"notification_key" varchar(160) NOT NULL,
+	"fingerprint" varchar(160) NOT NULL,
+	"state" "admin_notification_state" NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "admin_notification_states_user_id_notification_key_pk" PRIMARY KEY("user_id","notification_key")
+);
+--> statement-breakpoint
+ALTER TABLE "admin_notification_states" ADD CONSTRAINT "admin_notification_states_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "admin_notification_states_updated_at_index" ON "admin_notification_states" USING btree ("updated_at");
+--> statement-breakpoint
+-- Gốc: 0005_post_lock
+ALTER TABLE "posts" ADD COLUMN "locked_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "posts" ADD COLUMN "locked_by" uuid;--> statement-breakpoint
+ALTER TABLE "posts" ADD CONSTRAINT "posts_locked_by_users_id_fk" FOREIGN KEY ("locked_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "posts_locked_by_index" ON "posts" USING btree ("locked_by");
+--> statement-breakpoint
+-- Gốc: 0006_user_hidden_flag
+ALTER TABLE "users" ADD COLUMN "is_hidden" boolean DEFAULT false NOT NULL;
+--> statement-breakpoint
+-- Gốc: 0007_audit_created_at_index
+CREATE INDEX "audit_logs_created_at_index" ON "audit_logs" USING btree ("created_at" DESC NULLS FIRST,"id" DESC NULLS FIRST);
+--> statement-breakpoint
+-- Gốc: 0008_content_translations
+CREATE TABLE "content_translations" (
+	"locale" varchar(12) NOT NULL,
+	"source_key" varchar(32) NOT NULL,
+	"source_text" text NOT NULL,
+	"value" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "content_translations_locale_source_key_pk" PRIMARY KEY("locale","source_key")
+);
+--> statement-breakpoint
+-- Gốc: 0009_content_translations_ui_keys
+ALTER TABLE "content_translations" ALTER COLUMN "source_key" SET DATA TYPE varchar(128);
+--> statement-breakpoint
+-- Gốc: 0010_error_logs
+CREATE TABLE "error_logs" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"fingerprint" varchar(64) NOT NULL,
+	"message" text NOT NULL,
+	"error_name" varchar(160),
+	"error_message" text,
+	"method" varchar(12),
+	"path" varchar(400),
+	"request_id" varchar(128),
+	"details" jsonb NOT NULL,
+	"occurrences" integer DEFAULT 1 NOT NULL,
+	"first_seen_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"last_seen_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX "error_logs_fingerprint_unique" ON "error_logs" USING btree ("fingerprint");--> statement-breakpoint
+CREATE INDEX "error_logs_last_seen_at_index" ON "error_logs" USING btree ("last_seen_at" DESC NULLS FIRST,"id" DESC NULLS FIRST);

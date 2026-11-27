@@ -22,6 +22,7 @@ export type SystemDatabase = SystemCheck & {
 };
 
 export type SystemMigrations = SystemCheck & {
+  /** Số migration của mã nguồn đã áp dụng (so theo dấu thời gian, không đếm hàng trong database); không có journal thì là số hàng trong bảng migration. */
   applied?: number;
   /** Số migration trong mã nguồn (đọc drizzle/meta/_journal.json); null nếu image không có tệp này. */
   expected?: number | null;

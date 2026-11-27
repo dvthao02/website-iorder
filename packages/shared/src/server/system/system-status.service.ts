@@ -38,8 +38,8 @@ export type SystemStatusDependencies = {
   queryDatabase: () => Promise<{ version: string; sizeBytes: number; connectionsUsed: number; connectionsMax: number }>;
   /** null khi không đọc được bảng migration (ví dụ chưa chạy migrate hoặc dùng cách khác). */
   queryMigrations: () => Promise<{ applied: number; lastAppliedAt: Date | null } | null>;
-  /** Số migration trong mã nguồn; null nếu không có tệp journal trong image. */
-  expectedMigrations: () => Promise<number | null>;
+  /** Dấu thời gian (when) của từng migration trong mã nguồn; null nếu không có tệp journal trong image. Drizzle coi migration đã áp dụng khi when không lớn hơn created_at mới nhất trong database, nên số hàng trong bảng migration có thể khác số migration trong mã nguồn (sau khi gộp migration). */
+  expectedMigrations: () => Promise<number[] | null>;
   pingStorage: () => Promise<void>;
   analyticsConnection: () => Promise<"connected" | "not_configured" | "error">;
   searchConsoleConnection: () => Promise<"connected" | "not_configured" | "error">;
@@ -100,12 +100,16 @@ export function createSystemStatusService(dependencies: SystemStatusDependencies
   async function checkMigrations(): Promise<SystemMigrations> {
     try {
       const [applied, expected] = await Promise.all([within(dependencies.queryMigrations()), within(dependencies.expectedMigrations()).catch(() => null)]);
-      if (!applied) return { state: "unknown", summary: "Chưa đọc được bảng migration (chưa chạy migrate?).", expected };
+      if (!applied) return { state: "unknown", summary: "Chưa đọc được bảng migration (chưa chạy migrate?).", expected: expected?.length ?? null };
       const lastAppliedAt = applied.lastAppliedAt?.toISOString();
-      if (expected !== null && applied.applied < expected) {
-        return { state: "warn", summary: `Còn ${expected - applied.applied} migration chưa áp dụng (${applied.applied}/${expected}). Chạy lại dịch vụ migrate.`, applied: applied.applied, expected, lastAppliedAt };
+      if (expected === null) return { state: "ok", summary: `Đã áp dụng ${applied.applied} migration.`, applied: applied.applied, expected: null, lastAppliedAt };
+      const lastAppliedMs = applied.lastAppliedAt?.getTime() ?? null;
+      const pending = expected.filter((when) => lastAppliedMs === null || when > lastAppliedMs).length;
+      const done = expected.length - pending;
+      if (pending > 0) {
+        return { state: "warn", summary: `Còn ${pending} migration chưa áp dụng (${done}/${expected.length}). Chạy lại dịch vụ migrate.`, applied: done, expected: expected.length, lastAppliedAt };
       }
-      return { state: "ok", summary: expected === null ? `Đã áp dụng ${applied.applied} migration.` : `Đã áp dụng đủ ${applied.applied}/${expected} migration.`, applied: applied.applied, expected, lastAppliedAt };
+      return { state: "ok", summary: `Đã áp dụng đủ ${done}/${expected.length} migration.`, applied: done, expected: expected.length, lastAppliedAt };
     } catch (error) {
       dependencies.log("Tình trạng hệ thống: không đọc được migration.", { error });
       return { state: "unknown", summary: "Không đọc được trạng thái migration." };
