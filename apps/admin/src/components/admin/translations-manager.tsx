@@ -12,7 +12,6 @@ import { AdminNotice, AdminStatusBadge, useAdminToast, type AdminFeedbackTone } 
 import { AdminHelpTip } from "./ui/admin-help-tip";
 import { useAdminPermissions } from "./ui/admin-permissions";
 import { AdminSelect } from "./ui/admin-select";
-import { AdminSwitch } from "./ui/admin-switch";
 
 type Locale = TranslationOverview["locales"][number];
 type AvailableLocale = TranslationOverview["available"][number];
@@ -228,6 +227,10 @@ function LocaleCard({ groups, locale, onRefresh, onRemove, onToggle, onVisibleCh
     : scope === "missing"
       ? `${numberFormatter.format(uiMissing)} chữ giao diện và ${numberFormatter.format(contentMissing)} câu nội dung. File gọn nhất để dịch tiếp phần còn thiếu.`
       : "Mọi câu đang dùng trên website, kèm bản dịch đã điền sẵn. Dùng để rà soát hoặc sửa bản dịch cũ.";
+  const visibilityHint = locale.visible
+    ? (locale.translated > 0 ? `Khách thấy nút chọn ${locale.name} ở đầu website.` : "Nút chọn ngôn ngữ chỉ hiện khi đã có ít nhất một bản dịch.")
+    : "Đang tắt: khách không thấy ngôn ngữ này. Bản dịch vẫn được giữ, bật lại là hiện ngay.";
+  const visibilityHintId = `translation-visibility-${locale.code}-hint`;
 
   return <details className="admin-post-editor__panel admin-translation" onToggle={(event) => onToggle(event.currentTarget.open)} open={open}>
     <summary>
@@ -236,11 +239,15 @@ function LocaleCard({ groups, locale, onRefresh, onRemove, onToggle, onVisibleCh
         <small>{numberFormatter.format(locale.translated)}/{numberFormatter.format(total)} câu đã dịch ({percentFormatter.format(ratio * 100)}%)</small>
       </span>
       <span aria-label={`Tiến độ dịch ${locale.label}`} aria-valuemax={100} aria-valuemin={0} aria-valuenow={Math.round(ratio * 100)} className="admin-translation__bar" role="progressbar"><span style={{ width: `${ratio * 100}%` }} /></span>
-      {locale.visible ? null : <AdminStatusBadge tone="neutral">Đang tắt với khách</AdminStatusBadge>}
       <AdminStatusBadge tone={complete ? "success" : "warning"}>{complete ? "Đã dịch đủ" : `Còn ${numberFormatter.format(locale.missing)} câu hiện tiếng Việt`}</AdminStatusBadge>
+      <label className="admin-switch admin-translation__visibility" data-testid={`translation-visibility-${locale.code}`} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} title={visibilityHint}>
+        <span className="sr-only" id={visibilityHintId}>{visibilityHint}</span>
+        <input aria-describedby={visibilityHintId} aria-label="Hiện cho khách trên website" checked={locale.visible} disabled={!canImport || removing} onChange={(event) => onVisibleChange(event.target.checked)} role="switch" type="checkbox" />
+        <span aria-hidden="true" className="admin-switch__track"><span /></span>
+        <span aria-hidden="true">{locale.visible ? "Bật" : "Tắt"}</span>
+      </label>
     </summary>
     <div className="admin-post-editor__panel-body">
-      <AdminSwitch checked={locale.visible} description={locale.visible ? (locale.translated > 0 ? `Khách thấy nút chọn ${locale.name} ở đầu website.` : "Nút chọn ngôn ngữ chỉ hiện khi đã có ít nhất một bản dịch.") : "Đang tắt: khách không thấy ngôn ngữ này. Bản dịch vẫn được giữ, bật lại là hiện ngay."} disabled={!canImport || removing} label="Hiện cho khách trên website" onChange={onVisibleChange} />
       <div className="admin-translation__facts">
         <dl className="admin-translation__stats">
           <div><dt>Giao diện website</dt><dd>{numberFormatter.format(locale.uiTranslated)}/{numberFormatter.format(uiTotal)}</dd></div>

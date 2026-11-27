@@ -1369,6 +1369,11 @@
   .admin-translation > summary { flex-wrap: wrap; }
   .admin-translation__bar { flex: 0 0 140px; height: 8px; overflow: hidden; border-radius: 999px; background: var(--cms-subtle); }
   .admin-translation__bar > span { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: var(--cms-primary); transition: width 0.3s ease; }
+  .admin-translation__visibility { min-height: 32px; padding-block: 0; }
+  @media (max-width: 760px) {
+    .admin-translation > summary > span:first-child { flex-basis: 100%; }
+    .admin-translation__bar { flex: 1 1 120px; }
+  }
   .admin-translation__facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: var(--cms-text-sm); }
   .admin-translation__facts > .admin-button { margin-left: auto; }
   .admin-translation__stats { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
