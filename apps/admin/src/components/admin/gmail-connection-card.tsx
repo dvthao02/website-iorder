@@ -149,7 +149,7 @@ export function GmailConnectionCard() {
     : connection.status === "connected" ? <AdminStatusBadge tone="success">Đã kết nối</AdminStatusBadge>
       : <AdminStatusBadge tone="warning">Cần kết nối lại</AdminStatusBadge>;
 
-  return <AdminCard>
+  return <AdminCard className="admin-gmail-card">
     <header>
       <div><h2>Gmail báo liên hệ mới</h2><p>Khi khách gửi liên hệ từ website, CMS gửi thư báo từ chính Gmail của bạn và CC thêm cho những địa chỉ bạn chọn. Chỉ xin quyền gửi thư, không đọc được hộp thư.</p></div>
       {badge}

@@ -214,7 +214,8 @@
   .admin-seo-audit__healthy > summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
 
   /* Tình trạng hệ thống (system-status-panel.tsx): các hàng dịch vụ, thanh đo ổ đĩa/RAM, danh sách cấu hình. */
-  .admin-status-stack { display: grid; gap: 12px; }
+  /* minmax(0, 1fr): cột lưới không được rộng hơn khung chứa, nếu không một hàng nút/ô dài kéo cả cột (thẻ, công tắc, danh sách) tràn khỏi màn hình điện thoại. */
+  .admin-status-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .admin-status-stack--wide { gap: var(--cms-page-gutter); }
   .admin-status-lead { margin: 0 0 12px; font-size: var(--cms-text-sm); }
   .admin-integration-panel { width: min(520px, 100%); }
@@ -235,20 +236,46 @@
   .admin-integration-panel header h2 { margin: 0 0 6px; font-size: 1.125rem; }
   .admin-integration-panel header p { margin: 0 0 4px; color: var(--cms-muted); font-size: var(--cms-text-sm); }
   .admin-status-note { display: block; color: var(--cms-muted); font-size: var(--cms-text-xs); }
+  /* Nút thao tác của một dòng (Dọn ngay ở Tác vụ định kỳ) nằm dưới câu mô tả. */
+  .admin-status-action { display: block; margin-top: 8px; }
   .admin-status-list { display: grid; margin: 0; padding: 0; list-style: none; }
   .admin-status-list--tight { gap: 4px; font-size: var(--cms-text-sm); }
   .admin-status-row { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; border-top: 1px solid var(--cms-border); padding: 10px 0; font-size: var(--cms-text-sm); }
   .admin-status-row:first-child { border-top: 0; }
   .admin-status-row > strong { font-weight: 500; }
   .admin-status-row--config { grid-template-columns: minmax(0, 1fr) auto; }
-  .admin-status-tags { display: inline-flex; align-items: center; gap: 8px; }
+  .admin-status-tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .admin-status-meter { display: grid; gap: 4px; }
   .admin-status-meter__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: var(--cms-text-sm); }
   .admin-status-meter__head > span:last-child { flex: none; color: var(--cms-muted); font-size: var(--cms-text-xs); }
   .admin-status-meter__bar { display: block; height: 6px; overflow: hidden; border-radius: 999px; background: var(--cms-hover); }
   .admin-status-meter__bar > span { display: block; height: 100%; border-radius: inherit; background: var(--meter-color, var(--cms-primary)); }
   .admin-status-dl { margin-top: 12px; }
-  @media (max-width: 680px) { .admin-status-row, .admin-status-row--config { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 680px) {
+    /* Điện thoại: mỗi dòng dịch vụ gọn còn hai hàng (tên + huy hiệu trạng thái cùng một hàng, mô tả bên dưới trải hết bề ngang); dòng cấu hình giữ một cột. */
+    .admin-status-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 0; }
+    .admin-status-row--config { grid-template-columns: minmax(0, 1fr); }
+    .admin-status-row:not(.admin-status-row--config) > strong { grid-column: 1; grid-row: 1; }
+    .admin-status-row:not(.admin-status-row--config) > span:last-child { grid-column: 2; grid-row: 1; }
+    .admin-status-row:not(.admin-status-row--config) > span:not(:last-child) { grid-column: 1 / -1; grid-row: 2; }
+    /* Tiêu đề thẻ có huy hiệu/nút: tiêu đề một hàng riêng, huy hiệu và nút chung một hàng dưới (huy hiệu bên trái, nút bên phải) thay vì bóp tiêu đề thành cột hẹp. */
+    .admin-status-stack .admin-card > header:has(> .admin-status-tags) { flex-wrap: wrap; }
+    .admin-status-stack .admin-card > header:has(> .admin-status-tags) > div { flex: 1 1 100%; }
+    .admin-status-stack .admin-card > header > .admin-status-tags { flex: 1 1 100%; justify-content: space-between; }
+    /* Hàng nút (Kết nối lại / Gửi thư thử / Ngắt kết nối…): từ hai nút trở lên thì chia nhau bề ngang (tự xuống dòng nếu quá chật); ô nhập đứng cạnh nút lấy phần còn lại. */
+    .admin-status-stack > .admin-status-tags > .admin-button:has(~ .admin-button),
+    .admin-status-stack > .admin-status-tags > .admin-button ~ .admin-button { flex: 1 1 auto; padding-inline: 8px; }
+    .admin-status-tags:has(> .admin-input) { display: flex; }
+    .admin-status-tags > .admin-input { flex: 1 1 0; min-width: 0; }
+    /* Thẻ Gmail: huy hiệu trạng thái lên đầu thẻ, lời giới thiệu trải hết bề ngang bên dưới thay vì bị bóp thành cột hẹp cạnh huy hiệu. */
+    .admin-gmail-card > header { flex-wrap: wrap; }
+    .admin-gmail-card > header > div { flex: 1 1 100%; }
+    .admin-gmail-card > header > .admin-status-badge { order: -1; }
+    /* Câu mô tả phụ dưới tên thẻ chỉ giải thích thêm: bỏ trên điện thoại cho màn gọn (thẻ đầu giữ vì có giờ kiểm tra). */
+    .admin-status-stack .admin-card:not(:first-child) > header p { display: none; }
+    /* Tên thẻ đầu trùng tên trang ngay phía trên: chỉ còn cho trình đọc màn hình, để giờ kiểm tra và huy hiệu/nút lên đầu thẻ. */
+    .admin-status-stack .admin-card:first-child > header h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  }
 
   /* Giao diện CMS: hai danh sách chọn (bảng màu, font) cạnh nhau. */
   .admin-appearance { display: grid; gap: var(--cms-block-gap); }

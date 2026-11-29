@@ -46,7 +46,7 @@ export function DataTransferActions({ dataset, label, module, word }: { dataset:
   // Đóng menu <details> khi chọn một mục.
   const choose = (event: MouseEvent<HTMLElement>, next?: "sheet" | "word") => { event.currentTarget.closest("details")?.removeAttribute("open"); if (next) setPanel(next); };
   return <>
-    <AdminPopover className="admin-create-menu" label={`Nhập hoặc xuất ${noun}`} trigger={<span className="admin-button admin-button--export admin-file-tone--excel"><FileSpreadsheet aria-hidden="true" size={16} />Nhập / Xuất<ChevronDown aria-hidden="true" size={14} /></span>}>
+    <AdminPopover className="admin-create-menu" label={`Nhập hoặc xuất ${noun}`} trigger={<span className="admin-button admin-button--export admin-file-tone--excel"><FileSpreadsheet aria-hidden="true" size={16} /><span className="admin-button__label">Nhập / Xuất</span><ChevronDown aria-hidden="true" size={14} /></span>}>
       <div className="admin-header-popover admin-header-popover--menu admin-transfer-menu">
         <span className="admin-transfer-menu__group">Xuất file</span>
         <a className="admin-transfer-menu__item" download href={exportHref("xlsx")} onClick={(event) => choose(event)} title={`Toàn bộ ${noun}; cũng là file mẫu để nhập lại`}><AdminFileIcon action="export" kind="excel" size="sm" /><span><strong>Excel (.xlsx)</strong></span></a>
