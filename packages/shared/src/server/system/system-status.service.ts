@@ -2,7 +2,7 @@ import type { BackupStatus } from "../backup/backup-status";
 import {
   systemJobNames,
   type JobRun, type SystemBackup, type SystemCheck, type SystemCheckState, type SystemConfigItem, type SystemDatabase, type SystemJob,
-  type SystemJobName, type SystemMigrations, type SystemServer, type SystemStatus,
+  type SystemJobName, type SystemMigrations, type SystemServer, type SystemStatus, type SystemUsage,
 } from "./system-status.contract";
 
 // Gom tình trạng vận hành của hệ thống cho người có quyền system.view. Mọi kiểm tra chạy song song, có giới hạn thời gian riêng và không bao giờ
@@ -20,12 +20,12 @@ const memoryWarnRatio = 0.07;
 const hourMilliseconds = 3_600_000;
 
 type JobDefinition = { label: string; schedule: string; staleAfterHours: number | null };
-/** Tần suất theo docs/DEPLOYMENT.md: bucket đăng nhập và phiên hết hạn hằng ngày; dọn media và thùng rác chạy tay (chưa lên lịch). */
+/** Tần suất theo docs/DEPLOYMENT.md: bucket đăng nhập và phiên hết hạn tự chạy hằng ngày trong Backend (scheduled-jobs.ts); dọn media và thùng rác xóa dữ liệu nên chạy tay: Super Admin bấm "Dọn ngay" ở màn này (maintenance.service.ts). */
 export const systemJobDefinitions: Record<SystemJobName, JobDefinition> = {
-  "login-throttles": { label: "Dọn bucket đăng nhập hết hạn", schedule: "Hằng ngày (pnpm db:cleanup-login-throttles)", staleAfterHours: 36 },
-  "session-cleanup": { label: "Dọn phiên đăng nhập hết hạn", schedule: "Hằng ngày (pnpm db:cleanup-sessions)", staleAfterHours: 36 },
-  "media-cleanup": { label: "Dọn media đã xóa", schedule: "Thủ công (pnpm db:cleanup-media)", staleAfterHours: null },
-  "content-cleanup": { label: "Dọn thùng rác nội dung", schedule: "Thủ công (pnpm db:cleanup-content --apply)", staleAfterHours: null },
+  "login-throttles": { label: "Dọn bucket đăng nhập hết hạn", schedule: "Tự chạy mỗi ngày trong Backend", staleAfterHours: 36 },
+  "session-cleanup": { label: "Dọn phiên đăng nhập hết hạn", schedule: "Tự chạy mỗi ngày trong Backend", staleAfterHours: 36 },
+  "media-cleanup": { label: "Dọn media đã xóa", schedule: "Chạy tay: Super Admin bấm \"Dọn ngay\" tại đây (xóa hẳn tệp trong thùng rác quá 7 ngày)", staleAfterHours: null },
+  "content-cleanup": { label: "Dọn thùng rác nội dung", schedule: "Chạy tay: Super Admin bấm \"Dọn ngay\" tại đây (xóa hẳn nội dung đã xóa quá 30 ngày)", staleAfterHours: null },
 };
 
 export type SystemStatusDependencies = {
@@ -41,6 +41,10 @@ export type SystemStatusDependencies = {
   /** Dấu thời gian (when) của từng migration trong mã nguồn; null nếu không có tệp journal trong image. Drizzle coi migration đã áp dụng khi when không lớn hơn created_at mới nhất trong database, nên số hàng trong bảng migration có thể khác số migration trong mã nguồn (sau khi gộp migration). */
   expectedMigrations: () => Promise<number[] | null>;
   pingStorage: () => Promise<void>;
+  /** Ảnh và tệp tải lên còn dùng / đang trong thùng rác (cộng file_size của bảng media_assets). */
+  mediaUsage: () => Promise<{ files: number; bytes: number; trashFiles: number; trashBytes: number }>;
+  /** Tổng dung lượng thư mục sao lưu; null khi Backend không thấy thư mục này. */
+  backupUsage: () => Promise<{ files: number; bytes: number } | null>;
   analyticsConnection: () => Promise<"connected" | "not_configured" | "error">;
   searchConsoleConnection: () => Promise<"connected" | "not_configured" | "error">;
   backup: () => Promise<BackupStatus>;
@@ -222,6 +226,22 @@ export function createSystemStatusService(dependencies: SystemStatusDependencies
     };
   }
 
+  /** Dung lượng của riêng iOrder (khác checkServer: số đo cả máy). Phần nào không đọc được thì bỏ và chỉ ghi log, không đổi tình trạng chung. */
+  async function readUsageParts() {
+    const failed = (what: string) => (error: unknown) => { dependencies.log(`Tình trạng hệ thống: không đọc được dung lượng ${what}.`, { error }); return undefined; };
+    const [media, backups] = await Promise.all([
+      within(dependencies.mediaUsage()).catch(failed("ảnh và tệp tải lên")),
+      within(dependencies.backupUsage()).catch(failed("thư mục sao lưu")),
+    ]);
+    return { media, backups: backups ?? undefined };
+  }
+
+  function buildUsage(databaseBytes: number | undefined, parts: Awaited<ReturnType<typeof readUsageParts>>): SystemUsage {
+    const { media, backups } = parts;
+    const totalBytes = (databaseBytes ?? 0) + (media ? media.bytes + media.trashBytes : 0) + (backups?.bytes ?? 0);
+    return { ...(databaseBytes !== undefined ? { databaseBytes } : {}), ...(media ? { media } : {}), ...(backups ? { backups } : {}), totalBytes };
+  }
+
   async function buildConfig(): Promise<SystemConfigItem[]> {
     const set = (name: string) => Boolean(env[name]?.trim());
     const publishing = await within(dependencies.publishing()).catch(() => null);
@@ -243,11 +263,11 @@ export function createSystemStatusService(dependencies: SystemStatusDependencies
   const safeCommit = (value: string | undefined) => (value && /^[0-9A-Za-z._-]{1,40}$/.test(value.trim()) ? value.trim() : null);
 
   async function build(): Promise<SystemStatus> {
-    const [database, migrations, storage, website, analytics, searchConsole, backup, jobs, server, config] = await Promise.all([
+    const [database, migrations, storage, website, analytics, searchConsole, backup, jobs, server, usageParts, config] = await Promise.all([
       checkDatabase(), checkMigrations(), checkStorage(), checkWebsite(),
       checkIntegration(dependencies.analyticsConnection, "Thống kê Umami", "Chưa nối Umami (không bắt buộc)."),
       checkIntegration(dependencies.searchConsoleConnection, "Google Search Console", "Chưa nối Google Search Console (không bắt buộc)."),
-      checkBackup(), checkJobs(), checkServer(), buildConfig(),
+      checkBackup(), checkJobs(), checkServer(), readUsageParts(), buildConfig(),
     ]);
     const configState: SystemCheckState = config.some((item) => item.required && !item.ok) ? "warn" : "ok";
     const states = [database.state, migrations.state, storage.state, website.state, analytics.state, searchConsole.state, backup.state, server.state, configState, ...jobs.map((job) => job.state)];
@@ -259,7 +279,7 @@ export function createSystemStatusService(dependencies: SystemStatusDependencies
       counts,
       app: { commit: safeCommit(env.APP_COMMIT), environment: env.NODE_ENV?.trim() || "development", service: env.SERVICE_NAME?.trim() || "api" },
       services: { database, migrations, storage, website, analytics, searchConsole },
-      server, backup, jobs, config,
+      server, usage: buildUsage(database.sizeBytes, usageParts), backup, jobs, config,
     };
   }
 

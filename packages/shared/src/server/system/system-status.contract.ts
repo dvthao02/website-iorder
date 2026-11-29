@@ -40,6 +40,19 @@ export type SystemServer = SystemCheck & {
   disk?: { totalBytes: number; freeBytes: number };
 };
 
+/**
+ * Dung lượng dữ liệu của riêng iOrder (khác SystemServer: số đo của cả máy/máy ảo Docker). Phần nào không đọc được thì để trống,
+ * tổng chỉ cộng các phần đọc được.
+ */
+export type SystemUsage = {
+  databaseBytes?: number;
+  /** Ảnh và tệp tải lên (bảng media_assets); thùng rác là tệp đã xóa nhưng chưa dọn khỏi kho tệp. */
+  media?: { files: number; bytes: number; trashFiles: number; trashBytes: number };
+  /** Mọi tệp trong thư mục sao lưu (bản dump database và bản chép ảnh). */
+  backups?: { files: number; bytes: number };
+  totalBytes: number;
+};
+
 export type SystemBackup = SystemCheck & { lastSuccessAt?: string; lastFailureAt?: string };
 
 /** Tác vụ định kỳ ghi lần chạy gần nhất vào site_settings (script gọi recordJobRun). */
@@ -87,6 +100,7 @@ export type SystemStatus = {
     searchConsole: SystemCheck;
   };
   server: SystemServer;
+  usage: SystemUsage;
   backup: SystemBackup;
   jobs: SystemJob[];
   config: SystemConfigItem[];

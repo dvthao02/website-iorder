@@ -1,4 +1,4 @@
-import { readFile, statfs } from "node:fs/promises";
+import { readdir, readFile, stat, statfs } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -8,6 +8,7 @@ import { getDb } from "@iorder/shared/db/client";
 
 import { getAnalyticsOverview } from "../analytics/analytics.service";
 import { getBackupStatus } from "../backup/backup-status";
+import { localBackupConfig } from "../backup/local-ops";
 import { pingMediaBucket } from "../media/storage";
 import { getSearchConsoleOverview } from "../search-console/search-console";
 import { getSecretsOverview } from "../secrets/secrets";
@@ -48,6 +49,43 @@ async function queryMigrations() {
   }
 }
 
+/** Ảnh và tệp tải lên: còn dùng (deleted_at trống) và đã xóa nhưng chưa dọn khỏi kho tệp (thùng rác). */
+async function queryMediaUsage() {
+  const [row] = await getDb().execute(sql`select
+    count(*) filter (where deleted_at is null)::int as files,
+    coalesce(sum(file_size) filter (where deleted_at is null), 0)::bigint as bytes,
+    count(*) filter (where deleted_at is not null)::int as trash_files,
+    coalesce(sum(file_size) filter (where deleted_at is not null), 0)::bigint as trash_bytes
+    from media_assets`);
+  const info = row as { files: number; bytes: string | number; trash_files: number; trash_bytes: string | number };
+  return { files: Number(info.files), bytes: Number(info.bytes), trashFiles: Number(info.trash_files), trashBytes: Number(info.trash_bytes) };
+}
+
+/** Cộng dung lượng mọi tệp trong thư mục (không đi theo liên kết tượng trưng); null khi không có thư mục. */
+async function directoryUsage(root: string) {
+  if (!(await stat(root).then((info) => info.isDirectory(), () => false))) return null;
+  let files = 0;
+  let bytes = 0;
+  const pending = [root];
+  for (let directory = pending.pop(); directory !== undefined; directory = pending.pop()) {
+    const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) if (entry.isDirectory()) pending.push(path.join(directory, entry.name));
+    const sizes = await Promise.all(entries.filter((entry) => entry.isFile()).map((entry) => stat(path.join(directory, entry.name)).then((info) => info.size, () => null)));
+    for (const size of sizes) if (size !== null) { files += 1; bytes += size; }
+  }
+  return { files, bytes };
+}
+
+// Thư mục sao lưu có thể có hàng nghìn tệp ảnh: chỉ duyệt lại sau mỗi phút dù màn tự làm mới thường hơn.
+const backupUsageCacheMilliseconds = 60_000;
+let backupUsageCache: { at: number; value: Awaited<ReturnType<typeof directoryUsage>> } | undefined;
+async function readBackupUsage() {
+  if (backupUsageCache && Date.now() - backupUsageCache.at < backupUsageCacheMilliseconds) return backupUsageCache.value;
+  const value = await directoryUsage(localBackupConfig().backupDir);
+  backupUsageCache = { at: Date.now(), value };
+  return value;
+}
+
 async function readDisk() {
   const stats = await statfs(process.cwd());
   return { totalBytes: stats.blocks * stats.bsize, freeBytes: stats.bavail * stats.bsize };
@@ -65,6 +103,8 @@ const service = createSystemStatusService({
   queryMigrations,
   expectedMigrations: readJournalMigrationTimes,
   pingStorage: pingMediaBucket,
+  mediaUsage: queryMediaUsage,
+  backupUsage: readBackupUsage,
   // Umami gọi chưa cấu hình là "not_connected"; thống nhất tên với Search Console.
   analyticsConnection: async () => { const { connection } = await getAnalyticsOverview(); return connection === "not_connected" ? "not_configured" : connection; },
   searchConsoleConnection: async () => (await getSearchConsoleOverview()).connection,

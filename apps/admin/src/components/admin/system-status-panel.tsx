@@ -6,10 +6,12 @@ import React, { useCallback, useEffect, useState } from "react";
 
 import { AdminApiError, requestAdminJson } from "../../lib/admin-api";
 
-import type { SystemCheck, SystemCheckState, SystemStatus } from "@iorder/shared/server/system/system-status.contract";
+import { maintenanceTaskNames, type MaintenanceResult, type MaintenanceTask } from "@iorder/shared/server/system/maintenance.contract";
+import type { SystemCheck, SystemCheckState, SystemStatus, SystemUsage } from "@iorder/shared/server/system/system-status.contract";
 
 import { AdminButton } from "./ui/admin-button";
 import { AdminCard } from "./ui/admin-card";
+import { useAdminConfirm } from "./ui/admin-confirm-dialog";
 import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
 import { useOptionalAdminPermissions } from "./ui/admin-permissions";
 
@@ -69,17 +71,41 @@ export function problemsOf(status: SystemStatus) {
   return rows.filter((row) => row.state === "warn" || row.state === "error").sort((a, b) => (a.state === b.state ? 0 : a.state === "error" ? -1 : 1));
 }
 
+/** Các phần của dữ liệu iOrder theo thứ tự hiển thị; phần không đọc được thì bỏ, thùng rác trống thì ẩn. */
+export function usageBreakdown(usage: SystemUsage) {
+  const { media, backups, databaseBytes } = usage;
+  const parts: Array<{ key: string; label: string; bytes: number }> = [];
+  if (media) parts.push({ key: "media", label: `Ảnh và tệp tải lên (${media.files} tệp)`, bytes: media.bytes });
+  if (media && media.trashFiles > 0) parts.push({ key: "trash", label: `Ảnh và tệp trong thùng rác, chưa dọn (${media.trashFiles} tệp)`, bytes: media.trashBytes });
+  if (databaseBytes !== undefined) parts.push({ key: "database", label: "Database", bytes: databaseBytes });
+  if (backups) parts.push({ key: "backups", label: `Bản sao lưu (${backups.files} tệp)`, bytes: backups.bytes });
+  return parts;
+}
+
+const isMaintenanceTask = (name: string): name is MaintenanceTask => (maintenanceTaskNames as readonly string[]).includes(name);
+
+/** Câu hỏi xác nhận trước khi xóa hẳn: nêu số lượng đã xem trước (kèm từng loại với nội dung), nói rõ không khôi phục được. */
+export function cleanupConfirmation(preview: MaintenanceResult) {
+  const detail = preview.lines.length ? ` (${preview.lines.map((line) => `${line.label}: ${line.count}`).join("; ")})` : "";
+  return {
+    title: preview.task === "media-cleanup" ? "Dọn tệp trong thùng rác?" : "Dọn thùng rác nội dung?",
+    message: `${preview.summary}${detail} Xóa xong không khôi phục được.`,
+    confirmLabel: "Xóa vĩnh viễn",
+    tone: "danger" as const,
+  };
+}
+
 function overallText(status: SystemStatus) {
   if (status.overall === "ok") return "Mọi thứ đang ổn";
   if (status.overall === "error") return `${status.counts.error} mục lỗi${status.counts.warn ? `, ${status.counts.warn} mục cần chú ý` : ""}`;
   return `${status.counts.warn} mục cần chú ý`;
 }
 
-function Row({ label, check, children }: { label: string; check: SystemCheck; children?: React.ReactNode }) {
+function Row({ label, check, children, action }: { label: string; check: SystemCheck; children?: React.ReactNode; action?: React.ReactNode }) {
   const badge = stateBadge[check.state];
   return <li className="admin-status-row">
     <strong>{label}</strong>
-    <span>{check.summary}{children ? <small className="admin-status-note">{children}</small> : null}</span>
+    <span>{check.summary}{children ? <small className="admin-status-note">{children}</small> : null}{action ? <span className="admin-status-action">{action}</span> : null}</span>
     <span><AdminStatusBadge tone={badge.tone}>{badge.label}</AdminStatusBadge></span>
   </li>;
 }
@@ -94,8 +120,12 @@ function Meter({ label, usedRatio, detail, state }: { label: string; usedRatio: 
 }
 
 /** Phần hiển thị thuần của màn (tách khỏi việc tải dữ liệu để kiểm thử được). `now` truyền vào để thời gian tương đối ổn định khi kiểm thử. */
-export function SystemStatusView({ status, now = new Date(), checking = false, onRefresh }: { status: SystemStatus; now?: Date; checking?: boolean; onRefresh?: () => void }) {
-  const { services, server, backup, jobs, config } = status;
+export function SystemStatusView({ status, now = new Date(), checking = false, onRefresh, canCleanup = false, cleaning = null, onCleanup }: {
+  status: SystemStatus; now?: Date; checking?: boolean; onRefresh?: () => void;
+  /** Super Admin: hiện nút "Dọn ngay" ở hai tác vụ chạy tay (media đã xóa, thùng rác nội dung). */
+  canCleanup?: boolean; cleaning?: MaintenanceTask | null; onCleanup?: (task: MaintenanceTask) => void;
+}) {
+  const { services, server, usage, backup, jobs, config } = status;
   // Màn này chỉ cần system.view còn các trang đích cần quyền khác: lối tắt chỉ hiện khi người xem mở được trang đó, kẻo bấm vào là "Không có quyền".
   const { canOpenPath } = useOptionalAdminPermissions();
   const problems = problemsOf(status);
@@ -103,6 +133,7 @@ export function SystemStatusView({ status, now = new Date(), checking = false, o
   const diskRatio = server.disk && server.disk.totalBytes > 0 ? 1 - server.disk.freeBytes / server.disk.totalBytes : null;
   const memoryRatio = server.memory.totalBytes > 0 ? 1 - server.memory.freeBytes / server.memory.totalBytes : 0;
   const database = services.database;
+  const usageParts = usageBreakdown(usage);
 
   return <div className="admin-status-stack admin-status-stack--wide">
     <AdminCard>
@@ -150,6 +181,14 @@ export function SystemStatusView({ status, now = new Date(), checking = false, o
     </AdminCard>
 
     <AdminCard>
+      <header><div><h2>Dữ liệu của iOrder</h2><p>Dung lượng riêng của dự án, không tính phần còn lại của máy.</p></div></header>
+      <p className="admin-status-lead">iOrder đang lưu tổng cộng <strong>{formatBytes(usage.totalBytes)}</strong> dữ liệu.</p>
+      <div className="admin-status-stack">
+        {usageParts.map((part) => <Meter detail={formatBytes(part.bytes)} key={part.key} label={part.label} state="ok" usedRatio={usage.totalBytes > 0 ? part.bytes / usage.totalBytes : 0} />)}
+      </div>
+    </AdminCard>
+
+    <AdminCard>
       <header>
         <div><h2>Sao lưu</h2><p>Chi tiết và lịch sử ở màn Sao lưu &amp; phục hồi.</p></div>
         <span className="admin-status-tags"><AdminStatusBadge tone={stateBadge[backup.state].tone}>{stateBadge[backup.state].label}</AdminStatusBadge>{canOpenPath("/admin/backup") ? <Link className="admin-link" href="/admin/backup">Mở Sao lưu &amp; phục hồi</Link> : null}</span>
@@ -160,7 +199,7 @@ export function SystemStatusView({ status, now = new Date(), checking = false, o
     <AdminCard>
       <header><div><h2>Tác vụ định kỳ</h2><p>Mỗi script tự ghi lần chạy gần nhất khi kết thúc.</p></div></header>
       <ul className="admin-status-list">
-        {jobs.map((job) => <Row check={job} key={job.name} label={job.label}>{[job.schedule, job.lastRunAt ? `chạy lần cuối ${relativeTime(job.lastRunAt, now)}` : null].filter(Boolean).join(" · ")}</Row>)}
+        {jobs.map((job) => <Row action={canCleanup && isMaintenanceTask(job.name) ? <AdminButton disabled={cleaning !== null || checking} onClick={() => onCleanup?.(job.name as MaintenanceTask)} size="sm" variant="secondary">{cleaning === job.name ? "Đang dọn…" : "Dọn ngay"}</AdminButton> : undefined} check={job} key={job.name} label={job.label}>{[job.schedule, job.lastRunAt ? `chạy lần cuối ${relativeTime(job.lastRunAt, now)}` : null].filter(Boolean).join(" · ")}</Row>)}
       </ul>
     </AdminCard>
 
@@ -189,13 +228,29 @@ async function requestStatus(): Promise<CheckResult> {
   }
 }
 
+type MaintenanceCall = { ok: true; result: MaintenanceResult } | { ok: false; message: string };
+
+/** Xem trước (apply=false) hoặc dọn thật (apply=true) một việc dọn thùng rác. Hàm thuần: không đổi state. */
+async function requestMaintenance(task: MaintenanceTask, apply: boolean): Promise<MaintenanceCall> {
+  const fallback = "Không dọn được dữ liệu lúc này. Thử lại sau.";
+  try {
+    const body = await requestAdminJson("/api/v1/admin/system-maintenance", "POST", { task, apply }, fallback) as { result?: MaintenanceResult } | null;
+    return body?.result ? { ok: true, result: body.result } : { ok: false, message: fallback };
+  } catch (error) {
+    return { ok: false, message: error instanceof AdminApiError ? error.message : "Không kết nối được máy chủ để dọn dữ liệu." };
+  }
+}
+
 const autoRefreshMilliseconds = 60_000;
 
 /** Màn "Tình trạng hệ thống": kiểm tra lúc mở, mỗi phút (khi tab đang hiện) và mỗi lần bấm "Kiểm tra lại". */
 export function SystemStatusPanel() {
   const [state, setState] = useState<{ status: "loading" } | { status: "error"; message: string } | { status: "ready"; value: SystemStatus }>({ status: "loading" });
   const [checking, setChecking] = useState(false);
+  const [cleaning, setCleaning] = useState<MaintenanceTask | null>(null);
   const { show } = useAdminToast();
+  const { confirm } = useAdminConfirm();
+  const { isSuperAdmin } = useOptionalAdminPermissions();
 
   useEffect(() => {
     let cancelled = false;
@@ -222,7 +277,25 @@ export function SystemStatusPanel() {
     setChecking(false);
   }, [show]);
 
+  // Dọn thùng rác: xem trước số lượng → hỏi xác nhận → xóa thật → làm mới số liệu. Không có gì để dọn thì chỉ báo, không hỏi.
+  const cleanup = useCallback(async (task: MaintenanceTask) => {
+    setCleaning(task);
+    try {
+      const preview = await requestMaintenance(task, false);
+      if (!preview.ok) { show(preview.message, "error"); return; }
+      if (preview.result.total === 0) { show(preview.result.summary, "info"); return; }
+      if (!await confirm(cleanupConfirmation(preview.result))) return;
+      const done = await requestMaintenance(task, true);
+      if (!done.ok) { show(done.message, "error"); return; }
+      show(done.result.summary, done.result.partial ? "info" : "success");
+      const fresh = await requestStatus();
+      if (fresh.ok) setState({ status: "ready", value: fresh.status });
+    } finally {
+      setCleaning(null);
+    }
+  }, [confirm, show]);
+
   if (state.status === "loading") return <p aria-busy="true" className="admin-dashboard__empty">Đang kiểm tra hệ thống…</p>;
   if (state.status === "error") return <div className="admin-status-stack"><AdminNotice tone="error">{state.message}</AdminNotice><div><AdminButton disabled={checking} onClick={() => void refresh()} variant="secondary">Thử lại</AdminButton></div></div>;
-  return <SystemStatusView checking={checking} now={new Date()} onRefresh={() => void refresh()} status={state.value} />;
+  return <SystemStatusView canCleanup={isSuperAdmin} checking={checking} cleaning={cleaning} now={new Date()} onCleanup={(task) => void cleanup(task)} onRefresh={() => void refresh()} status={state.value} />;
 }

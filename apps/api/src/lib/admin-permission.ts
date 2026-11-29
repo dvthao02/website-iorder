@@ -45,6 +45,8 @@ const resourceModules: Record<string, CmsModuleKey> = {
   "system-status": "system",
   // Nhật ký lỗi của Backend (lỗi nặng kèm stack, đường dẫn, mã request): cũng là thông tin vận hành nên cùng quyền system.view. Xóa chỉ Super Admin (module system không có delete).
   "error-logs": "system",
+  // Dọn thùng rác (xem trước và xóa hẳn media, nội dung đã xóa) từ Tình trạng hệ thống: xóa không hoàn tác nên chỉ Super Admin (module system chỉ có view, POST không ánh xạ quyền nào).
+  "system-maintenance": "system",
 };
 
 export const revisionTargetModules = {

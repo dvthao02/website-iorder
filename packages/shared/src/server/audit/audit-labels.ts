@@ -4,7 +4,7 @@ export const auditEntityLabels: Record<string, string> = {
   partner: "Đối tác", testimonial: "Đánh giá", support_download: "Tệp hỗ trợ",
   contact_lead: "Liên hệ khách hàng", user: "Tài khoản", menu: "Menu điều hướng",
   category: "Chuyên mục", tag: "Thẻ", author: "Tác giả", redirect: "Chuyển hướng",
-  site_setting: "Cấu hình website", site_profile: "Thông tin doanh nghiệp", backup: "Sao lưu & phục hồi", audit: "Nhật ký hoạt động", error_log: "Nhật ký lỗi", translation: "Bản dịch",
+  site_setting: "Cấu hình website", site_profile: "Thông tin doanh nghiệp", backup: "Sao lưu & phục hồi", audit: "Nhật ký hoạt động", error_log: "Nhật ký lỗi", maintenance: "Dọn dữ liệu", translation: "Bản dịch",
 };
 const actionSubjects: Record<string, string> = {
   ...auditEntityLabels, lead: "Liên hệ khách hàng", navigation: "Menu điều hướng",
@@ -21,7 +21,7 @@ const actionOverrides: Record<string, string> = {
   "gmail.connect": "Kết nối Gmail", "gmail.disconnect": "Ngắt kết nối Gmail", "gmail.settings_update": "Đổi cài đặt Gmail báo liên hệ mới", "gmail.test_send": "Gửi thư thử qua Gmail",
   "user.login": "Đăng nhập", "user.login_failed": "Đăng nhập thất bại (sai mật khẩu)", "user.logout": "Đăng xuất",
   "backup.run": "Chạy sao lưu", "backup.restore": "Phục hồi dữ liệu", "backup.delete": "Xóa bản sao lưu", "backup.export": "Tải bản sao lưu về", "backup.upload": "Tải bản sao lưu lên",
-  "backup.history_clear": "Xóa lịch sử sao lưu", "audit.purge": "Xóa nhật ký hoạt động", "backup.keep_update": "Đổi số bản sao lưu giữ lại", "translations.import": "Nhập bản dịch", "translations.locales": "Đổi danh sách ngôn ngữ",
+  "backup.history_clear": "Xóa lịch sử sao lưu", "audit.purge": "Xóa nhật ký hoạt động", "backup.keep_update": "Đổi số bản sao lưu giữ lại", "maintenance.media_cleanup": "Dọn tệp trong thùng rác", "maintenance.content_cleanup": "Dọn thùng rác nội dung", "translations.import": "Nhập bản dịch", "translations.locales": "Đổi danh sách ngôn ngữ",
 };
 export function auditEntityLabel(code: string) {
   return Object.hasOwn(auditEntityLabels, code) ? auditEntityLabels[code] : code;
@@ -61,7 +61,7 @@ const fieldLabels: Record<string, string> = {
   showCompanyInfo: "Hiện thông tin doanh nghiệp", showDescription: "Hiện mô tả", showContact: "Hiện liên hệ", showSocials: "Hiện mạng xã hội", showNavigation: "Hiện menu", showAddresses: "Hiện địa chỉ", showAppDownloads: "Hiện nút tải ứng dụng", showCopyright: "Hiện bản quyền", copyrightName: "Tên chủ sở hữu bản quyền", developerName: "Đơn vị phát triển", developerUrl: "Liên kết đơn vị phát triển", showDmca: "Hiện bảo vệ bản quyền", dmcaLabel: "Tên chứng nhận bản quyền", dmcaUrl: "Liên kết chứng nhận bản quyền",
   allowSearchIndexing: "Cho phép tìm kiếm", defaultOgMediaId: "Ảnh chia sẻ mặc định", originalName: "Tên tệp", caption: "Chú thích", mimeType: "Loại tệp",
   stamp: "Bản sao lưu", databaseBytes: "Dung lượng", fromStamp: "Phục hồi từ bản", preBackupStamp: "Bản sao lưu an toàn",
-  scope: "Phạm vi xóa", deleted: "Số dòng đã xóa", cleared: "Số dòng đã xóa", keepDays: "Giữ lại (ngày)", cutoff: "Xóa các dòng trước", filter: "Bộ lọc", selectedCount: "Số dòng đã chọn",
+  scope: "Phạm vi xóa", deleted: "Số dòng đã xóa", cleared: "Số dòng đã xóa", retained: "Giữ lại vì còn được dùng", bytes: "Dung lượng giải phóng", keepDays: "Giữ lại (ngày)", cutoff: "Xóa các dòng trước", filter: "Bộ lọc", selectedCount: "Số dòng đã chọn",
 };
 // Trường kỹ thuật thay đổi ở mọi lần lưu, không giúp người đọc nhật ký.
 const technicalFields = new Set(["version", "updatedAt", "updatedBy", "createdAt", "id", "draftVersion"]);
