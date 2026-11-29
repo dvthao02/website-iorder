@@ -325,14 +325,15 @@
     .admin-filter-bar__bulk-actions .admin-bulk-bar--inline { width: 100%; }
     .admin-filter-bar__bulk-actions .admin-bulk-bar__actions { min-width: 0; flex: 1 1 auto; }
     .admin-filter-bar__bulk-actions .admin-bulk-bar__clear { margin-left: 0; }
+    .admin-filter-bar__bulk-actions .admin-bulk-bar__actions > .admin-button { flex: 1 1 auto; justify-content: center; }
     .admin-filter-bar__bulk-actions .admin-bulk-menu { width: 100%; }
     .admin-filter-bar__bulk-actions .admin-bulk-menu > summary { display: flex; }
     .admin-filter-bar__bulk-actions .admin-bulk-menu > summary .admin-button { width: 100%; justify-content: center; }
-    .admin-filter-bar:has(> .admin-filter-bar__controls > .admin-filter-bar__more):has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar):not(:has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar > strong)) > .admin-filter-bar__controls { display: contents; }
-    .admin-filter-bar:has(> .admin-filter-bar__controls > .admin-filter-bar__more):has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar):not(:has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar > strong)) > .admin-filter-bar__controls > .admin-search { flex: 1 1 100%; }
-    .admin-filter-bar:has(> .admin-filter-bar__controls > .admin-filter-bar__more):has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar):not(:has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar > strong)) > .admin-filter-bar__controls > .admin-filter-bar__more,
-    .admin-filter-bar:has(> .admin-filter-bar__controls > .admin-filter-bar__more):has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar):not(:has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar > strong)) > .admin-filter-bar__bulk-actions { min-width: 0; flex: 1 1 calc(50% - 4px); }
-    .admin-filter-bar:has(> .admin-filter-bar__controls > .admin-filter-bar__more):has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar):not(:has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar > strong)) .admin-filter-bar__more-button { width: 100%; justify-content: center; }
+    .admin-filter-bar:has(> .admin-filter-bar__controls > .admin-filter-bar__more):has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar .admin-bulk-menu):not(:has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar > strong)) > .admin-filter-bar__controls { display: contents; }
+    .admin-filter-bar:has(> .admin-filter-bar__controls > .admin-filter-bar__more):has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar .admin-bulk-menu):not(:has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar > strong)) > .admin-filter-bar__controls > .admin-search { flex: 1 1 100%; }
+    .admin-filter-bar:has(> .admin-filter-bar__controls > .admin-filter-bar__more):has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar .admin-bulk-menu):not(:has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar > strong)) > .admin-filter-bar__controls > .admin-filter-bar__more,
+    .admin-filter-bar:has(> .admin-filter-bar__controls > .admin-filter-bar__more):has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar .admin-bulk-menu):not(:has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar > strong)) > .admin-filter-bar__bulk-actions { min-width: 0; flex: 1 1 calc(50% - 4px); }
+    .admin-filter-bar:has(> .admin-filter-bar__controls > .admin-filter-bar__more):has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar .admin-bulk-menu):not(:has(> .admin-filter-bar__bulk-actions > .admin-bulk-bar > strong)) .admin-filter-bar__more-button { width: 100%; justify-content: center; }
   }
 
   /* Thanh thao tác hàng loạt: hiện thay chỗ bộ lọc khi đang chọn dòng. */
@@ -409,6 +410,8 @@
   .admin-card-grid > :only-child { grid-column: 1 / -1; }
   /* Thư viện media: lưới ô ảnh kín trang hoặc bảng; bấm một tệp mở khung chi tiết bên phải. */
   .admin-media-upload--drop { outline: 2px dashed var(--cms-primary); outline-offset: -4px; background: var(--cms-primary-soft); }
+  /* Điện thoại: Chọn tệp và Tải lên chung một hàng, câu hướng dẫn / tên tệp đã chọn xuống hàng dưới trải hết bề ngang. */
+  @media (max-width: 680px) { .admin-media-upload > span { order: 2; flex: 1 1 100%; } }
   .admin-view-toggle { display: inline-flex; flex: 0 0 auto; overflow: hidden; border: 1px solid var(--cms-border-strong); border-radius: var(--cms-radius-component); }
   .admin-view-toggle .admin-view-toggle__btn { display: inline-flex; height: var(--cms-control-height); min-height: 0; align-items: center; gap: 6px; border: 0; background: var(--cms-card); padding: 0 10px; color: var(--cms-muted); font: inherit; font-size: var(--cms-text-sm); cursor: pointer; }
   .admin-view-toggle .admin-view-toggle__btn + .admin-view-toggle__btn { border-left: 1px solid var(--cms-border-strong); }
@@ -532,7 +535,10 @@
   .admin-data-table__resize-handle:focus-visible { background: color-mix(in srgb, var(--cms-primary) 40%, transparent); outline: 0; }
   .admin-data-table__settings-button { position: absolute; top: 50%; right: 8px; z-index: 6; display: grid; width: 24px; height: 24px; place-items: center; border: 0; border-radius: var(--cms-radius-sm); background: transparent; color: var(--cms-muted); transform: translateY(-50%); }
   .admin-data-table__settings-button:hover { background: var(--cms-hover); color: var(--cms-text); }
-  .admin-data-table td.admin-data-table__empty { height: auto; padding: 28px 16px; color: var(--cms-muted); text-align: center; white-space: normal; }
+  /* Thông báo bảng trống nằm ngay dưới hàng tiêu đề, liền khung bảng (trong thẻ tràn khít thì không viền). */
+  .admin-data-table > .admin-data-table__empty { border: 1px solid var(--cms-border); border-top: 0; border-radius: 0 0 var(--cms-radius-component) var(--cms-radius-component); padding: 28px 16px; color: var(--cms-muted); text-align: center; }
+  .admin-data-table__scroll:has(+ .admin-data-table__empty) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  :is(.admin-list-page > .admin-card, .admin-list-manager__card, .admin-card--flush, .admin-dashboard__recent) > .admin-data-table > .admin-data-table__empty { border-width: 0; border-radius: 0; }
   @media (max-width: 680px) {
     .admin-data-table__scroll-hint { display: block; margin: 0; border-top: 1px solid var(--cms-border); padding: 7px 12px; color: var(--cms-muted); font-size: var(--cms-text-xs); }
     .admin-data-table__scroll { overscroll-behavior-x: contain; }

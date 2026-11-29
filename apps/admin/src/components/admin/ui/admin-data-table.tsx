@@ -307,9 +307,11 @@ export function AdminDataTable<Row>({ tableId, columns, rows, getRowId, getRowLa
             const style: CSSProperties = isActionsColumn ? { right: 0, position: "sticky", width: widthOf(column), zIndex: 2 } : pinned ? { left, position: "sticky", width: widthOf(column), zIndex: 1 } : { width: widthOf(column) };
             const className = [column.align === "right" && !isActionsColumn ? "admin-data-table__cell--right" : "", pinned ? "admin-data-table__pinned-cell" : "", isActionsColumn ? "admin-data-table__actions-cell" : ""].filter(Boolean).join(" ");
             return <td className={className || undefined} key={column.id} style={style}>{column.cell(row)}</td>;
-          })}</tr>; })}{rows.length === 0 ? <tr><td className="admin-data-table__empty" colSpan={Math.max(visibleColumns.length + (selectable ? 1 : 0), 1)}><p>{emptyMessage}</p>{emptyAction}</td></tr> : null}</tbody>
+          })}</tr>; })}</tbody>
         </table>
       </div>
+      {/* Ngoài bảng (không phải một ô trải mọi cột): bảng rộng cuộn ngang thì câu thông báo vẫn nằm giữa khung nhìn, không bị cắt ở mép. */}
+      {rows.length === 0 ? <div className="admin-data-table__empty"><p>{emptyMessage}</p>{emptyAction}</div> : null}
     </div>
 
     {isSettingsOpen ? <div className="admin-data-table__dialog-backdrop" onMouseDown={() => setSettingsOpen(false)} role="presentation">

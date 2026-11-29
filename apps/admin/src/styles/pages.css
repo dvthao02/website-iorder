@@ -238,7 +238,10 @@
   .admin-status-note { display: block; color: var(--cms-muted); font-size: var(--cms-text-xs); }
   /* Nút thao tác của một dòng (Dọn ngay ở Tác vụ định kỳ) nằm dưới câu mô tả. */
   .admin-status-action { display: block; margin-top: 8px; }
-  .admin-status-list { display: grid; margin: 0; padding: 0; list-style: none; }
+  .admin-status-list { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+  /* Địa chỉ dài trong hướng dẫn (redirect URI…) tự xuống dòng thay vì kéo cả danh sách ra ngoài màn hình. */
+  .admin-status-list code { overflow-wrap: anywhere; }
+  .admin-status-stack details > summary.admin-link { white-space: normal; }
   .admin-status-list--tight { gap: 4px; font-size: var(--cms-text-sm); }
   .admin-status-row { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; border-top: 1px solid var(--cms-border); padding: 10px 0; font-size: var(--cms-text-sm); }
   .admin-status-row:first-child { border-top: 0; }
@@ -255,6 +258,8 @@
     /* Điện thoại: mỗi dòng dịch vụ gọn còn hai hàng (tên + huy hiệu trạng thái cùng một hàng, mô tả bên dưới trải hết bề ngang); dòng cấu hình giữ một cột. */
     .admin-status-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 0; }
     .admin-status-row--config { grid-template-columns: minmax(0, 1fr); }
+    /* Các số đo ngắn (thời gian chạy, tiến trình, CPU, phiên bản) xếp hai cột thay vì mỗi số một hàng. */
+    .admin-status-dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .admin-status-row:not(.admin-status-row--config) > strong { grid-column: 1; grid-row: 1; }
     .admin-status-row:not(.admin-status-row--config) > span:last-child { grid-column: 2; grid-row: 1; }
     .admin-status-row:not(.admin-status-row--config) > span:not(:last-child) { grid-column: 1 / -1; grid-row: 2; }
