@@ -42,15 +42,11 @@
 /* Vệt sáng loang theo con trỏ ngả vàng ấm như ánh đèn nhà thờ (bản gốc ngả hồng). */
 .xmas__card::after { background: radial-gradient(420px circle at calc(50% + var(--px) * 38%) calc(30% + var(--py) * 38%), rgb(255 205 130 / 14%), transparent 62%); }
 
-/* Bố cục canh giữa: chip, logo, tiêu đề, mô tả, nút và dòng nhắc cùng nằm trên một trục giữa, đối xứng với hai tháp hai bên thẻ (đã kiểm tra bằng vị trí chip và logo).
+/* Bố cục canh giữa: logo, tiêu đề, nút và dòng nhắc cùng nằm trên một trục giữa, đối xứng với hai tháp hai bên thẻ (đã kiểm tra bằng vị trí logo).
    Trước đây phần đầu canh trái còn nút và dòng nhắc canh giữa nên thẻ lệch trục. Ô nhập vẫn canh trái (nhãn nổi và chữ gõ vào). */
 .xmas__card form, .xmas__card .admin-input { text-align: left; }
-.xmas__card .xmas__chip { margin-bottom: 16px; }
 .xmas__card img[alt="iOrder"] { margin-inline: auto; margin-bottom: 14px; }
-.xmas__card h1 { margin-bottom: 10px; color: #fff; font-family: "Be Vietnam Pro", var(--font-inter), sans-serif; font-size: 27px; letter-spacing: -.035em; text-shadow: 0 1px 14px rgb(3 8 24 / 55%); }
-.xmas__card .xmas__lead { max-width: 34ch; margin: 0 auto 26px; text-wrap: balance; color: rgb(232 238 250 / 84%); line-height: 1.65; text-shadow: 0 1px 8px rgb(3 8 24 / 45%); }
-.xmas__card .xmas__chip { gap: 7px; border: 1px solid rgb(255 220 150 / 45%); background: rgb(255 214 150 / 14%); padding: 5px 11px; color: #ffe2a8; font-size: 11px; }
-.xmas__card .xmas__chip svg { color: #ffd98a; }
+.xmas__card h1 { margin-bottom: 24px; color: #fff; font-family: "Be Vietnam Pro", var(--font-inter), sans-serif; font-size: 27px; letter-spacing: -.035em; text-shadow: 0 1px 14px rgb(3 8 24 / 55%); }
 /* Logo không có nền: page.tsx dùng bản logo cho nền tối (chữ trắng, vòng xanh); bóng đổ tối nhẹ tách nét chữ khỏi mặt tiền nhà thờ phía sau. */
 .xmas__card img[alt="iOrder"] { filter: drop-shadow(0 2px 8px rgb(3 8 24 / 50%)); }
 

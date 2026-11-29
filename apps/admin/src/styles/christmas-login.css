@@ -253,8 +253,6 @@
   .xmas__card > :nth-child(2) { --n: 0; }
   .xmas__card > :nth-child(3) { --n: 1; }
   .xmas__card > :nth-child(4) { --n: 2; }
-  .xmas__card > :nth-child(5) { --n: 3; }
-  .xmas__card > :nth-child(6) { --n: 4; }
   @keyframes xmas-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 
   .xmas__hat { position: absolute; top: -34px; left: -20px; z-index: 2; width: 78px; height: auto; transform: rotate(-20deg); transform-origin: 20% 90%; filter: drop-shadow(0 4px 6px rgb(0 0 0 / 30%)); animation: xmas-hat 4.2s ease-in-out infinite; }
@@ -262,12 +260,8 @@
   .xmas-hat__pom { transform-box: fill-box; transform-origin: center; animation: xmas-pom 1.5s ease-in-out infinite alternate; }
   @keyframes xmas-pom { from { transform: translate(0, 0); } to { transform: translate(2px, 3px); } }
 
-  .xmas__chip { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 4px 11px 4px 9px; border-radius: 999px; background: linear-gradient(135deg, #fdecee, #e6f6ec); color: #a51d28; font-size: 12px; font-weight: 600; letter-spacing: 0.01em; }
-  .xmas__chip svg { animation: xmas-spin 9s linear infinite; }
-  @keyframes xmas-spin { to { transform: rotate(360deg); } }
   .xmas__card img { display: block; }
-  .xmas__card h1 { margin: 0 0 4px; font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; color: var(--cms-text); }
-  .xmas__lead { margin: 0 0 20px; color: var(--cms-muted); font-size: 13px; line-height: 1.55; }
+  .xmas__card h1 { margin: 0 0 24px; font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; color: var(--cms-text); }
   .xmas__card .admin-input { height: 42px; border-color: transparent; border-radius: 10px; background-color: transparent; padding-inline: 12px; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
   .xmas__card .admin-input:focus { border-color: transparent; box-shadow: none; }
   .xmas__card .admin-input:-webkit-autofill,

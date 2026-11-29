@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import { Snowflake } from "lucide-react";
 import { cookies } from "next/headers";
 import Image from "next/image";
 
@@ -9,6 +8,7 @@ import { ChristmasEffects } from "@/components/admin/login/christmas-effects";
 import { ChristmasGreeting, ChristmasSanta, ChristmasScenery } from "@/components/admin/login/christmas-scenery";
 import { ChristmasSnow } from "@/components/admin/login/christmas-snow";
 import { ChristmasStage } from "@/components/admin/login/christmas-stage";
+import { LoginIllustration } from "@/components/admin/login/login-illustration";
 import { AdminToastProvider } from "@/components/admin/ui/admin-feedback";
 import { colorThemeCookie } from "@/lib/cms-theme";
 import { resolveLoginTheme } from "@/lib/login-theme";
@@ -52,15 +52,13 @@ export default async function AdministratorLoginPage({
               <div className="xmas__tilt">
                 <section aria-labelledby="login-title" className="xmas__card">
                   <SantaHat className="xmas__hat" />
-                  <p className="xmas__chip"><Snowflake aria-hidden="true" size={13} />Đêm Noel Sài Gòn</p>
                   <Image alt="iOrder" className="mb-4" height={47} preload src="/brand/iorder-logo-dark.png" width={141} />
                   <h1 id="login-title">Đăng nhập CMS</h1>
-                  <p className="xmas__lead">Quản lý nội dung, sản phẩm và khách hàng của website iOrder.</p>
                   {form}
                 </section>
               </div>
             </div>
-            <ChristmasGreeting text="Chúc bạn một mùa Giáng sinh ấm áp và năm mới bình an." />
+            <ChristmasGreeting text="Giáng sinh ấm áp, năm mới bình an!" />
           </main>
           <ChristmasEffects />
         </AdminToastProvider>
@@ -70,12 +68,16 @@ export default async function AdministratorLoginPage({
 
   return (
     <AdminToastProvider>
-      <main className="grid min-h-screen place-items-center p-4">
-        <section className="w-full max-w-sm rounded-[var(--cms-radius-card)] border border-[var(--cms-border)] bg-[var(--cms-card)] p-6">
-          <Image alt="iOrder" className="mb-4" height={51} preload src="/brand/iorder-logo.png" width={140} />
-          <h1 className="mb-1">Đăng nhập CMS</h1>
-          <p className="mb-5 text-[13px] text-[var(--cms-muted)]">Quản lý nội dung, sản phẩm và khách hàng của website iOrder.</p>
-          {form}
+      <main className="login-page">
+        <section aria-labelledby="login-title" className="login-card">
+          <div className="login-card__brand">
+            <Image alt="iOrder" height={47} preload src="/brand/iorder-logo-dark.png" width={141} />
+            <LoginIllustration />
+          </div>
+          <div className="login-card__body">
+            <h1 id="login-title">Đăng nhập CMS</h1>
+            {form}
+          </div>
         </section>
       </main>
     </AdminToastProvider>

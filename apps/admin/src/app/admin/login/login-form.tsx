@@ -115,7 +115,7 @@ export function LoginForm({ initialError, theme = "default" }: LoginFormProps) {
         {isSubmitting ? <LoginSpinner theme={theme} /> : null}
         {isOpening ? "Đăng nhập thành công, đang mở CMS…" : isSubmitting ? "Đang đăng nhập…" : "Đăng nhập"}
       </button>
-      <p className="admin-help text-center">Quên mật khẩu? Nhờ quản trị viên đặt lại trong mục Người dùng CMS.</p>
+      <p className="admin-help text-center">Quên mật khẩu? Nhờ quản trị viên đặt lại.</p>
     </form>
   );
 }

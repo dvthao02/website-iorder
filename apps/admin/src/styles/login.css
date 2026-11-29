@@ -1,0 +1,119 @@
+/* Trang đăng nhập thường (không phải cảnh Giáng sinh): nền có chấm lưới + vầng sáng theo màu chủ đạo, thẻ hình chữ nhật chia đôi
+   (khung thương hiệu bên trái, biểu mẫu bên phải); điện thoại thì khung thương hiệu thành dải đầu thẻ. Mọi màu lấy từ token --cms-*
+   (color-mix theo --cms-primary) nên tự đổi theo bảng màu CMS đang chọn, kể cả giao diện tối. */
+@layer components {
+  .login-page {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    min-height: 100dvh;
+    place-items: center;
+    padding: 24px 16px;
+    overflow: hidden;
+    background:
+      radial-gradient(56rem 34rem at 10% -6%, color-mix(in srgb, var(--cms-primary) 17%, transparent), transparent 70%),
+      radial-gradient(46rem 30rem at 102% 106%, color-mix(in srgb, var(--cms-primary) 14%, transparent), transparent 70%),
+      var(--cms-background);
+  }
+  /* Chấm lưới mờ dần về giữa trang để không tranh chỗ với thẻ. */
+  .login-page::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: radial-gradient(color-mix(in srgb, var(--cms-primary) 26%, transparent) 1.2px, transparent 1.7px) 0 0 / 26px 26px;
+    -webkit-mask: radial-gradient(ellipse 62% 58% at 50% 50%, transparent 30%, #000 100%);
+    mask: radial-gradient(ellipse 62% 58% at 50% 50%, transparent 30%, #000 100%);
+    content: "";
+    pointer-events: none;
+  }
+  /* Hai vòng tròn đồng tâm ở góc trên phải. */
+  .login-page::after {
+    position: absolute;
+    z-index: -1;
+    top: -210px;
+    right: -210px;
+    width: 460px;
+    height: 460px;
+    border: 1px solid color-mix(in srgb, var(--cms-primary) 16%, transparent);
+    border-radius: 50%;
+    box-shadow:
+      0 0 0 56px color-mix(in srgb, var(--cms-primary) 3%, transparent),
+      0 0 0 57px color-mix(in srgb, var(--cms-primary) 11%, transparent),
+      0 0 0 118px color-mix(in srgb, var(--cms-primary) 2%, transparent);
+    content: "";
+    pointer-events: none;
+  }
+
+  .login-card {
+    display: grid;
+    width: min(100%, 880px);
+    overflow: hidden;
+    border: 1px solid var(--cms-border);
+    border-radius: calc(var(--cms-radius-card) + 6px);
+    background: var(--cms-card);
+    box-shadow: 0 28px 60px -28px color-mix(in srgb, var(--cms-primary) 38%, transparent), 0 2px 8px rgb(16 24 40 / 6%);
+  }
+  @media (min-width: 720px) {
+    .login-card { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); min-height: 468px; }
+  }
+  /* Điện thoại nằm ngang: màn thấp nên không ép chiều cao tối thiểu. */
+  @media (max-height: 520px) {
+    .login-card { min-height: 0; }
+  }
+
+  .login-card__brand {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    overflow: hidden;
+    padding: 20px 24px;
+    color: #fff;
+    background: linear-gradient(150deg, color-mix(in srgb, var(--cms-primary) 80%, #000), color-mix(in srgb, var(--cms-primary) 46%, #000));
+  }
+  .login-card__brand::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: radial-gradient(rgb(255 255 255 / 18%) 1px, transparent 1.5px) 0 0 / 20px 20px;
+    -webkit-mask: linear-gradient(150deg, #000, transparent 72%);
+    mask: linear-gradient(150deg, #000, transparent 72%);
+    content: "";
+  }
+  .login-card__brand::after {
+    position: absolute;
+    z-index: -1;
+    right: -130px;
+    bottom: -130px;
+    width: 300px;
+    height: 300px;
+    border: 1px solid rgb(255 255 255 / 16%);
+    border-radius: 50%;
+    box-shadow: 0 0 0 42px rgb(255 255 255 / 4%), 0 0 0 43px rgb(255 255 255 / 11%);
+    content: "";
+  }
+  .login-card__brand img { display: block; width: auto; height: 40px; }
+  .login-art { display: none; }
+  @media (min-width: 720px) {
+    .login-card__brand { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 30px 34px 26px; }
+    .login-card__brand img { height: 47px; }
+    .login-art { display: block; width: min(100%, 392px); height: auto; margin: auto; }
+  }
+
+  .login-art__ink { fill: color-mix(in srgb, var(--cms-primary) 72%, #000); }
+  .login-art__ink--soft { fill-opacity: 0.3; }
+  @media (prefers-reduced-motion: no-preference) {
+    .login-art__float { transform-box: fill-box; animation: login-art-float 6s ease-in-out infinite; }
+    .login-art__float--b { animation-delay: -3s; }
+    @keyframes login-art-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  }
+
+  .login-card__body { display: flex; flex-direction: column; justify-content: center; padding: 26px 22px 24px; }
+  .login-card__body h1 { margin: 0 0 20px; font-size: 24px; line-height: 1.2; }
+  .login-card__body .admin-help { text-wrap: balance; }
+  @media (min-width: 720px) {
+    .login-card__body { padding: 40px 44px; }
+    .login-card__body h1 { margin-bottom: 24px; }
+  }
+}
