@@ -92,7 +92,8 @@
   .admin-chart--success { --chart-color: var(--cms-status-success-text); }
   .admin-chart--warning { --chart-color: var(--cms-status-warning-text); }
   .admin-chart--info { --chart-color: var(--cms-status-info-text); }
-  .admin-chart--neutral { --chart-color: var(--cms-status-neutral-border); }
+  /* Lưu trữ: viền trung tính quá nhạt trên nền thẻ (gần như mất chấm ở chú giải), nên pha chữ trung tính với màu thẻ của bảng màu đang chọn. */
+  .admin-chart--neutral { --chart-color: color-mix(in srgb, var(--cms-status-neutral-text) 55%, var(--cms-card)); }
   .admin-kpi-grid { display: grid; min-width: 0; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--cms-block-gap); }
   .admin-kpi { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-card); background: var(--cms-card); padding: 14px var(--cms-card-padding); box-shadow: var(--cms-shadow-card); color: inherit; text-decoration: none; transition: border-color 120ms; }
   .admin-kpi:hover { border-color: var(--cms-primary); }

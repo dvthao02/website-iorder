@@ -65,6 +65,9 @@
   :is(input, select, textarea):where(:not([type="checkbox"], [type="radio"])):focus { border-color: var(--cms-primary); box-shadow: var(--cms-focus-ring); outline: 0; }
   :is(input, select, textarea):disabled { background-color: var(--cms-hover); color: var(--cms-muted); cursor: not-allowed; }
   input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex: 0 0 auto; margin: 0; accent-color: var(--cms-primary); cursor: pointer; }
+  /* Ô chọn / nút chọn cũng phát sáng khi focus như ô nhập (outline mặc định không sáng). */
+  input:is([type="checkbox"], [type="radio"]):focus-visible { border-radius: 4px; box-shadow: var(--cms-focus-ring); outline: 0; }
+  input[type="radio"]:focus-visible { border-radius: 50%; }
   input[type="file"] { color: var(--cms-muted); font-size: var(--cms-text-sm); }
   input[type="file"]::file-selector-button { height: var(--cms-control-height-sm); margin-right: 10px; border: 1px solid var(--cms-border-strong); border-radius: var(--cms-radius-component); background: var(--cms-card); padding: 0 10px; color: var(--cms-text); font: inherit; font-weight: 500; cursor: pointer; }
   input[type="file"]::file-selector-button:hover { background: var(--cms-hover); }
