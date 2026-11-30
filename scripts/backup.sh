@@ -7,6 +7,7 @@
 # Biến tùy chọn: BACKUP_DIR (mặc định /var/backups/iorder), BACKUP_KEEP (số bản DB giữ lại; không đặt thì lấy số Super Admin chỉnh trong CMS, mặc định 14),
 # BACKUP_VERIFY=0 để bỏ bước thử khôi phục, BACKUP_MEDIA_VERIFY=1 để băm lại mọi tệp media trên đĩa (chậm hơn,
 # nên chạy thỉnh thoảng), ENV_FILE, COMPOSE_FILE.
+# Với compose.yaml (Linux sau Cloudflare Tunnel, cron của root): ENV_FILE=.env COMPOSE_FILE=compose.yaml BACKUP_DIR=/srv/iorder/backups BACKUP_OWNER=1001:1001 scripts/backup.sh
 set -Eeuo pipefail
 umask 077
 
@@ -79,12 +80,18 @@ mv "$partial" "$BACKUP_DIR/db/$stamp"
 
 step="sao lưu media"
 log "Sao lưu media vào $BACKUP_DIR/media"
-if [ "${BACKUP_MEDIA_VERIFY:-0}" = "1" ]; then
-  compose run --rm --no-deps -v "$BACKUP_DIR/media:/backup/media" backup-media node scripts/backup-media.mjs backup /backup/media --verify
+media_args=(); [ "${BACKUP_MEDIA_VERIFY:-0}" = "1" ] && media_args=(--verify)
+if compose --profile ops config --services | grep -qx backup-media; then
+  # compose.production.yaml: job riêng, ghi qua volume gắn từ thư mục sao lưu.
+  compose run --rm --no-deps -v "$BACKUP_DIR/media:/backup/media" backup-media node scripts/backup-media.mjs backup /backup/media "${media_args[@]}"
 else
-  compose run --rm --no-deps -v "$BACKUP_DIR/media:/backup/media" backup-media
+  # compose.yaml (bản chạy sau Cloudflare Tunnel) không có job đó: chạy cùng script trong container api, nơi đã có S3_* và /backups
+  # gắn từ thư mục sao lưu. Đặt BACKUP_DIR đúng thư mục host đó (mặc định ./backups, hoặc BACKUP_HOST_DIR).
+  compose exec -T api node /app/scripts/backup-media.mjs backup /backups/media "${media_args[@]}"
 fi
 
+# Chạy bằng root (cron của host) với compose.yaml: đặt BACKUP_OWNER=1001:1001 để Backend (người dùng nextjs) vẫn xoá/ghi được các bản này từ CMS.
+if [ -n "${BACKUP_OWNER:-}" ]; then chown -R "$BACKUP_OWNER" "$BACKUP_DIR"; fi
 # Giữ BACKUP_KEEP bản database mới nhất; media chỉ thêm, không xoá.
 step="xoá bản cũ"
 BACKUP_KEEP="$(resolve_keep)"
