@@ -34,19 +34,20 @@ export function contentSavedMessage(status: ContentStatus, previous: ContentStat
 // Lựa chọn trạng thái có mô tả ngắn để người viết hiểu ngay hệ quả. "Lưu trữ" chỉ hiện khi nội dung đang lưu trữ
 // (gỡ làm từ danh sách). Người thiếu quyền xuất bản không chọn được "Đăng ngay"/"Hẹn giờ".
 export function ContentStatusChoice({ value, savedStatus, canPublish, noun, onChange }: { value: ContentStatus; savedStatus: ContentStatus | undefined; canPublish: boolean; noun: string; onChange: (status: ContentStatus) => void }) {
-  const choices: Array<{ status: ContentStatus; label: string; hint: string }> = [
-    { status: "draft", label: "Bản nháp", hint: "Chỉ người quản trị thấy." },
-    { status: "review", label: "Chờ duyệt", hint: "Gửi người có quyền xuất bản xem lại." },
-    { status: "published", label: savedStatus === "published" ? "Đang hiển thị" : "Đăng ngay", hint: savedStatus === "published" ? `Giữ ${noun} trên website, cập nhật nội dung mới.` : "Hiện trên website ngay khi lưu." },
-    { status: "scheduled", label: "Hẹn giờ đăng", hint: "Tự hiện trên website vào thời điểm chọn." },
-    ...(value === "archived" || savedStatus === "archived" ? [{ status: "archived" as const, label: "Lưu trữ", hint: "Đã gỡ khỏi website." }] : []),
+  // `short`: nhãn rút gọn cho điện thoại để bốn nút vừa một hàng (CSS đổi giữa hai nhãn; ô chọn vẫn có tên đầy đủ cho trình đọc màn hình).
+  const choices: Array<{ status: ContentStatus; label: string; short: string; hint: string }> = [
+    { status: "draft", label: "Bản nháp", short: "Nháp", hint: "Chỉ người quản trị thấy." },
+    { status: "review", label: "Chờ duyệt", short: "Chờ duyệt", hint: "Gửi người có quyền xuất bản xem lại." },
+    { status: "published", label: savedStatus === "published" ? "Đang hiển thị" : "Đăng ngay", short: savedStatus === "published" ? "Hiển thị" : "Đăng", hint: savedStatus === "published" ? `Giữ ${noun} trên website, cập nhật nội dung mới.` : "Hiện trên website ngay khi lưu." },
+    { status: "scheduled", label: "Hẹn giờ đăng", short: "Hẹn giờ", hint: "Tự hiện trên website vào thời điểm chọn." },
+    ...(value === "archived" || savedStatus === "archived" ? [{ status: "archived" as const, label: "Lưu trữ", short: "Lưu trữ", hint: "Đã gỡ khỏi website." }] : []),
   ];
   const isLocked = (status: ContentStatus) => !canPublish && (status === "published" || status === "scheduled") && status !== savedStatus;
   const active = choices.find((choice) => choice.status === value);
   return <fieldset className="admin-status-choice"><legend>Trạng thái</legend>
     <div className="admin-status-choice__grid">{choices.map((choice) => <label className={value === choice.status ? "admin-status-choice__item admin-status-choice__item--active" : "admin-status-choice__item"} key={choice.status} title={isLocked(choice.status) ? "Cần quyền xuất bản" : choice.hint}>
-      <input checked={value === choice.status} disabled={isLocked(choice.status)} name="content-status" onChange={() => onChange(choice.status)} type="radio" value={choice.status} />
-      <span>{choice.label}</span>
+      <input aria-label={choice.label} checked={value === choice.status} disabled={isLocked(choice.status)} name="content-status" onChange={() => onChange(choice.status)} type="radio" value={choice.status} />
+      <span className="admin-status-choice__full">{choice.label}</span><span aria-hidden="true" className="admin-status-choice__short">{choice.short}</span>
     </label>)}</div>
     {active ? <AdminHelpTip className="admin-help-tip--corner" label={`Giải thích trạng thái ${active.label}`}>{active.hint}</AdminHelpTip> : null}
     {!canPublish ? <p className="admin-help">Đăng ngay và hẹn giờ cần quyền xuất bản.</p> : null}

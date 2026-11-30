@@ -38,7 +38,7 @@ export function PublishedPreviewLink({ kind, status, slug, contentType, id }: Pu
   const path = getPublicPath({ kind, slug, contentType });
 
   if (status === "published") {
-    return path ? <a className="published-preview-link" href={websiteUrl(path)} rel="noreferrer" target="_blank">Mở trang đã xuất bản ↗</a> : null;
+    return path ? <a className="published-preview-link" href={websiteUrl(path)} rel="noreferrer" target="_blank" title="Mở trang đã xuất bản"><span className="published-preview-link__text">Mở trang đã xuất bản</span> ↗</a> : null;
   }
   if (!id || kind === "equipment") return null;
 

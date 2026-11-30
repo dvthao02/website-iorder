@@ -821,6 +821,18 @@
   .admin-status-choice__item--active { border-color: var(--cms-primary); background: var(--cms-primary-soft); }
   .admin-status-choice__item:has(input:disabled) { cursor: not-allowed; opacity: .55; }
   .admin-status-choice__item > input { margin: 0; accent-color: var(--cms-primary); }
+  .admin-status-choice__short { display: none; }
+  /* Điện thoại: bốn nút trạng thái vừa một hàng (nhãn rút gọn, bỏ ô tròn, nút đang chọn nổi bằng viền và nền). Không đủ chỗ (màn rất hẹp) thì tự xuống dòng và giãn đều. */
+  @media (max-width: 640px) {
+    .admin-status-choice__grid { gap: 4px; }
+    .admin-status-choice:has(> .admin-help-tip--corner) .admin-status-choice__grid { padding-right: 22px; }
+    .admin-status-choice__item { position: relative; flex: 1 1 auto; justify-content: center; padding: 7px 5px; font-size: 12.5px; }
+    .admin-status-choice__item > input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .admin-status-choice__item:has(input:focus-visible) { outline: 2px solid var(--cms-primary); outline-offset: 1px; }
+    .admin-status-choice__item--active { color: var(--cms-primary-strong); font-weight: 600; }
+    .admin-status-choice__full { display: none; }
+    .admin-status-choice__short { display: inline; }
+  }
   /* Lịch sử phiên bản: mỗi phiên bản một dòng (số, thời gian, tiêu đề, trạng thái) + nút khôi phục. */
   .admin-revisions { display: grid; min-width: 0; gap: 8px; }
   .admin-revisions__list { display: grid; max-height: 360px; margin: 0; overflow-y: auto; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); padding: 0; list-style: none; }
@@ -1291,6 +1303,12 @@
   .admin-canvas-zoom { height: 28px; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); background: var(--cms-card); padding: 0 4px; color: var(--cms-muted); font-size: var(--cms-text-xs); font-variant-numeric: tabular-nums; }
   .admin-canvas-status { display: inline-grid; place-items: center; color: var(--cms-status-success-text); }
   .admin-canvas-status--warn { color: var(--cms-status-warning-text); }
+  /* Điện thoại: thanh công cụ canvas gọn một hàng (bỏ ô thu phóng vì màn nhỏ luôn dùng "Vừa khung", nút nhỏ lại 30px). Không đủ chỗ thì nhóm nút bên phải xuống hàng. */
+  @media (max-width: 640px) {
+    .admin-builder-canvas__toolbar { gap: 4px 6px; }
+    .admin-builder-canvas__toolbar > .admin-canvas-zoom { display: none; }
+    .admin-builder-canvas__toolbar .admin-canvas-tool { width: 30px; height: 30px; }
+  }
   .admin-canvas-spin { animation: admin-canvas-spin 900ms linear infinite; color: var(--cms-muted); }
   @keyframes admin-canvas-spin { to { transform: rotate(360deg); } }
   .admin-builder-canvas__viewport { display: block; flex: 1; min-height: 0; width: 100%; overflow: auto; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-card); background: var(--cms-subtle); }
@@ -1596,6 +1614,12 @@
   .published-preview-link:hover { background: var(--cms-primary-soft); }
   button.published-preview-link { border: 0; background: transparent; font: inherit; cursor: pointer; }
   button.published-preview-link:disabled { cursor: wait; opacity: .6; }
+  /* Điện thoại: liên kết "Mở trang đã xuất bản" chỉ còn mũi tên (tên đầy đủ vẫn có cho trình đọc màn hình và chú thích) để nằm cùng hàng với trạng thái. */
+  @media (max-width: 640px) {
+    a.published-preview-link { position: relative; margin-left: auto; padding: 0 6px; font-size: 16px; }
+    a.published-preview-link > .published-preview-link__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .admin-content-section > .admin-post-editor__card-head { column-gap: 8px; }
+  }
 
   /* Editor bài viết dạng khối */
   .admin-post-document-editor__block { border-color: var(--cms-border); background: var(--cms-subtle); }
