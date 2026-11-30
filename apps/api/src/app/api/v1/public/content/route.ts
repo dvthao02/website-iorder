@@ -19,106 +19,121 @@ import { getEnabledSupportDownloads } from "@iorder/shared/server/support/suppor
 import { getPartners, getTestimonials } from "@iorder/shared/server/supporting/supporting.service";
 import { getTaxonomy } from "@iorder/shared/server/taxonomy/taxonomy.service";
 import { logger } from "@iorder/shared/server/shared/logger";
-import { verifyPreviewToken } from "@iorder/shared/server/publishing/preview-token";
+import { verifyPreviewToken, type PreviewKind } from "@iorder/shared/server/publishing/preview-token";
 import { defaultLocale } from "@iorder/shared/server/translations/locales";
 import { getSiteLocales, getUiMessages, localizeContent } from "@iorder/shared/server/translations/translations.service";
 import { builderPreviewPublicContent, readBuilderPreview } from "@iorder/shared/server/publishing/builder-preview.service";
 
+import { parsePublicContentQuery, preferPreview, type PublicContentQuery, type PublicContentResource } from "@/lib/public-content";
+
 export const runtime = "nodejs";
 
-const resourceSchema = z.enum([
-  "shared", "page", "page-summaries", "post", "post-summaries", "post-taxonomy",
-  "taxonomy", "offering", "offering-summaries", "equipment", "downloads", "partners", "testimonials", "author", "author-summaries", "messages",
-]);
-const offeringTypeSchema = z.enum(["software", "solution"]);
-const postTypeSchema = z.enum(["announcement", "case_study", "guide", "news", "promotion"]);
+type Context = PublicContentQuery & {
+  params: URLSearchParams;
+  preview: ReturnType<typeof verifyPreviewToken>;
+  /** Id nội dung của token xem trước, chỉ khi token thuộc đúng loại nội dung này. */
+  previewId: (kind: Exclude<PreviewKind, "builder">) => string | undefined;
+  /** Trả nội dung công khai: bản dịch (?lang=) thay chữ tiếng Việt trước khi trả đi. */
+  json: (body: unknown) => Promise<Response>;
+  /** Như `json` nhưng khi đang xem trước bản nháp thì trả bản gốc và không cache. */
+  respond: (body: unknown) => Response | Promise<Response>;
+};
+type Handler = (context: Context) => Response | Promise<Response>;
 
 function invalidRequest(message: string) {
   return NextResponse.json({ error: { code: "INVALID_INPUT", message } }, { status: 400 });
 }
 
-export async function GET(request: Request) {
-  const query = new URL(request.url).searchParams;
-  const resource = resourceSchema.safeParse(query.get("resource") ?? "shared");
-  if (!resource.success) return invalidRequest("Loại nội dung public không hợp lệ.");
+/** Loại nội dung cần có slug: thiếu thì báo lỗi 400 với `message`. */
+function withSlug(message: string, handler: (context: Context, slug: string) => Response | Promise<Response>): Handler {
+  return (context) => context.slug ? handler(context, context.slug) : invalidRequest(message);
+}
 
-  const slug = query.get("slug")?.trim();
-  const postType = query.get("postType") ? postTypeSchema.safeParse(query.get("postType")) : undefined;
-  const offeringType = query.get("offeringType") ? offeringTypeSchema.safeParse(query.get("offeringType")) : undefined;
-  if (postType && !postType.success) return invalidRequest("Loại bài viết không hợp lệ.");
-  if (offeringType && !offeringType.success) return invalidRequest("Loại catalog không hợp lệ.");
+async function readShared({ json }: Context) {
+  const [config, profile, externalLinks, footerConfig, consultPopup, catalogContent, listingContent, header, headerCta, footer] = await Promise.all([
+    getPublishingConfig(), getSiteProfile(), getExternalLinks(), getFooterConfig(), getConsultPopup(), getCatalogContent(), getListingContent(),
+    getNavigation("header"), getNavigation("header_cta"), getNavigation("footer"),
+  ]);
+  // Mã website Umami (không bí mật) để website gắn thẻ theo dõi: biến môi trường thắng, không có thì lấy mã Super Admin nhập ở CMS.
+  const umamiId = process.env.UMAMI_WEBSITE_ID?.trim() || await getCmsSecret("umami_website_id").catch(() => undefined);
+  return json({ settings: { config, profile, externalLinks, footerConfig, consultPopup, catalogContent, listingContent }, navigation: { header, headerCta, footer }, i18n: { defaultLocale, locales: await getSiteLocales() }, integrations: { umamiWebsiteId: umamiId && /^[0-9a-f-]{36}$/i.test(umamiId) ? umamiId : null } });
+}
+
+// Mỗi loại nội dung một hàm xử lý nhỏ; thêm loại mới thì thêm vào `resourceSchema` (lib/public-content.ts) và một dòng ở đây (TypeScript báo thiếu).
+const handlers: Record<PublicContentResource, Handler> = {
+  shared: readShared,
+  // Bản dịch chữ cố định của giao diện website (nút, nhãn…): chỉ các khóa đã dịch; chưa có thì website dùng tiếng Việt trong code.
+  messages: async ({ lang }) => NextResponse.json({ messages: await getUiMessages(lang) }),
+  page: withSlug("Cần slug trang.", async ({ previewId, respond }, slug) => {
+    const page = await preferPreview(previewId("page"), (id) => getPublishedPage(slug, id));
+    // Chỉ báo "đã tồn tại nhưng chưa xuất bản" cho slug hệ thống (đã công khai trong code), không dò slug tùy ý.
+    return respond({ page, systemPageExists: page ? true : await systemPageExists(slug) });
+  }),
+  "page-summaries": async ({ json }) => json({ pages: await getPublishedPageSummaries() }),
+  post: withSlug("Cần slug bài viết.", async ({ previewId, respond }, slug) => respond({ post: await preferPreview(previewId("post"), (id) => getPublishedPostBySlug(slug, id)) })),
+  "post-summaries": async ({ json, postType }) => json({ posts: await getPublishedPostSummaries(postType) }),
+  "post-taxonomy": withSlug("Cần slug phân loại bài viết.", async ({ json, params }, slug) => {
+    const kind = z.enum(["category", "tag"]).safeParse(params.get("taxonomyKind"));
+    if (!kind.success) return invalidRequest("Loại phân loại bài viết không hợp lệ.");
+    return json({ posts: await getPublishedPostsByTaxonomy(kind.data, slug) });
+  }),
+  taxonomy: async ({ json }) => json({ taxonomy: await getTaxonomy() }),
+  // Trang tác giả: chỉ tác giả đã bật trang và có bài đang hiển thị (không thì null → website trả 404).
+  author: withSlug("Cần slug tác giả.", async ({ json }, slug) => json({ result: await getPublishedAuthorPage(slug) })),
+  "author-summaries": async ({ json }) => json({ authors: await getPublishedAuthorSummaries() }),
+  offering: async ({ previewId, respond, slug, offeringType }) => {
+    if (!slug || !offeringType) return invalidRequest("Cần loại và slug nội dung catalog.");
+    return respond({ offering: await preferPreview(previewId("offering"), (id) => getPublishedOfferingBySlug(offeringType, slug, id)) });
+  },
+  "offering-summaries": async ({ json, offeringType }) => offeringType
+    ? json({ offerings: await getPublishedOfferingSummaries(offeringType) })
+    : invalidRequest("Cần loại nội dung catalog."),
+  equipment: async ({ json }) => json({ equipment: await getEquipment(true) }),
+  downloads: async ({ json }) => json({ downloads: await getEnabledSupportDownloads() }),
+  partners: async ({ json }) => json({ partners: await getPartners(true) }),
+  testimonials: async ({ json }) => json({ testimonials: await getTestimonials(true) }),
+};
+
+const builderResources: ReadonlySet<PublicContentResource> = new Set(["page", "offering", "equipment", "post"]);
+
+/**
+ * Xem trước trong trình dựng (token loại "builder"): trả nội dung đang soạn thay cho bản đã lưu khi đúng loại, slug (và loại catalog) đang xin.
+ * Trả undefined khi không phải xem trước trình dựng hoặc không khớp, để chạy tiếp hàm xử lý thường.
+ */
+async function builderPreviewResponse(context: Context) {
+  const { resource, slug, offeringType } = context;
+  if (context.preview?.kind !== "builder" || !builderResources.has(resource)) return undefined;
+  const live = await readBuilderPreview(context.previewToken);
+  if (!live) return NextResponse.json({ error: { code: "INVALID_PREVIEW", message: "Bản xem trước đã hết hạn." } }, { status: 404, headers: { "cache-control": "private, no-store" } });
+  const matches = live.document.kind === resource && (resource === "equipment" || live.document.values.slug === slug) && (live.document.kind !== "offering" || live.document.values.type === offeringType);
+  return matches ? context.respond(await builderPreviewPublicContent(live)) : undefined;
+}
+
+function createContext(query: PublicContentQuery, params: URLSearchParams): Context {
   // Xem trước bản nháp: token hợp lệ chỉ mở đúng một nội dung (loại + id); phản hồi không được cache.
-  const preview = verifyPreviewToken(query.get("preview"));
-  const previewId = (kind: "post" | "page" | "offering") => preview?.kind === kind ? preview.id : undefined;
+  const preview = verifyPreviewToken(query.previewToken);
   // Ngôn ngữ website xin (?lang=en): bản dịch đã nhập trong CMS thay chữ tiếng Việt trước khi trả đi, câu chưa dịch giữ tiếng Việt. Xem trước bản nháp luôn là bản gốc.
-  const lang = query.get("lang");
-  const json = async (body: unknown) => NextResponse.json(await localizeContent(body, preview ? null : lang));
-  const respond = (body: unknown) => preview ? NextResponse.json(body, { headers: { "cache-control": "private, no-store" } }) : json(body);
+  const json = async (body: unknown) => NextResponse.json(await localizeContent(body, preview ? null : query.lang));
+  return {
+    ...query,
+    params,
+    preview,
+    previewId: (kind) => preview?.kind === kind ? preview.id : undefined,
+    json,
+    respond: (body) => preview ? NextResponse.json(body, { headers: { "cache-control": "private, no-store" } }) : json(body),
+  };
+}
 
+export async function GET(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const parsed = parsePublicContentQuery(params);
+  if (!parsed.ok) return invalidRequest(parsed.message);
+
+  const context = createContext(parsed.query, params);
   try {
-    if (preview?.kind === "builder" && (resource.data === "page" || resource.data === "offering" || resource.data === "equipment" || resource.data === "post")) {
-      const live = await readBuilderPreview(query.get("preview"));
-      if (!live) return NextResponse.json({ error: { code: "INVALID_PREVIEW", message: "Bản xem trước đã hết hạn." } }, { status: 404, headers: { "cache-control": "private, no-store" } });
-      if (live.document.kind === resource.data && (resource.data === "equipment" || live.document.values.slug === slug) && (live.document.kind !== "offering" || live.document.values.type === offeringType?.data)) return respond(await builderPreviewPublicContent(live));
-    }
-    switch (resource.data) {
-      case "shared": {
-        const [config, profile, externalLinks, footerConfig, consultPopup, catalogContent, listingContent, header, headerCta, footer] = await Promise.all([
-          getPublishingConfig(), getSiteProfile(), getExternalLinks(), getFooterConfig(), getConsultPopup(), getCatalogContent(), getListingContent(),
-          getNavigation("header"), getNavigation("header_cta"), getNavigation("footer"),
-        ]);
-        // Mã website Umami (không bí mật) để website gắn thẻ theo dõi: biến môi trường thắng, không có thì lấy mã Super Admin nhập ở CMS.
-        const umamiId = process.env.UMAMI_WEBSITE_ID?.trim() || await getCmsSecret("umami_website_id").catch(() => undefined);
-        return json({ settings: { config, profile, externalLinks, footerConfig, consultPopup, catalogContent, listingContent }, navigation: { header, headerCta, footer }, i18n: { defaultLocale, locales: await getSiteLocales() }, integrations: { umamiWebsiteId: umamiId && /^[0-9a-f-]{36}$/i.test(umamiId) ? umamiId : null } });
-      }
-      case "page":
-        if (!slug) return invalidRequest("Cần slug trang.");
-        {
-          const page = (previewId("page") ? await getPublishedPage(slug, previewId("page")) : undefined) ?? await getPublishedPage(slug) ?? null;
-          // Chỉ báo "đã tồn tại nhưng chưa xuất bản" cho slug hệ thống (đã công khai trong code), không dò slug tùy ý.
-          return respond({ page, systemPageExists: page ? true : await systemPageExists(slug) });
-        }
-      // Bản dịch chữ cố định của giao diện website (nút, nhãn…): chỉ các khóa đã dịch; chưa có thì website dùng tiếng Việt trong code.
-      case "messages":
-        return NextResponse.json({ messages: await getUiMessages(lang) });
-      case "page-summaries":
-        return json({ pages: await getPublishedPageSummaries() });
-      case "post":
-        if (!slug) return invalidRequest("Cần slug bài viết.");
-        return respond({ post: (previewId("post") ? await getPublishedPostBySlug(slug, previewId("post")) : undefined) ?? await getPublishedPostBySlug(slug) ?? null });
-      case "post-summaries":
-        return json({ posts: await getPublishedPostSummaries(postType?.data) });
-      case "post-taxonomy": {
-        if (!slug) return invalidRequest("Cần slug phân loại bài viết.");
-        const kind = z.enum(["category", "tag"]).safeParse(query.get("taxonomyKind"));
-        if (!kind.success) return invalidRequest("Loại phân loại bài viết không hợp lệ.");
-        return json({ posts: await getPublishedPostsByTaxonomy(kind.data, slug) });
-      }
-      case "taxonomy":
-        return json({ taxonomy: await getTaxonomy() });
-      // Trang tác giả: chỉ tác giả đã bật trang và có bài đang hiển thị (không thì null → website trả 404).
-      case "author":
-        if (!slug) return invalidRequest("Cần slug tác giả.");
-        return json({ result: await getPublishedAuthorPage(slug) });
-      case "author-summaries":
-        return json({ authors: await getPublishedAuthorSummaries() });
-      case "offering":
-        if (!slug || !offeringType?.success) return invalidRequest("Cần loại và slug nội dung catalog.");
-        return respond({ offering: (previewId("offering") ? await getPublishedOfferingBySlug(offeringType.data, slug, previewId("offering")) : undefined) ?? await getPublishedOfferingBySlug(offeringType.data, slug) ?? null });
-      case "offering-summaries":
-        if (!offeringType?.success) return invalidRequest("Cần loại nội dung catalog.");
-        return json({ offerings: await getPublishedOfferingSummaries(offeringType.data) });
-      case "equipment":
-        return json({ equipment: await getEquipment(true) });
-      case "downloads":
-        return json({ downloads: await getEnabledSupportDownloads() });
-      case "partners":
-        return json({ partners: await getPartners(true) });
-      case "testimonials":
-        return json({ testimonials: await getTestimonials(true) });
-    }
+    return await builderPreviewResponse(context) ?? await handlers[context.resource](context);
   } catch (error) {
-    logger.error("Đọc nội dung public thất bại.", { request, resource: resource.data, error });
+    logger.error("Đọc nội dung public thất bại.", { request, resource: context.resource, error });
     return NextResponse.json({ error: { code: "INTERNAL_ERROR", message: "Không thể tải nội dung website lúc này." } }, { status: 500 });
   }
 }
