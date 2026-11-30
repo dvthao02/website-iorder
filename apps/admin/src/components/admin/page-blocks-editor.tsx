@@ -1,6 +1,10 @@
 "use client";
 import { BuilderItemsTree } from "./builder-items-tree";
-import { builderItemCollections, builderItemLabel, replaceBuilderItems, selectionFromItemId, type BuilderItemSelection } from "./ui/builder-item-model";
+import { blockBodyMode, blockBodyTabs, currentBlockTab, type BlockTab } from "./block-body-tabs";
+import { cardStyleWarning, type CardStyle } from "./card-style-warning";
+import { useBuilderCanvasSelection, useBuilderItemFilter } from "./ui/use-builder-canvas";
+import { blockGroups, duplicateBlock, libraryBlock, libraryBlockOptions, newBlock, newColumnItem } from "./page-block-factory";
+import { builderItemCollections, builderItemLabel, replaceBuilderItems, type BuilderItemSelection } from "./ui/builder-item-model";
 import { RichTextEditor } from "./rich-text/rich-text-editor";
 import { plainTextToRichDocument, richPlainText } from "@iorder/shared/server/shared/rich-text";
 
@@ -47,54 +51,6 @@ const pageBlockPresets: ReadonlyArray<PageBlockPreset> = [
 ];
 
 // `legacy`: loại cũ vẫn sửa được trên trang đã lưu, nhưng không cho thêm mới (dùng "Danh sách nội dung").
-const blockGroups = ["Mở đầu", "Giới thiệu", "Bố cục", "Sản phẩm & nội dung", "Tạo niềm tin", "Chuyển đổi", "Văn bản & hình ảnh"] as const;
-type BlockGroup = (typeof blockGroups)[number];
-type LibraryBlockOption = { id: string; type: BlockType; label: string; description: string; group: BlockGroup };
-
-// Mỗi nhóm giữ 3–5 lựa chọn. Một vài lựa chọn là biến thể khởi tạo của cùng loại khối,
-// để người soạn chọn đúng kiểu hiển thị ngay từ đầu thay vì thêm rồi tự dò trong phần thiết lập.
-const libraryBlockOptions: ReadonlyArray<LibraryBlockOption> = [
-  { id: "hero-split", type: "hero", label: "Tiêu đề + ảnh", description: "Chữ trái, ảnh phải; hợp giới thiệu sản phẩm hoặc dịch vụ.", group: "Mở đầu" },
-  { id: "hero-background", type: "hero", label: "Ảnh nền tràn màn hình", description: "Ảnh phủ khung với chữ bên trên; hợp ảnh không gian hoặc công trình.", group: "Mở đầu" },
-  { id: "hero-centered", type: "hero", label: "Tiêu đề căn giữa", description: "Trang ngắn hoặc thông điệp thương hiệu, ảnh nằm phía dưới.", group: "Mở đầu" },
-
-  { id: "media-right", type: "media_text", label: "Chữ trái · ảnh phải", description: "Ảnh minh họa nằm bên phải; tiêu đề, mô tả và nút nằm bên trái.", group: "Giới thiệu" },
-  { id: "media-auto", type: "media_text", label: "Ảnh + chữ xen kẽ (ảnh thêm sau)", description: "Thêm nhiều khối liền nhau: ảnh tự đổi bên trái/phải lần lượt; chưa có ảnh vẫn hiện ô giữ chỗ. Mỗi khối đủ tiêu đề, mô tả, danh sách ✓ và hai nút.", group: "Giới thiệu" },
-  { id: "media-left", type: "media_text", label: "Ảnh trái · chữ phải", description: "Ảnh minh họa nằm bên trái; tiêu đề, mô tả và nút nằm bên phải.", group: "Giới thiệu" },
-  { id: "features-compact", type: "features", label: "Lưới lợi ích", description: "Thẻ gọn có biểu tượng, tiêu đề và mô tả ngắn.", group: "Giới thiệu" },
-  { id: "features-visual", type: "features", label: "Lưới thẻ ảnh", description: "Thẻ ảnh phù hợp giới thiệu các mảng sản phẩm hoặc dịch vụ.", group: "Giới thiệu" },
-  { id: "features-gallery", type: "features", label: "Ảnh cửa hàng thực tế", description: "Lưới ảnh các cửa hàng đang dùng iOrder, kèm tên và loại hình; thay cho phần đánh giá.", group: "Tạo niềm tin" },
-  { id: "features-orbit", type: "features", label: "Hệ sinh thái quỹ đạo", description: "Vòng tròn thương hiệu ở giữa, các nhóm giải pháp xếp quanh kèm ảnh sản phẩm.", group: "Giới thiệu" },
-  { id: "features-slider", type: "features", label: "Dải ảnh cửa hàng trượt tự động", description: "Hàng ảnh cửa hàng tự trượt, rê chuột vào ảnh mới hiện tên và mô tả; thay cho phần đánh giá khách hàng.", group: "Tạo niềm tin" },
-  { id: "features-mosaic", type: "features", label: "Hệ sinh thái ảnh ghép", description: "Các ô ảnh lớn xếp hai hàng, tiêu đề đè lên ảnh; rê chuột hiện mô tả và các mục con.", group: "Giới thiệu" },
-  { id: "features-document", type: "features", label: "Giấy tờ & chứng nhận", description: "Ảnh bản chụp giấy chứng nhận, giấy phép, công văn trong khung; bấm vào thẻ để xem ảnh lớn.", group: "Tạo niềm tin" },
-  { id: "columns-two", type: "columns", label: "2 cột", description: "Hai cột đều nhau; mỗi cột tự xếp tiêu đề, đoạn văn, ảnh, nút hoặc danh sách.", group: "Bố cục" },
-  { id: "columns-two-wide", type: "columns", label: "2 cột 60/40", description: "Cột trái rộng hơn: chữ nhiều bên trái, ảnh hoặc nút bên phải.", group: "Bố cục" },
-  { id: "columns-three", type: "columns", label: "3 cột", description: "Ba cột đều nhau cho ba ý ngắn song song.", group: "Bố cục" },
-  { id: "columns-four", type: "columns", label: "4 cột", description: "Bốn cột đều nhau; trên máy tính bảng tự xếp hai hàng.", group: "Bố cục" },
-  { id: "process", type: "process", label: "Quy trình ngang", description: "Các bước nối nhau thành một hàng; hợp 3–5 bước ngắn.", group: "Giới thiệu" },
-  { id: "process-stepper", type: "process", label: "Quy trình trượt từng bước", description: "Danh sách bước bên trái, ảnh và mô tả từng bước trượt bên phải.", group: "Giới thiệu" },
-
-  { id: "grouped-list", type: "grouped_list", label: "Danh sách theo nhóm", description: "Nhóm ngành, nhóm thiết bị hoặc các nhu cầu thường gặp.", group: "Sản phẩm & nội dung" },
-  { id: "collection-software", type: "collection_list", label: "Danh sách phần mềm", description: "Tự lấy các phần mềm đã xuất bản từ mục Sản phẩm & Giải pháp.", group: "Sản phẩm & nội dung" },
-  { id: "collection-solution", type: "collection_list", label: "Danh sách giải pháp", description: "Tự lấy các giải pháp đã xuất bản từ mục Sản phẩm & Giải pháp.", group: "Sản phẩm & nội dung" },
-  { id: "pricing", type: "pricing", label: "Bảng giá", description: "So sánh 1–4 gói với tính năng, giá và nút đăng ký.", group: "Sản phẩm & nội dung" },
-
-  { id: "stats", type: "stats", label: "Số liệu nổi bật", description: "Các con số tạo điểm nhấn: cửa hàng, đơn hàng, năm kinh nghiệm…", group: "Tạo niềm tin" },
-  { id: "partners", type: "partners", label: "Logo đối tác", description: "Hiển thị logo đối tác đã quản lý trong CMS.", group: "Tạo niềm tin" },
-  { id: "customers", type: "partners", label: "Logo khách hàng", description: "Hiển thị riêng logo khách hàng đã quản lý trong CMS.", group: "Tạo niềm tin" },
-  { id: "testimonials", type: "testimonials", label: "Cảm nhận khách hàng", description: "Hiển thị đánh giá đã quản lý trong CMS.", group: "Tạo niềm tin" },
-
-  { id: "cta-contact", type: "cta", label: "Kêu gọi liên hệ", description: "Một thông điệp ngắn với nút dẫn tới trang Liên hệ.", group: "Chuyển đổi" },
-  { id: "cta-trial", type: "cta", label: "Kêu gọi dùng thử", description: "Nút dùng địa chỉ Đăng ký dùng thử trong Cài đặt.", group: "Chuyển đổi" },
-  { id: "lead-form", type: "lead_form", label: "Biểu mẫu nhận tư vấn", description: "Khách để lại thông tin, CMS chuyển vào Khách hàng tiềm năng.", group: "Chuyển đổi" },
-  { id: "faq", type: "faq", label: "Câu hỏi thường gặp", description: "Giải đáp các băn khoăn trước khi khách liên hệ.", group: "Chuyển đổi" },
-
-  { id: "rich-text", type: "rich_text", label: "Đoạn văn bản", description: "Nội dung chữ tự do với tiêu đề tùy chọn.", group: "Văn bản & hình ảnh" },
-  { id: "image", type: "image", label: "Hình ảnh", description: "Một ảnh từ thư viện media, có mô tả và chú thích.", group: "Văn bản & hình ảnh" },
-  { id: "video", type: "video", label: "Video YouTube", description: "Video 16:9, tiêu đề và chú thích tùy chọn.", group: "Văn bản & hình ảnh" },
-  { id: "media-story", type: "media_text", label: "Câu chuyện bằng ảnh", description: "Ảnh trái + chữ phải, phù hợp câu chuyện thương hiệu hoặc dự án.", group: "Văn bản & hình ảnh" },
-];
 const blockOptions: ReadonlyArray<{ value: BlockType; label: string; description: string; group: (typeof blockGroups)[number] | ""; legacy?: boolean }> = [
   { value: "hero", label: "Phần đầu trang", description: "Tiêu đề lớn và nút; 5 kiểu: chữ – ảnh, ảnh nền tràn màn hình, trượt nhiều ảnh…", group: "Mở đầu" },
   { value: "media_text", label: "Ảnh + chữ", description: "Ảnh một bên, tiêu đề, mô tả, danh sách ✓ và nút bên kia. Xếp nhiều khối xen kẽ trái/phải.", group: "Giới thiệu" },
@@ -130,22 +86,38 @@ function blockDisplayName(block: PageBlock) {
   return block.appearance?.adminLabel?.trim() || blockLabel(block.type);
 }
 
+// Ghép các phần có chữ (bỏ phần trống) bằng dấu chấm giữa.
+const joinParts = (...parts: Array<string | null | undefined>) => parts.filter(Boolean).join(" · ");
+
+function heroSummary(block: Extract<PageBlock, { type: "hero" }>) {
+  return `${heroLayoutOptions.find((option) => option.value === block.data.layout)?.label ?? ""} · ${block.data.title}`;
+}
+function richTextSummary(block: Extract<PageBlock, { type: "rich_text" }>) {
+  return block.data.heading ?? (typeof block.data.body === "string" ? block.data.body : richPlainText(block.data.body)).slice(0, 80);
+}
+function imageSummary(block: Extract<PageBlock, { type: "image" }>) {
+  return block.data.alt ?? block.data.caption ?? (block.data.mediaId ? "Đã chọn ảnh" : "Chưa chọn ảnh");
+}
+function videoSummary(block: Extract<PageBlock, { type: "video" }>) {
+  return block.data.title ?? block.data.caption ?? (youtubeVideoId(block.data.url) ? block.data.url : "Chưa có link video");
+}
+
 // Dòng tóm tắt khi khối đang gập, để nhìn được cả trang mà không mở từng khối.
 export function blockSummary(block: PageBlock) {
   switch (block.type) {
-    case "hero": return `${heroLayoutOptions.find((option) => option.value === block.data.layout)?.label ?? ""} · ${block.data.title}`;
+    case "hero": return heroSummary(block);
     case "stats": return block.data.title ?? `${block.data.items.length} số liệu`;
-    case "rich_text": return block.data.heading ?? (typeof block.data.body === "string" ? block.data.body : richPlainText(block.data.body)).slice(0, 80);
-    case "image": return block.data.alt ?? block.data.caption ?? (block.data.mediaId ? "Đã chọn ảnh" : "Chưa chọn ảnh");
-    case "video": return block.data.title ?? block.data.caption ?? (youtubeVideoId(block.data.url) ? block.data.url : "Chưa có link video");
-    case "collection_list": return [collectionSources.find((source) => source.value === block.data.source)?.label, block.data.title].filter(Boolean).join(" · ");
+    case "rich_text": return richTextSummary(block);
+    case "image": return imageSummary(block);
+    case "video": return videoSummary(block);
+    case "collection_list": return joinParts(collectionSources.find((source) => source.value === block.data.source)?.label, block.data.title);
     case "lead_form": return block.data.title;
-    case "columns": return [`${block.data.columns.length} cột`, block.data.title].filter(Boolean).join(" · ");
+    case "columns": return joinParts(`${block.data.columns.length} cột`, block.data.title);
     case "cta": return block.data.title;
-    case "process": return [block.data.cardStyle === "stepper" ? "Trượt từng bước" : null, block.data.title].filter(Boolean).join(" · ");
+    case "process": return joinParts(block.data.cardStyle === "stepper" ? "Trượt từng bước" : null, block.data.title);
     case "features":
     case "industries":
-    case "ecosystem": return [cardStyleOptions.find(option => option.value === (block.data.cardStyle ?? "compact"))?.label, block.data.title].filter(Boolean).join(" · ");
+    case "ecosystem": return joinParts(cardStyleOptions.find(option => option.value === (block.data.cardStyle ?? "compact"))?.label, block.data.title);
     default: return "title" in block.data ? block.data.title ?? "" : "";
   }
 }
@@ -162,113 +134,6 @@ function appearanceTags(block: PageBlock) {
   const anchor = blockAnchor(block);
   if (anchor) tags.push({ label: `#${anchor}` });
   return tags;
-}
-
-// Bản sao của một khối để nhân bản: bỏ mã neo (neo phải là duy nhất trên trang).
-function duplicateBlock(block: PageBlock): PageBlock {
-  const copy = structuredClone(block);
-  if (copy.appearance) copy.appearance = { ...copy.appearance, anchor: null };
-  if (copy.type === "cta") copy.data = { ...copy.data, id: null };
-  if (copy.type === "collection_list") copy.data = { ...copy.data, anchor: null };
-  return copy;
-}
-
-function newBlock(type: BlockType): PageBlock {
-  switch (type) {
-    case "hero": return { type, isEnabled: true, data: { eyebrow: null, title: "Tiêu đề mới", description: null, primaryAction: null, secondaryAction: null, mediaId: null, layout: "split", highlights: [], footnote: null, slides: [], extraMediaIds: [], tone: null, panels: [] } };
-    case "stats": return { type, isEnabled: true, data: { eyebrow: null, title: null, items: [{ value: "0", label: "Nhãn số liệu", note: null }] } };
-    case "features":
-    case "industries":
-    case "ecosystem":
-    case "process": return { type, isEnabled: true, data: { eyebrow: null, title: "Các bước thực hiện", description: null, items: [1, 2, 3].map(step => ({ title: `Bước ${step}`, description: "Mô tả ngắn của bước này", href: null })) } };
-    case "testimonials": return { type, isEnabled: true, data: { eyebrow: null, title: "Khách hàng nói gì", limit: 6 } };
-    case "partners": return { type, isEnabled: true, data: { eyebrow: null, title: "Đối tác và khách hàng", kind: "all", limit: 12 } };
-    case "featured_posts": return { type, isEnabled: true, data: { eyebrow: null, title: "Bài viết nổi bật", limit: 3 } };
-    case "faq": return { type, isEnabled: true, data: { eyebrow: null, title: "Câu hỏi thường gặp", items: [{ question: "Câu hỏi mới", answer: "Nội dung trả lời" }] } };
-    case "cta": return { type, isEnabled: true, data: { id: null, eyebrow: null, title: "Sẵn sàng bắt đầu?", action: { label: "Liên hệ tư vấn", href: "/contact" } } };
-    case "lead_form": return { type, isEnabled: true, data: { title: "Nhận tư vấn", description: null, submitLabel: "Gửi yêu cầu", needOptions: [] } };
-    case "rich_text": return { type, isEnabled: true, data: { heading: null, body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Nội dung mới" }] }] } } };
-    case "image": return { type, isEnabled: true, data: { mediaId: "", extraMediaIds: [], alt: null, caption: null } };
-    case "video": return { type, isEnabled: true, data: { eyebrow: null, title: null, description: null, url: "", caption: null } };
-    case "download_list": return { type, isEnabled: true, data: { eyebrow: null, title: "Tài liệu tải về" } };
-    case "media_text": return { type, isEnabled: true, data: { layout: "image_right", tone: "light", eyebrow: null, title: "Tiêu đề mới", description: null, bullets: [], mediaId: null, extraMediaIds: [], primaryAction: null, secondaryAction: null } };
-    case "pricing": return { type, isEnabled: true, data: { eyebrow: null, title: "Bảng giá", description: null, note: null, plans: [{ name: "Cơ bản", price: "Liên hệ", period: null, description: null, features: ["Tính năng 1"], action: { label: "Đăng ký", href: "/contact" }, highlighted: false, badge: null }] } };
-    case "columns": return { type, isEnabled: true, data: { eyebrow: null, title: null, layout: "equal", gap: "md", verticalAlign: "center", stack: "normal", columns: [{ items: [newColumnItem("heading"), newColumnItem("text")] }, { items: [newColumnItem("image")] }] } };
-    case "grouped_list": return { type, isEnabled: true, data: { eyebrow: "Theo ngành hàng", title: "Phù hợp nhiều mô hình kinh doanh", description: null, groupLabel: "Nhóm ngành", showCount: true, groups: [{ title: "Bán buôn, bán lẻ", icon: "store", items: [{ label: "Thời trang", icon: "shirt", href: null }, { label: "Tạp hóa & siêu thị", icon: "shopping-cart", href: null }], action: { label: "Tư vấn triển khai theo mô hình", href: "/contact" } }] } };
-    case "collection_list": return { type, isEnabled: true, data: { source: "posts", eyebrow: null, title: "Bài viết mới nhất", description: null, limit: 6, anchor: null } };
-  }
-}
-
-function typedNewBlock<Type extends BlockType>(type: Type) {
-  return newBlock(type) as Extract<PageBlock, { type: Type }>;
-}
-
-function libraryBlock(id: string): PageBlock {
-  switch (id) {
-    case "columns-two-wide": { const block = newBlock("columns"); return block.type === "columns" ? { ...block, data: { ...block.data, layout: "left_wide" } } : block; }
-    case "columns-three": { const block = newBlock("columns"); return block.type === "columns" ? { ...block, data: { ...block.data, columns: [0, 1, 2].map(() => ({ items: [newColumnItem("heading"), newColumnItem("text")] })) } } : block; }
-    case "columns-four": { const block = newBlock("columns"); return block.type === "columns" ? { ...block, data: { ...block.data, columns: [0, 1, 2, 3].map(() => ({ items: [newColumnItem("heading"), newColumnItem("text")] })) } } : block; }
-    case "process-stepper": { const block = newBlock("process"); return block.type === "process" ? { ...block, data: { ...block.data, cardStyle: "stepper" } } : block; }
-    case "hero-background": { const block = typedNewBlock("hero"); return { ...block, data: { ...block.data, layout: "background", tone: "dark" } }; }
-    case "hero-centered": { const block = typedNewBlock("hero"); return { ...block, data: { ...block.data, layout: "centered" } }; }
-    case "media-right": { const block = typedNewBlock("media_text"); return { ...block, data: { ...block.data, layout: "image_right" } }; }
-    case "media-auto": { const block = typedNewBlock("media_text"); return { ...block, data: { ...block.data, layout: "auto", imagePlaceholder: true } }; }
-    case "media-left":
-    case "media-story": { const block = typedNewBlock("media_text"); return { ...block, data: { ...block.data, layout: "image_left" } }; }
-    case "features-compact": { const block = newBlock("features"); return block.type === "features" ? { ...block, data: { ...block.data, cardStyle: "compact" } } : block; }
-    case "features-gallery": {
-      const block = newBlock("features");
-      if (block.type !== "features") return block;
-      const samples = [["Tên cửa hàng 1", "Loại hình · Khu vực"], ["Tên cửa hàng 2", "Loại hình · Khu vực"], ["Tên cửa hàng 3", "Loại hình · Khu vực"], ["Tên cửa hàng 4", "Loại hình · Khu vực"], ["Tên cửa hàng 5", "Loại hình · Khu vực"]] as const;
-      return { ...block, data: { ...block.data, cardStyle: "gallery", eyebrow: "Khách hàng chia sẻ", title: "Cửa hàng thực tế đang dùng iOrder", items: samples.map(([title, description]) => ({ title, description, href: null })) } };
-    }
-    case "features-orbit": {
-      const block = newBlock("features");
-      if (block.type !== "features") return block;
-      const sample = [
-        { title: "Phần mềm", icon: "monitor", description: "Các phần mềm quản lý bán hàng, vận hành và nhân sự của doanh nghiệp." },
-        { title: "Thiết bị bán hàng", icon: "printer", description: "Máy POS, máy in hóa đơn, máy quét mã vạch và thiết bị hỗ trợ vận hành." },
-        { title: "Giải pháp hạ tầng", icon: "wifi", description: "Mạng LAN, Wi-Fi, camera và giải pháp kết nối, giám sát." },
-        { title: "Dịch vụ công nghệ", icon: "laptop", description: "Tư vấn, thiết kế, gia công và phát triển phần mềm theo yêu cầu." },
-        { title: "Hỗ trợ khách hàng", icon: "headphones", description: "Cài đặt, hướng dẫn sử dụng, bảo trì và hỗ trợ kỹ thuật." },
-      ] as const;
-      return { ...block, data: { ...block.data, cardStyle: "orbit", title: "Đa dạng giải pháp, kết nối mọi nhu cầu", items: sample.map(item => ({ ...item, href: null })) } };
-    }
-    case "features-slider": {
-      const block = newBlock("features");
-      if (block.type !== "features") return block;
-      const samples = [["Tên cửa hàng 1", "Loại hình · Khu vực"], ["Tên cửa hàng 2", "Loại hình · Khu vực"], ["Tên cửa hàng 3", "Loại hình · Khu vực"], ["Tên cửa hàng 4", "Loại hình · Khu vực"]] as const;
-      return { ...block, data: { ...block.data, cardStyle: "slider", eyebrow: "Khách hàng", title: "Cửa hàng đang dùng iOrder", items: samples.map(([title, description]) => ({ title, description, href: null })) } };
-    }
-    case "features-document": {
-      const block = newBlock("features");
-      if (block.type !== "features") return block;
-      const samples = [["Giấy chứng nhận 1", "Xem giấy chứng nhận"], ["Giấy chứng nhận 2", "Xem giấy chứng nhận"], ["Giấy chứng nhận 3", "Xem giấy chứng nhận"]] as const;
-      return { ...block, data: { ...block.data, cardStyle: "document", eyebrow: "Pháp lý", title: "Giấy tờ và chứng nhận", description: "Các giấy chứng nhận, giấy phép và công văn của công ty.", items: samples.map(([title, description]) => ({ title, description, href: null })) } };
-    }
-    case "features-mosaic": {
-      const block = newBlock("features");
-      if (block.type !== "features") return block;
-      const sample = [
-        { title: "Phần mềm", description: "Phần mềm 1\nPhần mềm 2\nPhần mềm 3" },
-        { title: "Thiết bị bán hàng", description: "Máy POS, máy in hóa đơn, máy quét mã vạch và thiết bị hỗ trợ vận hành." },
-        { title: "Giải pháp hạ tầng", description: "Mạng LAN, Wi-Fi, camera và giải pháp kết nối, giám sát." },
-        { title: "Dịch vụ công nghệ", description: "Tư vấn, thiết kế, gia công và phát triển phần mềm theo yêu cầu." },
-        { title: "Hỗ trợ khách hàng", description: "Cài đặt, hướng dẫn sử dụng, bảo trì và hỗ trợ kỹ thuật." },
-      ] as const;
-      return { ...block, data: { ...block.data, cardStyle: "mosaic", title: "Đa dạng giải pháp, kết nối mọi nhu cầu", items: sample.map(item => ({ ...item, href: null })) } };
-    }
-    case "features-visual": { const block = newBlock("features"); return block.type === "features" ? { ...block, data: { ...block.data, cardStyle: "visual" } } : block; }
-    case "collection-software": { const block = typedNewBlock("collection_list"); return { ...block, data: { ...block.data, source: "software", title: "Phần mềm nổi bật" } }; }
-    case "collection-solution": { const block = typedNewBlock("collection_list"); return { ...block, data: { ...block.data, source: "solution", title: "Giải pháp nổi bật" } }; }
-    case "partners": { const block = typedNewBlock("partners"); return { ...block, data: { ...block.data, kind: "partner", title: "Đối tác" } }; }
-    case "customers": { const block = typedNewBlock("partners"); return { ...block, data: { ...block.data, kind: "customer", title: "Khách hàng" } }; }
-    case "cta-trial": { const block = typedNewBlock("cta"); return { ...block, data: { ...block.data, title: "Sẵn sàng dùng thử?", action: { label: "Đăng ký dùng thử", href: settingLinkHref("trial") } } }; }
-    default: {
-      const option = libraryBlockOptions.find((item) => item.id === id);
-      return newBlock(option?.type ?? "rich_text");
-    }
-  }
 }
 
 /** Bản sao danh sách với một mục được vá vài trường — thay cho map lặp lại ở mọi danh sách con. */
@@ -338,7 +203,6 @@ function ActionTarget({ value, onChange }: { value: Action; onChange: (value: Ac
     {settingKey ? null : <Field label="Đường dẫn (ví dụ /contact hoặc https://...)" value={value.href} onChange={href => onChange({ ...value, href })} />}</>;
 }
 
-type CardStyle = NonNullable<CardBlock["data"]["cardStyle"]>;
 const cardStyleOptions: ReadonlyArray<LayoutOption<CardStyle>> = [
   { value: "compact", label: "Thẻ gọn", hint: "Biểu tượng nhỏ, tiêu đề, mô tả. Có thẻ nào chọn ảnh thì cả lưới tự thành thẻ ảnh. Đặt nền “Tối” thì website vẽ thành hai cột: tiêu đề bên trái, các ý bên phải (hợp với “Vì sao chọn chúng tôi”).", preview: cardStylePreviews.compact },
   { value: "visual", label: "Thẻ ảnh", hint: "Ảnh ngang sát mép trên mỗi thẻ; thẻ chưa có ảnh hiện biểu tượng lớn trên nền xanh nhạt.", preview: cardStylePreviews.visual },
@@ -353,17 +217,12 @@ const cardStyleOptions: ReadonlyArray<LayoutOption<CardStyle>> = [
 
 function CardStyleField({ block, onChange }: { block: CardBlock; onChange: (block: PageBlock) => void }) {
   const style = block.data.cardStyle ?? "compact";
-  const count = block.data.items.length;
+  const warning = cardStyleWarning(style, block.data.items);
   // Nền "Tối" hoặc màu tự chọn đủ tối (website dùng chữ trắng) cùng một cách vẽ.
   const dark = block.appearance?.tone === "dark" || (block.appearance?.tone === "custom" && Boolean(block.appearance.backgroundColor && isDarkColor(block.appearance.backgroundColor)));
   return <>
     <LayoutPicker label="Kiểu thẻ" name={`card-style-${useId()}`} note={dark && style !== "compact" ? "Trên nền tối, chỉ kiểu “Thẻ gọn” (không ảnh) mới vẽ thành hai cột; kiểu này vẫn hiện thành hàng thẻ." : undefined} onChange={cardStyle => onChange({ ...block, data: { ...block.data, cardStyle } })} options={cardStyleOptions} value={style} />
-    {style === "network" && count < 2 ? <p className="admin-help admin-text-warning">Kiểu này cần từ 2 thẻ (đang có {count}); website sẽ vẽ như lưới thường cho tới khi đủ.</p> : null}
-    {style === "slider" && count < 4 ? <p className="admin-help admin-text-warning">Kiểu này tự trượt khi có nhiều hơn số ảnh hiện cùng lúc: nên có từ 4 thẻ (đang có {count}).</p> : null}
-    {style === "mosaic" && (count < 2 || count > 8) ? <p className="admin-help admin-text-warning">Kiểu này đẹp nhất với 2–8 thẻ (đang có {count}).</p> : null}
-    {style === "orbit" && (count < 3 || count > 6) ? <p className="admin-help admin-text-warning">Kiểu này đẹp nhất với 3–6 thẻ (đang có {count}).</p> : null}
-    {style === "document" && block.data.items.some(item => !item.mediaId) ? <p className="admin-help admin-text-warning">Thẻ chưa chọn ảnh sẽ hiện khung trống và không bấm xem được; chọn ảnh bản chụp giấy tờ cho từng thẻ.</p> : null}
-    {style === "bento" && count !== 5 ? <p className="admin-help admin-text-warning">Kiểu này cần đúng 5 thẻ (đang có {count}); website sẽ vẽ như “Thẻ ảnh” cho tới khi đủ 5.</p> : null}
+    {warning ? <p className="admin-help admin-text-warning">{warning}</p> : null}
   </>;
 }
 
@@ -550,15 +409,6 @@ type ColumnsBlock = Extract<PageBlock, { type: "columns" }>;
 const columnItemKinds: ReadonlyArray<{ kind: ColumnItem["kind"]; label: string }> = [
   { kind: "heading", label: "Tiêu đề" }, { kind: "text", label: "Đoạn văn" }, { kind: "image", label: "Ảnh" }, { kind: "button", label: "Nút" }, { kind: "list", label: "Danh sách ✓" },
 ];
-function newColumnItem(kind: ColumnItem["kind"]): ColumnItem {
-  switch (kind) {
-    case "heading": return { kind, text: "Tiêu đề mới", level: "h3", align: "left" };
-    case "text": return { kind, text: "Nội dung mới", align: "left" };
-    case "image": return { kind, mediaId: null, extraMediaIds: [], alt: null, fit: "contain" };
-    case "button": return { kind, label: "Nút mới", href: "/contact", style: "primary" };
-    case "list": return { kind, items: ["Mục đầu tiên"] };
-  }
-}
 const alignOptions = [["left", "Trái"], ["center", "Giữa"], ["right", "Phải"]] as const;
 
 function ColumnItemFields({ item, onChange, disabled, onUploadingChange }: { item: ColumnItem; onChange: (item: ColumnItem) => void; disabled?: boolean; onUploadingChange: (pending: boolean) => void }) {
@@ -750,6 +600,61 @@ function VideoFields({ block, onChange }: { block: VideoBlock; onChange: (block:
   </>;
 }
 
+function StatsFields({ block, onChange }: { block: Extract<PageBlock, { type: "stats" }>; onChange: (block: PageBlock) => void }) {
+  return <><NullableField field="eyebrow" label="Dòng giới thiệu" value={block.data.eyebrow} onChange={eyebrow => onChange({ ...block, data: { ...block.data, eyebrow } })} /><NullableField field="title" label="Tiêu đề" value={block.data.title} onChange={title => onChange({ ...block, data: { ...block.data, title } })} /><Section title="Các số liệu">{block.data.items.map((item, index) => <ListItem index={index} key={index} length={block.data.items.length} noun="Số liệu" onDelete={() => onChange({ ...block, data: { ...block.data, items: block.data.items.filter((_, itemIndex) => itemIndex !== index) } })} onMove={direction => onChange({ ...block, data: { ...block.data, items: changePosition(block.data.items, index, direction) } })} summary={`${item.value} ${item.label}`}><div className="admin-form-grid"><Field field="value" label="Giá trị" value={item.value} onChange={value => onChange({ ...block, data: { ...block.data, items: patchAt(block.data.items, index, { value }) } })} /><Field field="label" label="Nhãn" value={item.label} onChange={label => onChange({ ...block, data: { ...block.data, items: patchAt(block.data.items, index, { label }) } })} /></div><NullableField field="note" label="Ghi chú" value={item.note} onChange={note => onChange({ ...block, data: { ...block.data, items: patchAt(block.data.items, index, { note }) } })} /></ListItem>)}<button type="button" onClick={() => onChange({ ...block, data: { ...block.data, items: [...block.data.items, { value: "0", label: "Nhãn số liệu", note: null }] } })}>Thêm số liệu</button></Section></>;
+}
+
+function CardBlockFields({ block, onChange, disabled, onUploadingChange }: { block: CardBlock; onChange: (block: PageBlock) => void; disabled?: boolean; onUploadingChange: (pending: boolean) => void }) {
+  return <><IntroFields description={block.data.description} eyebrow={block.data.eyebrow} onPatch={patch => onChange({ ...block, data: { ...block.data, ...patch } })} title={block.data.title} />{block.type === "industries" || block.type === "ecosystem" ? <div className="flex flex-wrap items-center gap-3"><p className="admin-help m-0">Thành phần cũ, hiển thị giống “Lưới thẻ”.</p><button type="button" onClick={() => onChange({ ...block, type: "features" })}>Chuyển thành Lưới thẻ</button></div> : null}{block.type === "process" ? <AdminHintedField hint="Kiểu trượt tự chuyển bước sau vài giây, khách bấm bước nào thì xem nội dung bước đó; mỗi bước có thể kèm ảnh minh họa." label="Kiểu hiển thị"><label className="admin-field" data-field="cardStyle">Kiểu hiển thị<select disabled={disabled} onChange={event => onChange({ ...block, data: { ...block.data, cardStyle: event.target.value === "stepper" ? "stepper" : undefined } })} value={block.data.cardStyle === "stepper" ? "stepper" : "row"}><option value="row">Các bước nối nhau (hàng ngang)</option><option value="stepper">Trượt từng bước (danh sách bên trái, nội dung trượt bên phải)</option></select></label></AdminHintedField> : null}<CardItemsEditor bento={block.type !== "process" && block.data.cardStyle === "bento"} items={block.data.items} onChange={items => onChange({ ...block, data: { ...block.data, items } })} showIcons={block.type !== "process" && block.data.cardStyle !== "gallery" && block.data.cardStyle !== "slider" && block.data.cardStyle !== "document"} showImages={block.type !== "process" || block.data.cardStyle === "stepper"} imageHint={block.data.cardStyle === "document" ? "Bản chụp giấy tờ (ảnh đứng, rộng từ 1200px, đọc rõ chữ). Chỉ ảnh đầu tiên của thẻ được dùng; khách bấm thẻ để xem ảnh lớn." : block.data.cardStyle === "gallery" ? "Ảnh cửa hàng thực tế (ảnh ngang, tỉ lệ 4:3, rộng từ 800px). Thêm nhiều ảnh thì ảnh tự đổi." : block.data.cardStyle === "slider" ? "Ảnh cửa hàng thực tế (ảnh ngang, tỉ lệ 16:10, rộng từ 1200px). Chỉ ảnh đầu tiên của thẻ được dùng; tên và mô tả hiện khi rê chuột." : block.data.cardStyle === "mosaic" ? "Ảnh JPG ngang (tỉ lệ khoảng 16:10, rộng từ 1200px) phủ kín ô; ảnh PNG/WebP nền trong suốt thì đặt to ở góc ô trên nền xanh đặc. Thêm nhiều ảnh thì ảnh tự đổi." : undefined} disabled={disabled} onUploadingChange={onUploadingChange} /></>;
+}
+
+function TestimonialsFields({ block, onChange }: { block: Extract<PageBlock, { type: "testimonials" }>; onChange: (block: PageBlock) => void }) {
+  return <><IntroFields eyebrow={block.data.eyebrow} onPatch={patch => onChange({ ...block, data: { ...block.data, ...patch } })} title={block.data.title} /><NumberField field="limit" label="Số lượng hiển thị" value={block.data.limit} max={30} onChange={limit => onChange({ ...block, data: { ...block.data, limit } })} /></>;
+}
+
+function PartnersFields({ block, onChange }: { block: Extract<PageBlock, { type: "partners" }>; onChange: (block: PageBlock) => void }) {
+  return <><IntroFields description={block.data.description ?? null} eyebrow={block.data.eyebrow} onPatch={patch => onChange({ ...block, data: { ...block.data, ...patch } })} title={block.data.title} /><AdminHintedField hint="Logo, tên và liên kết lấy từ mục Đối tác &amp; Đánh giá. Chỉ các mục đang hiển thị mới xuất hiện trên trang chủ." label="Nhóm hiển thị"><label className="admin-field" data-field="kind">Nhóm hiển thị<select value={block.data.kind} onChange={event => onChange({ ...block, data: { ...block.data, kind: event.target.value as typeof block.data.kind } })}><option value="all">Tất cả</option><option value="partner">Đối tác</option><option value="customer">Khách hàng</option></select></label></AdminHintedField><NumberField field="limit" label="Số lượng hiển thị" value={block.data.limit} max={60} onChange={limit => onChange({ ...block, data: { ...block.data, limit } })} /></>;
+}
+
+function FeaturedPostsFields({ block, onChange }: { block: Extract<PageBlock, { type: "featured_posts" }>; onChange: (block: PageBlock) => void }) {
+  return <><IntroFields eyebrow={block.data.eyebrow} onPatch={patch => onChange({ ...block, data: { ...block.data, ...patch } })} title={block.data.title} /><NumberField field="limit" label="Số bài viết hiển thị" value={block.data.limit} max={12} onChange={limit => onChange({ ...block, data: { ...block.data, limit } })} /></>;
+}
+
+function FaqFields({ block, onChange }: { block: Extract<PageBlock, { type: "faq" }>; onChange: (block: PageBlock) => void }) {
+  return <><IntroFields eyebrow={block.data.eyebrow} onPatch={patch => onChange({ ...block, data: { ...block.data, ...patch } })} title={block.data.title} /><Section title="Câu hỏi và trả lời">{block.data.items.map((item, index) => <ListItem index={index} key={index} length={block.data.items.length} noun="Câu hỏi" onDelete={() => onChange({ ...block, data: { ...block.data, items: block.data.items.filter((_, itemIndex) => itemIndex !== index) } })} onMove={direction => onChange({ ...block, data: { ...block.data, items: changePosition(block.data.items, index, direction) } })} summary={item.question}><Field field="question" label="Câu hỏi" value={item.question} onChange={question => onChange({ ...block, data: { ...block.data, items: patchAt(block.data.items, index, { question }) } })} /><Field field="answer" label="Trả lời" multiline value={item.answer} onChange={answer => onChange({ ...block, data: { ...block.data, items: patchAt(block.data.items, index, { answer }) } })} /></ListItem>)}<button type="button" onClick={() => onChange({ ...block, data: { ...block.data, items: [...block.data.items, { question: "Câu hỏi mới", answer: "Nội dung trả lời" }] } })}>Thêm câu hỏi</button></Section></>;
+}
+
+function CtaFields({ block, onChange }: { block: Extract<PageBlock, { type: "cta" }>; onChange: (block: PageBlock) => void }) {
+  return <><IntroFields eyebrow={block.data.eyebrow} onPatch={patch => onChange({ ...block, data: { ...block.data, ...patch } })} title={block.data.title} /><ActionFields title="Nút hành động" value={block.data.action} optional={false} onChange={action => action && onChange({ ...block, data: { ...block.data, action } })} /></>;
+}
+
+function LeadFormFields({ block, onChange }: { block: Extract<PageBlock, { type: "lead_form" }>; onChange: (block: PageBlock) => void }) {
+  return <><Field label="Tiêu đề" value={block.data.title} onChange={title => onChange({ ...block, data: { ...block.data, title } })} /><NullableField label="Mô tả" multiline value={block.data.description} onChange={description => onChange({ ...block, data: { ...block.data, description } })} /><AdminHintedField hint="Biểu mẫu chỉ bắt buộc họ tên và số điện thoại (kèm email, nhu cầu, mô tả). Hotline, email và giờ làm việc bên cạnh lấy từ Cài đặt › Thông tin website." label="Nhãn nút gửi"><Field label="Nhãn nút gửi" value={block.data.submitLabel} onChange={submitLabel => onChange({ ...block, data: { ...block.data, submitLabel } })} /></AdminHintedField><Section hint="Nút dẫn tới địa chỉ dùng thử trong Cài đặt › Liên kết ngoài; chưa nhập địa chỉ thì thẻ không hiện. Để trống ô thì dùng chữ mặc định." title="Thẻ Đăng ký dùng thử cạnh biểu mẫu"><div className="admin-form-grid"><NullableField label="Câu mời (mặc định: Muốn tự trải nghiệm trước?)" value={block.data.trialTitle ?? null} onChange={trialTitle => onChange({ ...block, data: { ...block.data, trialTitle } })} /><NullableField label="Nhãn nút (mặc định: Đăng ký dùng thử)" value={block.data.trialLabel ?? null} onChange={trialLabel => onChange({ ...block, data: { ...block.data, trialLabel } })} /></div></Section><Section hint="Hiện thành danh sách chọn “Nhu cầu chính”; để trống thì là ô nhập tự do." title="Nhu cầu để khách hàng chọn"><AdminListEditor addLabel="Thêm nhu cầu" itemLabel="Nhu cầu" items={block.data.needOptions} maxItems={20} maxLength={200} onChange={needOptions => onChange({ ...block, data: { ...block.data, needOptions } })} placeholder="Ví dụ: Phần mềm quản lý bán hàng" /></Section></>;
+}
+
+function RichTextFields({ block, onChange, disabled }: { block: Extract<PageBlock, { type: "rich_text" }>; onChange: (block: PageBlock) => void; disabled?: boolean }) {
+  return <><NullableField field="title" label="Tiêu đề (tùy chọn)" value={block.data.heading} onChange={heading => onChange({ ...block, data: { ...block.data, heading } })} /><div className="admin-field" data-field="body">Nội dung<RichTextEditor disabled={disabled} onChange={body => onChange({ ...block, data: { ...block.data, body } })} showTemplates={false} value={typeof block.data.body === "string" ? plainTextToRichDocument(block.data.body) : block.data.body} /></div></>;
+}
+
+function ImageFields({ block, onChange, disabled, onUploadingChange }: { block: Extract<PageBlock, { type: "image" }>; onChange: (block: PageBlock) => void; disabled?: boolean; onUploadingChange: (pending: boolean) => void }) {
+  return <><BlockImagesField disabled={disabled} ids={[block.data.mediaId, ...(block.data.extraMediaIds ?? [])]} onChange={ids => onChange({ ...block, data: { ...block.data, mediaId: ids[0] ?? "", extraMediaIds: ids.slice(1) } })} onUploadingChange={onUploadingChange} /><NullableField field="alt" label="Mô tả thay thế" value={block.data.alt} onChange={alt => onChange({ ...block, data: { ...block.data, alt } })} /><NullableField field="caption" label="Chú thích" multiline value={block.data.caption} onChange={caption => onChange({ ...block, data: { ...block.data, caption } })} /></>;
+}
+
+function CollectionListFields({ block, onChange }: { block: Extract<PageBlock, { type: "collection_list" }>; onChange: (block: PageBlock) => void }) {
+  return <>
+    <label className="admin-field" data-field="source">Nguồn nội dung<select value={block.data.source} onChange={event => onChange({ ...block, data: { ...block.data, source: event.target.value as CollectionSource } })}>{collectionSources.map(source => <option key={source.value} value={source.value}>{source.label}</option>)}</select></label>
+    {block.data.source === "posts" ? <AdminHintedField hint="Chỉ hiện một loại bài, ví dụ riêng Khuyến mãi hoặc Câu chuyện khách hàng cho một phần trên trang chủ. Bài hướng dẫn có nguồn riêng. Kiểu hiển thị (lưới, nổi bật…) chọn ở tab “Bố cục khối”." label="Loại bài"><label className="admin-field" data-field="postType">Loại bài<select value={block.data.postType ?? "all"} onChange={event => onChange({ ...block, data: { ...block.data, postType: event.target.value as CollectionPostType } })}>{collectionPostTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label></AdminHintedField> : null}
+    <NullableField field="eyebrow" label="Dòng giới thiệu" value={block.data.eyebrow} onChange={eyebrow => onChange({ ...block, data: { ...block.data, eyebrow } })} />
+    <NullableField field="title" label="Tiêu đề (để trống khi danh sách nằm ngay dưới phần đầu trang)" value={block.data.title} onChange={title => onChange({ ...block, data: { ...block.data, title } })} />
+    <NullableField field="description" label="Mô tả" multiline value={block.data.description} onChange={description => onChange({ ...block, data: { ...block.data, description } })} />
+    <AdminHintedField hint={block.data.limit ? "Có giới hạn số mục: tiêu đề căn trái, bên phải có nút “Xem tất cả →” sang trang tổng hợp của nguồn này." : "Hiển thị tất cả: tiêu đề căn giữa, không có nút “Xem tất cả” (dùng cho trang danh sách)."} label="Số mục tối đa"><Field field="limit" label="Số mục tối đa (để trống: hiển thị tất cả)" min={1} type="number" value={block.data.limit === null ? "" : String(block.data.limit)} onChange={next => onChange({ ...block, data: { ...block.data, limit: next === "" ? null : Math.max(1, Math.min(100, Number(next) || 1)) } })} /></AdminHintedField>
+  </>;
+}
+
+function DownloadListFields({ block, onChange }: { block: Extract<PageBlock, { type: "download_list" }>; onChange: (block: PageBlock) => void }) {
+  return <><IntroFields eyebrow={block.data.eyebrow} onPatch={patch => onChange({ ...block, data: { ...block.data, ...patch } })} title={block.data.title} /></>;
+}
+
 function BlockFields({ block, onChange, disabled, onUploadingChange }: { block: PageBlock; onChange: (block: PageBlock) => void; disabled?: boolean; onUploadingChange: (pending: boolean) => void }) {
   switch (block.type) {
     case "hero": return <HeroFields block={block} disabled={disabled} onChange={onChange} onUploadingChange={onUploadingChange} part="content" />;
@@ -757,29 +662,22 @@ function BlockFields({ block, onChange, disabled, onUploadingChange }: { block: 
     case "pricing": return <PricingFields block={block} onChange={onChange} />;
     case "grouped_list": return <GroupedListFields block={block} onChange={onChange} />;
     case "columns": return <ColumnsFields block={block} disabled={disabled} onChange={onChange} onUploadingChange={onUploadingChange} />;
-    case "stats": return <><NullableField field="eyebrow" label="Dòng giới thiệu" value={block.data.eyebrow} onChange={eyebrow => onChange({ ...block, data: { ...block.data, eyebrow } })} /><NullableField field="title" label="Tiêu đề" value={block.data.title} onChange={title => onChange({ ...block, data: { ...block.data, title } })} /><Section title="Các số liệu">{block.data.items.map((item, index) => <ListItem index={index} key={index} length={block.data.items.length} noun="Số liệu" onDelete={() => onChange({ ...block, data: { ...block.data, items: block.data.items.filter((_, itemIndex) => itemIndex !== index) } })} onMove={direction => onChange({ ...block, data: { ...block.data, items: changePosition(block.data.items, index, direction) } })} summary={`${item.value} ${item.label}`}><div className="admin-form-grid"><Field field="value" label="Giá trị" value={item.value} onChange={value => onChange({ ...block, data: { ...block.data, items: patchAt(block.data.items, index, { value }) } })} /><Field field="label" label="Nhãn" value={item.label} onChange={label => onChange({ ...block, data: { ...block.data, items: patchAt(block.data.items, index, { label }) } })} /></div><NullableField field="note" label="Ghi chú" value={item.note} onChange={note => onChange({ ...block, data: { ...block.data, items: patchAt(block.data.items, index, { note }) } })} /></ListItem>)}<button type="button" onClick={() => onChange({ ...block, data: { ...block.data, items: [...block.data.items, { value: "0", label: "Nhãn số liệu", note: null }] } })}>Thêm số liệu</button></Section></>;
+    case "stats": return <StatsFields block={block} onChange={onChange} />;
     case "features":
     case "industries":
     case "ecosystem":
-    case "process": return <><IntroFields description={block.data.description} eyebrow={block.data.eyebrow} onPatch={patch => onChange({ ...block, data: { ...block.data, ...patch } })} title={block.data.title} />{block.type === "industries" || block.type === "ecosystem" ? <div className="flex flex-wrap items-center gap-3"><p className="admin-help m-0">Thành phần cũ, hiển thị giống “Lưới thẻ”.</p><button type="button" onClick={() => onChange({ ...block, type: "features" })}>Chuyển thành Lưới thẻ</button></div> : null}{block.type === "process" ? <AdminHintedField hint="Kiểu trượt tự chuyển bước sau vài giây, khách bấm bước nào thì xem nội dung bước đó; mỗi bước có thể kèm ảnh minh họa." label="Kiểu hiển thị"><label className="admin-field" data-field="cardStyle">Kiểu hiển thị<select disabled={disabled} onChange={event => onChange({ ...block, data: { ...block.data, cardStyle: event.target.value === "stepper" ? "stepper" : undefined } })} value={block.data.cardStyle === "stepper" ? "stepper" : "row"}><option value="row">Các bước nối nhau (hàng ngang)</option><option value="stepper">Trượt từng bước (danh sách bên trái, nội dung trượt bên phải)</option></select></label></AdminHintedField> : null}<CardItemsEditor bento={block.type !== "process" && block.data.cardStyle === "bento"} items={block.data.items} onChange={items => onChange({ ...block, data: { ...block.data, items } })} showIcons={block.type !== "process" && block.data.cardStyle !== "gallery" && block.data.cardStyle !== "slider" && block.data.cardStyle !== "document"} showImages={block.type !== "process" || block.data.cardStyle === "stepper"} imageHint={block.data.cardStyle === "document" ? "Bản chụp giấy tờ (ảnh đứng, rộng từ 1200px, đọc rõ chữ). Chỉ ảnh đầu tiên của thẻ được dùng; khách bấm thẻ để xem ảnh lớn." : block.data.cardStyle === "gallery" ? "Ảnh cửa hàng thực tế (ảnh ngang, tỉ lệ 4:3, rộng từ 800px). Thêm nhiều ảnh thì ảnh tự đổi." : block.data.cardStyle === "slider" ? "Ảnh cửa hàng thực tế (ảnh ngang, tỉ lệ 16:10, rộng từ 1200px). Chỉ ảnh đầu tiên của thẻ được dùng; tên và mô tả hiện khi rê chuột." : block.data.cardStyle === "mosaic" ? "Ảnh JPG ngang (tỉ lệ khoảng 16:10, rộng từ 1200px) phủ kín ô; ảnh PNG/WebP nền trong suốt thì đặt to ở góc ô trên nền xanh đặc. Thêm nhiều ảnh thì ảnh tự đổi." : undefined} disabled={disabled} onUploadingChange={onUploadingChange} /></>;
-    case "testimonials": return <><IntroFields eyebrow={block.data.eyebrow} onPatch={patch => onChange({ ...block, data: { ...block.data, ...patch } })} title={block.data.title} /><NumberField field="limit" label="Số lượng hiển thị" value={block.data.limit} max={30} onChange={limit => onChange({ ...block, data: { ...block.data, limit } })} /></>;
-    case "partners": return <><IntroFields description={block.data.description ?? null} eyebrow={block.data.eyebrow} onPatch={patch => onChange({ ...block, data: { ...block.data, ...patch } })} title={block.data.title} /><AdminHintedField hint="Logo, tên và liên kết lấy từ mục Đối tác &amp; Đánh giá. Chỉ các mục đang hiển thị mới xuất hiện trên trang chủ." label="Nhóm hiển thị"><label className="admin-field" data-field="kind">Nhóm hiển thị<select value={block.data.kind} onChange={event => onChange({ ...block, data: { ...block.data, kind: event.target.value as typeof block.data.kind } })}><option value="all">Tất cả</option><option value="partner">Đối tác</option><option value="customer">Khách hàng</option></select></label></AdminHintedField><NumberField field="limit" label="Số lượng hiển thị" value={block.data.limit} max={60} onChange={limit => onChange({ ...block, data: { ...block.data, limit } })} /></>;
-    case "featured_posts": return <><IntroFields eyebrow={block.data.eyebrow} onPatch={patch => onChange({ ...block, data: { ...block.data, ...patch } })} title={block.data.title} /><NumberField field="limit" label="Số bài viết hiển thị" value={block.data.limit} max={12} onChange={limit => onChange({ ...block, data: { ...block.data, limit } })} /></>;
-    case "faq": return <><IntroFields eyebrow={block.data.eyebrow} onPatch={patch => onChange({ ...block, data: { ...block.data, ...patch } })} title={block.data.title} /><Section title="Câu hỏi và trả lời">{block.data.items.map((item, index) => <ListItem index={index} key={index} length={block.data.items.length} noun="Câu hỏi" onDelete={() => onChange({ ...block, data: { ...block.data, items: block.data.items.filter((_, itemIndex) => itemIndex !== index) } })} onMove={direction => onChange({ ...block, data: { ...block.data, items: changePosition(block.data.items, index, direction) } })} summary={item.question}><Field field="question" label="Câu hỏi" value={item.question} onChange={question => onChange({ ...block, data: { ...block.data, items: patchAt(block.data.items, index, { question }) } })} /><Field field="answer" label="Trả lời" multiline value={item.answer} onChange={answer => onChange({ ...block, data: { ...block.data, items: patchAt(block.data.items, index, { answer }) } })} /></ListItem>)}<button type="button" onClick={() => onChange({ ...block, data: { ...block.data, items: [...block.data.items, { question: "Câu hỏi mới", answer: "Nội dung trả lời" }] } })}>Thêm câu hỏi</button></Section></>;
-    case "cta": return <><IntroFields eyebrow={block.data.eyebrow} onPatch={patch => onChange({ ...block, data: { ...block.data, ...patch } })} title={block.data.title} /><ActionFields title="Nút hành động" value={block.data.action} optional={false} onChange={action => action && onChange({ ...block, data: { ...block.data, action } })} /></>;
-    case "lead_form": return <><Field label="Tiêu đề" value={block.data.title} onChange={title => onChange({ ...block, data: { ...block.data, title } })} /><NullableField label="Mô tả" multiline value={block.data.description} onChange={description => onChange({ ...block, data: { ...block.data, description } })} /><AdminHintedField hint="Biểu mẫu chỉ bắt buộc họ tên và số điện thoại (kèm email, nhu cầu, mô tả). Hotline, email và giờ làm việc bên cạnh lấy từ Cài đặt › Thông tin website." label="Nhãn nút gửi"><Field label="Nhãn nút gửi" value={block.data.submitLabel} onChange={submitLabel => onChange({ ...block, data: { ...block.data, submitLabel } })} /></AdminHintedField><Section hint="Nút dẫn tới địa chỉ dùng thử trong Cài đặt › Liên kết ngoài; chưa nhập địa chỉ thì thẻ không hiện. Để trống ô thì dùng chữ mặc định." title="Thẻ Đăng ký dùng thử cạnh biểu mẫu"><div className="admin-form-grid"><NullableField label="Câu mời (mặc định: Muốn tự trải nghiệm trước?)" value={block.data.trialTitle ?? null} onChange={trialTitle => onChange({ ...block, data: { ...block.data, trialTitle } })} /><NullableField label="Nhãn nút (mặc định: Đăng ký dùng thử)" value={block.data.trialLabel ?? null} onChange={trialLabel => onChange({ ...block, data: { ...block.data, trialLabel } })} /></div></Section><Section hint="Hiện thành danh sách chọn “Nhu cầu chính”; để trống thì là ô nhập tự do." title="Nhu cầu để khách hàng chọn"><AdminListEditor addLabel="Thêm nhu cầu" itemLabel="Nhu cầu" items={block.data.needOptions} maxItems={20} maxLength={200} onChange={needOptions => onChange({ ...block, data: { ...block.data, needOptions } })} placeholder="Ví dụ: Phần mềm quản lý bán hàng" /></Section></>;
-    case "rich_text": return <><NullableField field="title" label="Tiêu đề (tùy chọn)" value={block.data.heading} onChange={heading => onChange({ ...block, data: { ...block.data, heading } })} /><div className="admin-field" data-field="body">Nội dung<RichTextEditor disabled={disabled} onChange={body => onChange({ ...block, data: { ...block.data, body } })} showTemplates={false} value={typeof block.data.body === "string" ? plainTextToRichDocument(block.data.body) : block.data.body} /></div></>;
-    case "image": return <><BlockImagesField disabled={disabled} ids={[block.data.mediaId, ...(block.data.extraMediaIds ?? [])]} onChange={ids => onChange({ ...block, data: { ...block.data, mediaId: ids[0] ?? "", extraMediaIds: ids.slice(1) } })} onUploadingChange={onUploadingChange} /><NullableField field="alt" label="Mô tả thay thế" value={block.data.alt} onChange={alt => onChange({ ...block, data: { ...block.data, alt } })} /><NullableField field="caption" label="Chú thích" multiline value={block.data.caption} onChange={caption => onChange({ ...block, data: { ...block.data, caption } })} /></>;
-    case "collection_list": return <>
-      <label className="admin-field" data-field="source">Nguồn nội dung<select value={block.data.source} onChange={event => onChange({ ...block, data: { ...block.data, source: event.target.value as CollectionSource } })}>{collectionSources.map(source => <option key={source.value} value={source.value}>{source.label}</option>)}</select></label>
-      {block.data.source === "posts" ? <AdminHintedField hint="Chỉ hiện một loại bài, ví dụ riêng Khuyến mãi hoặc Câu chuyện khách hàng cho một phần trên trang chủ. Bài hướng dẫn có nguồn riêng. Kiểu hiển thị (lưới, nổi bật…) chọn ở tab “Bố cục khối”." label="Loại bài"><label className="admin-field" data-field="postType">Loại bài<select value={block.data.postType ?? "all"} onChange={event => onChange({ ...block, data: { ...block.data, postType: event.target.value as CollectionPostType } })}>{collectionPostTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label></AdminHintedField> : null}
-      <NullableField field="eyebrow" label="Dòng giới thiệu" value={block.data.eyebrow} onChange={eyebrow => onChange({ ...block, data: { ...block.data, eyebrow } })} />
-      <NullableField field="title" label="Tiêu đề (để trống khi danh sách nằm ngay dưới phần đầu trang)" value={block.data.title} onChange={title => onChange({ ...block, data: { ...block.data, title } })} />
-      <NullableField field="description" label="Mô tả" multiline value={block.data.description} onChange={description => onChange({ ...block, data: { ...block.data, description } })} />
-      <AdminHintedField hint={block.data.limit ? "Có giới hạn số mục: tiêu đề căn trái, bên phải có nút “Xem tất cả →” sang trang tổng hợp của nguồn này." : "Hiển thị tất cả: tiêu đề căn giữa, không có nút “Xem tất cả” (dùng cho trang danh sách)."} label="Số mục tối đa"><Field field="limit" label="Số mục tối đa (để trống: hiển thị tất cả)" min={1} type="number" value={block.data.limit === null ? "" : String(block.data.limit)} onChange={next => onChange({ ...block, data: { ...block.data, limit: next === "" ? null : Math.max(1, Math.min(100, Number(next) || 1)) } })} /></AdminHintedField>
-    </>;
+    case "process": return <CardBlockFields block={block} onChange={onChange} disabled={disabled} onUploadingChange={onUploadingChange} />;
+    case "testimonials": return <TestimonialsFields block={block} onChange={onChange} />;
+    case "partners": return <PartnersFields block={block} onChange={onChange} />;
+    case "featured_posts": return <FeaturedPostsFields block={block} onChange={onChange} />;
+    case "faq": return <FaqFields block={block} onChange={onChange} />;
+    case "cta": return <CtaFields block={block} onChange={onChange} />;
+    case "lead_form": return <LeadFormFields block={block} onChange={onChange} />;
+    case "rich_text": return <RichTextFields block={block} onChange={onChange} disabled={disabled} />;
+    case "image": return <ImageFields block={block} onChange={onChange} disabled={disabled} onUploadingChange={onUploadingChange} />;
+    case "collection_list": return <CollectionListFields block={block} onChange={onChange} />;
     case "video": return <VideoFields block={block} onChange={onChange} />;
-    case "download_list": return <><IntroFields eyebrow={block.data.eyebrow} onPatch={patch => onChange({ ...block, data: { ...block.data, ...patch } })} title={block.data.title} /></>;
+    case "download_list": return <DownloadListFields block={block} onChange={onChange} />;
   }
 }
 
@@ -819,7 +717,6 @@ const collectionLayoutOptions: ReadonlyArray<LayoutOption<CollectionListLayout>>
   { value: "list", label: "Danh sách ngang", hint: "Mỗi bài một hàng: ảnh bên trái, chữ bên phải, hai cột trên máy tính. Hợp khi tóm tắt đủ dài để người đọc chọn bài nhanh.", preview: collectionLayoutPreviews.list },
 ];
 
-type BlockTab = "content" | "media" | "appearance" | "itemLayout";
 /**
  * Thân thành phần đang mở, chia tab cho form ngắn lại: Nội dung | (phần đầu trang) Bố cục & ảnh | Giao diện.
  * Tab chưa mở không nằm trong form (không bị chặn lưu bởi ô ẩn). Đang tải ảnh thì khóa đổi tab để không mất upload dở.
@@ -840,16 +737,6 @@ function BlockLayoutFields({ block, disabled, onChange, onUploadingChange }: { b
 
 const componentSettingsSelection: BuilderItemSelection = { path: "component.settings", index: 0, heading: "", tab: "content" };
 const heroLayoutSelection: BuilderItemSelection = { path: "hero.layout", index: 0, heading: "", tab: "media" };
-// Mục con có bố cục riêng: thẻ của lưới thẻ, số liệu nổi bật, câu hỏi, gói giá và nhóm của danh sách theo nhóm.
-// Các mục khác (dòng trong nhóm, mục trượt…) dùng căn chữ mặc định của khối.
-function itemAlignSupported(block: PageBlock, path: string) {
-  switch (block.type) {
-    case "features": case "industries": case "ecosystem": case "process": case "stats": case "faq": return path === "items";
-    case "pricing": return path === "plans";
-    case "grouped_list": return path === "groups";
-    default: return false;
-  }
-}
 // Thẻ của lưới thẻ còn chọn được vị trí biểu tượng (trên hoặc bên trái chữ).
 function itemIconPositionSupported(block: PageBlock, path: string) {
   return path === "items" && (block.type === "features" || block.type === "industries" || block.type === "ecosystem" || block.type === "process");
@@ -887,50 +774,17 @@ function ItemLayoutFields({ block, selection, onChange, disabled }: { block: Pag
 
 function BlockBody({ block, disabled, onChange, onUploadingChange, itemSelection }: { itemSelection?: BuilderItemSelection | null; block: PageBlock; disabled?: boolean; onChange: (block: PageBlock) => void; onUploadingChange: (key: string, pending: boolean) => void }) {
   const [activeTab, setTab] = useState<BlockTab>("content");
-  const commonLayout = itemSelection?.path === "hero.layout";
-  const commonSettings = itemSelection?.path === "component.settings";
-  // Mục con (thẻ, số liệu…) có tab "Bố cục" riêng với căn chữ của chính mục đó; "Bố cục khối" chỉ dành cho thành phần cha.
-  const editingItem = Boolean(itemSelection) && !commonLayout && !commonSettings;
-  const alignable = editingItem && itemAlignSupported(block, itemSelection!.path);
+  const mode = blockBodyMode(block, itemSelection);
+  const { commonLayout, commonSettings, editingItem, alignable } = mode;
   const itemKey = itemSelection ? `${itemSelection.path}:${itemSelection.parentIndex ?? ""}:${itemSelection.index}` : "";
   const [itemTabState, setItemTabState] = useState<{ key: string; tab: "content" | "itemLayout" }>({ key: "", tab: "content" });
   const itemTab = itemTabState.key === itemKey ? itemTabState.tab : "content";
-  const tab: BlockTab = commonLayout ? "media" : commonSettings ? activeTab : alignable && itemTab === "itemLayout" ? "itemLayout" : itemSelection?.tab ?? activeTab;
+  const tab = currentBlockTab(mode, activeTab, itemTab, itemSelection);
   const bodyRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const body = bodyRef.current;
-    if (!body) return;
-    const reset = () => { body.classList.remove("admin-builder-editing-item"); body.querySelectorAll<HTMLElement>("[data-builder-filtered]").forEach(element => { element.hidden = false; element.removeAttribute("data-builder-filtered"); }); body.querySelectorAll<HTMLElement>("[data-builder-active-collection], [data-builder-item]").forEach(element => { element.removeAttribute("data-builder-active-collection"); element.hidden = false; }); };
-    reset();
-    // "Thiết lập chung" hiện đầy đủ nội dung của thành phần (kể cả danh sách mục); chỉ khi chọn một mục con mới lọc về mục đó.
-    if (!itemSelection || commonSettings || itemSelection.path === "hero.layout") return;
-    const animation = requestAnimationFrame(() => {
-      const collection = Array.from(body.querySelectorAll<HTMLElement>("[data-builder-collection]")).find(element => element.dataset.builderCollection?.startsWith(itemSelection.heading));
-      if (!collection) return;
-      const group = itemSelection.parentIndex === undefined ? collection : collection.querySelector<HTMLElement>(`:scope > [data-builder-item="${itemSelection.parentIndex}"]`);
-      const target = itemSelection.path === "hero.primary" ? collection : group?.querySelector<HTMLElement>(`:scope > [data-builder-item="${itemSelection.index}"]`) ?? group?.querySelector<HTMLElement>(`[data-builder-item="${itemSelection.index}"]`);
-      if (!target) return;
-      const panel = body.querySelector(".admin-block-tabs__panel");
-      let top: HTMLElement = target;
-      while (top.parentElement && top.parentElement !== panel) top = top.parentElement;
-      top.setAttribute("data-builder-active-collection", "true");
-      body.classList.add("admin-builder-editing-item");
-      body.querySelectorAll<HTMLElement>("[data-builder-item]").forEach(element => { element.hidden = element !== target && !element.contains(target) && !target.contains(element); });
-      let branch: HTMLElement = target;
-      while (branch.parentElement && branch.parentElement !== panel) {
-        for (const sibling of Array.from(branch.parentElement.children)) {
-          if (sibling instanceof HTMLElement && sibling !== branch && sibling.tagName !== "LEGEND" && !sibling.classList.contains("admin-list-item__head")) { sibling.hidden = true; sibling.dataset.builderFiltered = "true"; }
-        }
-        branch = branch.parentElement;
-      }
-      if (itemSelection.focus !== false) target.querySelector<HTMLElement>("input:not(:disabled),textarea:not(:disabled),select:not(:disabled)")?.focus();
-    });
-    return () => { cancelAnimationFrame(animation); reset(); };
-  }, [itemSelection, tab, commonSettings]);
+  useBuilderItemFilter(bodyRef, itemSelection, tab, commonSettings);
   const [uploading, setUploading] = useState(0);
   const id = useId();
-  const hero = block.type === "hero" ? block : null;
-  const tabs: Array<[BlockTab, string]> = commonLayout ? [["media", "Bố cục khối"]] : itemSelection && !commonSettings ? (alignable ? [["content", "Nội dung"], ["itemLayout", "Bố cục mục"]] : [["content", "Nội dung"]]) : hero ? [["content", "Nội dung"], ["media", "Bố cục khối"]] : [["content", commonSettings ? "Thông tin chung" : "Nội dung"], ["appearance", "Bố cục khối"]];
+  const tabs = blockBodyTabs(mode, block, itemSelection);
   const track = (key: string) => (pending: boolean) => { setUploading((count) => Math.max(0, count + (pending ? 1 : -1))); onUploadingChange(key, pending); };
   return <div className="admin-block__body" ref={bodyRef}>
     <div aria-label="Nhóm thiết lập của thành phần" className="admin-block-tabs" role="tablist">{tabs.map(([key, label]) => <button aria-controls={`${id}-panel`} aria-selected={tab === key} className="admin-block-tabs__tab" disabled={Boolean(uploading || (editingItem && !alignable)) && tab !== key} id={`${id}-${key}`} key={key} onClick={() => { if (editingItem) setItemTabState({ key: itemKey, tab: key === "itemLayout" ? "itemLayout" : "content" }); else setTab(key); }} role="tab" title={uploading && tab !== key ? "Đang tải ảnh, đợi xong rồi chuyển tab" : undefined} type="button">{label}</button>)}</div>
@@ -946,64 +800,51 @@ function BlockBody({ block, disabled, onChange, onUploadingChange, itemSelection
   </div>;
 }
 
-/** Khung cuộn gần nhất của `node` (vùng nội dung CMS); không có thì là cả trang. */
-function scrollParentOf(node: HTMLElement | null): HTMLElement | null {
-  for (let parent = node; parent; parent = parent.parentElement) {
-    const overflowY = getComputedStyle(parent).overflowY;
-    if ((overflowY === "auto" || overflowY === "scroll") && parent.scrollHeight > parent.clientHeight + 1) return parent;
-  }
-  return document.scrollingElement as HTMLElement | null;
-}
-
-/**
- * Đưa ô vừa chọn vào giữa bảng thuộc tính. Ba cột của trình dựng dán cố định (sticky) với chiều cao riêng nên cuộn vùng nội dung
- * không dời được ô trong bảng; vì vậy trước hết kéo cả trình dựng về đúng khung nhìn (không để tiêu đề tab bị cắt), rồi mới
- * căn giữa ô trong bảng. Màn hẹp (bảng không dán cố định) thì căn giữa ô trong khung nhìn của trang.
- * Không dùng scrollIntoView vì căn "start" đẩy ô sát mép trên và kéo cả trang đi quá xa.
- */
-function centerInView(element: HTMLElement, panel: HTMLElement | null) {
-  const outer = scrollParentOf(panel?.parentElement ?? element.parentElement);
-  const area = () => !outer || outer === document.scrollingElement ? { top: 0, height: window.innerHeight } : outer.getBoundingClientRect();
-  if (panel && getComputedStyle(panel).position === "sticky") {
-    const view = area();
-    const frame = panel.getBoundingClientRect();
-    const top = frame.top - view.top;
-    const overflow = frame.bottom - (view.top + view.height);
-    // Đầu bảng bị cắt hoặc nằm quá thấp: kéo về mép trên khung nhìn; chỉ tràn phía dưới thì kéo vừa đủ mà không làm cắt đầu bảng.
-    const delta = top < -1 ? top : overflow > 1 ? Math.min(overflow, Math.max(top, 0)) : top > view.height / 2 ? top : 0;
-    if (Math.abs(delta) > 1) (outer ?? window).scrollBy({ top: delta, behavior: "instant" });
-    if (panel.scrollHeight > panel.clientHeight + 1) {
-      const box = panel.getBoundingClientRect();
-      const rect = element.getBoundingClientRect();
-      const move = rect.height > box.height * 0.9 ? rect.top - box.top - 12 : rect.top + rect.height / 2 - (box.top + box.height / 2);
-      if (Math.abs(move) > 1) panel.scrollBy({ top: move, behavior: "instant" });
-    }
-    return;
-  }
-  const view = area();
-  const rect = element.getBoundingClientRect();
-  const move = rect.height > view.height * 0.9 ? rect.top - view.top - 12 : rect.top + rect.height / 2 - (view.top + view.height / 2);
-  if (Math.abs(move) > 1) (outer ?? window).scrollBy({ top: move, behavior: "instant" });
-}
-
-/** Điều khiển đầu tiên của trường có mã `field` (thuộc tính data-field trên form) đang hiện trong bảng thuộc tính. */
-function findFieldById(panel: HTMLElement, field: string): HTMLElement | null {
-  const selector = 'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), textarea, select, [contenteditable="true"], button';
-  // Nhiều trường cùng mã có thể có mặt (một ở khối, một ở mục con); lấy ô đầu tiên đang hiện (không bị ẩn khi đang sửa một mục con).
-  for (const wrapper of Array.from(panel.querySelectorAll<HTMLElement>("[data-field]"))) {
-    if (wrapper.dataset.field !== field) continue;
-    const control = wrapper.querySelector<HTMLElement>(selector);
-    if (control && control.offsetParent !== null) return control;
-  }
-  return null;
-}
-
 /** Mục cố định ngoài danh sách khối: `detail` là tab "Thông tin chung"; có `layoutDetail` thì thêm tab "Bố cục khối" như các thành phần khác. */
 /**
  * `onToggleHidden`: có thì phần cố định "xóa" được (gỡ khỏi trang, nội dung và giao diện vẫn giữ để khôi phục); không có (phần đầu trang) thì bắt buộc.
  * `onToggleLocked`: khóa chỉnh sửa, form của phần bị khóa không sửa được cho tới khi mở khóa.
  */
 export type FixedSection = { label: string; detail: ReactNode; layoutDetail?: ReactNode; hidden?: boolean; onToggleHidden?: () => void; locked?: boolean; onToggleLocked?: () => void };
+
+// Tên mục con đang chọn (thẻ, câu hỏi, gói…) để tiêu đề bảng thuộc tính nói rõ đang sửa cấp nào; thiết lập chung của khối thì không có tên.
+function activeChildLabel(block: PageBlock | undefined, item: BuilderItemSelection | null) {
+  if (!block || !item || item.path === "component.settings" || item.path === "hero.layout") return null;
+  if (item.path === "hero.primary") return "Mục trượt 1";
+  const entry = builderItemCollections(block).find(collection => collection.path === item.path)?.items[item.index];
+  return entry ? builderItemLabel(entry, item.index) : null;
+}
+
+// Nội dung nút bật/tắt của một dòng khối: số thứ tự, tên, tóm tắt, nhãn giao diện, khóa và trạng thái ẩn.
+function BlockToggleContent({ block, number, pinned }: { block: PageBlock; number: number; pinned: boolean }) {
+  return <>
+    <ChevronRight aria-hidden="true" className="admin-block__chevron" size={16} />
+    <span className="admin-block__index">{number}</span>
+    <strong title={blockDisplayName(block)}>{blockDisplayName(block)}</strong>
+    <span className="admin-block__summary">{blockSummary(block)}</span>
+    {appearanceTags(block).map((tag) => <span className="admin-block__tag" key={tag.label}>{tag.color ? <i aria-hidden="true" style={{ background: tag.color }} /> : null}{tag.label}</span>)}
+    {pinned ? <small>Cố định đầu trang</small> : null}
+    {block.appearance?.locked ? <Lock aria-label="Đang khóa chỉnh sửa" className="admin-block__locked" size={13} /> : null}
+    {!block.isEnabled ? <AdminStatusBadge>Đang ẩn</AdminStatusBadge> : null}
+  </>;
+}
+
+// Dòng của một phần cố định (đầu hoặc cuối danh sách) trong danh sách thành phần; `caption` nói rõ cố định ở đầu hay cuối.
+function FixedSectionRow({ section, id, active, number, caption, readOnly, disabled, onSelect, onRemove }: { section: FixedSection; id: string; active: boolean; number: number; caption: string; readOnly: boolean; disabled?: boolean; onSelect: () => void; onRemove: () => void }) {
+  return <li className={active ? "admin-block admin-block--open" : "admin-block"} id={id}>
+    <div className="admin-block__head">
+      <span className="admin-drag-handle admin-drag-handle--disabled" />
+      <button aria-current={active ? "true" : undefined} className="admin-block__toggle" onClick={onSelect} type="button">
+        <ChevronRight aria-hidden="true" className="admin-block__chevron" size={16} />
+        <span className="admin-block__index">{number}</span>
+        <strong>{section.label}</strong>
+        <small>{caption}</small>
+        {section.locked ? <Lock aria-label="Đang khóa chỉnh sửa" className="admin-block__locked" size={13} /> : null}
+      </button>
+      {!readOnly ? <FixedSectionActions disabled={disabled} onRemove={onRemove} row section={section} /> : null}
+    </div>
+  </li>;
+}
 
 // Phần đầu trang không có `onToggleHidden`: nút xóa mờ kèm lý do thay vì để trống.
 const requiredTitle = "Phần bắt buộc: mỗi trang chỉ có một phần đầu trang (tiêu đề chính) nên không xóa hay nhân bản được";
@@ -1031,60 +872,19 @@ export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange
   const locked = disabled || readOnly;
   const uploads = useRef(new Set<string>());
   const blockList = useRef<HTMLOListElement>(null);
-  const [itemSelection, setItemSelection] = useState<{ section: number; item: BuilderItemSelection } | null>(null);
+  const detailPanel = useRef<HTMLElement>(null);
+  const { itemSelection, setItemSelection, collapsedIndex, setCollapsedIndex } = useBuilderCanvasSelection({ layout, blocks, selectionRequest, detailPanel });
   const { confirm } = useAdminConfirm();
   const [internalOpen, setInternalOpen] = useState<number | null>(blocks.length ? 0 : null);
   const controlled = openIndexProp !== undefined;
   const requestedIndex = controlled ? openIndexProp : internalOpen;
   const openIndex = layout !== "accordion" && blocks.length ? Math.min(requestedIndex ?? 0, blocks.length - 1) : requestedIndex;
   // Trình dựng ba vùng: chọn phần mới (từ danh sách hoặc bấm trên canvas) thì bảng thuộc tính về đầu và danh sách lớp cuộn tới phần đó.
-  const detailPanel = useRef<HTMLElement>(null);
   useEffect(() => {
     if (layout !== "builder") return;
     detailPanel.current?.scrollTo({ top: 0 });
     if (openIndex !== null) document.getElementById(`page-block-${openIndex}`)?.scrollIntoView({ block: "nearest" });
   }, [layout, openIndex, itemSelection]);
-  // Bấm trên canvas: chọn mục con theo mã do website gắn (điều chỉnh state ngay khi nhận lần bấm mới), rồi đưa con trỏ vào
-  // đúng trường theo mã sau khi bảng thuộc tính vẽ xong. Không đoán theo chữ hiển thị.
-  const [handledRequest, setHandledRequest] = useState(0);
-  // Trình dựng ba vùng: bấm lại phần đang mở thì thu gọn danh sách mục con của phần đó (bảng thuộc tính vẫn giữ phần được chọn).
-  const [collapsedIndex, setCollapsedIndex] = useState<number | null>(null);
-  if (layout === "builder" && selectionRequest && selectionRequest.seq !== handledRequest) {
-    setHandledRequest(selectionRequest.seq);
-    if (collapsedIndex !== null) setCollapsedIndex(null);
-    const block = selectionRequest.index >= 0 ? blocks[selectionRequest.index] : undefined;
-    const found = block ? selectionFromItemId(block, selectionRequest.item, selectionRequest.field) : null;
-    // Có trường cần focus thì để hàm tìm trường làm; chỉ có mục thì để bảng tự đưa con trỏ vào ô đầu của mục.
-    setItemSelection(found ? { section: selectionRequest.index, item: { ...found, focus: !selectionRequest.field } } : null);
-  }
-  useEffect(() => {
-    if (layout !== "builder" || !selectionRequest) return;
-    const { item, field } = selectionRequest;
-    if (!item && !field) return;
-    const timers: number[] = [];
-    const attempt = () => {
-      const panel = detailPanel.current;
-      if (!panel) return false;
-      const firstTab = panel.querySelector<HTMLButtonElement>('[role="tab"]');
-      if (firstTab && firstTab.getAttribute("aria-selected") === "false" && !firstTab.disabled) firstTab.click();
-      if (!field) return true;
-      const control = findFieldById(panel, field);
-      if (!control) return false;
-      control.focus({ preventScroll: true });
-      // Đưa cả cụm chứa ô về giữa khung nhìn (cụm cao hơn khung thì căn đầu cụm), trong từng khung cuộn cha.
-      const cluster = control.closest<HTMLElement>(".admin-list-item, label.admin-field, .admin-field") ?? control;
-      centerInView(cluster, panel);
-      // Sau khi chọn mục, các phần khác của danh sách bị ẩn và bảng đổi chiều cao làm vị trí cuộn bị kéo về đầu mục; căn lại vài lần cho tới khi ổn định.
-      for (const delay of [250, 600]) timers.push(window.setTimeout(() => { if (cluster.isConnected) centerInView(cluster, detailPanel.current); }, delay));
-      control.classList.add("admin-field-flash");
-      timers.push(window.setTimeout(() => control.classList.remove("admin-field-flash"), 1400));
-      return true;
-    };
-    timers.push(window.setTimeout(() => { if (!attempt()) timers.push(window.setTimeout(attempt, 350)); }, 180));
-    return () => timers.forEach(timer => window.clearTimeout(timer));
-    // Chỉ chạy khi có lần bấm mới (seq); không chạy lại mỗi lần gõ làm đổi nội dung.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectionRequest?.seq]);
   // Mục cố định (đầu hoặc cuối danh sách) theo chỉ số âm: -1…-9 là phần đầu, -11… là phần cuối.
   // Phần cố định đã xóa khỏi bố cục không còn dòng, không chọn được; khôi phục ở mục "Phần đã xóa".
   const fixedAt = (index: number | null) => { const section = index === null || index >= 0 ? undefined : index <= -11 ? tails?.[-index - 11] : leads?.[-index - 1]; return section?.hidden ? undefined : section; };
@@ -1164,7 +964,7 @@ export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange
     if (id.startsWith("fixed:")) { removedFixed.find((section) => `fixed:${section.label}` === id)?.onToggleHidden?.(); return; }
     const option = libraryBlockOptions.find((item) => item.id === id);
     if (!option || !canAddType(option.type)) return;
-    const block = libraryBlock(id);
+    const block = libraryBlock(id, option.type);
     const next = option.type === "hero" ? [block, ...blocks] : [...blocks, block];
     onChange(next);
     setOpenIndex(option.type === "hero" ? 0 : next.length - 1);
@@ -1193,9 +993,7 @@ export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange
   const selectedBlock = openIndex === null ? undefined : blocks[openIndex];
   // Tên mục con đang chọn (thẻ, câu hỏi, gói…) để tiêu đề bảng thuộc tính nói rõ đang sửa cấp nào.
   const activeItem = itemSelection?.section === openIndex ? itemSelection.item : null;
-  const childLabel = !selectedBlock || !activeItem || activeItem.path === "component.settings" || activeItem.path === "hero.layout" ? null
-    : activeItem.path === "hero.primary" ? "Mục trượt 1"
-    : (() => { const item = builderItemCollections(selectedBlock).find(entry => entry.path === activeItem.path)?.items[activeItem.index]; return item ? builderItemLabel(item, activeItem.index) : null; })();
+  const childLabel = activeChildLabel(selectedBlock, activeItem);
   return <section className={layout === "builder" ? `admin-blocks admin-blocks--split admin-blocks--builder${canvasWide ? " admin-blocks--wide" : ""}` : layout === "split" ? "admin-blocks admin-blocks--split" : "admin-blocks"}>
     <div className="admin-blocks__navigation">
     {layout !== "accordion" ? <h3>Thành phần ({blocks.length})</h3> : null}
@@ -1204,19 +1002,7 @@ export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange
       <div className="admin-page-presets__grid">{presets.map((preset) => <button disabled={locked} key={preset.id} onClick={() => addPreset(preset)} type="button"><strong>{preset.label}</strong><small>{preset.description}</small><span>{preset.types.filter((type) => canAddType(type) && (type !== "hero" || !hasHero)).length} thành phần</span></button>)}</div>
     </section> : null}
     <ol className="admin-blocks__list" ref={blockList}>
-      {leads?.map((lead, leadIndex) => lead.hidden ? null : <li className={openIndex === -leadIndex - 1 ? "admin-block admin-block--open" : "admin-block"} id={`page-block--${leadIndex + 1}`} key={`lead-${leadIndex}`}>
-        <div className="admin-block__head">
-          <span className="admin-drag-handle admin-drag-handle--disabled" />
-          <button aria-current={openIndex === -leadIndex - 1 ? "true" : undefined} className="admin-block__toggle" onClick={() => setOpenIndex(-leadIndex - 1)} type="button">
-            <ChevronRight aria-hidden="true" className="admin-block__chevron" size={16} />
-            <span className="admin-block__index">{visibleBefore(leads, leadIndex) + 1}</span>
-            <strong>{lead.label}</strong>
-            <small>Cố định đầu trang</small>
-            {lead.locked ? <Lock aria-label="Đang khóa chỉnh sửa" className="admin-block__locked" size={13} /> : null}
-          </button>
-          {!readOnly ? <FixedSectionActions disabled={locked} onRemove={() => void removeFixed(lead)} row section={lead} /> : null}
-        </div>
-      </li>)}
+      {leads?.map((lead, leadIndex) => lead.hidden ? null : <FixedSectionRow active={openIndex === -leadIndex - 1} caption="Cố định đầu trang" disabled={locked} id={`page-block--${leadIndex + 1}`} key={`lead-${leadIndex}`} number={visibleBefore(leads, leadIndex) + 1} onRemove={() => void removeFixed(lead)} onSelect={() => setOpenIndex(-leadIndex - 1)} readOnly={readOnly} section={lead} />)}
       {blocks.map((block, index) => {
         const pinned = pinnedHero && index === 0;
         const current = openIndex === index;
@@ -1229,14 +1015,7 @@ export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange
               if (layout === "builder" && current) { setItemSelection(null); setCollapsedIndex(collapsed ? null : index); return; }
               setOpenIndex(layout !== "accordion" ? index : open ? null : index);
             }} type="button">
-              <ChevronRight aria-hidden="true" className="admin-block__chevron" size={16} />
-              <span className="admin-block__index">{index + visibleLeadCount + 1}</span>
-              <strong title={blockDisplayName(block)}>{blockDisplayName(block)}</strong>
-              <span className="admin-block__summary">{blockSummary(block)}</span>
-              {appearanceTags(block).map((tag) => <span className="admin-block__tag" key={tag.label}>{tag.color ? <i aria-hidden="true" style={{ background: tag.color }} /> : null}{tag.label}</span>)}
-              {pinned ? <small>Cố định đầu trang</small> : null}
-              {block.appearance?.locked ? <Lock aria-label="Đang khóa chỉnh sửa" className="admin-block__locked" size={13} /> : null}
-              {!block.isEnabled ? <AdminStatusBadge>Đang ẩn</AdminStatusBadge> : null}
+              <BlockToggleContent block={block} number={index + visibleLeadCount + 1} pinned={pinned} />
             </button>
             {layout === "accordion" ? renderActions(block, index) : !readOnly ? renderActions(block, index, true) : null}
           </div>
@@ -1244,19 +1023,7 @@ export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange
           {open && layout === "accordion" ? <BlockBody block={block} disabled={locked || Boolean(block.appearance?.locked)} onChange={next => update(index, next)} onUploadingChange={(key, pending) => reportUploading(`${index}:${key}`, pending)} /> : null}
         </li>;
       })}
-      {tails?.map((tail, tailIndex) => tail.hidden ? null : <li className={openIndex === -tailIndex - 11 ? "admin-block admin-block--open" : "admin-block"} id={`page-block--${tailIndex + 11}`} key={`tail-${tailIndex}`}>
-        <div className="admin-block__head">
-          <span className="admin-drag-handle admin-drag-handle--disabled" />
-          <button aria-current={openIndex === -tailIndex - 11 ? "true" : undefined} className="admin-block__toggle" onClick={() => setOpenIndex(-tailIndex - 11)} type="button">
-            <ChevronRight aria-hidden="true" className="admin-block__chevron" size={16} />
-            <span className="admin-block__index">{visibleLeadCount + blocks.length + visibleBefore(tails, tailIndex) + 1}</span>
-            <strong>{tail.label}</strong>
-            <small>Cố định cuối trang</small>
-            {tail.locked ? <Lock aria-label="Đang khóa chỉnh sửa" className="admin-block__locked" size={13} /> : null}
-          </button>
-          {!readOnly ? <FixedSectionActions disabled={locked} onRemove={() => void removeFixed(tail)} row section={tail} /> : null}
-        </div>
-      </li>)}
+      {tails?.map((tail, tailIndex) => tail.hidden ? null : <FixedSectionRow active={openIndex === -tailIndex - 11} caption="Cố định cuối trang" disabled={locked} id={`page-block--${tailIndex + 11}`} key={`tail-${tailIndex}`} number={visibleLeadCount + blocks.length + visibleBefore(tails, tailIndex) + 1} onRemove={() => void removeFixed(tail)} onSelect={() => setOpenIndex(-tailIndex - 11)} readOnly={readOnly} section={tail} />)}
     </ol>
     {blocks.length === 0 ? <p className="admin-help">Trang chưa có thành phần nào.</p> : null}
     <BlockLibrary disabled={locked} groups={removedItems.length ? [...blockGroups, "Phần đã xóa"] : blockGroups} items={libraryItems} onPick={addLibraryItem} showGroupPicker={showGroupPicker && layout !== "builder"} />
