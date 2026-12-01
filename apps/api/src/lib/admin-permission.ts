@@ -7,6 +7,8 @@ export const adminMutationMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 // First path segment after /api/v1/admin → permission module.
 const resourceModules: Record<string, CmsModuleKey> = {
   dashboard: "dashboard",
+  // Chi tiết người truy cập của trang Thống kê truy cập (nguồn, vị trí, thiết bị): cùng quyền dashboard.view với số liệu ở Tổng quan.
+  analytics: "dashboard",
   "tim-kiem": "dashboard",
   notifications: "dashboard",
   pages: "pages",
@@ -45,6 +47,8 @@ const resourceModules: Record<string, CmsModuleKey> = {
   "system-status": "system",
   // Nhật ký lỗi của Backend (lỗi nặng kèm stack, đường dẫn, mã request): cũng là thông tin vận hành nên cùng quyền system.view. Xóa chỉ Super Admin (module system không có delete).
   "error-logs": "system",
+  // Địa chỉ IP khách truy cập (dữ liệu cá nhân): cùng quyền system.view với Nhật ký lỗi, nên người sửa nội dung và marketing không thấy. Chỉ có GET.
+  "visitor-ips": "system",
   // Dọn thùng rác (xem trước và xóa hẳn media, nội dung đã xóa) từ Tình trạng hệ thống: xóa không hoàn tác nên chỉ Super Admin (module system chỉ có view, POST không ánh xạ quyền nào).
   "system-maintenance": "system",
 };

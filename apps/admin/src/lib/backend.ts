@@ -14,7 +14,8 @@ import type { CmsAction } from "@iorder/shared/server/auth/permissions";
 import type { MatrixModule } from "@/components/admin/ui/role-permission-matrix";
 import { partnerListPageSchema, partnerListQuerySchema, testimonialListPageSchema, testimonialListQuerySchema, type PartnerListQuery, type TestimonialListQuery } from "@iorder/shared/server/supporting/supporting.contract";
 
-import type { getAnalyticsOverview as getAnalyticsOverviewFromCore } from "@iorder/shared/server/analytics/analytics.service";
+import type { VisitorVisitsOverview } from "@iorder/shared/server/visits/visits.contract";
+import type { getAnalyticsDetails as getAnalyticsDetailsFromCore, getAnalyticsOverview as getAnalyticsOverviewFromCore } from "@iorder/shared/server/analytics/analytics.service";
 import type { LocalBackupLibrary } from "@iorder/shared/server/backup/backup-library";
 import type { BackupStatus, getBackupOverview as getBackupOverviewFromCore } from "@iorder/shared/server/backup/backup-status";
 import { parseDashboardRange } from "@iorder/shared/server/dashboard/dashboard-range";
@@ -57,6 +58,7 @@ export const administratorSessionCookieName = "iorder_admin_session";
 
 type Administrator = NonNullable<Awaited<ReturnType<typeof getRequestAdministratorFromCore>>>;
 type AnalyticsOverview = Awaited<ReturnType<typeof getAnalyticsOverviewFromCore>>;
+type AnalyticsDetails = Awaited<ReturnType<typeof getAnalyticsDetailsFromCore>>;
 type DashboardContentSummary = Awaited<ReturnType<typeof getDashboardContentSummaryFromCore>>;
 type PublishingReadiness = Awaited<ReturnType<typeof getPublishingReadinessFromCore>>;
 type AdminNotifications = Awaited<ReturnType<typeof getAdminNotificationsFromCore>>;
@@ -131,6 +133,15 @@ async function getEquipmentGroupsPayload() { return getData<EquipmentGroupsPaylo
 export async function getCurrentAdministrator(token?: string): Promise<Administrator | null> { void token; return (await getData<{ administrator: Administrator }>("/api/v1/admin/session"))?.administrator ?? null; }
 export async function getRequestAdministrator() { return getCurrentAdministrator(); }
 export async function getAnalyticsOverview(days?: number): Promise<AnalyticsOverview> { return (await getDashboard(days))?.analytics ?? { connection: "not_connected", periodDays: parseDashboardRange(days ?? 7) }; }
+// Chi tiết người truy cập cho trang Thống kê truy cập; lỗi gọi Backend thì coi như chưa kết nối để trang vẫn hiện phần số liệu chính.
+export async function getAnalyticsDetails(days?: number): Promise<AnalyticsDetails> {
+  const periodDays = parseDashboardRange(days ?? 7);
+  return (await getData<{ details: AnalyticsDetails }>(`/api/v1/admin/analytics?days=${periodDays}`))?.details ?? { connection: "not_connected", periodDays };
+}
+// Địa chỉ IP khách truy cập (cần system.view): không có quyền hoặc Backend lỗi thì null và trang ẩn phần này.
+export async function getVisitorVisits(): Promise<VisitorVisitsOverview | null> {
+  try { return (await getData<{ overview: VisitorVisitsOverview }>("/api/v1/admin/visitor-ips"))?.overview ?? null; } catch { return null; }
+}
 // Chuông thông báo: endpoint nhẹ, không tải cả dashboard ở mỗi lần điều hướng.
 // Chuông thông báo là phần phụ của layout: lỗi ở đây không được làm hỏng mọi trang CMS.
 export async function getAdminNotifications(): Promise<AdminNotifications> {

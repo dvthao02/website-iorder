@@ -9,8 +9,9 @@ import { getMediaById, getUiMessageOverrides } from "@/lib/backend";
 import { getExternalLinks } from "@/lib/backend";
 import { getSiteProfile } from "@/lib/backend";
 import { getPublishingConfig } from "@/lib/backend";
-import { getUmamiWebsiteId } from "@/lib/backend";
+import { getUmamiDomains, getUmamiWebsiteId } from "@/lib/backend";
 import { MessagesProvider } from "@/components/site/messages-provider";
+import { VisitBeacon } from "@/components/site/visit-beacon";
 import { getLocale } from "@/lib/locale";
 import { robotsDirectives } from "@/lib/robots-meta";
 import { localeTags } from "@iorder/shared/server/translations/locales";
@@ -44,12 +45,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // Không nạp Umami ở bản xem trước: mỗi lần người vận hành mở khung xem trước trong CMS sẽ không bị tính là một lượt xem trang /cms-preview.
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [config, profile, externalLinks, umamiWebsiteId, preview] = await Promise.all([getPublishingConfig(), getSiteProfile(), getExternalLinks(), getUmamiWebsiteId(), isPreviewRequest()]);
+  const [config, profile, externalLinks, umamiWebsiteId, umamiDomains, preview] = await Promise.all([getPublishingConfig(), getSiteProfile(), getExternalLinks(), getUmamiWebsiteId(), getUmamiDomains(), isPreviewRequest()]);
   const logo = profile?.logoMediaId ? await getMediaById(profile.logoMediaId) : null;
   const [locale, messages] = await Promise.all([getLocale(), getUiMessageOverrides()]);
   return (
     <html className={sans.variable} data-scroll-behavior="smooth" lang={localeTags[locale].html}>
-      <body suppressHydrationWarning><StructuredData config={config} externalLinks={externalLinks} logoUrl={logo?.url ?? null} profile={profile} /><MessagesProvider messages={messages}>{children}</MessagesProvider>{umamiWebsiteId && !preview ? <Script data-website-id={umamiWebsiteId} src="/stats/script.js" strategy="afterInteractive" /> : null}</body>
+      <body suppressHydrationWarning><StructuredData config={config} externalLinks={externalLinks} logoUrl={logo?.url ?? null} profile={profile} /><MessagesProvider messages={messages}>{children}</MessagesProvider>{preview ? null : <VisitBeacon />}{umamiWebsiteId && !preview ? <Script data-domains={umamiDomains ?? undefined} data-website-id={umamiWebsiteId} src="/stats/script.js" strategy="afterInteractive" /> : null}</body>
     </html>
   );
 }

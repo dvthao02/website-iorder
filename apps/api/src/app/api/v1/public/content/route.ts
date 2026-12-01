@@ -13,6 +13,7 @@ import { getExternalLinks } from "@iorder/shared/server/settings/external-links.
 import { getFooterConfig } from "@iorder/shared/server/settings/footer-config.service";
 import { getListingContent } from "@iorder/shared/server/settings/listing-content.service";
 import { getPublishingConfig } from "@iorder/shared/server/settings/publishing.service";
+import { getTrackedHostname } from "@iorder/shared/server/analytics/tracked-hostname";
 import { getCmsSecret } from "@iorder/shared/server/secrets/secrets";
 import { getSiteProfile } from "@iorder/shared/server/settings/profile.service";
 import { getEnabledSupportDownloads } from "@iorder/shared/server/support/support-downloads.service";
@@ -56,7 +57,7 @@ async function readShared({ json }: Context) {
   ]);
   // Mã website Umami (không bí mật) để website gắn thẻ theo dõi: biến môi trường thắng, không có thì lấy mã Super Admin nhập ở CMS.
   const umamiId = process.env.UMAMI_WEBSITE_ID?.trim() || await getCmsSecret("umami_website_id").catch(() => undefined);
-  return json({ settings: { config, profile, externalLinks, footerConfig, consultPopup, catalogContent, listingContent }, navigation: { header, headerCta, footer }, i18n: { defaultLocale, locales: await getSiteLocales() }, integrations: { umamiWebsiteId: umamiId && /^[0-9a-f-]{36}$/i.test(umamiId) ? umamiId : null } });
+  return json({ settings: { config, profile, externalLinks, footerConfig, consultPopup, catalogContent, listingContent }, navigation: { header, headerCta, footer }, i18n: { defaultLocale, locales: await getSiteLocales() }, integrations: { umamiDomains: getTrackedHostname(), umamiWebsiteId: umamiId && /^[0-9a-f-]{36}$/i.test(umamiId) ? umamiId : null } });
 }
 
 // Mỗi loại nội dung một hàm xử lý nhỏ; thêm loại mới thì thêm vào `resourceSchema` (lib/public-content.ts) và một dòng ở đây (TypeScript báo thiếu).

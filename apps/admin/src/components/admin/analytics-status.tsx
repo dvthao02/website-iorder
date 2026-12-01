@@ -1,12 +1,17 @@
 import { AdminPage } from "@/components/admin/ui/admin-page";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 
-import type { AnalyticsOverview, AnalyticsTotals } from "@iorder/shared/server/analytics/analytics.service";
+import type { AnalyticsBreakdownItem, AnalyticsDetails, AnalyticsOverview, AnalyticsTotals } from "@iorder/shared/server/analytics/analytics.service";
+import type { VisitorVisitsOverview } from "@iorder/shared/server/visits/visits.contract";
 
+import { browserLabel, countryLabel, deviceLabel, referrerLabel } from "@/lib/analytics-labels";
 import { analyticsPageLabel } from "@/lib/analytics-page-label";
 
+import { AnalyticsVisitorsTable } from "./analytics-visitors-table";
 import { TrafficChart } from "./traffic-chart";
+import { VisitorIpsTable } from "./visitor-ips-table";
 import { AdminCard } from "./ui/admin-card";
 import { AdminNotice } from "./ui/admin-feedback";
 import { AdminPageBarMeta } from "./ui/admin-page-bar";
@@ -15,6 +20,8 @@ type Connected = Extract<AnalyticsOverview, { connection: "connected" }>;
 
 const number = new Intl.NumberFormat("vi-VN");
 const percent = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFractionDigits: 1 });
+// Tỉ lệ trong nhóm làm tròn số nguyên cho gọn (22,2% hay 22% đều không đổi cách đọc).
+const share = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFractionDigits: 0 });
 const metricLabels = ["Người truy cập", "Lượt xem trang", "Tỉ lệ thoát", "Thời gian trung bình"] as const;
 
 function duration(seconds: number | null) {
@@ -53,10 +60,60 @@ export function AnalyticsMetricTiles({ overview }: { overview: AnalyticsOverview
 export function TopPagesList({ pages, days = 7 }: { pages: Connected["topPages"]; days?: number }) {
   if (!pages.length) return <p className="admin-dashboard__empty">Chưa có lượt xem trang nào trong {days} ngày qua.</p>;
   const max = Math.max(...pages.map((page) => page.visitors));
-  return <ol className="m-0 grid list-none gap-2.5 p-0">{pages.map((page) => { const label = analyticsPageLabel(page.path); return <li className="admin-field" key={page.path}>
-    <div className="flex min-w-0 items-baseline justify-between gap-3 text-[13px]"><span className="min-w-0 truncate" title={page.path}>{label}{label !== page.path ? <span className="admin-text-muted ml-2 text-xs">{page.path}</span> : null}</span><span className="admin-text-muted shrink-0 text-xs">{number.format(page.visitors)}</span></div>
-    <span aria-hidden="true" className="block h-1 rounded-full bg-[var(--cms-hover)]"><span className="block h-full rounded-full bg-[var(--cms-primary)]" style={{ width: `${(page.visitors / max) * 100}%` }} /></span>
-  </li>; })}</ol>;
+  return <ol className="admin-bar-list">{pages.map((page) => { const label = analyticsPageLabel(page.path); return <BarRow fraction={page.visitors / max} key={page.path} title={`${page.path}: ${number.format(page.visitors)} người truy cập`} value={number.format(page.visitors)}>{label}{label !== page.path ? <span className="admin-text-muted ml-2 text-xs">{page.path}</span> : null}</BarRow>; })}</ol>;
+}
+
+/** Một hàng của danh sách thanh ngang: nhãn, số, thanh độ dài theo `fraction` (0–1). Rê chuột hoặc Tab vào thì hàng sáng lên và thanh đậm hơn; `title` đọc đủ nhãn dài bị cắt. */
+function BarRow({ children, fraction, title, value }: { children: ReactNode; fraction: number; title: string; value: string }) {
+  return <li className="admin-bar-row" tabIndex={0} title={title}>
+    <span className="admin-bar-row__text"><span className="admin-bar-row__label">{children}</span><span className="admin-bar-row__value">{value}</span></span>
+    <span aria-hidden="true" className="admin-bar-row__track"><span className="admin-bar-row__fill" style={{ width: `${Math.max(2, Math.round(fraction * 100))}%` }} /></span>
+  </li>;
+}
+
+/** Danh sách thanh ngang cho một nhóm số liệu (nguồn, quốc gia, thiết bị…), cùng kiểu với Trang xem nhiều nhất. */
+function BreakdownList({ items, label, empty }: { items: AnalyticsBreakdownItem[]; label: (value: string) => string; empty: string }) {
+  if (!items.length) return <p className="admin-dashboard__empty">{empty}</p>;
+  const max = Math.max(...items.map((item) => item.visitors));
+  const total = items.reduce((sum, item) => sum + item.visitors, 0);
+  // Số người và tỉ lệ trong nhóm (tổng các mục đang hiện): người xem biết ngay "chiếm bao nhiêu" mà không phải tự cộng.
+  return <ol className="admin-bar-list">{items.map((item) => <BarRow fraction={item.visitors / max} key={item.value || "(trống)"} title={`${label(item.value)}: ${number.format(item.visitors)} người truy cập (${share.format(item.visitors / total)})`} value={`${number.format(item.visitors)} · ${share.format(item.visitors / total)}`}>{label(item.value)}</BarRow>)}</ol>;
+}
+
+const asIs = (value: string) => value || "Không xác định";
+
+/** Người truy cập đến từ đâu, dùng gì và ai vừa vào: các nhóm số liệu và bảng người truy cập gần đây (Umami không có địa chỉ IP). */
+export function AnalyticsDetailsSection({ details }: { details: AnalyticsDetails }) {
+  if (details.connection !== "connected") return details.connection === "error" ? <AdminNotice tone="warning">{details.message}</AdminNotice> : null;
+  const noData = `Chưa có dữ liệu trong ${details.periodDays} ngày qua.`;
+  const groups = [
+    { key: "referrers", title: "Nguồn truy cập", note: "Trang hoặc ứng dụng khách đi từ đó đến", items: details.referrers, label: referrerLabel },
+    { key: "countries", title: "Quốc gia", items: details.countries, label: countryLabel },
+    { key: "cities", title: "Thành phố", note: "Chỉ có khi nhà mạng cho biết vị trí chi tiết", items: details.cities, label: asIs },
+    { key: "devices", title: "Thiết bị", items: details.devices, label: deviceLabel },
+    { key: "browsers", title: "Trình duyệt", items: details.browsers, label: browserLabel },
+    { key: "systems", title: "Hệ điều hành", items: details.systems, label: asIs },
+  ] as const;
+  return <>
+    <section aria-label="Người truy cập đến từ đâu" className="admin-analytics-groups">
+      {groups.map((group) => <AdminCard key={group.key}><header><div><h2>{group.title}</h2>{"note" in group ? <p>{group.note}</p> : null}</div></header>
+        {details.unavailable.includes(group.key) ? <p className="admin-dashboard__empty">Công cụ thống kê chưa trả được số liệu này.</p> : <BreakdownList empty={noData} items={group.items} label={group.label} />}
+      </AdminCard>)}
+    </section>
+    <AdminCard>
+      <header><div><h2>Người truy cập gần đây</h2><p>Mỗi dòng là một phiên truy cập theo Umami (không có IP: Umami chỉ giữ vị trí, thiết bị và trình duyệt). Địa chỉ IP xem ở bảng bên dưới.</p></div></header>
+      {details.unavailable.includes("recentVisitors") ? <p className="admin-dashboard__empty">Công cụ thống kê chưa trả được danh sách này.</p> : <AnalyticsVisitorsTable visitors={details.recentVisitors} />}
+    </AdminCard>
+  </>;
+}
+
+/** Địa chỉ IP khách truy cập, do website tự ghi (không qua Umami). Chỉ hiện với người có quyền xem thông tin hệ thống. */
+export function VisitorIpsSection({ overview }: { overview: VisitorVisitsOverview }) {
+  const shown = overview.visits.length < overview.totalVisits ? `bảng hiện ${overview.visits.length} lượt mới nhất.` : "bảng hiện toàn bộ lượt.";
+  return <AdminCard>
+    <header><div><h2>Địa chỉ IP truy cập</h2><p>{number.format(overview.uniqueIps)} IP khác nhau, {number.format(overview.totalVisits)} lượt trong {overview.retentionDays} ngày gần nhất (IP tự xóa sau {overview.retentionDays} ngày). Một IP có thể là nhiều người dùng chung mạng (văn phòng, 4G); {shown}</p></div></header>
+    <VisitorIpsTable visits={overview.visits} />
+  </AdminCard>;
 }
 
 /** Biểu đồ lượt xem theo ngày, hoặc trạng thái chưa kết nối/lỗi. */
@@ -70,7 +127,7 @@ export function AnalyticsTrafficPanel({ overview, height }: { overview: Analytic
 }
 
 /** Trang "Thống kê truy cập": cùng dải chỉ số và biểu đồ với Tổng quan. */
-export function AnalyticsStatus({ overview }: { overview: AnalyticsOverview }) {
+export function AnalyticsStatus({ overview, details, visits }: { overview: AnalyticsOverview; details?: AnalyticsDetails; visits?: VisitorVisitsOverview | null }) {
   return <AdminPage>
     <h1 className="sr-only">Thống kê truy cập</h1>
     <AdminPageBarMeta>{overview.periodDays} ngày gần nhất, so với {overview.periodDays} ngày liền trước</AdminPageBarMeta>
@@ -87,5 +144,7 @@ export function AnalyticsStatus({ overview }: { overview: AnalyticsOverview }) {
         <li>Điền <code>UMAMI_WEBSITE_ID</code>, <code>UMAMI_API_KEY</code> vào cấu hình môi trường rồi khởi động lại Backend và website.</li>
       </ol>
     </AdminCard>}
+    {overview.connection === "connected" && details ? <AnalyticsDetailsSection details={details} /> : null}
+    {overview.connection === "connected" && visits ? <VisitorIpsSection overview={visits} /> : null}
   </AdminPage>;
 }

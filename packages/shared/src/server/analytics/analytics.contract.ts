@@ -46,3 +46,66 @@ export type AnalyticsOverview =
     /** Trang được xem nhiều nhất (đếm theo người truy cập). */
     topPages: Array<{ path: string; visitors: number }>;
   };
+
+// Phản hồi /sessions của Umami v3: danh sách người truy cập (phiên) gần nhất. Umami không lưu và không trả địa chỉ IP (chỉ băm để nhận ra phiên),
+// nên chỉ có vị trí (quốc gia/tỉnh/thành, suy từ IP rồi bỏ IP), thiết bị, trình duyệt, hệ điều hành. Mọi trường chữ có thể thiếu.
+const text = z.string().nullable().optional().catch(null).transform((value) => value?.trim() || null);
+export const umamiSessionsSchema = z.object({
+  data: z.array(z.object({
+    id: z.string(),
+    country: text,
+    region: text,
+    city: text,
+    browser: text,
+    os: text,
+    device: text,
+    language: text,
+    screen: text,
+    firstAt: z.string().nullable().optional().catch(null).transform((value) => value ?? null),
+    lastAt: z.string().nullable().optional().catch(null).transform((value) => value ?? null),
+    visits: count,
+    views: count,
+  })),
+});
+
+export type AnalyticsBreakdownItem = {
+  /** Giá trị thô của Umami (mã quốc gia "VN", "desktop", tên trình duyệt…); chuỗi rỗng là truy cập trực tiếp (nguồn) hoặc không xác định. */
+  value: string;
+  visitors: number;
+};
+
+export type AnalyticsVisitor = {
+  id: string;
+  country: string | null;
+  region: string | null;
+  city: string | null;
+  browser: string | null;
+  os: string | null;
+  device: string | null;
+  language: string | null;
+  screen: string | null;
+  /** Thời điểm đầu và cuối của phiên (chuỗi ISO). Không đặt tên kết thúc bằng "At": CMS tự đổi khóa đó thành Date (revive-dates). */
+  firstSeen: string | null;
+  lastSeen: string | null;
+  visits: number;
+  views: number;
+};
+
+/** Chi tiết người truy cập (nguồn, vị trí, thiết bị, người truy cập gần đây) cho trang Thống kê truy cập. */
+export type AnalyticsDetails =
+  | { connection: "not_connected"; periodDays: DashboardRange }
+  | { connection: "error"; periodDays: DashboardRange; message: string }
+  | {
+    connection: "connected";
+    periodDays: DashboardRange;
+    referrers: AnalyticsBreakdownItem[];
+    countries: AnalyticsBreakdownItem[];
+    cities: AnalyticsBreakdownItem[];
+    devices: AnalyticsBreakdownItem[];
+    browsers: AnalyticsBreakdownItem[];
+    systems: AnalyticsBreakdownItem[];
+    /** Người truy cập mới nhất trong khoảng; một mục phần trên có thể rỗng khi Umami chưa nhận ra giá trị. */
+    recentVisitors: AnalyticsVisitor[];
+    /** Một vài mục trên không lấy được (Umami từ chối loại số liệu đó); phần còn lại vẫn hiện. */
+    unavailable: Array<"referrers" | "countries" | "cities" | "devices" | "browsers" | "systems" | "recentVisitors">;
+  };

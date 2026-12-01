@@ -117,6 +117,23 @@
   .admin-range-filter__item[aria-current="true"] { background: var(--cms-primary-fill); color: var(--cms-on-primary); font-weight: 600; }
   .admin-dashboard__charts { display: grid; min-width: 0; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--cms-block-gap); }
   .admin-dashboard__charts > * { min-width: 0; }
+  /* Nhóm số liệu của Thống kê truy cập: luôn 3 cột (2, rồi 1 cột trên màn hẹp), không để auto-fit xếp 4 + 2 làm hàng cuối lệch. */
+  .admin-analytics-groups { display: grid; min-width: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--cms-block-gap); }
+  .admin-analytics-groups > * { min-width: 0; }
+  @media (max-width: 1100px) { .admin-analytics-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 680px) { .admin-analytics-groups { grid-template-columns: minmax(0, 1fr); } }
+  /* Danh sách thanh ngang (nguồn, quốc gia, trang xem nhiều…): hàng sáng lên khi rê chuột/Tab, thanh đậm hơn; thanh luôn có nền để hàng thưa vẫn thấy độ dài. */
+  .admin-bar-list { display: grid; margin: 0 -8px; padding: 0; gap: 2px; list-style: none; }
+  .admin-bar-row { display: grid; gap: 6px; padding: 6px 8px; border-radius: var(--cms-radius-component); font-size: var(--cms-text-sm); transition: background-color 120ms ease; }
+  .admin-bar-row:hover, .admin-bar-row:focus-visible { background: var(--cms-subtle); outline: none; }
+  .admin-bar-row:focus-visible { box-shadow: 0 0 0 2px var(--cms-primary); }
+  .admin-bar-row__text { display: flex; min-width: 0; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .admin-bar-row__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .admin-bar-row__value { flex: none; color: var(--cms-muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+  .admin-bar-row__track { display: block; height: 4px; overflow: hidden; border-radius: 999px; background: var(--cms-hover); }
+  .admin-bar-row__fill { display: block; height: 100%; border-radius: 999px; background: var(--cms-primary); transition: filter 120ms ease; }
+  .admin-bar-row:hover .admin-bar-row__fill, .admin-bar-row:focus-visible .admin-bar-row__fill { filter: brightness(1.18); }
+  .admin-bar-row:hover .admin-bar-row__value, .admin-bar-row:focus-visible .admin-bar-row__value { color: var(--cms-text); }
   .admin-dashboard__charts header, .admin-dashboard__primary > .admin-card > header:has(.admin-legend) { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 12px; }
   .admin-daybars { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); margin: 0; column-gap: 6px; row-gap: 4px; }
   .admin-daybars__scale { display: flex; grid-row: 1; flex-direction: column; justify-content: space-between; color: var(--cms-muted); font-size: 0.68rem; line-height: 1; text-align: right; }

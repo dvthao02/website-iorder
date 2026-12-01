@@ -78,6 +78,8 @@ const nextConfig: NextConfig = {
     return {
       afterFiles: [
         { source: "/api/v1/leads", destination: `${process.env.BACKEND_URL ?? "http://localhost:3002"}/api/v1/leads` },
+        // Tín hiệu lượt truy cập (ghi IP khách vào CMS › Thống kê truy cập), cùng đường rewrite với biểu mẫu liên hệ để Backend thấy đúng X-Forwarded-For.
+        { source: "/api/v1/visits", destination: `${process.env.BACKEND_URL ?? "http://localhost:3002"}/api/v1/visits` },
         { source: "/media/:path*", destination: `${process.env.BACKEND_URL ?? "http://localhost:3002"}/media/:path*` },
         // Local: chuyển script và sự kiện thống kê sang Umami. Production để Caddy chuyển tiếp
         // (giữ đúng X-Forwarded-For), nên image không đặt UMAMI_URL.

@@ -157,6 +157,27 @@ export const errorLogs = pgTable(
     index("error_logs_last_seen_at_index").on(table.lastSeenAt.desc().nullsFirst(), table.id.desc().nullsFirst())],
 );
 
+// Lượt truy cập website kèm địa chỉ IP (xem server/visits): một dòng là một lượt (cùng IP và thiết bị, các trang xem cách nhau dưới 30 phút).
+// Là dữ liệu cá nhân nên tự xóa sau 30 ngày (visits.repository). Không tham chiếu khóa ngoại: ghi nhanh, không vướng ràng buộc.
+export const visitorVisits = pgTable(
+  "visitor_visits",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ipAddress: varchar("ip_address", { length: 64 }).notNull(),
+    userAgent: varchar("user_agent", { length: 400 }),
+    // Mã quốc gia hai chữ do Cloudflare ghi vào header khi có; không có thì để trống.
+    country: varchar("country", { length: 2 }),
+    referrerHost: varchar("referrer_host", { length: 200 }),
+    entryPath: varchar("entry_path", { length: 400 }).notNull(),
+    lastPath: varchar("last_path", { length: 400 }).notNull(),
+    pageViews: integer("page_views").default(1).notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("visitor_visits_ip_last_seen_index").on(table.ipAddress, table.lastSeenAt.desc()),
+    index("visitor_visits_last_seen_index").on(table.lastSeenAt.desc())],
+);
+
 // Bản dịch nội dung công khai theo từng câu tiếng Việt (khóa = mã băm của câu gốc, xem server/translations/translatable.ts), không theo vị trí:
 // đổi thứ tự khối hay một câu xuất hiện ở nhiều trang vẫn dùng đúng một bản dịch. Chữ cố định của giao diện website dùng khóa là tên ("ui.header.openMenu"). source_text giữ câu gốc lúc dịch để đối chiếu và để biết bản dịch nào
 // không còn câu gốc tương ứng trong nội dung.

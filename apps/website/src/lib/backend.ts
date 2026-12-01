@@ -38,7 +38,7 @@ type SharedContent = {
   /** Ngôn ngữ website đang có (tiếng Việt và các ngôn ngữ đã có bản dịch); nút đổi ngôn ngữ chỉ hiện khi có từ hai ngôn ngữ. */
   i18n?: { defaultLocale: string; locales: string[] };
   /** Cấu hình tích hợp không bí mật do Backend quyết định (biến môi trường hoặc CMS). */
-  integrations?: { umamiWebsiteId: string | null };
+  integrations?: { umamiWebsiteId: string | null; /** Tên miền duy nhất được tính vào thống kê (ANALYTICS_HOSTNAME); null = mọi tên miền. */ umamiDomains?: string | null };
   navigation: {
     header: Awaited<ReturnType<typeof getNavigationFromService>>;
     headerCta: Awaited<ReturnType<typeof getNavigationFromService>>;
@@ -120,6 +120,7 @@ export async function getUiMessageOverrides(): Promise<Record<string, string>> {
 }
 /** Ngôn ngữ website đang có, tiếng Việt đứng đầu. */
 export async function getSiteLocales() { return (await getSharedContent()).i18n?.locales ?? [defaultLocale]; }
+export async function getUmamiDomains() { return (await getSharedContent()).integrations?.umamiDomains ?? null; }
 export async function getUmamiWebsiteId() { return (await getSharedContent()).integrations?.umamiWebsiteId ?? process.env.UMAMI_WEBSITE_ID?.trim() ?? null; }
 export async function getPublishingConfig() { return (await getSharedContent()).settings.config; }
 export async function getSiteProfile() { return (await getSharedContent()).settings.profile; }
