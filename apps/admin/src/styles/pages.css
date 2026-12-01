@@ -141,20 +141,25 @@
   .admin-donut { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 20px; min-width: 0; }
   .admin-donut__plot { position: relative; width: 132px; height: 132px; flex: none; }
   .admin-donut__arc { cursor: default; transition: opacity 120ms ease, stroke-width 120ms ease; }
-  .admin-donut__center { position: absolute; inset: 22px; display: grid; place-content: center; gap: 2px; text-align: center; pointer-events: none; }
+  .admin-donut__center { position: absolute; inset: 26px; display: grid; place-content: center; gap: 2px; text-align: center; pointer-events: none; }
   .admin-donut__center strong { color: var(--cms-text); font-size: 1.25rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .admin-donut__center span { max-width: 86px; overflow: hidden; color: var(--cms-muted); font-size: 0.68rem; text-overflow: ellipsis; white-space: nowrap; }
+  .admin-donut__center span { max-width: 74px; overflow: hidden; color: var(--cms-muted); font-size: 0.68rem; text-overflow: ellipsis; white-space: nowrap; }
   .admin-donut__legend { display: grid; flex: 1 1 170px; min-width: 0; margin: 0; padding: 0; gap: 2px; list-style: none; }
   .admin-donut__item { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 5px 8px; border-radius: var(--cms-radius-component); font-size: var(--cms-text-sm); outline: none; transition: background-color 120ms ease, opacity 120ms ease; }
   .admin-donut__item:hover, .admin-donut__item:focus-visible { background: var(--cms-subtle); }
   .admin-donut__item:focus-visible { box-shadow: 0 0 0 2px var(--cms-primary); }
-  .admin-donut__item--dim { opacity: 0.55; }
+  .admin-donut__item--dim { opacity: 0.7; }
   .admin-donut__swatch { width: 10px; height: 10px; border-radius: 3px; }
   .admin-donut__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .admin-donut__value { color: var(--cms-muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .admin-analytics-time { display: grid; min-width: 0; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--cms-block-gap); }
-  .admin-analytics-time > * { min-width: 0; }
-  @media (max-width: 1100px) { .admin-analytics-time { grid-template-columns: minmax(0, 1fr); } }
+  /* Hàng biểu đồ chính và hàng giờ/thứ cùng lưới 3 cột với các hàng nhóm số liệu (thẻ đầu chiếm 2 cột) nên mọi khe giữa các thẻ thẳng hàng dọc theo cả trang. */
+  .admin-analytics-time, .admin-analytics-main { display: grid; min-width: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--cms-block-gap); }
+  .admin-analytics-time > *, .admin-analytics-main > * { min-width: 0; }
+  .admin-analytics-time > :first-child, .admin-analytics-main > :first-child { grid-column: span 2; }
+  @media (max-width: 1100px) { .admin-analytics-time, .admin-analytics-main { grid-template-columns: minmax(0, 1fr); } .admin-analytics-time > :first-child, .admin-analytics-main > :first-child { grid-column: auto; } }
+  /* Chữ nổi của biểu đồ: vẽ ra body, vị trí cố định theo màn hình nên nằm trên mọi thẻ và khung cuộn. */
+  .admin-chart-tip { position: fixed; z-index: 1000; display: grid; gap: 1px; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); background: var(--cms-card); padding: 6px 10px; box-shadow: 0 6px 18px rgb(0 0 0 / 0.16); color: var(--cms-text); font-size: 0.75rem; white-space: nowrap; pointer-events: none; }
+  .admin-chart-tip > span { color: var(--cms-muted); font-variant-numeric: tabular-nums; }
   .admin-columns { display: grid; min-width: 0; margin: 0; gap: 8px; }
   .admin-columns__plot { position: relative; }
   .admin-columns__max { position: absolute; top: 0; left: 0; color: var(--cms-muted); font-size: 0.7rem; }
@@ -162,8 +167,6 @@
   .admin-columns__bar { display: flex; height: 100%; min-width: 0; flex: 1 1 0; align-items: flex-end; justify-content: center; border: 0; border-radius: 0; background: transparent; padding: 0; cursor: default; outline: none; }
   .admin-columns__bar > span { display: block; width: 100%; max-width: 28px; border-radius: 4px 4px 0 0; background: var(--cms-primary); transition: opacity 120ms ease; }
   .admin-columns__bar:focus-visible > span { outline: 2px solid var(--cms-primary); outline-offset: 2px; }
-  .admin-columns__tip { position: absolute; top: 22px; z-index: 10; display: grid; gap: 1px; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); background: var(--cms-card); padding: 6px 10px; box-shadow: 0 4px 12px rgb(0 0 0 / 0.12); color: var(--cms-text); font-size: 0.72rem; white-space: nowrap; pointer-events: none; }
-  .admin-columns__tip span { color: var(--cms-muted); }
   .admin-columns__axis { display: flex; gap: 2px; color: var(--cms-muted); font-size: 0.68rem; }
   .admin-columns__axis > span { min-width: 0; flex: 1 1 0; text-align: center; white-space: nowrap; }
   .admin-columns__table { font-size: 0.76rem; }

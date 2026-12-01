@@ -472,7 +472,7 @@
   .admin-data-table__scroll-hint { display: none; }
   .admin-data-table__scroll { overflow: auto; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); }
   /* Bảng đặt maxHeight: cuộn dọc trong khung (danh sách dài như 200 lượt IP), hàng tiêu đề dính trên cùng khi cuộn. */
-  .admin-data-table--scrollable th { position: sticky; top: 0; z-index: 2; }
+  .admin-data-table.admin-data-table--scrollable th { position: sticky; top: 0; z-index: 2; }
   :is(.admin-list-page > .admin-card, .admin-list-manager__card, .admin-card--flush, .admin-dashboard__recent) > .admin-data-table .admin-data-table__scroll { border-width: 1px 0 0; border-radius: 0; }
   /* Khung trang chung (AdminPage): "flush" cho màn danh sách một thẻ bảng, thẻ tràn khít vùng nội dung, không lề, viền hay bo góc; thanh vị trí phía trên đã có viền dưới. */
   .admin-page--flush { padding: 0; }
@@ -499,7 +499,10 @@
   .admin-data-table th:has(> .admin-data-table__settings-button) > .admin-data-table__head { padding-right: 28px; }
   .admin-data-table__sort { display: inline-flex; min-width: 0; height: 24px; align-items: center; gap: 4px; margin-left: -6px; border: 0; border-radius: var(--cms-radius-sm); background: transparent; padding: 0 6px; color: inherit; font: inherit; cursor: pointer; }
   .admin-data-table__sort > span { overflow: hidden; text-overflow: ellipsis; }
-  .admin-data-table th.admin-data-table__cell--right > .admin-data-table__head { justify-content: flex-end; }
+  /* Cột số căn phải: tên cột (kèm biểu tượng sắp xếp) nằm sát lề phải cho thẳng với số; nút ghim đứng bên trái tên cột thay vì đẩy tên cột lệch khỏi số. */
+  .admin-data-table th.admin-data-table__cell--right > .admin-data-table__head { flex-direction: row-reverse; justify-content: flex-start; }
+  /* Cột cuối có nút cài đặt cột (th chừa 28px bên phải): ô số của cột cuối chừa cùng khoảng để số thẳng với tên cột. */
+  .admin-data-table--settings td.admin-data-table__cell--right:last-child { padding-right: 40px; }
   .admin-data-table__sort > svg { flex: 0 0 auto; opacity: .45; }
   .admin-data-table__sort:hover { background: var(--cms-hover); color: var(--cms-text); }
   .admin-data-table__sort:hover > svg { opacity: .8; }

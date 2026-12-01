@@ -14,15 +14,15 @@ const number = new Intl.NumberFormat("vi-VN");
 
 // Độ rộng đủ chứa tên cột kèm biểu tượng sắp xếp và ghim.
 const columns: AdminDataTableColumn<VisitorVisitItem>[] = [
-  { id: "ip", label: "Địa chỉ IP", defaultWidth: 190, cell: (visit) => <code>{visit.ipAddress}</code>, sortValue: (visit) => visit.ipAddress },
-  { id: "time", label: "Truy cập lần cuối", defaultWidth: 190, cell: (visit) => visitTime(visit.lastSeenAt), sortValue: (visit) => visit.lastSeenAt.getTime(), sortFirst: "desc" },
-  { id: "country", label: "Quốc gia", defaultWidth: 150, cell: (visit) => visit.country ? countryLabel(visit.country) : "—", sortValue: (visit) => visit.country },
-  { id: "device", label: "Thiết bị", defaultWidth: 280, cell: (visit) => <span title={visit.userAgent ?? undefined}>{summarizeUserAgent(visit.userAgent).label}</span>, sortValue: (visit) => summarizeUserAgent(visit.userAgent).label },
-  { id: "entry", label: "Trang vào", defaultWidth: 240, cell: (visit) => visit.entryPath, sortValue: (visit) => visit.entryPath },
-  { id: "last", label: "Trang cuối", defaultWidth: 240, cell: (visit) => visit.lastPath, sortValue: (visit) => visit.lastPath, defaultHidden: true },
-  { id: "referrer", label: "Nguồn", defaultWidth: 180, cell: (visit) => visit.referrerHost ? referrerLabel(visit.referrerHost) : "Trực tiếp", sortValue: (visit) => visit.referrerHost },
-  { id: "views", label: "Trang đã xem", defaultWidth: 190, align: "right", cell: (visit) => number.format(visit.pageViews), sortValue: (visit) => visit.pageViews },
-  { id: "started", label: "Bắt đầu", defaultWidth: 170, cell: (visit) => visitTime(visit.startedAt), sortValue: (visit) => visit.startedAt.getTime(), sortFirst: "desc", defaultHidden: true },
+  { id: "ip", label: "Địa chỉ IP", defaultWidth: 150, cell: (visit) => <code>{visit.ipAddress}</code>, sortValue: (visit) => visit.ipAddress },
+  { id: "time", label: "Lần cuối", defaultWidth: 140, cell: (visit) => visitTime(visit.lastSeenAt), sortValue: (visit) => visit.lastSeenAt.getTime(), sortFirst: "desc" },
+  { id: "country", label: "Quốc gia", defaultWidth: 120, cell: (visit) => visit.country ? countryLabel(visit.country) : "—", sortValue: (visit) => visit.country },
+  { id: "device", label: "Thiết bị", defaultWidth: 220, cell: (visit) => <span title={visit.userAgent ?? undefined}>{summarizeUserAgent(visit.userAgent).label}</span>, sortValue: (visit) => summarizeUserAgent(visit.userAgent).label },
+  { id: "entry", label: "Trang vào", defaultWidth: 180, cell: (visit) => visit.entryPath, sortValue: (visit) => visit.entryPath },
+  { id: "last", label: "Trang cuối", defaultWidth: 180, cell: (visit) => visit.lastPath, sortValue: (visit) => visit.lastPath, defaultHidden: true },
+  { id: "referrer", label: "Nguồn", defaultWidth: 140, cell: (visit) => visit.referrerHost ? referrerLabel(visit.referrerHost) : "Trực tiếp", sortValue: (visit) => visit.referrerHost },
+  { id: "views", label: "Số trang xem", defaultWidth: 170, hint: "Số trang người này đã mở trong lần vào đó (các trang cách nhau dưới 30 phút gộp thành một lần vào)", cell: (visit) => number.format(visit.pageViews), sortValue: (visit) => visit.pageViews },
+  { id: "started", label: "Bắt đầu", defaultWidth: 140, cell: (visit) => visitTime(visit.startedAt), sortValue: (visit) => visit.startedAt.getTime(), sortFirst: "desc", defaultHidden: true },
 ];
 
 /** Chuỗi để tìm: IP, quốc gia (mã và tên), thiết bị, trang vào/cuối, nguồn; không phân biệt hoa thường. */
@@ -40,6 +40,6 @@ export function VisitorIpsTable({ visits }: { visits: VisitorVisitItem[] }) {
       <AdminSearchField className="min-w-[min(100%,320px)]" label="Tìm theo IP, quốc gia, thiết bị hoặc trang" onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo IP, quốc gia, thiết bị, trang…" value={query} />
       {needle ? <span className="admin-text-muted text-xs">{number.format(rows.length)} / {number.format(visits.length)} lượt khớp</span> : null}
     </div>
-    <AdminDataTable columns={columns} emptyMessage={needle ? "Không có lượt nào khớp từ khóa." : "Chưa có lượt truy cập nào được ghi IP."} getRowId={(visit) => visit.id} maxHeight={420} rows={rows} tableId="analytics-visitor-ips-v2" />
+    <AdminDataTable columns={columns} emptyMessage={needle ? "Không có lượt nào khớp từ khóa." : "Chưa có lượt truy cập nào được ghi IP."} getRowId={(visit) => visit.id} maxHeight={420} rows={rows} tableId="analytics-visitor-ips-v4" />
   </>;
 }

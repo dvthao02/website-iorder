@@ -14,7 +14,7 @@ import { AnalyticsVisitorsTable } from "./analytics-visitors-table";
 import { TrafficChart } from "./traffic-chart";
 import { VisitorIpsTable } from "./visitor-ips-table";
 import { AdminCard } from "./ui/admin-card";
-import { AdminNotice } from "./ui/admin-feedback";
+import { AnalyticsToast } from "./analytics-toast";
 import { AdminPageBarActions, AdminPageBarMeta } from "./ui/admin-page-bar";
 import { DashboardRangeFilter } from "./dashboard-range-filter";
 
@@ -84,6 +84,7 @@ function BreakdownList({ items, label, empty }: { items: AnalyticsBreakdownItem[
 
 const asIs = (value: string) => value || "Không xác định";
 
+const unavailableLabels = { referrers: "nguồn truy cập", countries: "quốc gia", cities: "thành phố", devices: "thiết bị", browsers: "trình duyệt", systems: "hệ điều hành", recentVisitors: "người truy cập gần đây", hourly: "giờ truy cập" } as const;
 const weekdayNames = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"];
 const weekdayShort = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const hourNames = Array.from({ length: 24 }, (_, hour) => `${hour}h–${hour}h59`);
@@ -99,9 +100,11 @@ function peakText(values: number[], names: string[]) {
 
 /** Người truy cập đến từ đâu, dùng gì, vào lúc nào và ai vừa vào: biểu đồ giờ/thứ, các nhóm số liệu, biểu đồ tròn và bảng người truy cập gần đây (Umami không có địa chỉ IP). */
 export function AnalyticsDetailsSection({ details }: { details: AnalyticsDetails }) {
-  if (details.connection !== "connected") return details.connection === "error" ? <AdminNotice tone="warning">{details.message}</AdminNotice> : null;
+  if (details.connection !== "connected") return details.connection === "error" ? <AnalyticsToast message={details.message} tone="error" /> : null;
   const noData = `Chưa có dữ liệu trong ${details.periodDays} ngày qua.`;
-  const unavailable = <p className="admin-dashboard__empty">Công cụ thống kê chưa trả được số liệu này.</p>;
+  // Số liệu Umami không trả được: ô hiện trạng thái trống bình thường, còn lời giải thích nổi lên thành toast một lần (không có khung cảnh báo trong trang).
+  const unavailable = <p className="admin-dashboard__empty">Chưa có số liệu.</p>;
+  const unavailableNames = details.unavailable.map((key) => unavailableLabels[key]);
   const bars = [
     { key: "referrers", title: "Nguồn truy cập", note: "Trang hoặc ứng dụng khách đi từ đó đến", items: details.referrers, label: referrerLabel },
     { key: "countries", title: "Quốc gia", items: details.countries, label: countryLabel },
@@ -115,6 +118,7 @@ export function AnalyticsDetailsSection({ details }: { details: AnalyticsDetails
   const hourlyPeak = peakText(details.hourly, hourNames);
   const weekdayPeak = peakText(details.weekdays, weekdayNames);
   return <>
+    {unavailableNames.length ? <AnalyticsToast message={`Công cụ thống kê chưa trả được: ${unavailableNames.join(", ")}.`} /> : null}
     <section aria-label="Thời điểm truy cập" className="admin-analytics-time">
       <AdminCard><header><div><h2>Giờ truy cập trong ngày</h2><p>{hourlyPeak ? `Cao điểm ${hourlyPeak}` : "Lượt xem trang cộng dồn theo giờ Việt Nam"}</p></div></header>
         {details.unavailable.includes("hourly") ? unavailable : <AnalyticsColumns axisEvery={3} axisLabels={hourShort} label="Lượt xem theo giờ trong ngày" labels={hourNames} rowLabel="Giờ" unit="lượt xem" values={details.hourly} />}
@@ -138,8 +142,8 @@ export function AnalyticsDetailsSection({ details }: { details: AnalyticsDetails
       })}
     </section>
     <AdminCard>
-      <header><div><h2>Người truy cập gần đây</h2><p>Mỗi dòng là một phiên truy cập theo Umami (không có IP: Umami chỉ giữ vị trí, thiết bị và trình duyệt). Địa chỉ IP xem ở bảng bên dưới.</p></div></header>
-      {details.unavailable.includes("recentVisitors") ? <p className="admin-dashboard__empty">Công cụ thống kê chưa trả được danh sách này.</p> : <AnalyticsVisitorsTable visitors={details.recentVisitors} />}
+      <header><div><h2>Người truy cập gần đây</h2><p>Mỗi dòng là một phiên truy cập theo Umami (không có IP: Umami chỉ giữ vị trí, thiết bị và trình duyệt). Địa chỉ IP xem ở bảng bên dưới. “Số lần vào” là số lần khách mở website (hai lần cách nhau trên 30 phút tính là hai lần), “Số trang xem” là tổng số trang đã mở trong các lần đó.</p></div></header>
+      {details.unavailable.includes("recentVisitors") ? unavailable : <AnalyticsVisitorsTable visitors={details.recentVisitors} />}
     </AdminCard>
   </>;
 }
@@ -148,7 +152,7 @@ export function AnalyticsDetailsSection({ details }: { details: AnalyticsDetails
 export function VisitorIpsSection({ overview }: { overview: VisitorVisitsOverview }) {
   const shown = overview.visits.length < overview.totalVisits ? `bảng hiện ${overview.visits.length} lượt mới nhất.` : "bảng hiện toàn bộ lượt.";
   return <AdminCard>
-    <header><div><h2>Địa chỉ IP truy cập</h2><p>{number.format(overview.uniqueIps)} IP khác nhau, {number.format(overview.totalVisits)} lượt trong {overview.retentionDays} ngày gần nhất (IP tự xóa sau {overview.retentionDays} ngày). Một IP có thể là nhiều người dùng chung mạng (văn phòng, 4G); {shown}</p></div></header>
+    <header><div><h2>Địa chỉ IP truy cập</h2><p>{number.format(overview.uniqueIps)} IP khác nhau, {number.format(overview.totalVisits)} lượt trong {overview.retentionDays} ngày gần nhất (IP tự xóa sau {overview.retentionDays} ngày). Mỗi dòng là một lần vào website: “Số trang xem” là số trang mở trong lần đó. Một IP có thể là nhiều người dùng chung mạng (văn phòng, 4G); {shown}</p></div></header>
     <VisitorIpsTable visits={overview.visits} />
   </AdminCard>;
 }
@@ -172,12 +176,12 @@ export function AnalyticsStatus({ overview, details, visits }: { overview: Analy
       <DashboardRangeFilter basePath="/admin/analytics" value={overview.periodDays} />
     </AdminPageBarActions>
     <AnalyticsMetricTiles overview={overview} />
-    {overview.connection === "connected" ? <section aria-label="Dữ liệu truy cập" className="admin-dashboard__analytics-grid">
+    {overview.connection === "connected" ? <section aria-label="Dữ liệu truy cập" className="admin-analytics-main">
       <AdminCard><header><h2>Lượt xem trang theo ngày</h2></header><AnalyticsTrafficPanel height={240} overview={overview} /></AdminCard>
       <AdminCard><header><h2>Trang xem nhiều nhất</h2></header><TopPagesList pages={overview.topPages} /></AdminCard>
     </section> : <AdminCard>
       <header><div><h2>{overview.connection === "error" ? "Kết nối Umami đang lỗi" : "Kết nối Umami"}</h2><p>Số liệu đo bằng Umami tự host, không dùng cookie, tính theo giờ Việt Nam.</p></div></header>
-      {overview.connection === "error" ? <div className="mb-3"><AdminNotice tone="warning">{overview.message}</AdminNotice></div> : null}
+      {overview.connection === "error" ? <AnalyticsToast message={overview.message} tone="error" /> : null}
       <ol className="m-0 grid gap-1.5 pl-5 text-[13px]">
         <li>Chạy dịch vụ <code>umami</code> (Compose production đã có; local: <code>docker compose --profile analytics up -d</code>).</li>
         <li>Đăng nhập giao diện Umami, đổi mật khẩu mặc định, thêm website và tạo API key.</li>
