@@ -786,7 +786,10 @@ a.site-footer__heading:hover { color: var(--color-brand-700); }
 @media (prefers-reduced-motion: reduce) { .hero-rotator__panel, .hero-rotator__panel--active { transition: none; } }
 
 /* Nhiều ảnh trong phần đầu trang kiểu chữ – ảnh, ảnh nền, chữ ở giữa: các ảnh chồng lên nhau, ảnh đang xem hiện rõ. */
-.hero-images__stack { display: grid; }
+/* Các ảnh xếp chồng cùng một ô, ô cao theo ảnh cao nhất: ảnh thấp hơn căn giữa dọc trong ô (không dính mép trên, lệch khỏi khối chữ bên cạnh). */
+.hero-images__stack { display: grid; align-items: center; }
+/* Ảnh dọc (ví dụ ảnh điện thoại) không được kéo cao cả phần đầu trang: giới hạn chiều cao, ảnh hiện đủ trong khung (không cắt, không méo). */
+.hero-split > img, .hero-split .hero-images--inline img { max-height: max(24rem, calc(100svh - var(--header-height) - 12rem)); object-fit: contain; }
 .hero-images__item { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity 700ms ease, visibility 0s linear 700ms; }
 .hero-images__item--active { opacity: 1; visibility: visible; transition: opacity 700ms ease; }
 .hero-images--fill .hero-images__stack { position: absolute; inset: 0; z-index: -10; display: block; }
