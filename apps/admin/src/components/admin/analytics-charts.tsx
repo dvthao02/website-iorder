@@ -28,7 +28,7 @@ export function AnalyticsDonut({ slices, total, unit, label, centerUnit = "ngư�
   const toast = useAdminToast();
   const { bind, node, hide } = useChartTip();
   const describe = (slice: DonutSlice) => `${number.format(slice.value)} ${unit} · ${share.format(slice.value / total)}`;
-  const announce = (slice: DonutSlice) => toast.show(`${label} · ${slice.label}: ${describe(slice)}`, "info");
+  const announce = (slice: DonutSlice) => toast.show(`${label} · ${slice.label}: ${describe(slice)}.`, "info");
   const current = slices.find((slice) => slice.key === active) ?? null;
   // Mỗi phần bắt đầu ở cuối phần trước: độ lệch là tổng các phần đứng trước (tính trực tiếp, không cộng dồn biến trong lúc dựng).
   const arcs = slices.map((slice, index) => ({ slice, length: (slice.value / total) * circumference, offset: (slices.slice(0, index).reduce((sum, previous) => sum + previous.value, 0) / total) * circumference }));
@@ -106,7 +106,7 @@ export function AnalyticsColumns({ values, labels, axisLabels, axisEvery = 1, un
             className="admin-columns__bar"
             key={labels[index]}
             onBlur={() => { setActive(null); tip.onBlur(); }}
-            onClick={() => toast.show(`${labels[index]}: ${describe(value)}`, "info")}
+            onClick={() => toast.show(`${labels[index]}: ${describe(value)}.`, "info")}
             onFocus={(event) => { setActive(index); tip.onFocus(event); }}
             onMouseEnter={() => setActive(index)}
             onMouseLeave={tip.onMouseLeave}

@@ -238,8 +238,8 @@
   .admin-conflict-banner > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   @media (max-width: 1100px) { .admin-conflict-banner { left: 12px; right: 12px; bottom: calc(110px + env(safe-area-inset-bottom, 0px)); } }
   /* Thông báo: nằm trên thanh đầu trang (căn giữa theo chiều dọc), giữa toàn màn hình; nền theo chủ đề, viền và biểu tượng theo loại. */
-  .admin-toast-stack { position: fixed; top: calc((var(--cms-topbar-height) - 38px) / 2); left: 50%; z-index: 110; display: grid; width: max-content; max-width: calc(100vw - 24px); gap: 6px; pointer-events: none; transform: translateX(-50%); }
-  .admin-toast { animation: admin-toast-in 160ms ease-out; display: flex; align-items: center; gap: 4px; border: 1px solid color-mix(in srgb, var(--toast-accent, var(--cms-primary)) 55%, var(--cms-border)); border-radius: var(--cms-radius-card); background: var(--cms-card); padding: 4px 4px 4px 8px; box-shadow: var(--cms-shadow-popover); color: var(--cms-text); pointer-events: auto; }
+  .admin-toast-stack { position: fixed; top: calc((var(--cms-topbar-height) - 38px) / 2); left: 50%; z-index: 110; display: grid; width: max-content; max-width: calc(100vw - 24px); gap: 14px; pointer-events: none; transform: translateX(-50%); }
+  .admin-toast { position: relative; animation: admin-toast-in 160ms ease-out; display: flex; align-items: center; gap: 4px; border: 1px solid color-mix(in srgb, var(--toast-accent, var(--cms-primary)) 55%, var(--cms-border)); border-radius: var(--cms-radius-card); background: var(--cms-card); padding: 6px 14px 6px 12px; box-shadow: var(--cms-shadow-popover); color: var(--cms-text); pointer-events: auto; }
   .admin-toast > span { display: flex; min-width: 0; }
   .admin-toast .admin-notice { align-items: center; border: 0; background: transparent; padding: 4px 2px; color: inherit; }
   .admin-toast .admin-notice > svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--toast-accent, var(--cms-primary)); stroke-width: 2.4; }
@@ -247,8 +247,12 @@
   .admin-toast--warning { --toast-accent: var(--cms-status-warning-text); }
   .admin-toast--error { --toast-accent: var(--cms-status-error-text); }
   .admin-toast--info { --toast-accent: var(--cms-primary); }
-  .admin-toast > button { display: grid; width: 26px; height: 26px; flex: 0 0 auto; place-items: center; border: 0; border-radius: var(--cms-radius-component); background: transparent; color: var(--cms-muted); }
-  .admin-toast > button:hover { background: var(--cms-hover); color: var(--cms-text); }
+  /* Nút đóng: chấm tròn nhỏ nhô ra ở góc phải trên của thẻ (như thông báo trên điện thoại), không chiếm chỗ trong dòng chữ; vùng bấm rộng hơn hình vẽ. */
+  .admin-toast > button { position: absolute; top: -8px; right: -8px; display: grid; width: 20px; height: 20px; place-items: center; border: 1px solid var(--cms-border); border-radius: 999px; background: var(--cms-card); padding: 0; box-shadow: var(--cms-shadow-popover); color: var(--cms-muted); cursor: pointer; transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease; }
+  .admin-toast > button::before { position: absolute; inset: -8px; content: ""; }
+  .admin-toast > button > svg { width: 12px; height: 12px; stroke-width: 2.4; }
+  .admin-toast > button:hover { border-color: var(--toast-accent, var(--cms-primary)); background: var(--cms-hover); color: var(--cms-text); }
+  .admin-toast > button:focus-visible { outline: 2px solid var(--cms-primary); outline-offset: 2px; }
 
   .admin-empty-state { display: grid; min-height: 160px; place-items: center; padding: 24px 16px; text-align: center; }
   .admin-empty-state > div { display: grid; max-width: 360px; justify-items: center; gap: 6px; }

@@ -46,7 +46,7 @@ export function TrafficChart({ daily, height = 180 }: { daily: Day[]; height?: n
             className="group relative flex h-full flex-1 cursor-default items-end justify-center rounded-none border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
             key={day.date}
             onBlur={() => { setActive(null); tip.onBlur(); }}
-            onClick={() => toast.show(`${label(day.date)}: ${number.format(day.pageviews)} lượt xem, ${number.format(day.visitors)} người truy cập`, "info")}
+            onClick={() => toast.show(`${label(day.date)}: ${number.format(day.pageviews)} lượt xem, ${number.format(day.visitors)} người truy cập.`, "info")}
             onFocus={(event) => { setActive(index); tip.onFocus(event); }}
             onMouseEnter={() => setActive(index)}
             onMouseLeave={tip.onMouseLeave}
