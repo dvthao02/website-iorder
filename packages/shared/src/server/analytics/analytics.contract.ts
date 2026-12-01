@@ -106,6 +106,10 @@ export type AnalyticsDetails =
     systems: AnalyticsBreakdownItem[];
     /** Người truy cập mới nhất trong khoảng; một mục phần trên có thể rỗng khi Umami chưa nhận ra giá trị. */
     recentVisitors: AnalyticsVisitor[];
+    /** Lượt xem trang theo giờ trong ngày (24 phần tử, giờ 0–23 theo giờ Việt Nam), cộng dồn cả khoảng đã chọn. */
+    hourly: number[];
+    /** Lượt xem trang theo thứ trong tuần (7 phần tử, thứ Hai đến Chủ nhật, giờ Việt Nam), cộng dồn cả khoảng đã chọn. */
+    weekdays: number[];
     /** Một vài mục trên không lấy được (Umami từ chối loại số liệu đó); phần còn lại vẫn hiện. */
-    unavailable: Array<"referrers" | "countries" | "cities" | "devices" | "browsers" | "systems" | "recentVisitors">;
+    unavailable: Array<"referrers" | "countries" | "cities" | "devices" | "browsers" | "systems" | "recentVisitors" | "hourly">;
   };

@@ -471,6 +471,8 @@
   /* Bảng đứng riêng có viền bo; bảng nằm trong card danh sách thì sát mép card, chỉ còn viền trên. */
   .admin-data-table__scroll-hint { display: none; }
   .admin-data-table__scroll { overflow: auto; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); }
+  /* Bảng đặt maxHeight: cuộn dọc trong khung (danh sách dài như 200 lượt IP), hàng tiêu đề dính trên cùng khi cuộn. */
+  .admin-data-table--scrollable th { position: sticky; top: 0; z-index: 2; }
   :is(.admin-list-page > .admin-card, .admin-list-manager__card, .admin-card--flush, .admin-dashboard__recent) > .admin-data-table .admin-data-table__scroll { border-width: 1px 0 0; border-radius: 0; }
   /* Khung trang chung (AdminPage): "flush" cho màn danh sách một thẻ bảng, thẻ tràn khít vùng nội dung, không lề, viền hay bo góc; thanh vị trí phía trên đã có viền dưới. */
   .admin-page--flush { padding: 0; }

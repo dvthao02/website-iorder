@@ -58,6 +58,8 @@ type AdminDataTableProps<Row> = {
   selectedIds?: readonly string[];
   onSelectionChange?: (ids: string[]) => void;
   isRowSelectable?: (row: Row) => boolean;
+  /** Giới hạn chiều cao phần bảng (px): quá thì cuộn dọc trong khung và hàng tiêu đề dính trên cùng. Không đặt thì bảng cao theo số dòng. */
+  maxHeight?: number;
 };
 
 function nextSort(current: AdminTableSort, key: string, first: SortDirection): AdminTableSort {
@@ -112,7 +114,7 @@ function loadSettings<Row>(tableId: string, columns: AdminDataTableColumn<Row>[]
   }
 }
 
-export function AdminDataTable<Row>({ tableId, columns, rows, getRowId, getRowLabel = getRowId, emptyMessage, emptyAction, onRowClick, settingsOpen: controlledSettingsOpen, onSettingsOpenChange, showSettingsButton = true, sort: controlledSort, onSortChange, selectedIds, onSelectionChange, isRowSelectable }: AdminDataTableProps<Row>) {
+export function AdminDataTable<Row>({ tableId, columns, rows, getRowId, getRowLabel = getRowId, emptyMessage, emptyAction, onRowClick, settingsOpen: controlledSettingsOpen, onSettingsOpenChange, showSettingsButton = true, sort: controlledSort, onSortChange, selectedIds, onSelectionChange, isRowSelectable, maxHeight }: AdminDataTableProps<Row>) {
   const { show: showToast } = useAdminToast();
   const columnSignature = columns.map((column) => `${column.id}:${column.label}:${column.defaultWidth}:${column.minWidth ?? ""}`).join("|");
   const columnsRef = useRef(columns);
@@ -273,9 +275,9 @@ export function AdminDataTable<Row>({ tableId, columns, rows, getRowId, getRowLa
     .filter((column) => (draft.labels[column.id] ?? column.label).toLocaleLowerCase("vi").includes(columnQuery.trim().toLocaleLowerCase("vi")));
 
   return <>
-    <div className="admin-data-table">
+    <div className={maxHeight ? "admin-data-table admin-data-table--scrollable" : "admin-data-table"}>
       <p className="admin-data-table__scroll-hint">Vuốt ngang để xem thêm cột</p>
-      <div aria-label="Bảng dữ liệu. Cuộn ngang để xem thêm cột." className="admin-data-table__scroll" role="region" tabIndex={0}>
+      <div aria-label="Bảng dữ liệu. Cuộn ngang để xem thêm cột." className="admin-data-table__scroll" role="region" style={maxHeight ? { maxHeight } : undefined} tabIndex={0}>
         <table style={{ minWidth: minTableWidth }}>
           <colgroup>{selectable ? <col style={{ width: selectColumnWidth }} /> : null}{columnLayout.map(({ column, width }) => <col key={column.id} style={{ width }} />)}</colgroup>
           <thead><tr>{selectable ? <th className="admin-data-table__select-cell admin-data-table__pinned-cell" style={{ left: 0, position: "sticky", zIndex: 4 }}><SelectAllCheckbox checked={selectableRowIds.length > 0 && selectedOnPage === selectableRowIds.length} indeterminate={selectedOnPage > 0 && selectedOnPage < selectableRowIds.length} onChange={togglePage} /></th> : null}{columnLayout.map(({ column, pinned, left }, index) => {
@@ -287,7 +289,7 @@ export function AdminDataTable<Row>({ tableId, columns, rows, getRowId, getRowLa
             const sortDir = sortable && activeSort?.key === (column.sortKey ?? column.id) ? activeSort.dir : undefined;
             const SortIcon = sortDir === "asc" ? ArrowUp : sortDir === "desc" ? ArrowDown : ArrowUpDown;
             return <th aria-sort={sortDir === "asc" ? "ascending" : sortDir === "desc" ? "descending" : undefined} className={className || undefined} key={column.id} style={style}><div className="admin-data-table__head">
-              {sortable ? <button className={sortDir ? "admin-data-table__sort admin-data-table__sort--active" : "admin-data-table__sort"} onClick={() => changeSort(column)} title={sortDir ? "Bấm để đổi chiều hoặc bỏ sắp xếp" : `Sắp xếp theo ${label}`} type="button"><span>{label}</span><SortIcon aria-hidden="true" size={13} /></button> : <span>{label}</span>}
+              {sortable ? <button className={sortDir ? "admin-data-table__sort admin-data-table__sort--active" : "admin-data-table__sort"} onClick={() => changeSort(column)} title={sortDir ? "Bấm để đổi chiều hoặc bỏ sắp xếp" : `Sắp xếp theo ${label}`} type="button"><span>{label}</span><SortIcon aria-hidden="true" size={13} /></button> : <span title={label}>{label}</span>}
               {isActionsColumn ? null : <button aria-label={pinned ? `Bỏ ghim cột ${label}` : `Ghim cột ${label}`} aria-pressed={pinned} className={pinned ? "admin-data-table__pin-toggle admin-data-table__pin-toggle--active" : "admin-data-table__pin-toggle"} onClick={() => togglePinned(column.id)} title={pinned ? "Bỏ ghim cột" : "Ghim cột bên trái khi cuộn ngang"} type="button">{pinned ? <PinOff aria-hidden="true" size={13} /> : <Pin aria-hidden="true" size={13} />}</button>}
             </div>{isActionsColumn ? null : <button aria-label={`Thay đổi độ rộng cột ${label}`} className="admin-data-table__resize-handle" onKeyDown={(event) => {
               if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;

@@ -6,15 +6,17 @@ import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import type { AnalyticsBreakdownItem, AnalyticsDetails, AnalyticsOverview, AnalyticsTotals } from "@iorder/shared/server/analytics/analytics.service";
 import type { VisitorVisitsOverview } from "@iorder/shared/server/visits/visits.contract";
 
-import { browserLabel, countryLabel, deviceLabel, referrerLabel } from "@/lib/analytics-labels";
+import { browserLabel, browserSlots, countryLabel, deviceLabel, deviceSlots, donutSlices, referrerLabel, systemSlots } from "@/lib/analytics-labels";
 import { analyticsPageLabel } from "@/lib/analytics-page-label";
 
+import { AnalyticsColumns, AnalyticsDonut } from "./analytics-charts";
 import { AnalyticsVisitorsTable } from "./analytics-visitors-table";
 import { TrafficChart } from "./traffic-chart";
 import { VisitorIpsTable } from "./visitor-ips-table";
 import { AdminCard } from "./ui/admin-card";
 import { AdminNotice } from "./ui/admin-feedback";
-import { AdminPageBarMeta } from "./ui/admin-page-bar";
+import { AdminPageBarActions, AdminPageBarMeta } from "./ui/admin-page-bar";
+import { DashboardRangeFilter } from "./dashboard-range-filter";
 
 type Connected = Extract<AnalyticsOverview, { connection: "connected" }>;
 
@@ -30,26 +32,26 @@ function duration(seconds: number | null) {
   return minutes > 0 ? `${minutes} phút ${seconds % 60} giây` : `${seconds} giây`;
 }
 
-// So với 7 ngày liền trước. Chữ dùng màu chữ thường; mũi tên chỉ hướng, không dùng màu trạng thái.
-function change(current: number | null, previous: number | null) {
+// So với khoảng liền trước cùng độ dài (7, 30 hoặc 90 ngày). Chữ dùng màu chữ thường; mũi tên chỉ hướng, không dùng màu trạng thái.
+function change(current: number | null, previous: number | null, days: number) {
   if (current === null || previous === null || previous === 0) return "Chưa đủ dữ liệu để so sánh";
   const ratio = (current - previous) / previous;
-  return <>{ratio >= 0 ? <ArrowUpRight aria-hidden="true" size={12} /> : <ArrowDownRight aria-hidden="true" size={12} />}{ratio >= 0 ? "+" : "−"}{percent.format(Math.abs(ratio))} so với 7 ngày trước</>;
+  return <>{ratio >= 0 ? <ArrowUpRight aria-hidden="true" size={12} /> : <ArrowDownRight aria-hidden="true" size={12} />}{ratio >= 0 ? "+" : "−"}{percent.format(Math.abs(ratio))} so với {days} ngày trước</>;
 }
 
-function metrics(totals: AnalyticsTotals, previous: AnalyticsTotals) {
+function metrics(totals: AnalyticsTotals, previous: AnalyticsTotals, days: number) {
   return [
-    { value: number.format(totals.visitors), note: change(totals.visitors, previous.visitors) },
-    { value: number.format(totals.pageviews), note: change(totals.pageviews, previous.pageviews) },
-    { value: totals.bounceRate === null ? "—" : percent.format(totals.bounceRate), note: change(totals.bounceRate, previous.bounceRate) },
-    { value: duration(totals.averageVisitSeconds), note: change(totals.averageVisitSeconds, previous.averageVisitSeconds) },
+    { value: number.format(totals.visitors), note: change(totals.visitors, previous.visitors, days) },
+    { value: number.format(totals.pageviews), note: change(totals.pageviews, previous.pageviews, days) },
+    { value: totals.bounceRate === null ? "—" : percent.format(totals.bounceRate), note: change(totals.bounceRate, previous.bounceRate, days) },
+    { value: duration(totals.averageVisitSeconds), note: change(totals.averageVisitSeconds, previous.averageVisitSeconds, days) },
   ];
 }
 
 /** Dải bốn chỉ số theo khoảng đã chọn (mặc định 7 ngày), dùng chung ở Tổng quan và Thống kê truy cập. */
 export function AnalyticsMetricTiles({ overview }: { overview: AnalyticsOverview }) {
   const items = overview.connection === "connected"
-    ? metrics(overview.totals, overview.previous)
+    ? metrics(overview.totals, overview.previous, overview.periodDays)
     : metricLabels.map(() => ({ value: "—", note: overview.connection === "error" ? "Không lấy được số liệu" : "Chưa kết nối thống kê" }));
   return <section aria-label={`Tóm tắt truy cập ${overview.periodDays} ngày`} className="admin-metric-grid"><div>
     {items.map((item, index) => <div className="admin-metric-card" key={metricLabels[index]}><small>{metricLabels[index]}</small><strong>{item.value}</strong><span className="admin-metric-card__note">{item.note}</span></div>)}
@@ -82,23 +84,58 @@ function BreakdownList({ items, label, empty }: { items: AnalyticsBreakdownItem[
 
 const asIs = (value: string) => value || "Không xác định";
 
-/** Người truy cập đến từ đâu, dùng gì và ai vừa vào: các nhóm số liệu và bảng người truy cập gần đây (Umami không có địa chỉ IP). */
+const weekdayNames = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"];
+const weekdayShort = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+const hourNames = Array.from({ length: 24 }, (_, hour) => `${hour}h–${hour}h59`);
+const hourShort = Array.from({ length: 24 }, (_, hour) => `${hour}h`);
+
+/** Mốc cao nhất của một chuỗi: "13h–13h59 (115 lượt, 18%)"; null khi chưa có lượt nào. */
+function peakText(values: number[], names: string[]) {
+  const total = values.reduce((sum, value) => sum + value, 0);
+  if (!total) return null;
+  const peak = values.indexOf(Math.max(...values));
+  return `${names[peak]}: ${number.format(values[peak])} lượt (${share.format(values[peak] / total)})`;
+}
+
+/** Người truy cập đến từ đâu, dùng gì, vào lúc nào và ai vừa vào: biểu đồ giờ/thứ, các nhóm số liệu, biểu đồ tròn và bảng người truy cập gần đây (Umami không có địa chỉ IP). */
 export function AnalyticsDetailsSection({ details }: { details: AnalyticsDetails }) {
   if (details.connection !== "connected") return details.connection === "error" ? <AdminNotice tone="warning">{details.message}</AdminNotice> : null;
   const noData = `Chưa có dữ liệu trong ${details.periodDays} ngày qua.`;
-  const groups = [
+  const unavailable = <p className="admin-dashboard__empty">Công cụ thống kê chưa trả được số liệu này.</p>;
+  const bars = [
     { key: "referrers", title: "Nguồn truy cập", note: "Trang hoặc ứng dụng khách đi từ đó đến", items: details.referrers, label: referrerLabel },
     { key: "countries", title: "Quốc gia", items: details.countries, label: countryLabel },
     { key: "cities", title: "Thành phố", note: "Chỉ có khi nhà mạng cho biết vị trí chi tiết", items: details.cities, label: asIs },
-    { key: "devices", title: "Thiết bị", items: details.devices, label: deviceLabel },
-    { key: "browsers", title: "Trình duyệt", items: details.browsers, label: browserLabel },
-    { key: "systems", title: "Hệ điều hành", items: details.systems, label: asIs },
   ] as const;
+  const donuts = [
+    { key: "devices", title: "Thiết bị", items: details.devices, label: deviceLabel, slots: deviceSlots },
+    { key: "systems", title: "Hệ điều hành", items: details.systems, label: asIs, slots: systemSlots },
+    { key: "browsers", title: "Trình duyệt", items: details.browsers, label: browserLabel, slots: browserSlots },
+  ] as const;
+  const hourlyPeak = peakText(details.hourly, hourNames);
+  const weekdayPeak = peakText(details.weekdays, weekdayNames);
   return <>
+    <section aria-label="Thời điểm truy cập" className="admin-analytics-time">
+      <AdminCard><header><div><h2>Giờ truy cập trong ngày</h2><p>{hourlyPeak ? `Cao điểm ${hourlyPeak}` : "Lượt xem trang cộng dồn theo giờ Việt Nam"}</p></div></header>
+        {details.unavailable.includes("hourly") ? unavailable : <AnalyticsColumns axisEvery={3} axisLabels={hourShort} label="Lượt xem theo giờ trong ngày" labels={hourNames} rowLabel="Giờ" unit="lượt xem" values={details.hourly} />}
+      </AdminCard>
+      <AdminCard><header><div><h2>Ngày trong tuần</h2><p>{weekdayPeak ? `Đông nhất ${weekdayPeak}` : "Lượt xem trang cộng dồn theo thứ"}</p></div></header>
+        {details.unavailable.includes("hourly") ? unavailable : <AnalyticsColumns axisLabels={weekdayShort} label="Lượt xem theo thứ trong tuần" labels={weekdayNames} rowLabel="Thứ" unit="lượt xem" values={details.weekdays} />}
+      </AdminCard>
+    </section>
     <section aria-label="Người truy cập đến từ đâu" className="admin-analytics-groups">
-      {groups.map((group) => <AdminCard key={group.key}><header><div><h2>{group.title}</h2>{"note" in group ? <p>{group.note}</p> : null}</div></header>
-        {details.unavailable.includes(group.key) ? <p className="admin-dashboard__empty">Công cụ thống kê chưa trả được số liệu này.</p> : <BreakdownList empty={noData} items={group.items} label={group.label} />}
+      {bars.map((group) => <AdminCard key={group.key}><header><div><h2>{group.title}</h2>{"note" in group ? <p>{group.note}</p> : null}</div></header>
+        {details.unavailable.includes(group.key) ? unavailable : <BreakdownList empty={noData} items={group.items} label={group.label} />}
       </AdminCard>)}
+    </section>
+    <section aria-label="Người truy cập dùng thiết bị nào" className="admin-analytics-groups admin-viz">
+      {donuts.map((group) => {
+        const slices = donutSlices(group.items, group.label, group.slots);
+        const total = slices.reduce((sum, slice) => sum + slice.value, 0);
+        return <AdminCard key={group.key}><header><div><h2>{group.title}</h2></div></header>
+          {details.unavailable.includes(group.key) ? unavailable : total ? <AnalyticsDonut label={group.title} slices={slices} total={total} unit="người truy cập" /> : <p className="admin-dashboard__empty">{noData}</p>}
+        </AdminCard>;
+      })}
     </section>
     <AdminCard>
       <header><div><h2>Người truy cập gần đây</h2><p>Mỗi dòng là một phiên truy cập theo Umami (không có IP: Umami chỉ giữ vị trí, thiết bị và trình duyệt). Địa chỉ IP xem ở bảng bên dưới.</p></div></header>
@@ -131,6 +168,9 @@ export function AnalyticsStatus({ overview, details, visits }: { overview: Analy
   return <AdminPage>
     <h1 className="sr-only">Thống kê truy cập</h1>
     <AdminPageBarMeta>{overview.periodDays} ngày gần nhất, so với {overview.periodDays} ngày liền trước</AdminPageBarMeta>
+    <AdminPageBarActions>
+      <DashboardRangeFilter basePath="/admin/analytics" value={overview.periodDays} />
+    </AdminPageBarActions>
     <AnalyticsMetricTiles overview={overview} />
     {overview.connection === "connected" ? <section aria-label="Dữ liệu truy cập" className="admin-dashboard__analytics-grid">
       <AdminCard><header><h2>Lượt xem trang theo ngày</h2></header><AnalyticsTrafficPanel height={240} overview={overview} /></AdminCard>

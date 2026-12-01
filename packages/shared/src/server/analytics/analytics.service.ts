@@ -51,6 +51,23 @@ function vietnamDate(instant: number) {
   return new Date(instant + vietnamOffsetMilliseconds).toISOString().slice(0, 10);
 }
 
+/**
+ * Chuỗi lượt xem theo giờ của Umami (x dạng "2026-12-01T17:00:00Z": giờ địa phương theo múi giờ đã gửi, đuôi Z chỉ là định dạng; giờ không có lượt bị bỏ)
+ * gộp thành 24 ô theo giờ trong ngày và 7 ô theo thứ (thứ Hai đầu tiên).
+ */
+export function foldHourlySeries(points: Array<{ x: string; y: number }>) {
+  const hourly = Array<number>(24).fill(0);
+  const weekdays = Array<number>(7).fill(0);
+  for (const point of points) {
+    const hour = Number(point.x.slice(11, 13));
+    const day = new Date(`${point.x.slice(0, 10)}T00:00:00Z`).getUTCDay();
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23 || Number.isNaN(day)) continue;
+    hourly[hour] += point.y;
+    weekdays[(day + 6) % 7] += point.y;
+  }
+  return { hourly, weekdays };
+}
+
 const topPagesLimit = 8;
 // Đường dẫn nội bộ không phải trang khách xem (khung xem trước CMS, API, thống kê): không đưa vào "Trang xem nhiều nhất",
 // kể cả lượt đã ghi từ trước khi website thôi nạp Umami ở bản xem trước.
@@ -169,11 +186,12 @@ export function createAnalyticsService({ fetch: fetcher, env, now, cmsSecret }: 
     const startAt = Date.parse(`${vietnamDate(endAt)}T00:00:00+07:00`) - (periodDays - 1) * dayMilliseconds;
     const range = { startAt, endAt };
     // allSettled: một loại số liệu bị Umami từ chối (khác phiên bản) không làm mất cả trang; chỉ khi không loại nào lấy được mới báo lỗi kết nối.
-    const [breakdowns, sessions] = await Promise.all([
+    const [breakdowns, sessions, hourlySeries] = await Promise.all([
       Promise.allSettled(detailBreakdowns.map(([, type]) => request(config, "metrics", { ...range, type, limit: 10 }, umamiMetricsSchema))),
       Promise.allSettled([request(config, "sessions", { ...range, pageSize: recentVisitorsLimit }, umamiSessionsSchema)]),
+      Promise.allSettled([request(config, "pageviews", { ...range, unit: "hour", timezone }, umamiPageviewsSchema)]),
     ]);
-    const settled = [...breakdowns, ...sessions];
+    const settled = [...breakdowns, ...sessions, ...hourlySeries];
     const failures = settled.filter((result): result is PromiseRejectedResult => result.status === "rejected");
     if (failures.length === settled.length) {
       logger.error("Không lấy được chi tiết người truy cập từ Umami.", { periodDays, error: failures[0].reason });
@@ -191,7 +209,10 @@ export function createAnalyticsService({ fetch: fetcher, env, now, cmsSecret }: 
     const visitorsResult = sessions[0];
     if (visitorsResult.status === "rejected") unavailable.push("recentVisitors");
     const recentVisitors = visitorsResult.status === "fulfilled" ? visitorsResult.value.data.map(({ id, country, region, city, browser, os, device, language, screen, firstAt, lastAt, visits, views }): AnalyticsVisitor => ({ id, country, region, city, browser, os, device, language, screen, firstSeen: firstAt, lastSeen: lastAt, visits, views })) : [];
-    return { connection: "connected", periodDays, referrers, countries, cities, devices, browsers, systems, recentVisitors, unavailable };
+    const hourlyResult = hourlySeries[0];
+    if (hourlyResult.status === "rejected") unavailable.push("hourly");
+    const { hourly, weekdays } = hourlyResult.status === "fulfilled" ? foldHourlySeries(hourlyResult.value.pageviews) : { hourly: Array<number>(24).fill(0), weekdays: Array<number>(7).fill(0) };
+    return { connection: "connected", periodDays, referrers, countries, cities, devices, browsers, systems, recentVisitors, hourly, weekdays, unavailable };
   }
 
   async function getAnalyticsDetails(periodDays: DashboardRange = defaultPeriodDays): Promise<AnalyticsDetails> {
