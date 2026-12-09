@@ -458,8 +458,9 @@
   .admin-analytics .admin-card > header p { max-width: 72ch; font-size: var(--ax-caption); }
   .admin-analytics .admin-bar-row, .admin-analytics .admin-donut__item { font-size: var(--ax-body); }
   .admin-analytics-head { overflow: clip; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-card); background: var(--cms-card); }
-  .admin-analytics-head__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding: 12px var(--cms-card-padding) 4px; }
-  .admin-analytics-head h1 { margin: 0; color: var(--cms-text); font-size: 18px; font-weight: 600; line-height: 1.35; }
+  .admin-analytics-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
+  .admin-analytics-head > :first-child { flex: 1 1 auto; min-width: 0; }
+  .admin-analytics-head > .admin-analytics-status { padding: 6px var(--cms-card-padding); }
   .admin-analytics-head .admin-view-tabs { border-top: 0; }
   .admin-analytics-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--cms-muted); font-size: var(--ax-caption); }
   .admin-analytics-status__item { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }

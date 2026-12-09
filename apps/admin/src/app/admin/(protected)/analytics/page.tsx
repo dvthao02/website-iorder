@@ -52,12 +52,10 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const { body, statuses, asOf, internalLastSeen, options } = view;
 
   return <AdminPage className="admin-analytics">
+    <h1 className="sr-only">Thống kê truy cập</h1>
     <header className="admin-analytics-head">
-      <div className="admin-analytics-head__row">
-        <h1>Thống kê truy cập</h1>
-        <AnalyticsStatusBar asOf={asOf} internalLastSeen={internalLastSeen} sources={statuses} />
-      </div>
       <AdminRouteTabs ariaLabel="Các phần của thống kê truy cập" items={items} value={tab} />
+      <AnalyticsStatusBar asOf={asOf} internalLastSeen={internalLastSeen} sources={statuses} />
     </header>
     <AnalyticsFilterBar options={options} query={query} scope={tab === "ip" ? "ip" : "umami"} />
     <div className="admin-analytics-body">{body}</div>
