@@ -431,7 +431,8 @@ INSERT INTO public.sales_equipment VALUES ('1351e856-7538-45b1-a4fb-1e1a21d09d02
 -- Data for Name: site_profile; Type: TABLE DATA; Schema: export_tmp; Owner: -
 --
 
-INSERT INTO public.site_profile VALUES ('53c7d2cf-eb93-49d3-9f57-bd26ffff9ecf', 'default', 'iOrder', 'CÔNG TY TNHH IORDER (IORDER COMPANY LIMITED)', '028 710 73 999', 'support@iorder.vn', 'contact@iorder.vn', '756A Đ. Âu Cơ, Phường Tân Bình TP.HCM', 'Thứ 2 - Thứ 7: 08:00 - 18:00', '3dd7af38-3109-4f6d-aee9-fe530db025f0', '2026-10-15 05:55:36.610638+00', '2026-10-21 10:20:08.914+00', 5);
+INSERT INTO public.site_profile VALUES ('53c7d2cf-eb93-49d3-9f57-bd26ffff9ecf', 'default', 'iOrder', 'CÔNG TY TNHH IORDER (IORDER COMPANY LIMITED)', '028 710 73 999', 'support@iorder.vn', 'contact@iorder.vn', 'Đà Nẵng: 21 Phạm Nhữ Tăng, Phường Thanh Khê, Thành phố Đà Nẵng
+Hồ Chí Minh: 756A Âu Cơ, Phường Tân Bình, Thành phố Hồ Chí Minh', 'Thứ 2 - Thứ 7: 08:00 - 18:00', '3dd7af38-3109-4f6d-aee9-fe530db025f0', '2026-10-15 05:55:36.610638+00', '2026-10-21 10:20:08.914+00', 5);
 
 
 --

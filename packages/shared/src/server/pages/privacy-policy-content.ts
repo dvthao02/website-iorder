@@ -22,7 +22,7 @@ const numbered = (items: Array<Part | Part[]>): RichNode => ({ type: "orderedLis
 export const privacyPolicyDocument: RichDocument = {
   type: "doc",
   content: [
-    paragraph("Công ty TNHH Công nghệ IOrder cam kết tôn trọng và bảo vệ thông tin cá nhân của khách hàng sử dụng ứng dụng và dịch vụ của chúng tôi. Việc truy cập và sử dụng IOrder đồng nghĩa với việc bạn đồng ý với các điều khoản trong Chính sách bảo mật này."),
+    paragraph("Công ty TNHH IORDER (IORDER COMPANY LIMITED) cam kết tôn trọng và bảo vệ thông tin cá nhân của khách hàng sử dụng ứng dụng và dịch vụ của chúng tôi. Việc truy cập và sử dụng IOrder đồng nghĩa với việc bạn đồng ý với các điều khoản trong Chính sách bảo mật này."),
 
     heading(2, "1. Mục đích và phạm vi thu thập"),
     paragraph("IOrder yêu cầu khách hàng cung cấp các thông tin cơ bản bao gồm: email, điện thoại, tên đăng nhập, mật khẩu đăng nhập, địa chỉ (khi đăng ký sử dụng dịch vụ của IOrder) và một số thông tin bắt buộc khác khi khách hàng muốn tương tác với một số nội dung trên website và ứng dụng IOrder."),
@@ -86,11 +86,11 @@ export const privacyPolicyDocument: RichDocument = {
     ]),
 
     heading(2, "5. Địa chỉ của đơn vị thu thập, quản lý thông tin hỗ trợ Khách hàng"),
-    paragraph(bold("Công ty TNHH Công nghệ IOrder")),
+    paragraph(bold("Công ty TNHH IORDER (IORDER COMPANY LIMITED)")),
     bullets([
-      "Địa chỉ: 756A Đ. Âu Cơ, Phường 14, Q. Tân Bình, TP.HCM",
+      "Địa chỉ: Hồ Chí Minh – 756A Âu Cơ, Phường Tân Bình, Thành phố Hồ Chí Minh; Đà Nẵng – 21 Phạm Nhữ Tăng, Phường Thanh Khê, Thành phố Đà Nẵng",
       ["Hotline: ", link("028 710 73 999", "tel:02871073999")],
-      ["Email: ", link("admin@iorder.vn", "mailto:admin@iorder.vn")],
+      ["Email: ", link("contact@iorder.vn", "mailto:contact@iorder.vn")],
     ]),
     paragraph("Chúng tôi có trách nhiệm tiếp nhận, xác minh và phản hồi mọi yêu cầu liên quan đến bảo mật thông tin."),
 
