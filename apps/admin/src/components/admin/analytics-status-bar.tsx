@@ -22,12 +22,22 @@ function Definitions() {
   </AdminHelpTip>;
 }
 
-/** Thanh trạng thái nguồn số liệu: nguồn nào đang kết nối, số liệu lấy lúc mấy giờ, và giải thích thuật ngữ. */
+/** Tên ngắn của nguồn cho chấm trạng thái (phần trước dấu hai chấm; "Theo dõi IP nội bộ" rút thành "IP nội bộ"). */
+const shortName = (label: string) => label.split(":")[0].replace("Theo dõi IP nội bộ", "IP nội bộ");
+
+/**
+ * Trạng thái nguồn số liệu gọn một dòng: chấm xanh + tên nguồn + giờ lấy số liệu, kèm giải thích thuật ngữ. Nguồn lỗi hoặc chưa cấu hình vẫn hiện nguyên nhãn đầy đủ.
+ * Chi tiết (số liệu giữ tối đa 60 giây, giờ Việt Nam) nằm ở chú thích khi rê chuột.
+ */
 export function AnalyticsStatusBar({ sources, asOf, internalLastSeen }: { sources: AnalyticsSourceStatus[]; /** Thời điểm lấy số liệu Umami (ISO). */ asOf?: string; /** Lượt ghi IP mới nhất (ISO); chỉ tab Nhật ký IP có. */ internalLastSeen?: string | null }) {
+  const asOfNote = asOf ? `Cập nhật lúc ${formatClock(asOf)} (giờ Việt Nam; số liệu giữ tối đa 60 giây)` : undefined;
+  const lastSeenNote = internalLastSeen !== undefined ? (internalLastSeen ? `Bản ghi IP mới nhất: ${formatDateTime(internalLastSeen)}` : "Chưa có bản ghi IP nào") : undefined;
   return <div className="admin-analytics-status" role="status">
-    {sources.map((source) => <span className="admin-analytics-status__item" key={source.label}><AdminStatusBadge tone={source.tone}>{source.label}</AdminStatusBadge>{source.detail ? <span>{source.detail}</span> : null}</span>)}
-    {asOf ? <span className="admin-analytics-status__item">Cập nhật lúc {formatClock(asOf)} (giờ Việt Nam; số liệu giữ tối đa 60 giây)</span> : null}
-    {internalLastSeen !== undefined ? <span className="admin-analytics-status__item">{internalLastSeen ? `Bản ghi IP mới nhất: ${formatDateTime(internalLastSeen)}` : "Chưa có bản ghi IP nào"}</span> : null}
+    {sources.map((source) => source.tone === "success"
+      ? <span className="admin-analytics-status__item admin-analytics-status__live" key={source.label} title={[source.label, source.detail].filter(Boolean).join(" · ")}><i aria-hidden="true" />{shortName(source.label)}{source.detail ? <span className="admin-analytics-status__detail">{source.detail}</span> : null}</span>
+      : <span className="admin-analytics-status__item" key={source.label}><AdminStatusBadge tone={source.tone}>{source.label}</AdminStatusBadge>{source.detail ? <span>{source.detail}</span> : null}</span>)}
+    {asOf ? <time className="admin-analytics-status__item" dateTime={asOf} title={asOfNote}>{formatClock(asOf)}</time> : null}
+    {lastSeenNote ? <span className="admin-analytics-status__item" title={lastSeenNote}>{internalLastSeen ? `Ghi mới nhất ${formatDateTime(internalLastSeen)}` : lastSeenNote}</span> : null}
     <Definitions />
   </div>;
 }

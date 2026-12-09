@@ -11,11 +11,9 @@ import { AnalyticsIpLog } from "@/components/admin/analytics-ip-log";
 import { AnalyticsStatusBar, type AnalyticsSourceStatus } from "@/components/admin/analytics-status-bar";
 import { AdminCard } from "@/components/admin/ui/admin-card";
 import { AdminPage } from "@/components/admin/ui/admin-page";
-import { AdminPageBarMeta } from "@/components/admin/ui/admin-page-bar";
 import { AdminRouteTabs } from "@/components/admin/ui/admin-route-tabs";
 import { requireAdminPermission } from "@/lib/admin-guard";
 import { getAnalyticsReport, getVisitorLog } from "@/lib/backend";
-import { formatDay } from "@/lib/analytics-format";
 
 type Params = Record<string, string | string[] | undefined>;
 const tabs = ["overview", "sources", "content", "visitors", "ip"] as const;
@@ -54,10 +52,13 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const { body, statuses, asOf, internalLastSeen, options } = view;
 
   return <AdminPage className="admin-analytics">
-    <h1 className="sr-only">Thống kê truy cập</h1>
-    <AdminPageBarMeta>{formatDay(query.from)} – {formatDay(query.to)} · {query.days} ngày</AdminPageBarMeta>
-    <AnalyticsStatusBar asOf={asOf} internalLastSeen={internalLastSeen} sources={statuses} />
-    <AdminRouteTabs ariaLabel="Các phần của thống kê truy cập" items={items} value={tab} />
+    <header className="admin-analytics-head">
+      <div className="admin-analytics-head__row">
+        <h1>Thống kê truy cập</h1>
+        <AnalyticsStatusBar asOf={asOf} internalLastSeen={internalLastSeen} sources={statuses} />
+      </div>
+      <AdminRouteTabs ariaLabel="Các phần của thống kê truy cập" items={items} value={tab} />
+    </header>
     <AnalyticsFilterBar options={options} query={query} scope={tab === "ip" ? "ip" : "umami"} />
     <div className="admin-analytics-body">{body}</div>
   </AdminPage>;
