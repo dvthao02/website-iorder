@@ -474,9 +474,9 @@
   .admin-media-detail__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
   /* Tab chuyển giữa các tập dữ liệu trong một màn: nằm ngay dưới tiêu đề card, gạch chân tab đang mở. */
-  .admin-view-tabs { display: flex; min-width: 0; gap: 20px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border-top: 1px solid var(--cms-border); padding: 0 var(--cms-card-padding); }
+  .admin-view-tabs { display: flex; min-width: 0; gap: 12px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border-top: 1px solid var(--cms-border); padding: 0 calc(var(--cms-card-padding) - 4px); }
   .admin-view-tabs::-webkit-scrollbar { display: none; }
-  .admin-view-tabs__tab { display: inline-flex; height: 40px; flex: 0 0 auto; align-items: center; border: 0; background: transparent; padding: 0; color: var(--cms-muted); font-size: var(--cms-text-sm); white-space: nowrap; }
+  .admin-view-tabs__tab { display: inline-flex; height: 40px; flex: 0 0 auto; align-items: center; border: 0; background: transparent; padding: 0 4px; color: var(--cms-muted); font-size: var(--cms-text-sm); white-space: nowrap; }
   .admin-view-tabs__tab:hover { color: var(--cms-text); }
   .admin-view-tabs__tab--active { box-shadow: inset 0 -2px 0 var(--cms-primary); color: var(--cms-text); font-weight: 500; }
   .admin-view-tabs__tab:disabled { cursor: default; opacity: 0.6; }
@@ -550,7 +550,7 @@
   .admin-data-table__pinned-cell { box-shadow: 1px 0 0 var(--cms-border); }
   .admin-data-table__actions-cell { box-shadow: -1px 0 0 var(--cms-border); text-align: right; }
   .admin-data-table th.admin-data-table__actions-cell > .admin-data-table__head { padding-right: 28px; }
-  .admin-data-table__resize-handle { position: absolute; top: 0; right: -4px; bottom: 0; z-index: 4; width: 8px; border: 0; background: transparent; cursor: col-resize; touch-action: none; }
+  .admin-data-table__resize-handle { position: absolute; top: 0; right: 0; bottom: 0; z-index: 4; width: 8px; border: 0; background: transparent; cursor: col-resize; touch-action: none; }
   .admin-data-table__resize-handle:hover,
   .admin-data-table__resize-handle:focus-visible { background: color-mix(in srgb, var(--cms-primary) 40%, transparent); outline: 0; }
   .admin-data-table__settings-button { position: absolute; top: 50%; right: 8px; z-index: 6; display: grid; width: 24px; height: 24px; place-items: center; border: 0; border-radius: var(--cms-radius-sm); background: transparent; color: var(--cms-muted); transform: translateY(-50%); }
