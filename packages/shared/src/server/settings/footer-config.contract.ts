@@ -11,6 +11,8 @@ export const footerConfigSchema = z.object({
   showNavigation: z.boolean(),
   showAddresses: z.boolean(),
   showAppDownloads: z.boolean(),
+  // Cấu hình lưu từ trước chưa có trường này: mặc định ẩn để chân trang không tự đổi.
+  showBankAccounts: z.boolean().default(false),
   showCopyright: z.boolean(),
   copyrightName: z.string().trim().min(1).max(180),
   developerName: z.string().trim().max(180).nullable(),
@@ -31,6 +33,7 @@ export const defaultFooterConfig: FooterConfig = {
   showNavigation: true,
   showAddresses: true,
   showAppDownloads: true,
+  showBankAccounts: false,
   showCopyright: true,
   copyrightName: "iOrder.vn",
   developerName: "iOrder.vn",

@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Eye, Link2, MapPin, Menu, Phone, Share2, Smartphone, X } from "lucide-react";
+import { Building2, Eye, Landmark, Link2, MapPin, Menu, Phone, Share2, Smartphone, X } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 
@@ -32,7 +32,7 @@ const fields = {
   dmcaUrl: { label: "Liên kết chứng nhận bảo vệ", message: "Nhập URL đầy đủ hợp lệ hoặc để trống." },
 } as const;
 
-const areaLabels: Array<[keyof FooterConfig, string]> = [["showCompanyInfo", "Thông tin doanh nghiệp"], ["showDescription", "Mô tả ngắn"], ["showContact", "Thông tin liên hệ"], ["showSocials", "Mạng xã hội"], ["showNavigation", "Menu chân trang"], ["showAddresses", "Địa chỉ văn phòng"], ["showAppDownloads", "Nút tải ứng dụng"], ["showCopyright", "Dòng bản quyền"], ["showDmca", "Chứng nhận bảo vệ bản quyền"]];
+const areaLabels: Array<[keyof FooterConfig, string]> = [["showCompanyInfo", "Thông tin doanh nghiệp"], ["showDescription", "Mô tả ngắn"], ["showContact", "Thông tin liên hệ"], ["showSocials", "Mạng xã hội"], ["showNavigation", "Menu chân trang"], ["showAddresses", "Địa chỉ văn phòng"], ["showAppDownloads", "Nút tải ứng dụng"], ["showBankAccounts", "Tài khoản ngân hàng"], ["showCopyright", "Dòng bản quyền"], ["showDmca", "Chứng nhận bảo vệ bản quyền"]];
 
 function descendants(items: NavigationItems, key: string) {
   const result: NavigationItems = [];
@@ -49,6 +49,7 @@ function FooterPreview({ config, profile, links, navigation, seoDescription }: {
   const description = config.showDescription ? config.description || seoDescription : null;
   const contacts = config.showContact ? [profile?.hotline, profile?.salesEmail, profile?.supportEmail, profile?.workingHours].filter(Boolean) : [];
   const socials = config.showSocials ? [["Facebook", links?.facebook], ["Zalo", links?.zalo], ["YouTube", links?.youtube]].filter(([, url]) => Boolean(url)) : [];
+  const banks = config.showBankAccounts ? profile?.bankAccounts ?? [] : [];
   const stores = config.showAppDownloads ? [["App Store", links?.appStore], ["Google Play", links?.googlePlay]].filter(([, url]) => Boolean(url)) : [];
   const addresses = config.showAddresses ? (profile?.address ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean) : [];
   const showProfile = config.showCompanyInfo || Boolean(description) || contacts.length > 0 || socials.length > 0;
@@ -64,8 +65,9 @@ function FooterPreview({ config, profile, links, navigation, seoDescription }: {
         </section> : null}
         {groups.map((group) => <section className="admin-footer-preview__menu" key={group.key}><strong>{group.label}</strong><ul>{descendants(items, group.key).map((item) => <li key={item.key}>{item.label}</li>)}</ul></section>)}
       </div> : null}
-      {addresses.length || stores.length ? <div className="admin-footer-preview__sub">
+      {addresses.length || banks.length || stores.length ? <div className="admin-footer-preview__sub">
         {addresses.map((address) => <span key={address}><MapPin aria-hidden="true" size={13} />{address}</span>)}
+        {banks.map((bank) => <span key={`${bank.bankName}${bank.accountNumber}`}><Landmark aria-hidden="true" size={13} />{bank.bankName} · {bank.accountNumber} · {bank.accountName}</span>)}
         {stores.length ? <span><Smartphone aria-hidden="true" size={13} />{stores.map(([label]) => label).join(" · ")}</span> : null}
       </div> : null}
       {config.showCopyright || config.showDmca ? <div className="admin-footer-preview__bottom">
@@ -150,6 +152,7 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
             <AdminSwitch checked={config.showSocials} description="Facebook, Zalo và YouTube đã được khai báo." disabled={locked} label="Mạng xã hội" onChange={(value) => update("showSocials", value)} />
             <AdminSwitch checked={config.showNavigation} description="Các cột trong Menu chân trang." disabled={locked} label="Menu chân trang" onChange={(value) => update("showNavigation", value)} />
             <AdminSwitch checked={config.showAddresses} description="Mỗi dòng địa chỉ là một văn phòng hoặc chi nhánh." disabled={locked} label="Địa chỉ văn phòng" onChange={(value) => update("showAddresses", value)} />
+            <AdminSwitch checked={config.showBankAccounts} description="Ngân hàng, số tài khoản, chủ tài khoản nhập ở Thông tin doanh nghiệp (kèm nút sao chép)." disabled={locked} label="Tài khoản ngân hàng" onChange={(value) => update("showBankAccounts", value)} />
             <AdminSwitch checked={config.showAppDownloads} description="App Store và Google Play đã được khai báo." disabled={locked} label="Nút tải ứng dụng" onChange={(value) => update("showAppDownloads", value)} />
           </div>
         </fieldset>

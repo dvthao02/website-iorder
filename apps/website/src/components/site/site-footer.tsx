@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { SiteLink as Link } from "@/components/site/site-link";
 import type { CSSProperties, ReactNode } from "react";
-import { Clock, Mail, MapPin, Phone } from "lucide-react";
+import { Clock, Landmark, Mail, MapPin, Phone } from "lucide-react";
 import type { NavigationItems } from "@iorder/shared/server/navigation/navigation.contract";
 import type { ExternalLinks } from "@iorder/shared/server/settings/external-links.contract";
 import type { FooterConfig } from "@iorder/shared/server/settings/footer-config.contract";
@@ -10,9 +10,10 @@ import { addressLines } from "@/lib/address-lines";
 import { getT } from "@/lib/messages";
 import { descendantsOf } from "@/lib/navigation-tree";
 import { AppleIcon, FacebookIcon, GooglePlayIcon, YouTubeIcon, ZaloIcon } from "./brand-icons";
+import { BankCopyButton } from "./bank-copy-button";
 import { FooterGroup } from "./footer-group";
 
-type Profile = { companyName: string; legalName: string | null; hotline: string | null; supportEmail: string | null; salesEmail: string | null; address: string | null; workingHours: string | null; logoMediaId: string | null } | null;
+type Profile = { companyName: string; legalName: string | null; hotline: string | null; supportEmail: string | null; salesEmail: string | null; address: string | null; workingHours: string | null; logoMediaId: string | null; bankAccounts?: Array<{ bankName: string; accountNumber: string; accountName: string; branch: string | null }> } | null;
 
 const tel = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
 // Địa chỉ mở bằng Google Maps (tìm theo chính chữ địa chỉ trong Cài đặt), không lưu thêm dữ liệu.
@@ -55,6 +56,7 @@ export async function SiteFooter({ profile, navigation, externalLinks, config, s
   ].filter((item) => item !== null) : [];
   // Địa chỉ có thể nhiều dòng (mỗi dòng một văn phòng/chi nhánh).
   const branches = config.showAddresses ? addressLines(profile?.address) : [];
+  const banks = config.showBankAccounts ? profile?.bankAccounts ?? [] : [];
   const companyName = profile?.companyName ?? "iOrder";
   const legalName = profile?.legalName?.trim() || null;
   const description = config.showDescription ? config.description?.trim() || seoDescription?.trim() || null : null;
@@ -62,7 +64,7 @@ export async function SiteFooter({ profile, navigation, externalLinks, config, s
   const visibleDescription = description?.toLocaleLowerCase("vi") === legalName?.toLocaleLowerCase("vi") ? null : description;
   const showProfile = config.showCompanyInfo || Boolean(visibleDescription) || contacts.length > 0 || socials.length > 0;
   const showBottom = config.showCopyright || config.showDmca;
-  if (!showProfile && !groups.length && !branches.length && !stores.length && !showBottom) return null;
+  if (!showProfile && !groups.length && !branches.length && !banks.length && !stores.length && !showBottom) return null;
   const mainClassName = `site-footer__main${showProfile && !groups.length ? " site-footer__main--profile-only" : ""}${!showProfile ? " site-footer__main--menus-only" : ""}`;
 
   return <footer className="site-footer">
@@ -91,10 +93,15 @@ export async function SiteFooter({ profile, navigation, externalLinks, config, s
         })}
       </div> : null}
 
-      {branches.length || stores.length ? <div className="site-footer__sub">
+      {branches.length || banks.length || stores.length ? <div className="site-footer__sub">
         {branches.map(({ branch, street }) => <section className="site-footer__sub-column" key={`${branch ?? ""}${street}`}>
           <h3 className="site-footer__sub-title">{branch ?? t("footer.addresses")}</h3>
           <a className="site-footer__address" href={mapUrl(street)} rel="noopener noreferrer" target="_blank" title={t("footer.openMap")}><MapPin aria-hidden="true" size={16} /><span>{street}</span></a>
+        </section>)}
+        {banks.map((account, index) => <section aria-label={`${t("footer.bankAccounts")} ${account.bankName}`} className="site-footer__sub-column site-footer__bank" key={`${account.bankName}-${account.accountNumber}-${index}`}>
+          <h3 className="site-footer__sub-title">{account.bankName}</h3>
+          <p className="site-footer__bank-number"><Landmark aria-hidden="true" size={16} /><span>{account.accountNumber}</span><BankCopyButton value={account.accountNumber} /></p>
+          <p className="site-footer__bank-holder">{account.accountName}{account.branch ? <> · {account.branch}</> : null}</p>
         </section>)}
         {stores.length ? <section className="site-footer__sub-column">
           <h3 className="site-footer__sub-title">{t("footer.downloadApp")}</h3>

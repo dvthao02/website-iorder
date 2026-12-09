@@ -33,6 +33,7 @@ export const uiMessages = {
   "footer.copyrightProtectedBy": "Bản quyền được bảo vệ bởi",
   "footer.dmcaTitle": "Trạng thái bảo vệ bản quyền DMCA",
   "footer.downloadApp": "Tải ứng dụng iOrder",
+  "footer.bankAccounts": "Tài khoản ngân hàng",
   "footer.openMap": "Xem trên Google Maps",
   // Nút nổi liên hệ nhanh
   "floating.quickContact": "Liên hệ nhanh",
