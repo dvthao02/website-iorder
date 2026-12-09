@@ -80,9 +80,9 @@ function heroTop(first: boolean, tone: "light" | "dark") {
 // chữ chiếm cả bề ngang nên lớp phủ sáng đều, từ màn hình lớn mới nhạt dần sang phải.
 // `top`: khi phần đầu trang nằm dưới header trong suốt, phủ thêm dải sáng từ mép trên mờ dần xuống để menu dễ đọc.
 const backgroundTones: Record<HeroTone, { section: string; overlay: string; top: string | null }> = {
-  dark: { section: "bg-navy", overlay: "bg-slate-950/70 lg:bg-transparent lg:bg-gradient-to-r lg:from-slate-950/85 lg:from-30% lg:via-slate-950/60 lg:to-slate-950/15", top: null },
-  light: { section: "bg-white", overlay: "bg-white/92 lg:bg-transparent lg:bg-gradient-to-r lg:from-white lg:from-30% lg:via-white/85 lg:to-white/25", top: "bg-gradient-to-b from-white via-white/85 to-transparent" },
-  tinted: { section: "bg-brand-50", overlay: "bg-brand-50/92 lg:bg-transparent lg:bg-gradient-to-r lg:from-brand-50 lg:from-30% lg:via-brand-50/85 lg:to-brand-50/25", top: "bg-gradient-to-b from-brand-50 via-brand-50/85 to-transparent" },
+  dark: { section: "bg-navy", overlay: "bg-slate-950/70 lg:bg-transparent lg:bg-gradient-to-r lg:from-slate-950/85 lg:from-34% lg:via-slate-950/50 lg:via-56% lg:to-transparent lg:to-82%", top: null },
+  light: { section: "bg-white", overlay: "bg-white/92 lg:bg-transparent lg:bg-gradient-to-r lg:from-white lg:from-34% lg:via-white/60 lg:via-56% lg:to-transparent lg:to-82%", top: "bg-gradient-to-b from-white via-white/85 to-transparent" },
+  tinted: { section: "bg-brand-50", overlay: "bg-brand-50/92 lg:bg-transparent lg:bg-gradient-to-r lg:from-brand-50 lg:from-34% lg:via-brand-50/60 lg:via-56% lg:to-transparent lg:to-82%", top: "bg-gradient-to-b from-brand-50 via-brand-50/85 to-transparent" },
 };
 
 // Chiều cao tự chọn trong Bố cục khối (theo nội dung / 3/4 / một nửa màn hình, căn dọc): CSS [data-hero-height] trong globals.css tác động lên
@@ -125,7 +125,7 @@ async function HeroSectionContent({ data, first, frame }: { data: HeroData; firs
     // Màu tự chọn thay nền và lớp phủ trên ảnh (độ phủ theo vỏ chung).
     const style = backgroundTones[tone];
     const dark = skin.dark;
-    const overlay = skin.color ? <div aria-hidden className="absolute inset-0 -z-10" style={{ background: skin.color, opacity: skin.overlay / 100 }} /> : <div aria-hidden className={`absolute inset-0 -z-10 ${style.overlay}`} />;
+    const overlay = skin.color ? <div aria-hidden className="hero-fade absolute inset-0 -z-10" style={{ "--fade-color": skin.color, "--fade-opacity": skin.overlay / 100 } as CSSProperties} /> : <div aria-hidden className={`absolute inset-0 -z-10 ${style.overlay}`} />;
     return <section id={skin.anchor ?? undefined} className={`screen-hero relative isolate overflow-hidden border-b border-line ${skin.color ? "" : style.section}`} style={skin.color ? { backgroundColor: skin.color } : undefined} {...heroTop(first, dark ? "dark" : "light")}>
       {image ? <>{many ? <HeroImages images={images} onLight={!dark} preload={first} sizes="100vw" variant="fill" /> : <Image alt={image.alt} className="-z-10 object-cover" data-builder-field="image" data-builder-item="hero.primary" fill preload={first} sizes="100vw" src={image.url} />}{overlay}{first && style.top && !skin.color ? <div aria-hidden className={`absolute inset-x-0 top-0 -z-10 h-[calc(var(--header-height)+160px)] ${style.top}`} /> : null}</> : null}
       <div {...box(skin, "flex min-h-[520px] items-center py-20 sm:min-h-[620px] lg:min-h-0 lg:pt-10 lg:pb-24")}><div className="max-w-2xl"><HeroText dark={dark} data={data} first={first} /></div></div>
@@ -183,7 +183,7 @@ async function PanelHero({ data, first, skin }: { data: HeroData; first: boolean
     const panels = entries.map((entry, index) => {
       const image = images[index];
       return <Fragment key={index}>
-        {image ? <>{galleries[index].length > 1 ? <HeroImages builderItem={panelItemId(index)} images={heroImagesOf(index, "")} onLight={!dark} preload={first && index === 0} sizes="100vw" variant="fill" /> : <Image alt={image.altText ?? ""} className="-z-10 object-cover" data-builder-field="image" data-builder-item={panelItemId(index)} fill preload={first && index === 0} sizes="100vw" src={image.url} />}{skin.color ? <div aria-hidden className="absolute inset-0 -z-10" style={{ background: skin.color, opacity: skin.overlay / 100 }} /> : <div aria-hidden className={`absolute inset-0 -z-10 ${style.overlay}`} />}</> : null}
+        {image ? <>{galleries[index].length > 1 ? <HeroImages builderItem={panelItemId(index)} images={heroImagesOf(index, "")} onLight={!dark} preload={first && index === 0} sizes="100vw" variant="fill" /> : <Image alt={image.altText ?? ""} className="-z-10 object-cover" data-builder-field="image" data-builder-item={panelItemId(index)} fill preload={first && index === 0} sizes="100vw" src={image.url} />}{skin.color ? <div aria-hidden className="hero-fade absolute inset-0 -z-10" style={{ "--fade-color": skin.color, "--fade-opacity": skin.overlay / 100 } as CSSProperties} /> : <div aria-hidden className={`absolute inset-0 -z-10 ${style.overlay}`} />}</> : null}
         <div className="flex min-h-[420px] items-center sm:min-h-[520px] lg:min-h-0"><div className="max-w-2xl"><HeroText dark={dark} data={entry.text} first={first} headingAs={headingAs(index)} itemId={panelItemId(index)} /></div></div>
       </Fragment>;
     });

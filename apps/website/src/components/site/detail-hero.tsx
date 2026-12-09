@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { SiteLink as Link } from "@/components/site/site-link";
 import { ArrowLeft } from "lucide-react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Actions, EyebrowPill, type ActionData } from "@/components/ui";
 import { getMediaById } from "@/lib/backend";
 import { HeroImages } from "./hero-images";
@@ -27,7 +27,7 @@ export type DetailHeroProps = DetailHeroLayoutInput & {
 function HeroBackdrop({ url, slides, color, opacity }: { url: string; slides: HeroSlides | null; color: string; opacity: number }) {
   return <>
     {slides ? <HeroImages builderItem={null} images={slides} preload sizes="100vw" variant="fill" /> : <Image alt="" className="-z-20 object-cover" fetchPriority="high" fill loading="eager" sizes="100vw" src={url} />}
-    <span aria-hidden="true" className="absolute inset-0 -z-10" style={{ background: color, opacity }} />
+    <span aria-hidden="true" className="hero-fade absolute inset-0 -z-10" style={{ "--fade-color": color, "--fade-opacity": opacity } as CSSProperties} />
   </>;
 }
 

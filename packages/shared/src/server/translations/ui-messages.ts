@@ -345,7 +345,8 @@ export const uiMessages = {
   "documents.previous": "Giấy tờ trước",
   "documents.next": "Giấy tờ kế tiếp",
   "documents.counter": "{current} / {total}",
-  "documents.openOriginal": "Mở ảnh gốc",
+  "documents.fullscreen": "Toàn màn hình",
+  "documents.exitFullscreen": "Thoát toàn màn hình",
   "stepper.steps": "Các bước",
   // Trang 404 và trang lỗi
   "status.retry": "Thử lại",

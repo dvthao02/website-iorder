@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ChevronLeft, ChevronRight, ExternalLink, FileText, X } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, FileText, Maximize2, Minimize2, X } from "lucide-react";
 import Image from "next/image";
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useT } from "./messages-provider";
@@ -14,6 +14,17 @@ export type DocumentCard = {
   href: string | null;
   image: { url: string; alt: string; width: number | null; height: number | null } | null;
 };
+
+// Rê chuột giữ yên chừng này thì ảnh được phóng to cạnh thẻ.
+const hoverDelayMs = 550;
+const previewWidth = 340;
+// Tự trượt sang thẻ kế tiếp sau mỗi chừng này; tới cuối thì quay về đầu.
+const autoSlideMs = 3500;
+const slideMs = 850;
+const rewindMs = 1400;
+const easeInOut = (progress: number) => progress < 0.5 ? 4 * progress ** 3 : 1 - (-2 * progress + 2) ** 3 / 2;
+
+type Preview = { index: number; x: number; y: number };
 
 const isExternal = (href: string) => /^(https?:)?\/\//i.test(href);
 // Khổ A4 dọc khi tệp chưa ghi kích thước ảnh; chỉ dùng để giữ tỉ lệ trước khi ảnh tải xong.
@@ -34,17 +45,27 @@ function CardFace({ card, eager }: { card: DocumentCard; eager: boolean }) {
   </>;
 }
 
-// "Giấy tờ, chứng nhận": lưới thẻ có ảnh bản chụp trong khung nhạt; bấm thẻ mở ảnh lớn trong hộp thoại (Esc, bấm nền hoặc nút Đóng để thoát,
-// mũi tên trái/phải chuyển giữa các giấy tờ). Thẻ có đường dẫn thì là liên kết thường, không mở hộp thoại.
+// "Giấy tờ, chứng nhận": một hàng thẻ trượt ngang (cuộn, vuốt hoặc bấm mũi tên) có ảnh bản chụp trong khung nhạt. Rê chuột giữ yên vài phần giây thì
+// ảnh phóng to nổi lên trên thẻ; bấm thẻ mở ảnh đầy đủ trong hộp thoại (Esc, bấm nền hoặc nút Đóng để thoát, mũi tên trái/phải chuyển giữa các giấy tờ).
+// Hàng tự trượt từng thẻ, dừng khi rê chuột/chạm/focus vào hàng hoặc đang mở ảnh lớn, và không tự trượt khi người dùng bật giảm chuyển động.
+// Thẻ có đường dẫn thì là liên kết thường, không mở hộp thoại. Màn hình cảm ứng không có bước phóng to khi rê chuột.
 export function DocumentGrid({ cards, eager = false }: { cards: DocumentCard[]; eager?: boolean }) {
   const t = useT();
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLUListElement>(null);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const interacting = useRef(false);
   const [current, setCurrent] = useState<number | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [fullscreen, setFullscreen] = useState({ supported: false, active: false });
+  const [edges, setEdges] = useState({ start: false, end: false });
   // Giấy tờ xem được trong hộp thoại: có ảnh và không phải liên kết.
   const viewable = useMemo(() => cards.flatMap((card, index) => card.image && !card.href ? [index] : []), [cards]);
   const position = current === null ? -1 : viewable.indexOf(current);
   const card = current === null ? null : cards[current];
+  const previewCard = preview ? cards[preview.index] : null;
 
   useEffect(() => {
     const element = dialog.current;
@@ -59,14 +80,132 @@ export function DocumentGrid({ cards, eager = false }: { cards: DocumentCard[]; 
     return () => { document.body.style.overflow = overflow; };
   }, [current]);
 
-  const close = useCallback(() => setCurrent(null), []);
+  const clearHover = useCallback(() => {
+    if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    hoverTimer.current = null;
+    setPreview(null);
+  }, []);
+  useEffect(() => clearHover, [clearHover]);
+
+  // Hiện mũi tên theo phía còn thẻ bị che; cập nhật khi cuộn, đổi cỡ khung hoặc đổi số thẻ.
+  const measure = useCallback(() => {
+    const element = track.current;
+    if (!element) return;
+    const start = element.scrollLeft > 4;
+    const end = element.scrollLeft + element.clientWidth < element.scrollWidth - 4;
+    setEdges(previous => previous.start === start && previous.end === end ? previous : { start, end });
+  }, []);
+  useEffect(() => {
+    measure();
+    const element = track.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [measure, cards]);
+
+  // Trượt bằng hoạt ảnh tự vẽ (giảm tốc đầu và cuối) thay cho cuộn mượt của trình duyệt, vì cuộn mượt bị scroll-snap giật và khác nhau giữa trình duyệt.
+  const frame = useRef<number | null>(null);
+  const stopSlide = useCallback(() => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+    frame.current = null;
+    if (track.current) track.current.style.scrollSnapType = "";
+  }, []);
+  const slideTo = useCallback((target: number, duration: number) => {
+    const element = track.current;
+    if (!element) return;
+    stopSlide();
+    const from = element.scrollLeft;
+    const to = Math.max(0, Math.min(target, element.scrollWidth - element.clientWidth));
+    if (duration <= 0 || Math.abs(to - from) < 1) { element.scrollLeft = to; return; }
+    element.style.scrollSnapType = "none";
+    const began = performance.now();
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - began) / duration);
+      element.scrollLeft = from + (to - from) * easeInOut(progress);
+      if (progress < 1) { frame.current = requestAnimationFrame(tick); return; }
+      frame.current = null;
+      element.style.scrollSnapType = "";
+    };
+    frame.current = requestAnimationFrame(tick);
+  }, [stopSlide]);
+  useEffect(() => stopSlide, [stopSlide]);
+
+  // Bước một thẻ = bề rộng thẻ + khoảng cách; dùng để trượt đúng điểm bắt của từng thẻ.
+  const cardStep = useCallback(() => {
+    const element = track.current;
+    if (!element) return 0;
+    const first = element.firstElementChild as HTMLElement | null;
+    const gap = parseFloat(getComputedStyle(element).columnGap) || 0;
+    return (first?.offsetWidth ?? element.clientWidth * 0.5) + gap;
+  }, []);
+  const reducedMotion = useCallback(() => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
+
+  // Dùng ref cho trạng thái mở ảnh lớn để bộ hẹn giờ không bị dựng lại mỗi lần mở/đóng.
+  const viewerOpen = useRef(false);
+  viewerOpen.current = current !== null;
+  useEffect(() => {
+    if (cards.length < 2 || reducedMotion()) return;
+    const timer = setInterval(() => {
+      const element = track.current;
+      if (!element || interacting.current || viewerOpen.current || document.hidden) return;
+      if (element.scrollWidth <= element.clientWidth + 4) return;
+      if (element.scrollLeft + element.clientWidth >= element.scrollWidth - 4) slideTo(0, rewindMs);
+      else slideTo(element.scrollLeft + cardStep(), slideMs);
+    }, autoSlideMs);
+    return () => clearInterval(timer);
+  }, [cards.length, cardStep, reducedMotion, slideTo]);
+
+  const scrollByPage = useCallback((direction: 1 | -1) => {
+    const element = track.current;
+    if (!element) return;
+    clearHover();
+    const step = cardStep() || element.clientWidth;
+    const count = Math.max(1, Math.floor(element.clientWidth / step));
+    const aligned = Math.round(element.scrollLeft / step) * step;
+    slideTo(aligned + direction * count * step, reducedMotion() ? 0 : slideMs + 150);
+  }, [cardStep, clearHover, reducedMotion, slideTo]);
+
+  const startHover = useCallback((event: React.PointerEvent<HTMLElement>, index: number) => {
+    if (event.pointerType !== "mouse") return;
+    const target = event.currentTarget;
+    if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => {
+      const rect = target.getBoundingClientRect();
+      const half = Math.min(previewWidth, window.innerWidth - 24) / 2 + 12;
+      const x = Math.min(Math.max(rect.left + rect.width / 2, half), window.innerWidth - half);
+      const y = Math.min(Math.max(rect.top + rect.height / 2, window.innerHeight * 0.4), window.innerHeight * 0.6);
+      setPreview({ index, x, y });
+    }, hoverDelayMs);
+  }, []);
+
+  // Toàn màn hình cho hộp thoại ảnh; trình duyệt không hỗ trợ (ví dụ iPhone) thì không hiện nút.
+  useEffect(() => {
+    const sync = () => setFullscreen({ supported: Boolean(document.fullscreenEnabled), active: document.fullscreenElement !== null });
+    sync();
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  const toggleFullscreen = useCallback(() => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    // Phần tử <dialog> không vào toàn màn hình được (trình duyệt báo lỗi), nên đưa khung bên trong vào.
+    else void panel.current?.requestFullscreen().catch(() => undefined);
+  }, []);
+
+  const close = useCallback(() => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    setCurrent(null);
+  }, []);
   const step = useCallback((direction: 1 | -1) => {
     if (viewable.length < 2 || position < 0) return;
     setCurrent(viewable[(position + direction + viewable.length) % viewable.length]);
   }, [position, viewable]);
 
   return <>
-    <ul className="document-grid">
+    <div className="document-carousel" onBlur={() => { interacting.current = false; }} onFocus={() => { interacting.current = true; }} onPointerEnter={() => { interacting.current = true; }} onPointerLeave={() => { interacting.current = false; }}>
+      {edges.start ? <button aria-label={t("documents.previous")} className="document-carousel__nav document-carousel__nav--previous" onClick={() => scrollByPage(-1)} type="button"><ChevronLeft aria-hidden="true" size={20} /></button> : null}
+      {edges.end ? <button aria-label={t("documents.next")} className="document-carousel__nav document-carousel__nav--next" onClick={() => scrollByPage(1)} type="button"><ChevronRight aria-hidden="true" size={20} /></button> : null}
+    <ul className="document-grid" onPointerDown={stopSlide} onScroll={() => { measure(); clearHover(); }} onTouchStart={stopSlide} onWheel={stopSlide} ref={track}>
       {cards.map((item, index) => {
         const face = <CardFace card={item} eager={eager && index < 5} />;
         const label = t("documents.view", { name: item.title });
@@ -80,15 +219,20 @@ export function DocumentGrid({ cards, eager = false }: { cards: DocumentCard[]; 
         } else {
           content = <div className="document-card__open document-card__open--static">{face}</div>;
         }
-        return <li className="document-card" data-builder-item={`items:${index}`} key={`${item.title}-${index}`}>{content}</li>;
+        return <li className="document-card" data-builder-item={`items:${index}`} key={`${item.title}-${index}`} onClickCapture={clearHover} onPointerEnter={item.image ? event => startHover(event, index) : undefined} onPointerLeave={clearHover}>{content}</li>;
       })}
     </ul>
+    </div>
+    {previewCard?.image && preview ? <div aria-hidden="true" className="document-preview" style={{ left: preview.x, top: preview.y }}>
+      <Image alt="" className="document-preview__image" height={previewCard.image.height ?? fallbackSize.height} sizes="340px" src={previewCard.image.url} width={previewCard.image.width ?? fallbackSize.width} />
+      <span className="document-preview__title">{previewCard.title}</span>
+    </div> : null}
     <dialog aria-labelledby={titleId} className="document-viewer" onClick={event => { if (event.target === event.currentTarget) close(); }} onClose={close} onKeyDown={event => { if (event.key === "ArrowLeft") step(-1); if (event.key === "ArrowRight") step(1); }} ref={dialog}>
-      {card?.image ? <div className="document-viewer__panel">
+      {card?.image ? <div className="document-viewer__panel" ref={panel}>
         <div className="document-viewer__bar">
           <p className="document-viewer__title" id={titleId}>{card.title}</p>
           {viewable.length > 1 ? <span aria-live="polite" className="document-viewer__count">{t("documents.counter", { current: position + 1, total: viewable.length })}</span> : null}
-          <a className="document-viewer__button" href={card.image.url} rel="noopener noreferrer" target="_blank"><ExternalLink aria-hidden="true" size={16} />{t("documents.openOriginal")}</a>
+          {fullscreen.supported ? <button aria-label={t(fullscreen.active ? "documents.exitFullscreen" : "documents.fullscreen")} className="document-viewer__button document-viewer__button--icon" onClick={toggleFullscreen} title={t(fullscreen.active ? "documents.exitFullscreen" : "documents.fullscreen")} type="button">{fullscreen.active ? <Minimize2 aria-hidden="true" size={18} /> : <Maximize2 aria-hidden="true" size={18} />}</button> : null}
           <button aria-label={t("documents.close")} className="document-viewer__button document-viewer__button--icon" onClick={close} type="button"><X aria-hidden="true" size={18} /></button>
         </div>
         <div className="document-viewer__stage">

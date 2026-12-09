@@ -795,6 +795,9 @@ a.site-footer__heading:hover { color: var(--color-brand-700); }
 .hero-images--fill .hero-images__stack { position: absolute; inset: 0; z-index: -10; display: block; }
 .hero-images--fill .hero-images__item { position: absolute; inset: 0; }
 .hero-images__dots { display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
+/* Lớp phủ ảnh nền phần đầu trang: đặc ở phía chữ rồi mờ dần sang phải để ảnh hiện rõ (điện thoại phủ đều vì chữ trải hết bề ngang). */
+.hero-fade { background: var(--fade-color); opacity: var(--fade-opacity); }
+@media (min-width: 1024px) { .hero-fade { background: linear-gradient(90deg, var(--fade-color) 0, var(--fade-color) 34%, color-mix(in srgb, var(--fade-color) 55%, transparent) 56%, transparent 82%); } }
 .hero-images--cover { position: absolute; inset: 0; }
 .hero-images--cover .hero-images__stack { position: absolute; inset: 0; display: block; }
 .hero-images--cover .hero-images__item { position: absolute; inset: 0; }
@@ -1361,23 +1364,39 @@ a.article-author__name:hover { color: var(--color-brand-700); text-decoration: u
 @media (min-width: 1024px) { [data-page="home"] .lead-form-layout { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 64px; } }
 
 /* "Giấy tờ, chứng nhận" (document): thẻ trắng viền mảnh, ảnh bản chụp đặt giữa khung nhạt (ảnh đứng nên chừa lề hai bên), tiêu đề kèm mũi tên và dòng mô tả. Bấm thẻ mở hộp thoại ảnh lớn. */
-.document-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 15.5rem)); justify-content: start; margin: 0; padding: 0; list-style: none; }
-.document-card { display: grid; margin: 0; }
-.document-card__open { display: grid; align-content: start; gap: 6px; width: 100%; padding: 12px 12px 16px; border: 1px solid var(--color-line); border-radius: 18px; background: #fff; box-shadow: var(--shadow-card); color: var(--color-ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: border-color .2s, box-shadow .2s, transform .2s; }
+.document-carousel { position: relative; }
+.document-grid { display: flex; gap: 14px; margin: 0 -4px; padding: 6px 4px 18px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: 4px; scrollbar-width: none; }
+.document-grid::-webkit-scrollbar { display: none; }
+.document-carousel__nav { position: absolute; top: 38%; z-index: 2; display: grid; place-items: center; width: 40px; height: 40px; translate: 0 -50%; border: 1px solid var(--color-line); border-radius: 999px; background: #fff; box-shadow: var(--shadow-raised); color: var(--color-ink); cursor: pointer; transition: background-color .25s ease, color .25s ease, box-shadow .25s ease, scale .25s ease; animation: document-fade-in .3s ease both; will-change: opacity; }
+.document-carousel__nav:hover { background: var(--color-brand-50); color: var(--color-brand-600); scale: 1.08; }
+.document-carousel__nav:active { scale: .96; }
+.document-carousel__nav:focus-visible { outline: 3px solid var(--color-brand-400); outline-offset: 2px; }
+.document-carousel__nav--previous { left: -8px; }
+.document-carousel__nav--next { right: -8px; }
+.document-card { display: grid; flex: 0 0 clamp(10.5rem, 23%, 15.5rem); margin: 0; scroll-snap-align: start; }
+.document-card__open { display: grid; align-content: start; gap: 6px; width: 100%; padding: 12px 12px 16px; border: 1px solid var(--color-line); border-radius: 18px; background: #fff; box-shadow: var(--shadow-card); color: var(--color-ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: border-color .3s ease, box-shadow .35s ease, transform .35s cubic-bezier(.22, 1, .36, 1); }
 .document-card__open--static { cursor: default; }
 a.document-card__open:hover, button.document-card__open:hover { border-color: var(--color-brand-200); box-shadow: var(--shadow-raised); transform: translateY(-2px); }
 .document-card__open:focus-visible { outline: 3px solid var(--color-brand-400); outline-offset: 3px; }
 .document-card__frame { position: relative; display: block; aspect-ratio: 1 / 1.06; margin-bottom: 8px; overflow: hidden; border-radius: 12px; background: var(--color-brand-50); }
 .document-card__sheet { position: absolute; inset: 7% 14%; display: block; }
-.document-card__image { object-fit: contain; filter: drop-shadow(0 6px 10px rgb(10 42 87 / .28)); }
+.document-card__image { object-fit: contain; filter: drop-shadow(0 6px 10px rgb(10 42 87 / .28)); transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
+button.document-card__open:hover .document-card__image, a.document-card__open:hover .document-card__image { transform: scale(1.035); }
 .document-card__empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--color-brand-600); }
 .document-card__meta { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 0 4px; font-size: 1rem; line-height: 1.3; }
 .document-card__meta strong { font-weight: 700; }
 .document-card__meta svg { flex: none; margin-top: 2px; color: var(--color-muted); transition: color .2s, transform .2s; }
 a.document-card__open:hover .document-card__meta svg, button.document-card__open:hover .document-card__meta svg { color: var(--color-brand-600); transform: translate(2px, -2px); }
 .document-card__caption { padding: 0 4px; color: var(--color-muted); font-size: .875rem; line-height: 1.4; }
+.document-preview { position: fixed; z-index: 60; display: grid; gap: 8px; width: min(340px, calc(100vw - 24px)); padding: 10px 10px 12px; translate: -50% -50%; border: 1px solid var(--color-line); border-radius: 16px; background: #fff; box-shadow: 0 24px 60px -18px rgb(10 42 87 / .45); pointer-events: none; transform-origin: center; animation: document-preview-in .32s cubic-bezier(.22, 1, .36, 1) both; will-change: opacity, scale; }
+.document-preview__image { width: 100%; height: auto; max-height: calc(76dvh - 3rem); border-radius: 8px; background: var(--color-brand-50); object-fit: contain; }
+.document-preview__title { padding: 0 4px; color: var(--color-ink); font-size: .9375rem; font-weight: 700; line-height: 1.3; }
+@keyframes document-preview-in { from { opacity: 0; scale: .9; } to { opacity: 1; scale: 1; } }
+@keyframes document-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .document-viewer { width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: #fff; overflow: hidden; }
 .document-viewer::backdrop { background: rgb(2 6 23 / .86); }
+.document-viewer__panel:fullscreen { width: 100%; max-width: 100%; height: 100%; max-height: none; padding: 16px 24px; background: #020617; grid-template-rows: auto minmax(0, 1fr); }
+.document-viewer__panel:fullscreen .document-viewer__image { max-width: calc(100vw - 4rem); max-height: calc(100dvh - 6rem); }
 .document-viewer[open] { display: grid; place-items: center; }
 .document-viewer__panel { display: grid; gap: 12px; width: fit-content; max-width: 96vw; max-height: 100dvh; padding: 16px 0; }
 .document-viewer__bar { display: flex; align-items: center; gap: 10px; width: 0; min-width: 100%; }
@@ -1394,7 +1413,7 @@ a.document-card__open:hover .document-card__meta svg, button.document-card__open
 .document-viewer__nav--previous { left: 8px; }
 .document-viewer__nav--next { right: 8px; }
 @media (max-width: 479px) { .document-viewer__button:not(.document-viewer__button--icon) { padding: 0 10px; } .document-viewer__count { display: none; } }
-@media (prefers-reduced-motion: reduce) { .document-card__open, .document-card__meta svg { transition: none; } a.document-card__open:hover, button.document-card__open:hover { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .document-preview, .document-carousel__nav { animation: none; } .document-card__image { transition: none; } button.document-card__open:hover .document-card__image, a.document-card__open:hover .document-card__image { transform: none; } .document-card__open, .document-card__meta svg { transition: none; } a.document-card__open:hover, button.document-card__open:hover { transform: none; } }
 
 /* Ô giữ chỗ cho ảnh của khối "Ảnh + chữ" (bật "Giữ chỗ cho ảnh", chưa có ảnh): số thứ tự lớn trên nền nhạt, để bố cục trái/phải xen kẽ đủ trước khi có ảnh. */
 .media-slot { position: relative; isolation: isolate; display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius-card); background: linear-gradient(135deg, var(--color-brand-50), var(--color-brand-100)); color: var(--color-brand-300); }
