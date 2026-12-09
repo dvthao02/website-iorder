@@ -43,6 +43,23 @@ function descendants(items: NavigationItems, key: string) {
   return result;
 }
 
+type DeclaredCounts = { contacts: number; socials: number; menuGroups: number; offices: number; apps: number; banks: number };
+
+/** Số mục đã khai báo ở các màn nguồn (Thông tin doanh nghiệp, Menu, Liên kết), tính cùng cách với website. */
+function declaredCounts(profile: ProfileInput | null, links: ExternalLinks | null, navigation: NavigationItems): DeclaredCounts {
+  const emails = [profile?.salesEmail, profile?.supportEmail].filter((email, index, list) => Boolean(email) && list.indexOf(email) === index);
+  return {
+    contacts: [profile?.hotline, profile?.workingHours].filter(Boolean).length + emails.length,
+    socials: [links?.facebook, links?.zalo, links?.youtube].filter(Boolean).length + (links?.others?.length ?? 0),
+    menuGroups: navigation.filter((item) => item.isEnabled && item.parentKey === null).length,
+    offices: (profile?.address ?? "").split(/\r?\n/).filter((line) => line.trim()).length,
+    apps: [links?.appStore, links?.googlePlay].filter(Boolean).length,
+    banks: (profile?.bankAccounts ?? []).filter((account) => account.bankName.trim() && account.accountNumber.trim()).length,
+  };
+}
+const areaCounts: Partial<Record<keyof FooterConfig, [keyof DeclaredCounts, string]>> = { showContact: ["contacts", "thông tin"], showSocials: ["socials", "liên kết"], showNavigation: ["menuGroups", "cột menu"], showAddresses: ["offices", "văn phòng"], showAppDownloads: ["apps", "ứng dụng"], showBankAccounts: ["banks", "tài khoản"] };
+const declared = (count: number, unit: string) => count > 0 ? `Đã khai báo ${count} ${unit}.` : "Chưa khai báo: nhóm này sẽ không hiện trên website.";
+
 function FooterPreview({ config, profile, links, navigation, seoDescription }: { config: FooterConfig; profile: ProfileInput | null; links: ExternalLinks | null; navigation: NavigationItems; seoDescription: string | null }) {
   const items = config.showNavigation ? navigation.filter((item) => item.isEnabled) : [];
   const groups = items.filter((item) => item.parentKey === null);
@@ -65,10 +82,10 @@ function FooterPreview({ config, profile, links, navigation, seoDescription }: {
         </section> : null}
         {groups.map((group) => <section className="admin-footer-preview__menu" key={group.key}><strong>{group.label}</strong><ul>{descendants(items, group.key).map((item) => <li key={item.key}>{item.label}</li>)}</ul></section>)}
       </div> : null}
-      {addresses.length || banks.length || stores.length ? <div className="admin-footer-preview__sub">
-        {addresses.map((address) => <span key={address}><MapPin aria-hidden="true" size={13} />{address}</span>)}
-        {banks.map((bank) => <span key={`${bank.bankName}${bank.accountNumber}`}><Landmark aria-hidden="true" size={13} />{bank.bankName} · {bank.accountNumber} · {bank.accountName}</span>)}
-        {stores.length ? <span><Smartphone aria-hidden="true" size={13} />{stores.map(([label]) => label).join(" · ")}</span> : null}
+      {addresses.length || banks.length || stores.length ? <div className="admin-footer-preview__sub" data-testid="footer-preview-sub">
+        {addresses.length ? <section data-group="offices"><strong>Hệ thống văn phòng ({addresses.length})</strong><ul>{addresses.map((address) => <li key={address}><MapPin aria-hidden="true" size={13} />{address}</li>)}</ul></section> : null}
+        {banks.length ? <section data-group="payment"><strong>Thông tin thanh toán ({banks.length})</strong><ul>{banks.map((bank) => <li key={`${bank.bankName}${bank.accountNumber}`}><Landmark aria-hidden="true" size={13} /><span><b>{bank.bankName}</b> · {bank.accountNumber}<br />{bank.accountName}{bank.branch ? ` · ${bank.branch}` : ""}</span></li>)}</ul></section> : null}
+        {stores.length ? <section data-group="apps"><strong>Tải ứng dụng ({stores.length})</strong><ul><li><Smartphone aria-hidden="true" size={13} />{stores.map(([label]) => label).join(" · ")}</li></ul></section> : null}
       </div> : null}
       {config.showCopyright || config.showDmca ? <div className="admin-footer-preview__bottom">
         {config.showCopyright ? <span>© {new Date().getFullYear()} {config.copyrightName}{config.developerName ? ` · Phát triển bởi ${config.developerName}` : ""}</span> : null}
@@ -125,19 +142,24 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
   }
 
   const saved = getSavedValue();
+  const counts = declaredCounts(profile, links, navigation);
   return <SettingsDetailPage bare className="admin-footer-settings" description="Quản lý tập trung nội dung và các vùng hiển thị ở cuối website. Thay đổi chỉ áp dụng sau khi bấm Lưu." title="Chân trang website">
     <div className="admin-footer-settings__layout">
       <AdminSummaryCard canEdit={canUpdate} description="Quản lý tập trung nội dung và các vùng hiển thị ở cuối website. Bấm “Chỉnh sửa” để đổi; thay đổi chỉ áp dụng sau khi bấm Lưu." id="footer" items={[
-        ...areaLabels.map(([key, label]) => ({ label, value: <span className={saved[key] ? "" : "admin-text-muted"}>{saved[key] ? "Hiện" : "Ẩn"}</span> })),
+        ...areaLabels.map(([key, label]) => {
+          const area = areaCounts[key];
+          const count = area ? counts[area[0]] : null;
+          return { label, value: <span className={saved[key] ? "" : "admin-text-muted"}>{saved[key] ? "Hiện" : "Ẩn"}{area && count !== null ? <span className="admin-text-muted"> · {count > 0 ? `${count} ${area[1]}` : "chưa khai báo"}</span> : null}</span> };
+        }),
         { label: "Nội dung mô tả riêng", value: saved.description, wide: true },
         { label: "Chủ sở hữu bản quyền", value: saved.copyrightName }, { label: "Đơn vị phát triển", value: saved.developerName },
         { label: "Tên chứng nhận bảo vệ", value: saved.dmcaLabel },
       ]} onEdit={panel.open} status={<AdminButton data-testid="open-footer-preview" leadingIcon={<Eye aria-hidden="true" size={16} />} onClick={() => previewDialog.current?.showModal()} variant="secondary">Xem trước chân trang</AdminButton>} title="Nội dung và cách hiển thị">
-        <div className="admin-footer-settings__links" aria-label="Dữ liệu dùng trong chân trang">
-          <AdminButton href="/admin/company-profile" leadingIcon={<Building2 aria-hidden="true" size={15} />} size="sm" variant="secondary">Thông tin doanh nghiệp</AdminButton>
-          <AdminButton href="/admin/menu?location=footer" leadingIcon={<Menu aria-hidden="true" size={15} />} size="sm" variant="secondary">Menu chân trang</AdminButton>
-          <AdminButton href="/admin/external-links" leadingIcon={<Link2 aria-hidden="true" size={15} />} size="sm" variant="secondary">Liên kết & Mạng xã hội</AdminButton>
-        </div>
+        <ul className="admin-footer-settings__sources" aria-label="Dữ liệu dùng trong chân trang">
+          <li><AdminButton href="/admin/company-profile" leadingIcon={<Building2 aria-hidden="true" size={15} />} size="sm" variant="secondary">Thông tin doanh nghiệp</AdminButton><span>{counts.offices} văn phòng · {counts.banks} tài khoản ngân hàng · {counts.contacts} thông tin liên hệ</span></li>
+          <li><AdminButton href="/admin/menu?location=footer" leadingIcon={<Menu aria-hidden="true" size={15} />} size="sm" variant="secondary">Menu chân trang</AdminButton><span>{counts.menuGroups} cột menu</span></li>
+          <li><AdminButton href="/admin/external-links" leadingIcon={<Link2 aria-hidden="true" size={15} />} size="sm" variant="secondary">Liên kết & Mạng xã hội</AdminButton><span>{counts.socials} mạng xã hội · {counts.apps} ứng dụng</span></li>
+        </ul>
       </AdminSummaryCard>
       <AdminEditPanel busy={busy} canUpdate={canUpdate} dirty={isDirty} id="footer-editor" isOpen={panel.isOpen} note="Giữ bố cục, màu và kiểu chữ theo giao diện website. Chưa đăng cho tới khi bấm “Lưu chân trang”." onCancel={() => void panel.cancel()} onSubmit={save} saveLabel="Lưu chân trang" size="md" title="Chân trang website">
         {validation.summary}
@@ -148,12 +170,12 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
           <div className="admin-footer-settings__switches">
             <AdminSwitch checked={config.showCompanyInfo} description="Logo, tên doanh nghiệp và tên pháp lý." disabled={locked} label="Thông tin doanh nghiệp" onChange={(value) => update("showCompanyInfo", value)} />
             <AdminSwitch checked={config.showDescription} description="Mô tả riêng phía trên hoặc mô tả SEO mặc định." disabled={locked} label="Mô tả ngắn" onChange={(value) => update("showDescription", value)} />
-            <AdminSwitch checked={config.showContact} description="Hotline, email kinh doanh, email hỗ trợ và giờ làm việc." disabled={locked} label="Thông tin liên hệ" onChange={(value) => update("showContact", value)} />
-            <AdminSwitch checked={config.showSocials} description="Facebook, Zalo và YouTube đã được khai báo." disabled={locked} label="Mạng xã hội" onChange={(value) => update("showSocials", value)} />
-            <AdminSwitch checked={config.showNavigation} description="Các cột trong Menu chân trang." disabled={locked} label="Menu chân trang" onChange={(value) => update("showNavigation", value)} />
-            <AdminSwitch checked={config.showAddresses} description="Mỗi dòng địa chỉ là một văn phòng hoặc chi nhánh." disabled={locked} label="Địa chỉ văn phòng" onChange={(value) => update("showAddresses", value)} />
-            <AdminSwitch checked={config.showBankAccounts} description="Ngân hàng, số tài khoản, chủ tài khoản nhập ở Thông tin doanh nghiệp (kèm nút sao chép)." disabled={locked} label="Tài khoản ngân hàng" onChange={(value) => update("showBankAccounts", value)} />
-            <AdminSwitch checked={config.showAppDownloads} description="App Store và Google Play đã được khai báo." disabled={locked} label="Nút tải ứng dụng" onChange={(value) => update("showAppDownloads", value)} />
+            <AdminSwitch checked={config.showContact} description={`Hotline, email kinh doanh, email hỗ trợ và giờ làm việc. ${declared(counts.contacts, "thông tin")}`} disabled={locked} label="Thông tin liên hệ" onChange={(value) => update("showContact", value)} />
+            <AdminSwitch checked={config.showSocials} description={`Facebook, Zalo, YouTube và liên kết khác. ${declared(counts.socials, "liên kết")}`} disabled={locked} label="Mạng xã hội" onChange={(value) => update("showSocials", value)} />
+            <AdminSwitch checked={config.showNavigation} description={`Các cột trong Menu chân trang. ${declared(counts.menuGroups, "cột")}`} disabled={locked} label="Menu chân trang" onChange={(value) => update("showNavigation", value)} />
+            <AdminSwitch checked={config.showAddresses} description={`Nhóm “Hệ thống văn phòng”: mỗi dòng địa chỉ là một văn phòng. ${declared(counts.offices, "văn phòng")}`} disabled={locked} label="Địa chỉ văn phòng" onChange={(value) => update("showAddresses", value)} />
+            <AdminSwitch checked={config.showBankAccounts} description={`Nhóm “Thông tin thanh toán”: nhập ở Thông tin doanh nghiệp, có nút sao chép. ${declared(counts.banks, "tài khoản")}`} disabled={locked} label="Tài khoản ngân hàng" onChange={(value) => update("showBankAccounts", value)} />
+            <AdminSwitch checked={config.showAppDownloads} description={`Nhóm “Tải ứng dụng”: App Store và Google Play. ${declared(counts.apps, "ứng dụng")}`} disabled={locked} label="Nút tải ứng dụng" onChange={(value) => update("showAppDownloads", value)} />
           </div>
         </fieldset>
 

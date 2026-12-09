@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { SiteLink as Link } from "@/components/site/site-link";
 import type { CSSProperties, ReactNode } from "react";
-import { Clock, Landmark, Mail, MapPin, Phone } from "lucide-react";
+import { Clock, Landmark, Mail, MapPin, Phone, Smartphone } from "lucide-react";
 import type { NavigationItems } from "@iorder/shared/server/navigation/navigation.contract";
 import type { ExternalLinks, FixedExternalLinks } from "@iorder/shared/server/settings/external-links.contract";
 import type { FooterConfig } from "@iorder/shared/server/settings/footer-config.contract";
@@ -38,7 +38,8 @@ type ContactItem = { kind: "hotline" | "sales" | "support" | "hours"; icon: Reac
 // Chân trang ba vùng (cùng khung và token với header):
 // 1) vùng chính: cột thông tin công ty (logo, tên pháp lý, mô tả, hotline/email/giờ làm việc và mạng xã hội — từ Cài đặt) rộng hơn,
 //    cạnh các cột menu chân trang từ CMS (từ 768px là cột thường, dưới 768px là accordion — footer-group.tsx);
-// 2) vùng phụ: địa chỉ từng chi nhánh (Địa chỉ trong Cài đặt, mỗi dòng một nơi, bấm mở bản đồ) và nút tải ứng dụng;
+// 2) vùng phụ: tối đa ba nhóm Hệ thống văn phòng (mỗi dòng địa chỉ trong Cài đặt một nơi, bấm mở bản đồ), Thông tin thanh toán (mọi tài khoản ngân hàng)
+//    và Tải ứng dụng. Nhóm chỉ hiện khi được bật và có dữ liệu; lưới tự chia theo số nhóm đang hiện;
 // 3) dải cuối: bản quyền và chứng nhận DMCA.
 export async function SiteFooter({ profile, navigation, externalLinks, config, seoDescription }: { profile: Profile; navigation: NavigationItems; externalLinks: ExternalLinks | null; config: FooterConfig; seoDescription: string | null }) {
   const t = await getT();
@@ -57,7 +58,10 @@ export async function SiteFooter({ profile, navigation, externalLinks, config, s
   ].filter((item) => item !== null) : [];
   // Địa chỉ có thể nhiều dòng (mỗi dòng một văn phòng/chi nhánh).
   const branches = config.showAddresses ? addressLines(profile?.address) : [];
-  const banks = config.showBankAccounts ? profile?.bankAccounts ?? [] : [];
+  // Chỉ nhận tài khoản đủ ngân hàng và số tài khoản; nhóm nào không còn mục hợp lệ thì không hiện.
+  const banks = config.showBankAccounts ? (profile?.bankAccounts ?? []).filter((account) => account.bankName.trim() && account.accountNumber.trim()) : [];
+  // Mọi tài khoản cùng một chủ thì ghi “Chủ tài khoản” một lần ở cuối nhóm; khác chủ thì ghi dưới từng tài khoản.
+  const holders = [...new Set(banks.map((account) => account.accountName.trim()).filter(Boolean))];
   const companyName = profile?.companyName ?? "iOrder";
   const legalName = profile?.legalName?.trim() || null;
   const description = config.showDescription ? config.description?.trim() || seoDescription?.trim() || null : null;
@@ -95,17 +99,29 @@ export async function SiteFooter({ profile, navigation, externalLinks, config, s
       </div> : null}
 
       {branches.length || banks.length || stores.length ? <div className="site-footer__sub">
-        {branches.map(({ branch, street }) => <section className="site-footer__sub-column" key={`${branch ?? ""}${street}`}>
-          <h3 className="site-footer__sub-title">{branch ?? t("footer.addresses")}</h3>
-          <a className="site-footer__address" href={mapUrl(street)} rel="noopener noreferrer" target="_blank" title={t("footer.openMap")}><MapPin aria-hidden="true" size={16} /><span>{street}</span></a>
-        </section>)}
-        {banks.map((account, index) => <section aria-label={`${t("footer.bankAccounts")} ${account.bankName}`} className="site-footer__sub-column site-footer__bank" key={`${account.bankName}-${account.accountNumber}-${index}`}>
-          <h3 className="site-footer__sub-title">{account.bankName}</h3>
-          <p className="site-footer__bank-number"><Landmark aria-hidden="true" size={16} /><span>{account.accountNumber}</span><BankCopyButton value={account.accountNumber} /></p>
-          <p className="site-footer__bank-holder">{account.accountName}{account.branch ? <> · {account.branch}</> : null}</p>
-        </section>)}
-        {stores.length ? <section className="site-footer__sub-column">
-          <h3 className="site-footer__sub-title">{t("footer.downloadApp")}</h3>
+        {branches.length ? <section className="site-footer__sub-group" data-group="offices">
+          <h3 className="site-footer__sub-title"><MapPin aria-hidden="true" size={20} />{t("footer.officeSystem")}</h3>
+          <ul aria-label={t("footer.addresses")} className="site-footer__sub-list">{branches.map(({ branch, street }) => <li className="site-footer__office" key={`${branch ?? ""}${street}`}>
+            {branch ? <strong className="site-footer__item-title">{branch}</strong> : null}
+            <a className="site-footer__address" href={mapUrl(street)} rel="noopener noreferrer" target="_blank" title={t("footer.openMap")}>{street}</a>
+          </li>)}</ul>
+        </section> : null}
+        {banks.length ? <section className="site-footer__sub-group" data-group="payment">
+          <h3 className="site-footer__sub-title"><Landmark aria-hidden="true" size={20} />{t("footer.paymentInfo")}</h3>
+          <ul aria-label={t("footer.bankAccounts")} className="site-footer__sub-list">{banks.map((account, index) => <li className="site-footer__bank" key={`${account.bankName}-${account.accountNumber}-${index}`}>
+            <span aria-hidden="true" className="site-footer__bank-mark"><Landmark size={20} /></span>
+            <div className="site-footer__bank-info">
+              <strong className="site-footer__item-title">{account.bankName}</strong>
+              <span className="site-footer__bank-number">{t("footer.accountNumber")} <b>{account.accountNumber}</b></span>
+              {account.branch ? <span className="site-footer__bank-branch">{account.branch}</span> : null}
+            </div>
+            <BankCopyButton value={account.accountNumber} />
+            {holders.length > 1 ? <p className="site-footer__bank-holder">{t("footer.accountHolder")} {account.accountName}</p> : null}
+          </li>)}</ul>
+          {holders.length === 1 ? <p className="site-footer__sub-note">{t("footer.accountHolder")} {holders[0]}</p> : null}
+        </section> : null}
+        {stores.length ? <section className="site-footer__sub-group" data-group="apps">
+          <h3 className="site-footer__sub-title"><Smartphone aria-hidden="true" size={20} />{t("footer.downloadApp")}</h3>
           <ul aria-label={t("footer.apps")} className="site-footer__stores">{stores.map(([key, caption, name, mark]) => <li key={key}><a aria-label={`${caption} ${name}`} href={externalLinks![key]!} rel="noopener noreferrer" target="_blank">{mark}<span><small>{caption}</small>{name}</span></a></li>)}</ul>
         </section> : null}
       </div> : null}
