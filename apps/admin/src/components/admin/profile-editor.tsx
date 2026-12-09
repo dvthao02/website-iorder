@@ -169,6 +169,7 @@ export function ProfileEditor({ initial, initialVersion }: { initial: ProfileInp
         <AdminButton disabled={busy} onClick={closeBank} type="button" variant="secondary">Hủy</AdminButton>
         <AdminButton disabled={!canUpdate || busy} form="bank-account-editor" type="submit">{busy ? "Đang lưu…" : "Lưu tài khoản"}</AdminButton>
       </>}
+      className="admin-side-panel--w30"
       isOpen={editing !== null}
       label="Biên tập tài khoản ngân hàng"
       onClose={closeBank}

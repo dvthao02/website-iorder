@@ -87,10 +87,11 @@ export function PromotionPopupEditor({ initial, initialVersion, formEnabled }: {
     ]} onEdit={panel.open} status={<AdminStatusBadge tone={saved.enabled ? "success" : "neutral"}>{saved.enabled ? "Đang bật" : "Đang tắt"}</AdminStatusBadge>} title="Quảng cáo">
       <aside aria-label="Xem trước quảng cáo" className="mt-4 min-w-0"><PromotionPreview value={saved} /></aside>
     </AdminSummaryCard>
-    <AdminEditPanel busy={busy} canUpdate={canUpdate} dirty={isDirty} id="promotion-popup-form" isOpen={panel.isOpen} note="Chưa đăng lên website cho tới khi bấm “Lưu quảng cáo”." onCancel={() => void panel.cancel()} onSubmit={(event) => void onSubmit(event)} pending={uploading} saveLabel="Lưu quảng cáo" title="Quảng cáo">
+    <AdminEditPanel busy={busy} canUpdate={canUpdate} dirty={isDirty} id="promotion-popup-form" isOpen={panel.isOpen} note="Chưa đăng lên website cho tới khi bấm “Lưu quảng cáo”." onCancel={() => void panel.cancel()} onSubmit={(event) => void onSubmit(event)} pending={uploading} saveLabel="Lưu quảng cáo" size="lg" title="Quảng cáo">
       {validation.summary}{message ? <AdminNotice tone="error">{message}</AdminNotice> : null}
       <PopupStatusSwitch checked={form.enabled} description={form.enabled ? "Quảng cáo có thể xuất hiện khi đạt điều kiện hiển thị bên dưới." : "Quảng cáo đang ẩn; nội dung vẫn được giữ nguyên."} disabled={locked} id="promotion-popup" label="Quảng cáo" onChange={(enabled) => update("enabled", enabled)} />
-      <aside aria-label="Xem trước quảng cáo đang nhập" className="min-w-0"><PromotionPreview value={form} /></aside>
+      <div className="admin-consult-popup__workspace">
+      <aside aria-label="Xem trước quảng cáo đang nhập" className="admin-consult-popup__aside"><PromotionPreview value={form} /></aside>
       <fieldset className="admin-consult-popup__sections" disabled={locked}>
         <legend className="sr-only">Thiết lập quảng cáo</legend>
         <AdminEditorSection className="admin-consult-popup__section" id="promotion-content" step={1} title="Nội dung quảng cáo">
@@ -112,6 +113,7 @@ export function PromotionPopupEditor({ initial, initialVersion, formEnabled }: {
           <PopupDisplayFields name="promotion" onChange={update} setTimingMode={setTimingMode} timingMode={timingMode} validation={validation} value={form} />
         </AdminEditorSection>
       </fieldset>
+      </div>
     </AdminEditPanel>
   </div>;
 }

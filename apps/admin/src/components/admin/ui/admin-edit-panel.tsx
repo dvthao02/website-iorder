@@ -60,7 +60,11 @@ export function useAdminEditPanel({ busy, dirty, discard }: { busy: boolean; dir
 }
 
 /** Khung trượt nửa màn hình chứa biểu mẫu sửa; nút Lưu ở chân khung gửi biểu mẫu `id`. */
-export function AdminEditPanel({ busy = false, canUpdate = true, children, dirty, id, isOpen, label, note, onCancel, onSubmit, pending = false, saveLabel, title }: {
+/** Độ rộng khung so với vùng làm việc (không tính thanh điều hướng): sm 30%, md 50%, lg 100%. */
+export type AdminEditPanelSize = "sm" | "md" | "lg";
+const panelWidthClass: Record<AdminEditPanelSize, string> = { sm: "admin-side-panel--w30", md: "admin-side-panel--w50", lg: "admin-side-panel--w100" };
+
+export function AdminEditPanel({ busy = false, canUpdate = true, children, dirty, id, isOpen, label, note, onCancel, onSubmit, pending = false, saveLabel, size = "sm", title }: {
   busy?: boolean;
   canUpdate?: boolean;
   children: ReactNode;
@@ -75,9 +79,12 @@ export function AdminEditPanel({ busy = false, canUpdate = true, children, dirty
   /** Việc nền chưa xong (đang tải ảnh) thì chưa cho lưu. */
   pending?: boolean;
   saveLabel: string;
+  /** Chọn theo lượng nội dung: biểu mẫu ngắn `sm`, nhiều nhóm trường `md`, nhiều lựa chọn kèm xem trước `lg`. */
+  size?: AdminEditPanelSize;
   title: string;
 }) {
   return <AdminSidePanel
+    className={panelWidthClass[size]}
     footer={<>
       <span className="admin-list-manager__footer-start" role="status">{pending ? "Đang tải ảnh lên…" : busy ? "Đang lưu…" : dirty ? "Có thay đổi chưa lưu." : ""}</span>
       <AdminButton disabled={busy} onClick={onCancel} variant="secondary">Hủy</AdminButton>

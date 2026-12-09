@@ -52,7 +52,7 @@ export function ConsultFormEditor({ initial, initialVersion, promotionEnabled }:
     ]} onEdit={panel.open} status={<AdminStatusBadge tone={saved.enabled ? "success" : "neutral"}>{saved.enabled ? "Đang bật" : "Đang tắt"}</AdminStatusBadge>} title="Biểu mẫu tư vấn">
       <aside aria-label="Xem trước biểu mẫu" className="mt-4 min-w-0"><ConsultFormPreview value={saved} /></aside>
     </AdminSummaryCard>
-    <AdminEditPanel busy={busy} canUpdate={canUpdate} dirty={isDirty} id="consult-form-editor-form" isOpen={panel.isOpen} note="Chưa đăng lên website cho tới khi bấm “Lưu biểu mẫu”." onCancel={() => void panel.cancel()} onSubmit={(event) => void onSubmit(event)} saveLabel="Lưu biểu mẫu" title="Biểu mẫu tư vấn">
+    <AdminEditPanel busy={busy} canUpdate={canUpdate} dirty={isDirty} id="consult-form-editor-form" isOpen={panel.isOpen} note="Chưa đăng lên website cho tới khi bấm “Lưu biểu mẫu”." onCancel={() => void panel.cancel()} onSubmit={(event) => void onSubmit(event)} saveLabel="Lưu biểu mẫu" size="md" title="Biểu mẫu tư vấn">
       {validation.summary}{message ? <AdminNotice tone="error">{message}</AdminNotice> : null}
       <PopupStatusSwitch checked={form.enabled} description={form.enabled ? "Khách có thể nhận biểu mẫu khi đạt điều kiện hiển thị bên dưới." : "Biểu mẫu đang ẩn; nội dung vẫn được giữ nguyên."} disabled={locked} id="consult-form" label="Biểu mẫu tư vấn" onChange={(enabled) => update("enabled", enabled)} />
       <aside aria-label="Xem trước biểu mẫu đang nhập" className="min-w-0"><ConsultFormPreview value={form} /></aside>
