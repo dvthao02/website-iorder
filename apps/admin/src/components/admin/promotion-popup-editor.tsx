@@ -8,6 +8,7 @@ import { PopupDisplayFields, PopupSiblingNote, PopupStatusSwitch, timingSummary 
 import { PromotionPreview } from "./popup-preview";
 import { usePopupSettingEditor } from "./use-popup-setting-editor";
 import { AdminEditPanel, AdminSummaryCard, useAdminEditPanel } from "./ui/admin-edit-panel";
+import { AdminMediaSummary } from "./ui/admin-media-summary";
 import { AdminEditorSection } from "./ui/admin-editor-section";
 import { AdminNotice, AdminStatusBadge } from "./ui/admin-feedback";
 import { AdminFormField } from "./ui/admin-form-field";
@@ -82,7 +83,7 @@ export function PromotionPopupEditor({ initial, initialVersion, formEnabled }: {
       { label: "Mẫu hiển thị", value: layoutLabel }, { label: "Trang hiển thị", value: saved.scope === "home" ? "Chỉ trang chủ" : "Mọi trang phù hợp" },
       { label: "Tiêu đề", value: saved.title, wide: true }, { label: "Mô tả", value: saved.description, wide: true },
       { label: "Chữ trên nút", value: saved.actionLabel }, { label: "Mở liên kết", value: saved.actionUrl },
-      { label: "Ảnh quảng cáo", value: saved.mediaId ? "Đã chọn ảnh" : null },
+      { label: "Ảnh quảng cáo", value: saved.mediaId ? <AdminMediaSummary label="Đã chọn ảnh" mediaId={saved.mediaId} /> : null },
       { label: "Cách hoạt động", value: timingSummary(saved), wide: true },
     ]} onEdit={panel.open} status={<AdminStatusBadge tone={saved.enabled ? "success" : "neutral"}>{saved.enabled ? "Đang bật" : "Đang tắt"}</AdminStatusBadge>} title="Quảng cáo">
       <aside aria-label="Xem trước quảng cáo" className="mt-4 min-w-0"><PromotionPreview value={saved} /></aside>

@@ -11,6 +11,7 @@ import { AdminCard } from "./ui/admin-card";
 import { useAdminConfirm } from "./ui/admin-confirm-dialog";
 import { AdminEditPanel, AdminSummaryCard, useAdminEditPanel, type AdminSummaryItem } from "./ui/admin-edit-panel";
 import { AdminButton } from "./ui/admin-button";
+import { AdminMediaSummary } from "./ui/admin-media-summary";
 import { useAdminPermissions } from "./ui/admin-permissions";
 import { AdminFormField } from "./ui/admin-form-field";
 import { useAdminFormValidation } from "./ui/use-admin-form-validation";
@@ -134,7 +135,7 @@ export function ProfileEditor({ initial, initialVersion }: { initial: ProfileInp
     { label: "Tên doanh nghiệp", value: profile.companyName }, { label: "Tên pháp lý", value: profile.legalName },
     { label: "Hotline", value: profile.hotline }, { label: "Email hỗ trợ", value: profile.supportEmail },
     { label: "Email kinh doanh", value: profile.salesEmail }, { label: "Giờ làm việc", value: profile.workingHours },
-    { label: "Logo", value: profile.logoMediaId ? "Đã chọn logo" : null }, { label: "Địa chỉ", value: profile.address, wide: true },
+    { label: "Logo", value: profile.logoMediaId ? <AdminMediaSummary label="Đã chọn logo" mediaId={profile.logoMediaId} /> : null }, { label: "Địa chỉ", value: profile.address, wide: true },
   ];
 
   return <div className="grid gap-4">

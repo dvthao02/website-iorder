@@ -8,6 +8,7 @@ import { expectedVersionSchema } from "@iorder/shared/server/shared/content-vers
 import { AdminNotice, useAdminToast } from "./ui/admin-feedback";
 import { MediaPicker } from "./media-picker";
 import { AdminEditPanel, AdminSummaryCard, useAdminEditPanel } from "./ui/admin-edit-panel";
+import { AdminMediaSummary } from "./ui/admin-media-summary";
 import { useAdminPermissions } from "./ui/admin-permissions";
 import { AdminFormField } from "./ui/admin-form-field";
 import { useAdminFormValidation } from "./ui/use-admin-form-validation";
@@ -73,7 +74,7 @@ export function PublishingConfigEditor({ initial, initialVersion }: { initial: P
       { label: "Hiển thị trên công cụ tìm kiếm", value: savedConfig.allowSearchIndexing ? "Cho phép" : "Không cho phép" },
       { label: "Tiêu đề mặc định", value: savedConfig.defaultTitle, wide: true },
       { label: "Mô tả mặc định", value: savedConfig.defaultDescription, wide: true },
-      { label: "Ảnh chia sẻ mặc định", value: savedConfig.defaultOgMediaId ? "Đã chọn ảnh" : null },
+      { label: "Ảnh chia sẻ mặc định", value: savedConfig.defaultOgMediaId ? <AdminMediaSummary label="Đã chọn ảnh" mediaId={savedConfig.defaultOgMediaId} /> : null },
     ]} onEdit={panel.open} title="Tên miền & SEO" />
     <AdminEditPanel busy={busy} canUpdate={canUpdate} dirty={dirty} id="publishing-editor" isOpen={panel.isOpen} note="Chưa đăng lên website cho tới khi bấm “Lưu thay đổi”." onCancel={() => void panel.cancel()} onSubmit={save} pending={isUploading} saveLabel="Lưu thay đổi" title="Tên miền & SEO">
       {validation.summary}
