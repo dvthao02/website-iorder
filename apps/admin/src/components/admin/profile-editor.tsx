@@ -28,13 +28,14 @@ const fields = [
 ] as const;
 type BankRow = BankAccount & { id: string; index: number };
 const bankColumns: AdminDataTableColumn<BankRow>[] = [
-  { id: "bank", label: "Ngân hàng", defaultWidth: 200, minWidth: 140, cell: (row) => <strong>{row.bankName}</strong> },
+  { id: "bank", label: "Ngân hàng", defaultWidth: 220, minWidth: 140, cell: (row) => <strong>{row.bankName}</strong> },
   { id: "number", label: "Số tài khoản", defaultWidth: 200, minWidth: 140, cell: (row) => <span className="tabular-nums">{row.accountNumber}</span> },
   { id: "holder", label: "Chủ tài khoản", defaultWidth: 240, minWidth: 160, cell: (row) => <span className="admin-text-muted">{row.accountName}</span> },
   { id: "branch", label: "Chi nhánh", defaultWidth: 200, minWidth: 120, cell: (row) => <span className="admin-text-muted">{row.branch ?? "—"}</span> },
+  { id: "images", label: "Logo, mã QR", defaultWidth: 140, minWidth: 110, cell: (row) => { const parts = [row.logoMediaId ? "Logo" : null, row.qrMediaId ? "Mã QR" : null].filter(Boolean); return parts.length ? <span>{parts.join(", ")}</span> : <span className="admin-text-muted">Chưa có</span>; } },
   { id: "actions", label: "Thao tác", defaultWidth: 100, minWidth: 100, align: "right", cell: () => <AdminRowEditIcon /> },
 ];
-const emptyBankAccount: BankAccount = { bankName: "", accountNumber: "", accountName: "", branch: null };
+const emptyBankAccount: BankAccount = { bankName: "", accountNumber: "", accountName: "", branch: null, logoMediaId: null, qrMediaId: null };
 const saveResponseSchema = z.object({ profile: profileInputSchema, version: expectedVersionSchema });
 
 export function ProfileEditor({ initial, initialVersion }: { initial: ProfileInput | null; initialVersion: number }) {
@@ -108,6 +109,8 @@ export function ProfileEditor({ initial, initialVersion }: { initial: ProfileInp
     accountNumber: { label: "Số tài khoản", message: "Nhập số tài khoản (tối đa 40 ký tự)." },
     accountName: { label: "Chủ tài khoản", message: "Nhập tên chủ tài khoản (tối đa 220 ký tự)." },
     branch: { label: "Chi nhánh", message: "Chi nhánh không vượt quá 220 ký tự." },
+    logoMediaId: { label: "Logo ngân hàng", message: "Chọn ảnh hợp lệ từ thư viện." },
+    qrMediaId: { label: "Mã QR nhận tiền", message: "Chọn ảnh hợp lệ từ thư viện." },
   });
   const bankRows: BankRow[] = profile.bankAccounts.map((account, index) => ({ ...account, id: String(index), index }));
   function openBank(index: number | null) {
@@ -117,8 +120,8 @@ export function ProfileEditor({ initial, initialVersion }: { initial: ProfileInp
   function closeBank() { if (busy) return; setEditing(null); bankValidation.reset(); }
   async function applyBank(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!editing || !canUpdate) return;
-    const parsed = bankAccountSchema.safeParse({ bankName: editing.draft.bankName.trim(), accountNumber: editing.draft.accountNumber.trim(), accountName: editing.draft.accountName.trim(), branch: editing.draft.branch?.trim() || null });
+    if (!editing || !canUpdate || uploading.current) return;
+    const parsed = bankAccountSchema.safeParse({ bankName: editing.draft.bankName.trim(), accountNumber: editing.draft.accountNumber.trim(), accountName: editing.draft.accountName.trim(), branch: editing.draft.branch?.trim() || null, logoMediaId: editing.draft.logoMediaId ?? null, qrMediaId: editing.draft.qrMediaId ?? null });
     if (!parsed.success) { bankValidation.report(parsed.error.issues); return; }
     const { index } = editing;
     const bankAccounts = index === null ? [...profile.bankAccounts, parsed.data] : profile.bankAccounts.map((item, position) => position === index ? parsed.data : item);
@@ -143,7 +146,7 @@ export function ProfileEditor({ initial, initialVersion }: { initial: ProfileInp
     <AdminSummaryCard canEdit={canUpdate} description="Hiện ở đầu trang, chân trang và trang liên hệ. Bấm “Chỉnh sửa” để đổi." id="profile-info" items={summary} onEdit={panel.open} title="Thông tin hiển thị" />
     <AdminCard aria-labelledby="profile-bank-title">
       <header>
-        <div><h2 id="profile-bank-title">Tài khoản ngân hàng</h2><p>Hiện ở khối “Tài khoản ngân hàng” trên trang chủ (thêm khối này ở Trang › Trang chủ). Bấm một dòng để sửa, tối đa {maxBankAccounts} tài khoản.</p></div>
+        <div><h2 id="profile-bank-title">Tài khoản ngân hàng</h2><p>Hiện ở chân trang (bật ở Chân trang website) và khối “Tài khoản ngân hàng” nếu trang có thêm khối này. Có thể kèm logo ngân hàng và mã QR nhận tiền. Bấm một dòng để sửa, tối đa {maxBankAccounts} tài khoản.</p></div>
         <AdminButton disabled={profile.bankAccounts.length >= maxBankAccounts || !canUpdate} leadingIcon={<Plus aria-hidden="true" size={16} />} onClick={() => openBank(null)} variant="secondary">Thêm tài khoản</AdminButton>
       </header>
       <AdminDataTable columns={bankColumns} emptyMessage="Chưa có tài khoản ngân hàng." getRowId={(row) => row.id} getRowLabel={(row) => `${row.bankName} ${row.accountNumber}`} onRowClick={(row) => openBank(row.index)} rows={bankRows} showSettingsButton={false} tableId="cms-bank-accounts" />
@@ -168,7 +171,7 @@ export function ProfileEditor({ initial, initialVersion }: { initial: ProfileInp
       footer={<>
         <span className="admin-list-manager__footer-start">{editing?.index !== null && editing ? <AdminButton disabled={!canUpdate || busy} onClick={() => void removeBank()} type="button" variant="danger">Xóa tài khoản</AdminButton> : null}</span>
         <AdminButton disabled={busy} onClick={closeBank} type="button" variant="secondary">Hủy</AdminButton>
-        <AdminButton disabled={!canUpdate || busy} form="bank-account-editor" type="submit">{busy ? "Đang lưu…" : "Lưu tài khoản"}</AdminButton>
+        <AdminButton disabled={!canUpdate || busy || isUploading} form="bank-account-editor" type="submit">{busy ? "Đang lưu…" : "Lưu tài khoản"}</AdminButton>
       </>}
       className="admin-side-panel--w30"
       isOpen={editing !== null}
@@ -186,6 +189,14 @@ export function ProfileEditor({ initial, initialVersion }: { initial: ProfileInp
           {([["bankName", "Ngân hàng", "Ví dụ: Vietcombank"], ["accountNumber", "Số tài khoản", ""], ["accountName", "Chủ tài khoản", "Tên công ty như đăng ký ở ngân hàng"], ["branch", "Chi nhánh", "Không bắt buộc"]] as const).map(([key, label, hint]) => <AdminFormField error={bankValidation.message(key)} hint={hint || undefined} id={bankValidation.props(key).id} key={key} label={label}>
             <input {...bankValidation.props(key)} autoComplete="off" className="block w-full" inputMode={key === "accountNumber" ? "numeric" : undefined} name={key} onChange={(event) => setEditing((current) => current ? { ...current, draft: { ...current.draft, [key]: event.target.value || (key === "branch" ? null : "") } } : current)} type="text" value={editing.draft[key] ?? ""} />
           </AdminFormField>)}
+          <div {...bankValidation.props("logoMediaId")} tabIndex={-1}>
+            <MediaPicker disabled={busy} hint="Để trống thì website tự dùng logo có sẵn theo tên ngân hàng (MB, Techcombank, Vietcombank, BIDV…). Chỉ tải lên khi muốn thay; nên dùng PNG nền trong suốt, ảnh ngang." label="Logo ngân hàng" value={editing.draft.logoMediaId} onUploadingChange={handleUploadingChange} onChange={(logoMediaId) => setEditing((current) => current ? { ...current, draft: { ...current.draft, logoMediaId } } : current)} />
+            {bankValidation.message("logoMediaId")}
+          </div>
+          <div {...bankValidation.props("qrMediaId")} tabIndex={-1}>
+            <MediaPicker disabled={busy} hint="Ảnh mã QR nhận tiền (VietQR) tải từ ứng dụng ngân hàng, cắt sát mã. Khách quét để chuyển khoản đúng số tài khoản." label="Mã QR nhận tiền" value={editing.draft.qrMediaId} onUploadingChange={handleUploadingChange} onChange={(qrMediaId) => setEditing((current) => current ? { ...current, draft: { ...current.draft, qrMediaId } } : current)} />
+            {bankValidation.message("qrMediaId")}
+          </div>
         </fieldset>
       </form> : null}
     </AdminSidePanel>

@@ -1,13 +1,14 @@
 "use client";
 
-import { Building2, Eye, Landmark, Link2, MapPin, Menu, Phone, Share2, Smartphone, X } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { AlignLeft, Building2, ChevronDown, ChevronUp, Eye, GripVertical, Landmark, Link2, MapPin, Menu, Phone, Share2, Smartphone, X, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { Fragment, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { z } from "zod";
 
 import { requestAdminJson } from "@/lib/admin-api";
 import type { NavigationItems } from "@iorder/shared/server/navigation/navigation.contract";
 import type { ExternalLinks } from "@iorder/shared/server/settings/external-links.contract";
-import { footerConfigSchema, type FooterConfig } from "@iorder/shared/server/settings/footer-config.contract";
+import { footerConfigSchema, type FooterConfig, type FooterProfileBlock, type FooterSubGroup } from "@iorder/shared/server/settings/footer-config.contract";
 import type { ProfileInput } from "@iorder/shared/server/settings/profile.contract";
 import { expectedVersionSchema } from "@iorder/shared/server/shared/content-version";
 import { SettingsDetailPage } from "./settings-detail-page";
@@ -19,6 +20,7 @@ import { AdminInput } from "./ui/admin-input";
 import { useAdminPermissions } from "./ui/admin-permissions";
 import { AdminSwitch } from "./ui/admin-switch";
 import { useAdminFormValidation } from "./ui/use-admin-form-validation";
+import { reorder, useDragReorder } from "./ui/use-drag-reorder";
 import { useNavigationGuard } from "./ui/use-navigation-guard";
 import { useUnsavedChanges } from "./ui/use-unsaved-changes";
 
@@ -60,6 +62,63 @@ function declaredCounts(profile: ProfileInput | null, links: ExternalLinks | nul
 const areaCounts: Partial<Record<keyof FooterConfig, [keyof DeclaredCounts, string]>> = { showContact: ["contacts", "thông tin"], showSocials: ["socials", "liên kết"], showNavigation: ["menuGroups", "cột menu"], showAddresses: ["offices", "văn phòng"], showAppDownloads: ["apps", "ứng dụng"], showBankAccounts: ["banks", "tài khoản"] };
 const declared = (count: number, unit: string) => count > 0 ? `Đã khai báo ${count} ${unit}.` : "Chưa khai báo: nhóm này sẽ không hiện trên website.";
 
+type BlockMeta = { label: string; icon: LucideIcon; show: "showCompanyInfo" | "showDescription" | "showContact" | "showSocials" | "showAddresses" | "showAppDownloads" | "showBankAccounts"; count?: keyof DeclaredCounts; unit?: string };
+
+/** Các khối ở cột giới thiệu (bên trái hàng menu): tên, biểu tượng, công tắc bật/tắt và số mục đã khai báo ở màn nguồn. */
+const profileMeta: Record<FooterProfileBlock, BlockMeta> = {
+  company: { label: "Logo và tên doanh nghiệp", icon: Building2, show: "showCompanyInfo" },
+  description: { label: "Mô tả ngắn", icon: AlignLeft, show: "showDescription" },
+  contact: { label: "Thông tin liên hệ", icon: Phone, show: "showContact", count: "contacts", unit: "thông tin" },
+  socials: { label: "Mạng xã hội", icon: Share2, show: "showSocials", count: "socials", unit: "liên kết" },
+};
+/** Ba nhóm ở dải thông tin dưới hàng menu. */
+const subGroupMeta: Record<FooterSubGroup, BlockMeta> = {
+  offices: { label: "Hệ thống văn phòng", icon: MapPin, show: "showAddresses", count: "offices", unit: "văn phòng" },
+  payment: { label: "Thông tin thanh toán", icon: Landmark, show: "showBankAccounts", count: "banks", unit: "tài khoản" },
+  apps: { label: "Tải ứng dụng", icon: Smartphone, show: "showAppDownloads", count: "apps", unit: "ứng dụng" },
+};
+
+/** Thứ tự các khối trong một cột chân trang: kéo ở tay nắm (máy tính) hoặc dùng nút mũi tên / Alt + phím lên xuống (bàn phím, cảm ứng); công tắc bật/tắt ngay trên từng hàng. Xem trước đổi ngay, chỉ áp dụng cho website sau khi Lưu; khối đang ẩn hoặc chưa có dữ liệu vẫn giữ chỗ trong thứ tự. */
+function FooterBlockOrder<Key extends string>({ ariaLabel, order, meta, config, counts, disabled, onChange, onToggle }: { ariaLabel: string; order: Key[]; meta: Record<Key, BlockMeta>; config: FooterConfig; counts: DeclaredCounts; disabled: boolean; onChange: (next: Key[]) => void; onToggle: (show: BlockMeta["show"], value: boolean) => void }) {
+  const list = useRef<HTMLOListElement>(null);
+  const drag = useDragReorder({ touch: true, canDrag: () => !disabled, onDrop: (from, to, position) => onChange(reorder(order, from, to, position)) });
+  function move(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (disabled || target < 0 || target >= order.length) return;
+    const next = [...order]; [next[index], next[target]] = [next[target], next[index]]; onChange(next);
+    requestAnimationFrame(() => list.current?.querySelectorAll<HTMLButtonElement>("[data-move=\"up\"],[data-move=\"down\"]")[target * 2 + (direction === -1 ? 0 : 1)]?.focus());
+  }
+  return <ol aria-label={ariaLabel} className="admin-footer-order" ref={list}>
+    {order.map((key, index) => {
+      const item = meta[key];
+      const Icon = item.icon;
+      const count = item.count ? counts[item.count] : null;
+      const on = config[item.show];
+      const status = !on ? "Đang ẩn" : count === null ? "Đang hiện" : count > 0 ? `Đang hiện · ${count} ${item.unit}` : "Chưa khai báo, chưa hiện";
+      return <li className="admin-footer-order__item" key={key} {...drag.itemProps(index)}>
+        <button aria-label={`Sắp xếp ${item.label}`} className="admin-drag-handle" disabled={disabled} {...drag.handleProps(index)} onKeyDown={(event) => { if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) { event.preventDefault(); move(index, event.key === "ArrowUp" ? -1 : 1); } }} title="Kéo để sắp xếp; bàn phím dùng Alt + phím lên/xuống" type="button"><GripVertical aria-hidden="true" size={14} /></button>
+        <span className="admin-footer-order__position">{index + 1}</span>
+        <Icon aria-hidden="true" className="admin-footer-order__icon" size={16} />
+        <span className="admin-footer-order__label"><strong>{item.label}</strong><small className={on && (count === null || count > 0) ? "" : "admin-text-muted"}>{status}</small></span>
+        <span className="admin-footer-order__moves">
+          <button aria-label={`Đưa ${item.label} lên trước`} data-move="up" disabled={disabled || index === 0} onClick={() => move(index, -1)} title="Đưa lên trước" type="button"><ChevronUp aria-hidden="true" size={15} /></button>
+          <button aria-label={`Đưa ${item.label} ra sau`} data-move="down" disabled={disabled || index === order.length - 1} onClick={() => move(index, 1)} title="Đưa ra sau" type="button"><ChevronDown aria-hidden="true" size={15} /></button>
+        </span>
+        <FooterBlockSwitch checked={on} disabled={disabled} label={item.label} onChange={(value) => onToggle(item.show, value)} />
+      </li>;
+    })}
+  </ol>;
+}
+
+/** Công tắc gọn trên hàng sắp xếp (cùng kiểu AdminSwitch, không có tên và mô tả riêng vì hàng đã ghi). */
+function FooterBlockSwitch({ checked, disabled, label, onChange }: { checked: boolean; disabled: boolean; label: string; onChange: (value: boolean) => void }) {
+  return <label className="admin-switch">
+    <input aria-label={`Hiện ${label}`} checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} role="switch" type="checkbox" />
+    <span aria-hidden="true" className="admin-switch__track"><span /></span>
+    <span aria-hidden="true">{checked ? "Bật" : "Tắt"}</span>
+  </label>;
+}
+
 function FooterPreview({ config, profile, links, navigation, seoDescription }: { config: FooterConfig; profile: ProfileInput | null; links: ExternalLinks | null; navigation: NavigationItems; seoDescription: string | null }) {
   const items = config.showNavigation ? navigation.filter((item) => item.isEnabled) : [];
   const groups = items.filter((item) => item.parentKey === null);
@@ -70,22 +129,29 @@ function FooterPreview({ config, profile, links, navigation, seoDescription }: {
   const stores = config.showAppDownloads ? [["App Store", links?.appStore], ["Google Play", links?.googlePlay]].filter(([, url]) => Boolean(url)) : [];
   const addresses = config.showAddresses ? (profile?.address ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean) : [];
   const showProfile = config.showCompanyInfo || Boolean(description) || contacts.length > 0 || socials.length > 0;
+  const previewSections: Record<FooterSubGroup, ReactNode> = {
+    offices: addresses.length ? <section data-group="offices"><strong>Văn phòng ({addresses.length})</strong><ul>{addresses.map((address) => <li key={address}><MapPin aria-hidden="true" size={13} />{address}</li>)}</ul></section> : null,
+    payment: banks.length ? <section data-group="payment"><strong>Thông tin thanh toán ({banks.length})</strong><ul>{banks.map((bank) => <li key={`${bank.bankName}${bank.accountNumber}`}><Landmark aria-hidden="true" size={13} /><span><b>{bank.bankName}</b> · {bank.accountNumber}<br />{bank.accountName}{bank.branch ? ` · ${bank.branch}` : ""}{bank.qrMediaId ? " · có mã QR" : ""}</span></li>)}</ul></section> : null,
+    apps: stores.length ? <section data-group="apps"><strong>Tải ứng dụng ({stores.length})</strong><ul><li><Smartphone aria-hidden="true" size={13} />{stores.map(([label]) => label).join(" · ")}</li></ul></section> : null,
+  };
+
+  const previewProfile: Record<FooterProfileBlock, ReactNode> = {
+    company: config.showCompanyInfo ? <><strong>{profile?.companyName || "iOrder"}</strong>{profile?.legalName ? <span>{profile.legalName}</span> : null}</> : null,
+    description: description ? <p>{description}</p> : null,
+    contact: contacts.length ? <ul>{profile?.hotline ? <li><Phone aria-hidden="true" size={13} />{profile.hotline}</li> : null}{profile?.salesEmail ? <li>{profile.salesEmail}</li> : null}{profile?.supportEmail && profile.supportEmail !== profile.salesEmail ? <li>{profile.supportEmail}</li> : null}{profile?.workingHours ? <li>{profile.workingHours}</li> : null}</ul> : null,
+    socials: socials.length ? <div className="admin-footer-preview__chips">{socials.map(([label]) => <span key={label}>{label}</span>)}</div> : null,
+  };
 
   return <figure className="admin-footer-preview" data-testid="footer-preview">
     <div className="admin-footer-preview__canvas">
       {showProfile || groups.length ? <div className="admin-footer-preview__main">
         {showProfile ? <section className="admin-footer-preview__brand">
-          {config.showCompanyInfo ? <><strong>{profile?.companyName || "iOrder"}</strong>{profile?.legalName ? <span>{profile.legalName}</span> : null}</> : null}
-          {description ? <p>{description}</p> : null}
-          {contacts.length ? <ul>{profile?.hotline ? <li><Phone aria-hidden="true" size={13} />{profile.hotline}</li> : null}{profile?.salesEmail ? <li>{profile.salesEmail}</li> : null}{profile?.supportEmail && profile.supportEmail !== profile.salesEmail ? <li>{profile.supportEmail}</li> : null}{profile?.workingHours ? <li>{profile.workingHours}</li> : null}</ul> : null}
-          {socials.length ? <div className="admin-footer-preview__chips">{socials.map(([label]) => <span key={label}>{label}</span>)}</div> : null}
+          {config.profileOrder.map((key) => <Fragment key={key}>{previewProfile[key]}</Fragment>)}
         </section> : null}
         {groups.map((group) => <section className="admin-footer-preview__menu" key={group.key}><strong>{group.label}</strong><ul>{descendants(items, group.key).map((item) => <li key={item.key}>{item.label}</li>)}</ul></section>)}
       </div> : null}
-      {addresses.length || banks.length || stores.length ? <div className="admin-footer-preview__sub" data-testid="footer-preview-sub">
-        {addresses.length ? <section data-group="offices"><strong>Hệ thống văn phòng ({addresses.length})</strong><ul>{addresses.map((address) => <li key={address}><MapPin aria-hidden="true" size={13} />{address}</li>)}</ul></section> : null}
-        {banks.length ? <section data-group="payment"><strong>Thông tin thanh toán ({banks.length})</strong><ul>{banks.map((bank) => <li key={`${bank.bankName}${bank.accountNumber}`}><Landmark aria-hidden="true" size={13} /><span><b>{bank.bankName}</b> · {bank.accountNumber}<br />{bank.accountName}{bank.branch ? ` · ${bank.branch}` : ""}</span></li>)}</ul></section> : null}
-        {stores.length ? <section data-group="apps"><strong>Tải ứng dụng ({stores.length})</strong><ul><li><Smartphone aria-hidden="true" size={13} />{stores.map(([label]) => label).join(" · ")}</li></ul></section> : null}
+      {banks.length || stores.length || addresses.length ? <div className="admin-footer-preview__sub" data-testid="footer-preview-sub">
+        {config.subOrder.map((key) => <Fragment key={key}>{previewSections[key]}</Fragment>)}
       </div> : null}
       {config.showCopyright || config.showDmca ? <div className="admin-footer-preview__bottom">
         {config.showCopyright ? <span>© {new Date().getFullYear()} {config.copyrightName}{config.developerName ? ` · Phát triển bởi ${config.developerName}` : ""}</span> : null}
@@ -151,6 +217,8 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
           const count = area ? counts[area[0]] : null;
           return { label, value: <span className={saved[key] ? "" : "admin-text-muted"}>{saved[key] ? "Hiện" : "Ẩn"}{area && count !== null ? <span className="admin-text-muted"> · {count > 0 ? `${count} ${area[1]}` : "chưa khai báo"}</span> : null}</span> };
         }),
+        { label: "Thứ tự cột giới thiệu (trên xuống)", value: saved.profileOrder.map((key) => profileMeta[key].label).join(" → "), wide: true },
+        { label: "Thứ tự dải thông tin (trái sang phải)", value: saved.subOrder.map((key) => subGroupMeta[key].label).join(" → "), wide: true },
         { label: "Nội dung mô tả riêng", value: saved.description, wide: true },
         { label: "Chủ sở hữu bản quyền", value: saved.copyrightName }, { label: "Đơn vị phát triển", value: saved.developerName },
         { label: "Tên chứng nhận bảo vệ", value: saved.dmcaLabel },
@@ -167,17 +235,24 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
           <AdminFormField error={validation.message("description")} hint="Để trống thì dùng Mô tả mặc định trong mục Tên miền & SEO. Tắt vùng mô tả nếu không muốn hiện dòng này." id={validation.props("description").id} label="Mô tả ngắn dưới tên doanh nghiệp" wide>
             <textarea {...validation.props("description")} className="block w-full" maxLength={500} onChange={(event) => update("description", event.target.value || null)} rows={3} value={config.description ?? ""} />
           </AdminFormField>
-          <div className="admin-footer-settings__switches">
-            <AdminSwitch checked={config.showCompanyInfo} description="Logo, tên doanh nghiệp và tên pháp lý." disabled={locked} label="Thông tin doanh nghiệp" onChange={(value) => update("showCompanyInfo", value)} />
-            <AdminSwitch checked={config.showDescription} description="Mô tả riêng phía trên hoặc mô tả SEO mặc định." disabled={locked} label="Mô tả ngắn" onChange={(value) => update("showDescription", value)} />
-            <AdminSwitch checked={config.showContact} description={`Hotline, email kinh doanh, email hỗ trợ và giờ làm việc. ${declared(counts.contacts, "thông tin")}`} disabled={locked} label="Thông tin liên hệ" onChange={(value) => update("showContact", value)} />
-            <AdminSwitch checked={config.showSocials} description={`Facebook, Zalo, YouTube và liên kết khác. ${declared(counts.socials, "liên kết")}`} disabled={locked} label="Mạng xã hội" onChange={(value) => update("showSocials", value)} />
-            <AdminSwitch checked={config.showNavigation} description={`Các cột trong Menu chân trang. ${declared(counts.menuGroups, "cột")}`} disabled={locked} label="Menu chân trang" onChange={(value) => update("showNavigation", value)} />
-            <AdminSwitch checked={config.showAddresses} description={`Nhóm “Hệ thống văn phòng”: mỗi dòng địa chỉ là một văn phòng. ${declared(counts.offices, "văn phòng")}`} disabled={locked} label="Địa chỉ văn phòng" onChange={(value) => update("showAddresses", value)} />
-            <AdminSwitch checked={config.showBankAccounts} description={`Nhóm “Thông tin thanh toán”: nhập ở Thông tin doanh nghiệp, có nút sao chép. ${declared(counts.banks, "tài khoản")}`} disabled={locked} label="Tài khoản ngân hàng" onChange={(value) => update("showBankAccounts", value)} />
-            <AdminSwitch checked={config.showAppDownloads} description={`Nhóm “Tải ứng dụng”: App Store và Google Play. ${declared(counts.apps, "ứng dụng")}`} disabled={locked} label="Nút tải ứng dụng" onChange={(value) => update("showAppDownloads", value)} />
-          </div>
         </fieldset>
+
+        <section className="admin-footer-settings__group" aria-labelledby="footer-left-title">
+          <header><GripVertical aria-hidden="true" size={17} /><div><h3 id="footer-left-title">Cột giới thiệu (bên trái menu)</h3><p>Kéo thả hoặc dùng mũi tên để đổi vị trí từ trên xuống (cả trên điện thoại); công tắc bật/tắt ngay trên từng hàng. Khối đang ẩn hoặc chưa có dữ liệu vẫn giữ chỗ trong thứ tự nhưng không hiện.</p></div></header>
+          <FooterBlockOrder ariaLabel="Thứ tự các khối ở cột giới thiệu chân trang" config={config} counts={counts} disabled={locked} meta={profileMeta} onChange={(next) => update("profileOrder", next)} onToggle={(show, value) => update(show, value)} order={config.profileOrder} />
+        </section>
+
+        <section className="admin-footer-settings__group" aria-labelledby="footer-menu-title">
+          <header><Menu aria-hidden="true" size={17} /><div><h3 id="footer-menu-title">Menu chân trang</h3><p>Các nhóm menu nằm cạnh cột giới thiệu, thứ tự và nội dung chỉnh ở <Link href="/admin/menu?location=footer">Menu &amp; Điều hướng › Menu chân trang</Link>. {declared(counts.menuGroups, "cột")}</p></div></header>
+          <div className="admin-footer-settings__switches">
+            <AdminSwitch checked={config.showNavigation} description="Hiện các cột Menu chân trang giữa chân trang." disabled={locked} label="Menu chân trang" onChange={(value) => update("showNavigation", value)} />
+          </div>
+        </section>
+
+        <section className="admin-footer-settings__group" aria-labelledby="footer-order-title">
+          <header><GripVertical aria-hidden="true" size={17} /><div><h3 id="footer-order-title">Dải thông tin dưới menu</h3><p>Văn phòng, thanh toán và ứng dụng xếp từ trái sang phải theo thứ tự này (trên điện thoại: từ trên xuống, ngay sau cột giới thiệu và trước menu). Tài khoản ngân hàng, logo ngân hàng và mã QR nhận tiền nhập ở Thông tin doanh nghiệp.</p></div></header>
+          <FooterBlockOrder ariaLabel="Thứ tự các nhóm ở dải thông tin chân trang" config={config} counts={counts} disabled={locked} meta={subGroupMeta} onChange={(next) => update("subOrder", next)} onToggle={(show, value) => update(show, value)} order={config.subOrder} />
+        </section>
 
         <section className="admin-footer-settings__group" aria-labelledby="footer-copyright-title">
           <header><Share2 aria-hidden="true" size={17} /><div><h3 id="footer-copyright-title">Bản quyền và đơn vị phát triển</h3><p>Năm bản quyền tự cập nhật theo năm hiện tại.</p></div></header>

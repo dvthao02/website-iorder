@@ -1,11 +1,14 @@
 import { z } from "zod";
 
-// Tài khoản ngân hàng của công ty, hiện ở khối "Tài khoản ngân hàng" trên website. Số tài khoản giữ dạng chuỗi (số 0 đầu không được mất).
+// Tài khoản ngân hàng của công ty, hiện ở khối "Tài khoản ngân hàng" và chân trang website. Số tài khoản giữ dạng chuỗi (số 0 đầu không được mất).
+// Logo ngân hàng và ảnh mã QR nhận tiền (tải từ ứng dụng ngân hàng) là ảnh trong Thư viện media, không bắt buộc; tài khoản lưu trước đó chưa có thì là null.
 export const bankAccountSchema = z.object({
   bankName: z.string().trim().min(1).max(160),
   accountNumber: z.string().trim().min(1).max(40),
   accountName: z.string().trim().min(1).max(220),
   branch: z.string().trim().max(220).nullable(),
+  logoMediaId: z.string().uuid().nullable().default(null),
+  qrMediaId: z.string().uuid().nullable().default(null),
 }).strict();
 
 export type BankAccount = z.infer<typeof bankAccountSchema>;

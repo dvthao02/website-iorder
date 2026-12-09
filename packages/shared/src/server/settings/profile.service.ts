@@ -21,6 +21,10 @@ export async function getSiteProfileWithVersion() {
 export async function updateSiteProfile(input: unknown, userId: string, expectedVersion?: number) {
   const values = profileInputSchema.parse(input);
   await validateImageMedia(values.logoMediaId, ["logoMediaId"]);
+  for (const [index, account] of values.bankAccounts.entries()) {
+    await validateImageMedia(account.logoMediaId, ["bankAccounts", index, "logoMediaId"]);
+    await validateImageMedia(account.qrMediaId, ["bankAccounts", index, "qrMediaId"]);
+  }
   const saved = await saveSiteProfile(values, userId, expectedVersion);
   return { profile: serialize(saved), version: saved.version };
 }

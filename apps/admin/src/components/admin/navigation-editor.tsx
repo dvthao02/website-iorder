@@ -1,7 +1,7 @@
 "use client";
 
 import { adminApiError, readAdminJson } from "@/lib/admin-api";
-import { ChevronDown, ChevronRight, ChevronUp, CornerDownRight, ExternalLink, Eye, EyeOff, IndentDecrease, IndentIncrease, Link2, ListPlus, Menu, Pencil, Plus, RotateCcw, Save, Search, Trash2, GripVertical, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronUp, CornerDownRight, ExternalLink, Eye, EyeOff, IndentDecrease, IndentIncrease, LayoutPanelLeft, Link2, ListPlus, Menu, Pencil, Plus, RotateCcw, Save, Search, Trash2, GripVertical, X } from "lucide-react";
 import { useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 
 import {
@@ -461,7 +461,7 @@ export function NavigationEditor({ menus, targets, initialLocation = "header" }:
   // Đóng khung không mất thay đổi: mọi sửa đổi nằm trong bản nháp của menu cho tới khi bấm Lưu ở thanh đáy.
   // Thanh lưu ghim ở đáy: lưu cả menu đang mở, báo menu khác còn thay đổi chưa lưu.
   return <AdminCard className="admin-list-manager__card admin-nav-editor">
-    <AdminListHeader actions={<AdminButton disabled={busy} leadingIcon={<Plus aria-hidden="true" size={16} />} onClick={() => addItem()}>Thêm mục</AdminButton>} description={`${items.length} mục trong ${locationLabel[activeLocation].toLocaleLowerCase("vi")}`} headingLevel={1} title="Menu & Điều hướng" />
+    <AdminListHeader actions={<>{activeLocation === "footer" ? <AdminButton href="/admin/footer" leadingIcon={<LayoutPanelLeft aria-hidden="true" size={16} />} variant="secondary">Bố cục chân trang</AdminButton> : null}<AdminButton disabled={busy} leadingIcon={<Plus aria-hidden="true" size={16} />} onClick={() => addItem()}>Thêm mục</AdminButton></>} description={`${items.length} mục trong ${locationLabel[activeLocation].toLocaleLowerCase("vi")}`} headingLevel={1} title="Menu & Điều hướng" />
     <AdminFilterTabs ariaLabel="Vị trí menu" disabled={busy} items={locations.map((location) => ({ label: `${locationLabel[location]} · ${!sameItems(documents[location].items, savedDocuments[location].items) ? "chưa lưu" : documents[location].items.length}`, value: location }))} onValueChange={changeLocation} value={activeLocation} />
     {preview}
     <div className="admin-nav-editor__body">{tree}{history}</div>

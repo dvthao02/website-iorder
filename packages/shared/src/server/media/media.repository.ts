@@ -137,7 +137,9 @@ export async function collectMediaUsage(mediaId: string): Promise<MediaUsage[]> 
     getDb().select({ id: salesEquipment.id, label: salesEquipment.name }).from(salesEquipment).where(and(or(eq(salesEquipment.coverMediaId, mediaId), sql<boolean>`position(${mediaId} in coalesce(${salesEquipment.blocks}::text, '')) > 0`), isNull(salesEquipment.deletedAt))),
     getDb().select({ id: partners.id, label: partners.name }).from(partners).where(and(eq(partners.logoMediaId, mediaId), isNull(partners.deletedAt))),
     getDb().select({ id: testimonials.id, label: testimonials.authorName }).from(testimonials).where(and(eq(testimonials.avatarMediaId, mediaId), isNull(testimonials.deletedAt))),
-    getDb().select({ id: siteProfile.id, label: siteProfile.companyName }).from(siteProfile).where(eq(siteProfile.logoMediaId, mediaId)),
+    getDb().select({ id: siteProfile.id, label: siteProfile.companyName, isLogo: sql<boolean>`${siteProfile.logoMediaId} = ${mediaId}` }).from(siteProfile)
+      // Logo website, hoặc logo/mã QR của một tài khoản ngân hàng (nằm trong JSON tài khoản).
+      .where(or(eq(siteProfile.logoMediaId, mediaId), sql<boolean>`position(${mediaId} in coalesce(${siteProfile.bankAccounts}::text, '')) > 0`)),
     getDb().select({ id: supportDownloads.id, label: supportDownloads.title }).from(supportDownloads).where(and(eq(supportDownloads.fileMediaId, mediaId), isNull(supportDownloads.deletedAt))),
     listPublishingMediaUsage(mediaId),
     getDb().select({ id: users.id, label: users.fullName }).from(users).where(and(eq(users.avatarMediaId, mediaId), isNull(users.deletedAt), visibleUser())),
@@ -160,7 +162,7 @@ export async function collectMediaUsage(mediaId: string): Promise<MediaUsage[]> 
     ...equipmentRows.map((row) => ({ entityType: "equipment", entityId: row.id, label: row.label, location: "Ảnh thiết bị" })),
     ...partnerRows.map((row) => ({ entityType: "partner", entityId: row.id, label: row.label, location: "Logo đối tác" })),
     ...testimonialRows.map((row) => ({ entityType: "testimonial", entityId: row.id, label: row.label, location: "Ảnh khách hàng" })),
-    ...profileRows.map((row) => ({ entityType: "site_profile", entityId: row.id, label: row.label, location: "Logo website" })),
+    ...profileRows.map((row) => ({ entityType: "site_profile", entityId: row.id, label: row.label, location: row.isLogo ? "Logo website" : "Logo hoặc mã QR tài khoản ngân hàng" })),
     ...downloadRows.map((row) => ({ entityType: "support_download", entityId: row.id, label: row.label, location: "Tệp hỗ trợ tải xuống" })),
     ...publishingRows.map((row) => ({ entityType: "site_setting", entityId: row.id, label: "Cấu hình SEO & Xuất bản", location: "Ảnh chia sẻ mặc định" })),
     ...userRows.map((row) => ({ entityType: "user", entityId: row.id, label: row.label, location: "Ảnh đại diện tài khoản CMS" })),
