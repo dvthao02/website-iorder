@@ -11,6 +11,7 @@ import { AdminButton } from "./ui/admin-button";
 import { AdminNotice } from "./ui/admin-feedback";
 import { useAdminClientReady } from "./ui/use-admin-client-ready";
 import { incompleteBlockNumber, previewReadyDocument } from "./ui/preview-document";
+import { canvasSize } from "./builder-canvas-size";
 
 const readySchema = z.object({ type: z.literal("iorder:preview-ready") }).strict();
 
@@ -22,10 +23,6 @@ function createPreviewId() {
   const hex = Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
-
-// Bề ngang thật của website trong canvas theo thiết bị; canvas thu nhỏ vừa khung (không bao giờ phóng to quá 100%),
-// nên website luôn dựng đúng bố cục máy tính / máy tính bảng / điện thoại dù khung canvas hẹp.
-const deviceWidths = { desktop: 1280, tablet: 768, mobile: 390 } as const;
 
 export function BuilderLivePreview({ document: rawDocument, documentId, selectedIndex, onSelect, wide = false, onToggleWide, onUndo, onRedo, canUndo = false, canRedo = false }: { document: unknown; documentId: string | null; selectedIndex: number | null; onSelect: (index: number, item?: string, field?: string) => void; wide?: boolean; onToggleWide?: () => void; onUndo?: () => void; onRedo?: () => void; canUndo?: boolean; canRedo?: boolean }) {
   const [preview, setPreview] = useState<{ token: string; sequence: number; document: string } | null>(null);
@@ -147,9 +144,8 @@ export function BuilderLivePreview({ document: rawDocument, documentId, selected
   const outdated = validDocument && !pending && !message && preview?.document !== serialized;
   const canvasStatus = !validDocument ? `Chưa đủ thông tin để cập nhật. Đang hiện lần hợp lệ gần nhất.${incompleteHint}` : message ? "Bản xem trước chưa được cập nhật." : pending ? "Đang cập nhật…" : outdated ? "Có thay đổi, canvas tự cập nhật sau giây lát (hoặc bấm nút cập nhật)." : "Xem trước đã khớp nội dung đang nhập · Chưa lưu vào nội dung.";
   const refresh = () => setAttempt(value => value + 1);
-  const virtualWidth = deviceWidths[device];
-  const fitScale = box.width ? Math.min(1, box.width / virtualWidth) : 1;
-  const scale = zoom === "fit" ? fitScale : zoom;
+  // "Vừa khung": trang dựng đúng bằng bề ngang canvas (không thu nhỏ khi canvas ≥ 1280px); số cố định: bề ngang = canvas / tỉ lệ.
+  const { virtualWidth, fitScale, scale } = canvasSize(device, zoom, box.width);
   // Chiều cao khung của trang luôn lấp đầy canvas (không để dải trống phía dưới). Phần đầu trang "cao một màn hình"
   // được giới hạn riêng trong trang xem trước (builder-preview-bridge) nên không bị kéo giãn theo khung.
   const virtualHeight = box.height ? Math.max(480, Math.round(box.height / scale)) : 720;

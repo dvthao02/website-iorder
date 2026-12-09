@@ -15,6 +15,13 @@
       "when": 1796116879410,
       "tag": "0001_visitor_visits",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796795515951,
+      "tag": "0002_site_profile_bank_accounts",
+      "breakpoints": true
     }
   ]
 }

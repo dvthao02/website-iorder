@@ -22,7 +22,7 @@ export const staticPageSectionLabels: Record<string, string> = {
   stats: "Số liệu nổi bật", media_text: "Giới thiệu", features: "Nội dung nổi bật", industries: "Lĩnh vực",
   ecosystem: "Hệ sinh thái", process: "Các bước thực hiện", partners: "Đối tác và khách hàng",
   testimonials: "Đánh giá", faq: "Câu hỏi thường gặp", lead_form: "Liên hệ tư vấn", cta: "Liên hệ",
-  rich_text: "Nội dung chính", image: "Hình ảnh", video: "Video", collection_list: "Danh sách nội dung", download_list: "Tài liệu tải về", featured_posts: "Bài viết",
+  rich_text: "Nội dung chính", image: "Hình ảnh", video: "Video", collection_list: "Danh sách nội dung", download_list: "Tài liệu tải về", bank_accounts: "Tài khoản ngân hàng", featured_posts: "Bài viết",
 };
 
 /**

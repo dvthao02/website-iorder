@@ -1,0 +1,1 @@
+ALTER TABLE "site_profile" ADD COLUMN "bank_accounts" jsonb DEFAULT '[]'::jsonb NOT NULL;

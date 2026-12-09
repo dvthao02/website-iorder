@@ -5,6 +5,7 @@ import { currentRequestContext } from "../../server/shared/request-context";
 import { mediaAssets } from "./media";
 import { users } from "./identity";
 import { timestamps } from "./shared";
+import type { BankAccount } from "../../server/settings/profile.contract";
 
 export const menus = pgTable(
   "menus",
@@ -62,6 +63,7 @@ export const siteProfile = pgTable(
     salesEmail: varchar("sales_email", { length: 320 }),
     address: text("address"),
     workingHours: varchar("working_hours", { length: 255 }),
+    bankAccounts: jsonb("bank_accounts").$type<BankAccount[]>().default(sql`'[]'::jsonb`).notNull(),
     logoMediaId: uuid("logo_media_id").references(() => mediaAssets.id, { onDelete: "set null" }),
     version: integer("version").default(0).notNull(), ...timestamps(),
   },

@@ -16,7 +16,7 @@ export type BlockFrame = { tone: SectionSurface; spacing: SectionSpacing; anchor
 const fixedTone: Partial<Record<PageBlock["type"], SectionSurface>> = { stats: "dark" };
 // Nền tối chỉ hợp với khối mà nội dung nằm trong thẻ trắng hoặc chữ đã có màu cho nền tối;
 // khối chữ dài, biểu mẫu đặt trên nền tối sẽ khó đọc nên "Tối" được đổi thành xanh nhạt (ảnh + chữ và quy trình đã có màu chữ cho nền tối).
-const darkCapable = new Set<PageBlock["type"]>(["hero", "stats", "cta", "media_text", "process", "features", "industries", "ecosystem", "testimonials", "faq", "pricing", "grouped_list", "collection_list", "featured_posts", "download_list", "partners", "video", "columns"]);
+const darkCapable = new Set<PageBlock["type"]>(["hero", "stats", "cta", "media_text", "process", "features", "industries", "ecosystem", "testimonials", "faq", "pricing", "grouped_list", "collection_list", "featured_posts", "download_list", "bank_accounts", "partners", "video", "columns"]);
 export function blockSupportsDarkTone(type: PageBlock["type"]) { return darkCapable.has(type); }
 
 // Dải mỏng (logo, ảnh đơn) và danh sách nằm ngay dưới phần đầu trang danh sách (không tiêu đề) dùng khoảng cách gọn.

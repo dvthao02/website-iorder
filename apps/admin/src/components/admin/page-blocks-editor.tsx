@@ -64,6 +64,7 @@ const blockOptions: ReadonlyArray<{ value: BlockType; label: string; description
   { value: "collection_list", label: "Danh sách nội dung", description: "Bài viết, sản phẩm, thiết bị… tự cập nhật khi có nội dung mới; giới hạn số mục thì có nút “Xem tất cả”.", group: "Sản phẩm & nội dung" },
   { value: "pricing", label: "Bảng giá", description: "1–4 gói: giá, danh sách tính năng, nút; gói nổi bật được làm to.", group: "Sản phẩm & nội dung" },
   { value: "testimonials", label: "Cảm nhận khách hàng", description: "Lấy từ mục Đối tác & Đánh giá.", group: "Tạo niềm tin" },
+  { value: "bank_accounts", label: "Tài khoản ngân hàng", description: "Hiện tài khoản công ty (nhập ở Thông tin doanh nghiệp), có nút sao chép số tài khoản.", group: "Tạo niềm tin" },
   { value: "partners", label: "Logo đối tác, khách hàng", description: "Lấy từ mục Đối tác & Đánh giá; từ 8 logo tự chạy thành dải ngang.", group: "Tạo niềm tin" },
   { value: "cta", label: "Kêu gọi hành động", description: "Một dòng tiêu đề và một nút.", group: "Chuyển đổi" },
   { value: "lead_form", label: "Biểu mẫu nhận tư vấn", description: "Form ngắn gửi về Khách hàng tiềm năng, kèm hotline/email từ Cài đặt và lối tắt Đăng ký dùng thử.", group: "Chuyển đổi" },
@@ -651,6 +652,10 @@ function CollectionListFields({ block, onChange }: { block: Extract<PageBlock, {
   </>;
 }
 
+function BankAccountsFields({ block, onChange }: { block: Extract<PageBlock, { type: "bank_accounts" }>; onChange: (block: PageBlock) => void }) {
+  return <><IntroFields description={block.data.description} eyebrow={block.data.eyebrow} onPatch={patch => onChange({ ...block, data: { ...block.data, ...patch } })} title={block.data.title} /><p className="admin-help">Số tài khoản lấy từ Cài đặt › Thông tin doanh nghiệp. Chưa nhập tài khoản nào thì khối không hiện trên website.</p></>;
+}
+
 function DownloadListFields({ block, onChange }: { block: Extract<PageBlock, { type: "download_list" }>; onChange: (block: PageBlock) => void }) {
   return <><IntroFields eyebrow={block.data.eyebrow} onPatch={patch => onChange({ ...block, data: { ...block.data, ...patch } })} title={block.data.title} /></>;
 }
@@ -678,6 +683,7 @@ function BlockFields({ block, onChange, disabled, onUploadingChange }: { block: 
     case "collection_list": return <CollectionListFields block={block} onChange={onChange} />;
     case "video": return <VideoFields block={block} onChange={onChange} />;
     case "download_list": return <DownloadListFields block={block} onChange={onChange} />;
+    case "bank_accounts": return <BankAccountsFields block={block} onChange={onChange} />;
   }
 }
 

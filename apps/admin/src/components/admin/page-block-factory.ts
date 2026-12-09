@@ -44,6 +44,7 @@ export const libraryBlockOptions: ReadonlyArray<LibraryBlockOption> = [
   { id: "partners", type: "partners", label: "Logo đối tác", description: "Hiển thị logo đối tác đã quản lý trong CMS.", group: "Tạo niềm tin" },
   { id: "customers", type: "partners", label: "Logo khách hàng", description: "Hiển thị riêng logo khách hàng đã quản lý trong CMS.", group: "Tạo niềm tin" },
   { id: "testimonials", type: "testimonials", label: "Cảm nhận khách hàng", description: "Hiển thị đánh giá đã quản lý trong CMS.", group: "Tạo niềm tin" },
+  { id: "bank-accounts", type: "bank_accounts", label: "Tài khoản ngân hàng", description: "Hiện số tài khoản công ty nhập ở Cài đặt › Thông tin doanh nghiệp, có nút sao chép.", group: "Tạo niềm tin" },
 
   { id: "cta-contact", type: "cta", label: "Kêu gọi liên hệ", description: "Một thông điệp ngắn với nút dẫn tới trang Liên hệ.", group: "Chuyển đổi" },
   { id: "cta-trial", type: "cta", label: "Kêu gọi dùng thử", description: "Nút dùng địa chỉ Đăng ký dùng thử trong Cài đặt.", group: "Chuyển đổi" },
@@ -94,6 +95,7 @@ const blockDefaults: { [Type in BlockType]: () => BlockOf<Type> } = {
   image: () => block("image", { mediaId: "", extraMediaIds: [], alt: null, caption: null }),
   video: () => block("video", { eyebrow: null, title: null, description: null, url: "", caption: null }),
   download_list: () => block("download_list", { eyebrow: null, title: "Tài liệu tải về" }),
+  bank_accounts: () => block("bank_accounts", { eyebrow: null, title: "Tài khoản ngân hàng", description: "Quý khách chuyển khoản theo thông tin bên dưới." }),
   media_text: () => block("media_text", { layout: "image_right", tone: "light", eyebrow: null, title: "Tiêu đề mới", description: null, bullets: [], mediaId: null, extraMediaIds: [], primaryAction: null, secondaryAction: null }),
   pricing: () => block("pricing", { eyebrow: null, title: "Bảng giá", description: null, note: null, plans: [{ name: "Cơ bản", price: "Liên hệ", period: null, description: null, features: ["Tính năng 1"], action: { label: "Đăng ký", href: "/contact" }, highlighted: false, badge: null }] }),
   columns: () => block("columns", { eyebrow: null, title: null, layout: "equal", gap: "md", verticalAlign: "center", stack: "normal", columns: [textColumn(), { items: [newColumnItem("image")] }] }),

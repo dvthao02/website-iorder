@@ -3,8 +3,8 @@ import { findSiteProfile, saveSiteProfile } from "./profile.repository";
 import { validateImageMedia } from "@iorder/shared/server/media/media.service";
 
 function serialize(row: NonNullable<Awaited<ReturnType<typeof findSiteProfile>>>) {
-  const { companyName, legalName, hotline, supportEmail, salesEmail, address, workingHours, logoMediaId } = row;
-  return profileInputSchema.parse({ companyName, legalName, hotline, supportEmail, salesEmail, address, workingHours, logoMediaId });
+  const { companyName, legalName, hotline, supportEmail, salesEmail, address, workingHours, bankAccounts, logoMediaId } = row;
+  return profileInputSchema.parse({ companyName, legalName, hotline, supportEmail, salesEmail, address, workingHours, bankAccounts, logoMediaId });
 }
 
 export async function getSiteProfile() {

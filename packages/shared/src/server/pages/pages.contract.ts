@@ -247,6 +247,8 @@ export const pageBlockInputSchema = z.discriminatedUnion("type", [
   // Video YouTube: lưu link người vận hành dán (website đọc mã video và nhúng khung 16:9).
   z.object({ type: z.literal("video"), data: videoBlockDataSchema, isEnabled: z.boolean(), appearance: blockAppearanceSchema.optional() }).strict(),
   z.object({ type: z.literal("collection_list"), data: collectionListDataSchema, isEnabled: z.boolean(), appearance: blockAppearanceSchema.optional() }).strict(),
+  // Tài khoản ngân hàng lấy từ Thông tin doanh nghiệp (CMS › Cài đặt), khối chỉ giữ tiêu đề; chưa nhập tài khoản thì khối không hiện.
+  z.object({ type: z.literal("bank_accounts"), data: z.object({ eyebrow: z.string().trim().max(160).nullable(), title: z.string().trim().min(1).max(220), description: z.string().trim().max(2_000).nullable() }).strict(), isEnabled: z.boolean(), appearance: blockAppearanceSchema.optional() }).strict(),
   z.object({ type: z.literal("download_list"), data: z.object({ eyebrow: z.string().trim().max(160).nullable(), title: z.string().trim().min(1).max(220) }).strict(), isEnabled: z.boolean(), appearance: blockAppearanceSchema.optional() }).strict(),
   // Ảnh + chữ hai cột: giới thiệu một tính năng/lợi ích kèm ảnh chụp màn hình; xếp nhiều khối xen kẽ trái/phải.
   z.object({ type: z.literal("media_text"), data: z.object({

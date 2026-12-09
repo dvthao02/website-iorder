@@ -15,6 +15,7 @@ import { ButtonLink, Card, CardText, CardTitle, FaqList, FrameSection, IconTile,
 import { getT } from "@/lib/messages";
 import { ArticleToc } from "./article-toc";
 import { BlockIcon } from "./block-icon";
+import { BankAccountList } from "./bank-account-list";
 import { CollectionList } from "./collection-list";
 import { EcosystemNetwork } from "./ecosystem-network";
 import { HeroSection } from "./hero-section";
@@ -378,6 +379,14 @@ async function Block({ block, first, frame: blockFrame, staticPage, run = 0 }: {
           <YouTubeFrame className={`rounded-card shadow-raised ${dark ? "ring-1 ring-white/15" : "ring-1 ring-line"}`} title={block.data.title ?? block.data.caption ?? "Video YouTube"} videoId={videoId} />
           {block.data.caption ? <figcaption className={`mt-3 text-center text-small ${dark ? "text-white/70" : "text-muted"}`} data-builder-field="caption">{block.data.caption}</figcaption> : null}
         </figure>
+      </FrameSection>;
+    }
+    case "bank_accounts": {
+      const accounts = (await getSiteProfile())?.bankAccounts ?? [];
+      if (!accounts.length) return null;
+      return <FrameSection frame={frame}>
+        <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
+        <BankAccountList accounts={accounts} />
       </FrameSection>;
     }
     // featured_posts/download_list are kept for stored pages; both render as a collection_list.

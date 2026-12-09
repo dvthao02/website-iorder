@@ -19,6 +19,7 @@ export const staticSectionLabelKeys: Record<string, UiMessageKey> = {
   video: "section.video",
   collection_list: "section.collectionList",
   download_list: "section.downloadList",
+  bank_accounts: "section.bankAccounts",
   featured_posts: "section.featuredPosts",
 };
 

@@ -143,7 +143,7 @@ export function DocumentGrid({ cards, eager = false }: { cards: DocumentCard[]; 
 
   // Dùng ref cho trạng thái mở ảnh lớn để bộ hẹn giờ không bị dựng lại mỗi lần mở/đóng.
   const viewerOpen = useRef(false);
-  viewerOpen.current = current !== null;
+  useEffect(() => { viewerOpen.current = current !== null; }, [current]);
   useEffect(() => {
     if (cards.length < 2 || reducedMotion()) return;
     const timer = setInterval(() => {
