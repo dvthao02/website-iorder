@@ -15,6 +15,8 @@ import type { MatrixModule } from "@/components/admin/ui/role-permission-matrix"
 import { partnerListPageSchema, partnerListQuerySchema, testimonialListPageSchema, testimonialListQuerySchema, type PartnerListQuery, type TestimonialListQuery } from "@iorder/shared/server/supporting/supporting.contract";
 
 import type { VisitorVisitsOverview } from "@iorder/shared/server/visits/visits.contract";
+import type { AnalyticsReport } from "@iorder/shared/server/analytics/analytics-report";
+import type { VisitLogPage } from "@iorder/shared/server/visits/visits.contract";
 import type { getAnalyticsDetails as getAnalyticsDetailsFromCore, getAnalyticsOverview as getAnalyticsOverviewFromCore } from "@iorder/shared/server/analytics/analytics.service";
 import type { LocalBackupLibrary } from "@iorder/shared/server/backup/backup-library";
 import type { BackupStatus, getBackupOverview as getBackupOverviewFromCore } from "@iorder/shared/server/backup/backup-status";
@@ -137,6 +139,18 @@ export async function getAnalyticsOverview(days?: number): Promise<AnalyticsOver
 export async function getAnalyticsDetails(days?: number): Promise<AnalyticsDetails> {
   const periodDays = parseDashboardRange(days ?? 7);
   return (await getData<{ details: AnalyticsDetails }>(`/api/v1/admin/analytics?days=${periodDays}`))?.details ?? { connection: "not_connected", periodDays };
+}
+// Báo cáo một tab của trang Thống kê truy cập (khoảng tùy chọn + bộ lọc đã nằm trong `search`). Backend lỗi thì coi như lỗi thu thập để trang báo trạng thái lỗi riêng, không trộn với "chưa kết nối".
+export async function getAnalyticsReport(search: URLSearchParams): Promise<AnalyticsReport> {
+  try {
+    return (await getData<{ report: AnalyticsReport }>(`/api/v1/admin/analytics/report?${search}`))?.report ?? { connection: "not_connected" };
+  } catch {
+    return { connection: "error", message: "Không kết nối được Backend để lấy số liệu truy cập. Vui lòng thử lại." };
+  }
+}
+// Nhật ký IP có phân trang ở máy chủ (cần system.view): không có quyền thì null; Backend lỗi thì ném lỗi để trang hiện trạng thái lỗi.
+export async function getVisitorLog(search: URLSearchParams): Promise<VisitLogPage | null> {
+  return (await getData<{ log: VisitLogPage }>(`/api/v1/admin/visitor-ips?${search}`))?.log ?? null;
 }
 // Địa chỉ IP khách truy cập (cần system.view): không có quyền hoặc Backend lỗi thì null và trang ẩn phần này.
 export async function getVisitorVisits(): Promise<VisitorVisitsOverview | null> {

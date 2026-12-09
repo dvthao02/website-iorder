@@ -1,5 +1,7 @@
 import type { AnalyticsVisitor } from "@iorder/shared/server/analytics/analytics.service";
 
+import { analyticsPageLabel } from "./analytics-page-label";
+
 // Chữ hiển thị cho giá trị thô của Umami ở trang Thống kê truy cập (mã quốc gia "VN", "desktop", nguồn rỗng…).
 
 const deviceLabels: Record<string, string> = { desktop: "Máy tính", laptop: "Laptop", mobile: "Điện thoại", tablet: "Máy tính bảng" };
@@ -74,4 +76,21 @@ export function donutSlices(items: Array<{ value: string; visitors: number }>, l
   const other = rest.reduce((sum, item) => sum + item.visitors, 0);
   if (other > 0) slices.push({ key: "(khác)", label: "Khác", value: other, slot: 0 });
   return slices;
+}
+
+export type BreakdownKind = "page" | "referrer" | "country" | "channel" | "raw";
+
+const channelLabels: Record<string, string> = {
+  direct: "Truy cập trực tiếp", organicSearch: "Tìm kiếm tự nhiên", paidSearch: "Tìm kiếm trả phí", organicSocial: "Mạng xã hội", paidSocial: "Mạng xã hội trả phí",
+  referral: "Trang giới thiệu", email: "Email", display: "Quảng cáo hiển thị", affiliate: "Tiếp thị liên kết", sms: "Tin nhắn", organicVideo: "Video", paidVideo: "Video trả phí", organicShopping: "Mua sắm", paidShopping: "Mua sắm trả phí",
+};
+
+export function breakdownLabel(kind: BreakdownKind, value: string) {
+  switch (kind) {
+    case "page": return analyticsPageLabel(value);
+    case "referrer": return referrerLabel(value);
+    case "country": return countryLabel(value);
+    case "channel": return channelLabels[value] ?? (value || "Không xác định");
+    default: return value || "Không xác định";
+  }
 }

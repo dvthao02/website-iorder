@@ -1,10 +1,12 @@
 import { z } from "zod";
 
-import { umamiMetricsSchema, umamiPageviewsSchema, umamiSessionsSchema, umamiStatsSchema, type AnalyticsBreakdownItem, type AnalyticsDetails, type AnalyticsOverview, type AnalyticsTotals, type AnalyticsVisitor } from "./analytics.contract";
+import { umamiMetricsSchema, umamiPageviewsSchema, umamiSessionItemSchema, umamiSessionsPageSchema, umamiSessionsSchema, umamiStatsSchema, type AnalyticsBreakdownItem, type AnalyticsDetails, type AnalyticsOverview, type AnalyticsTotals, type AnalyticsVisitor } from "./analytics.contract";
 import { getCmsSecret } from "../secrets/secrets";
 import { getTrackedHostname } from "./tracked-hostname";
 import { logger } from "../shared/logger";
 import type { DashboardRange } from "../dashboard/dashboard-range";
+import { queryTimestamps, umamiFilterParams, type AnalyticsQuery } from "./analytics-query";
+import { bucketTrend, cleanSearch, fillDaily, heatmapFromHourly, hourlyWindows, umamiSessionActivitySchema, type AnalyticsReport, type AnalyticsReportData, type AnalyticsSection, type AnalyticsSessionDetail, type AnalyticsSessionsQuery } from "./analytics-report";
 
 export type { AnalyticsBreakdownItem, AnalyticsDetails, AnalyticsOverview, AnalyticsTotals, AnalyticsVisitor } from "./analytics.contract";
 
@@ -230,7 +232,111 @@ export function createAnalyticsService({ fetch: fetcher, env, now, cmsSecret }: 
     return value;
   }
 
-  return { getAnalyticsOverview, getAnalyticsDetails };
+  // ---- Báo cáo theo tab (trang Thống kê truy cập mới): khoảng tùy chọn, bộ lọc nguồn/thiết bị/quốc gia/đường dẫn, mỗi tab chỉ tải số liệu của mình. ----
+  // Số liệu giữ theo từng (kết nối, truy vấn, tab, trang danh sách phiên) 60 giây, lỗi 30 giây; tối đa 40 mục.
+  const reportCache = new Map<string, { expiresAt: number; value: Promise<AnalyticsReport> }>();
+  const notConnectedOrError = (report: AnalyticsReport) => report.connection !== "connected";
+  const errorMessage = "Không lấy được số liệu từ công cụ thống kê. Kiểm tra dịch vụ Umami, API key và mã website.";
+  const optionsLimit = 30;
+
+  type Metric = { x: string; y: number };
+  const publicPaths = (items: Metric[], limit: number) => items.filter((item) => item.x && !isInternalPath(item.x)).slice(0, limit);
+  const asItems = (items: Metric[], keepEmpty = false): AnalyticsBreakdownItem[] => items.filter((item) => keepEmpty || item.x !== "").map((item) => ({ value: item.x, visitors: item.y }));
+
+  async function loadReport(config: UmamiConfig, query: AnalyticsQuery, section: AnalyticsSection, sessionsQuery: AnalyticsSessionsQuery): Promise<AnalyticsReport> {
+    const range = queryTimestamps(query, now());
+    const filters = umamiFilterParams(query.filters);
+    const scoped = { ...range, ...filters };
+    const metric = (type: string, limit: number, filtered = true) => request(config, "metrics", { ...(filtered ? scoped : range), type, limit }, umamiMetricsSchema);
+    const unavailable: string[] = [];
+    // Một loại số liệu bị Umami từ chối thì ghi vào "unavailable" và trả danh sách rỗng; nhờ vậy phân biệt được "chưa lấy được" với "không có dữ liệu".
+    const optional = async <T,>(name: string, task: Promise<T>, fallback: T): Promise<T> => { try { return await task; } catch (error) { unavailable.push(name); logger.warn("Umami từ chối một loại số liệu thống kê.", { name, error }); return fallback; } };
+    const noMetrics: Metric[] = [];
+
+    try {
+      // Tùy chọn cho ô lọc quốc gia và nguồn: luôn tính trên cả khoảng (không áp bộ lọc) để chọn được giá trị khác sau khi đã lọc.
+      const optionsTask = Promise.all([metric("country", optionsLimit, false), metric("referrer", optionsLimit, false)]).then(([countries, referrers]) => ({ countries: asItems(countries), referrers: asItems(referrers) })).catch(() => ({ countries: [], referrers: [] }));
+
+      let data: AnalyticsReportData;
+      if (section === "overview") {
+        // Hai truy vấn lõi (tổng và chuỗi theo ngày) hỏng thì cả tab lỗi; các nhóm phụ hỏng thì chỉ ô đó báo chưa lấy được.
+        const [stats, series] = await Promise.all([request(config, "stats", scoped, umamiStatsSchema), request(config, "pageviews", { ...scoped, unit: "day", timezone }, umamiPageviewsSchema)]);
+        const [pages, sources, devices, systems, browsers] = await Promise.all([
+          optional("pages", metric("path", 20), noMetrics), optional("sources", metric("referrer", 6), noMetrics), optional("devices", metric("device", 10), noMetrics),
+          optional("systems", metric("os", 10), noMetrics), optional("browsers", metric("browser", 10), noMetrics),
+        ]);
+        data = {
+          section, totals: totalsFrom(stats), previous: totalsFrom(stats.comparison ?? {}),
+          trend: bucketTrend(fillDaily(query.from, query.days, series.pageviews, series.sessions), query.unit),
+          topPages: asItems(publicPaths(pages, 5)), topSources: asItems(sources, true).slice(0, 5), devices: asItems(devices), systems: asItems(systems), browsers: asItems(browsers),
+        };
+      } else if (section === "sources") {
+        const names = ["channels", "referrers", "utmSources", "utmMediums", "utmCampaigns", "countries", "cities"] as const;
+        const results = await Promise.allSettled([metric("channel", 10), metric("referrer", 25), metric("utmSource", 15), metric("utmMedium", 15), metric("utmCampaign", 15), metric("country", 25), metric("city", 25)]);
+        if (results.every((result) => result.status === "rejected")) throw (results[0] as PromiseRejectedResult).reason;
+        const lists = results.map((result, index) => { if (result.status === "rejected") { unavailable.push(names[index]); return [] as AnalyticsBreakdownItem[]; } return asItems(result.value, names[index] === "referrers"); });
+        data = { section, channels: lists[0], referrers: lists[1], utmSources: lists[2], utmMediums: lists[3], utmCampaigns: lists[4], countries: lists[5], cities: lists[6] };
+      } else if (section === "content") {
+        const [pages, entries, exits] = await Promise.all([metric("path", 60), optional("entries", metric("entry", 25), noMetrics), optional("exits", metric("exit", 25), noMetrics)]);
+        data = { section, pages: asItems(publicPaths(pages, 50)), entries: asItems(publicPaths(entries, 20)), exits: asItems(publicPaths(exits, 20)) };
+      } else {
+        const sessionsTask = request(config, "sessions", { ...scoped, page: sessionsQuery.page, pageSize: sessionsQuery.pageSize, ...(cleanSearch(sessionsQuery.search) ? { search: cleanSearch(sessionsQuery.search) } : {}) }, umamiSessionsPageSchema);
+        const { windows, days: heatmapDays } = hourlyWindows(query.from, query.to, now().getTime());
+        const hourlyTask = Promise.allSettled(windows.map((window) => request(config, "pageviews", { ...window, ...filters, unit: "hour", timezone }, umamiPageviewsSchema)));
+        const [sessions, hourly] = await Promise.all([sessionsTask, hourlyTask]);
+        const points = hourly.flatMap((result) => result.status === "fulfilled" ? result.value.pageviews : []);
+        if (hourly.length && hourly.every((result) => result.status === "rejected")) unavailable.push("heatmap");
+        data = {
+          section,
+          sessions: { rows: sessions.data.map(({ id, country, region, city, browser, os, device, language, screen, firstAt, lastAt, visits, views }): AnalyticsVisitor => ({ id, country, region, city, browser, os, device, language, screen, firstSeen: firstAt, lastSeen: lastAt, visits, views })), total: sessions.count, page: sessions.page || sessionsQuery.page, pageSize: sessions.pageSize || sessionsQuery.pageSize },
+          heatmap: heatmapFromHourly(points), heatmapDays,
+        };
+      }
+      return { connection: "connected", query, asOf: now().toISOString(), filterOptions: await optionsTask, unavailable, data };
+    } catch (error) {
+      logger.error("Không lấy được báo cáo thống kê truy cập từ Umami.", { section, from: query.from, to: query.to, error });
+      return { connection: "error", message: errorMessage };
+    }
+  }
+
+  async function getAnalyticsReport(query: AnalyticsQuery, section: AnalyticsSection, sessionsQuery: AnalyticsSessionsQuery = { page: 1, pageSize: 25, search: "" }): Promise<AnalyticsReport> {
+    const config = readConfig(env, await readStored());
+    if (!config) return { connection: "not_connected" };
+    const started = now().getTime();
+    const key = [config.apiUrl, config.websiteId, config.apiKey, config.hostname, section, JSON.stringify(query), section === "visitors" ? JSON.stringify(sessionsQuery) : ""].join("\n");
+    const hit = reportCache.get(key);
+    if (hit && hit.expiresAt > started) return hit.value;
+    if (reportCache.size >= 40 && !hit) reportCache.clear();
+    const value = loadReport(config, query, section, sessionsQuery);
+    const entry = { expiresAt: started + successCacheMilliseconds, value };
+    reportCache.set(key, entry);
+    void value.then((report) => { if (notConnectedOrError(report)) entry.expiresAt = started + errorCacheMilliseconds; });
+    return value;
+  }
+
+  /** Hành trình của một phiên (người truy cập): thông tin thiết bị/vị trí và các trang đã xem theo thời gian. null khi không tìm thấy hoặc Umami lỗi. */
+  async function getAnalyticsSession(id: string): Promise<AnalyticsSessionDetail | null> {
+    if (!z.string().uuid().safeParse(id).success) return null;
+    const config = readConfig(env, await readStored());
+    if (!config) return null;
+    const endAt = now().getTime();
+    const startAt = endAt - 366 * dayMilliseconds;
+    try {
+      const [session, activity] = await Promise.all([
+        request(config, `sessions/${id}`, {}, umamiSessionItemSchema).catch(() => null),
+        request(config, `sessions/${id}/activity`, { startAt, endAt }, umamiSessionActivitySchema),
+      ]);
+      const steps = activity.map((item) => ({ time: item.createdAt, path: item.urlPath ?? "", query: item.urlQuery?.trim() || null, referrer: item.referrerDomain?.trim() || null, event: item.eventType === 2 ? item.eventName?.trim() || "Sự kiện" : null }))
+        .sort((a, b) => Date.parse(a.time) - Date.parse(b.time)).slice(0, 500);
+      const visitor: AnalyticsVisitor | null = session ? { id: session.id, country: session.country, region: session.region, city: session.city, browser: session.browser, os: session.os, device: session.device, language: session.language, screen: session.screen, firstSeen: session.firstAt, lastSeen: session.lastAt, visits: session.visits, views: session.views } : null;
+      return { id, visitor, steps };
+    } catch (error) {
+      logger.error("Không lấy được hành trình phiên truy cập từ Umami.", { error });
+      return null;
+    }
+  }
+
+  return { getAnalyticsOverview, getAnalyticsDetails, getAnalyticsReport, getAnalyticsSession };
 }
 
 const analyticsService = createAnalyticsService({ fetch: (...args) => fetch(...args), env: process.env, now: () => new Date(), cmsSecret: getCmsSecret });
@@ -239,3 +345,7 @@ const analyticsService = createAnalyticsService({ fetch: (...args) => fetch(...a
 export const getAnalyticsOverview = analyticsService.getAnalyticsOverview;
 /** Chi tiết người truy cập 7/30/90 ngày (nguồn, vị trí, thiết bị, người truy cập gần đây) từ Umami; không có địa chỉ IP vì Umami không lưu. */
 export const getAnalyticsDetails = analyticsService.getAnalyticsDetails;
+/** Báo cáo theo tab cho trang Thống kê truy cập (khoảng tùy chọn + bộ lọc); chưa kết nối thì `not_connected`. */
+export const getAnalyticsReport = analyticsService.getAnalyticsReport;
+/** Hành trình một phiên truy cập (trang đã xem theo thời gian) từ Umami. */
+export const getAnalyticsSession = analyticsService.getAnalyticsSession;

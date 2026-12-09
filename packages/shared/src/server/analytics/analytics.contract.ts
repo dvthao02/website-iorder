@@ -50,8 +50,7 @@ export type AnalyticsOverview =
 // Phản hồi /sessions của Umami v3: danh sách người truy cập (phiên) gần nhất. Umami không lưu và không trả địa chỉ IP (chỉ băm để nhận ra phiên),
 // nên chỉ có vị trí (quốc gia/tỉnh/thành, suy từ IP rồi bỏ IP), thiết bị, trình duyệt, hệ điều hành. Mọi trường chữ có thể thiếu.
 const text = z.string().nullable().optional().catch(null).transform((value) => value?.trim() || null);
-export const umamiSessionsSchema = z.object({
-  data: z.array(z.object({
+export const umamiSessionItemSchema = z.object({
     id: z.string(),
     country: text,
     region: text,
@@ -65,8 +64,10 @@ export const umamiSessionsSchema = z.object({
     lastAt: z.string().nullable().optional().catch(null).transform((value) => value ?? null),
     visits: count,
     views: count,
-  })),
-});
+  });
+export const umamiSessionsSchema = z.object({ data: z.array(umamiSessionItemSchema) });
+/** /sessions có phân trang phía máy chủ: `count` là tổng số phiên khớp bộ lọc. */
+export const umamiSessionsPageSchema = z.object({ data: z.array(umamiSessionItemSchema), count, page: count, pageSize: count });
 
 export type AnalyticsBreakdownItem = {
   /** Giá trị thô của Umami (mã quốc gia "VN", "desktop", tên trình duyệt…); chuỗi rỗng là truy cập trực tiếp (nguồn) hoặc không xác định. */

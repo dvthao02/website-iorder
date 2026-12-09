@@ -1,8 +1,9 @@
-import { and, count, countDistinct, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, count, countDistinct, desc, eq, gt, gte, ilike, isNull, lt, max, min, or, sql, type SQL } from "drizzle-orm";
 
 import { getDb } from "@iorder/shared/db/client";
 import { visitorVisits } from "@iorder/shared/db/schema";
-import { visitGapMinutes, visitListLimit, visitRetentionDays, type VisitorVisitsOverview } from "./visits.contract";
+import { dayStart } from "../analytics/analytics-query";
+import { visitExportLimit, visitGapMinutes, visitListLimit, visitRetentionDays, type VisitLogPage, type VisitLogQuery, type VisitorVisitsOverview } from "./visits.contract";
 
 export type VisitRecord = { ipAddress: string; userAgent: string | null; country: string | null; referrerHost: string | null; path: string };
 
@@ -37,4 +38,41 @@ export async function getVisitorVisitsOverview(database = getDb()): Promise<Visi
     database.select({ total: count(), unique: countDistinct(visitorVisits.ipAddress) }).from(visitorVisits),
   ]);
   return { retentionDays: visitRetentionDays, totalVisits: totals?.total ?? 0, uniqueIps: totals?.unique ?? 0, visits };
+}
+
+const dayMilliseconds = 86_400_000;
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, (character) => `\\${character}`);
+
+function logConditions(query: Pick<VisitLogQuery, "search" | "country" | "from" | "to">): SQL | undefined {
+  const conditions: SQL[] = [];
+  if (query.search) {
+    const pattern = `%${escapeLike(query.search)}%`;
+    const match = or(ilike(visitorVisits.ipAddress, pattern), ilike(visitorVisits.entryPath, pattern), ilike(visitorVisits.lastPath, pattern), ilike(visitorVisits.referrerHost, pattern), ilike(visitorVisits.userAgent, pattern));
+    if (match) conditions.push(match);
+  }
+  if (query.country) conditions.push(eq(visitorVisits.country, query.country));
+  if (query.from) conditions.push(gte(visitorVisits.lastSeenAt, new Date(dayStart(query.from))));
+  if (query.to) conditions.push(lt(visitorVisits.lastSeenAt, new Date(dayStart(query.to) + dayMilliseconds)));
+  return conditions.length ? and(...conditions) : undefined;
+}
+
+const sortColumns = { last: visitorVisits.lastSeenAt, started: visitorVisits.startedAt, ip: visitorVisits.ipAddress, country: visitorVisits.country, views: visitorVisits.pageViews } as const;
+
+/** Nhật ký IP phân trang ở máy chủ: tìm theo IP/trang/nguồn/thiết bị, lọc quốc gia và ngày, sắp xếp theo cột. Thứ tự phụ theo id để trang ổn định khi các dòng trùng giá trị. */
+export async function searchVisitorVisits(query: VisitLogQuery, database = getDb()): Promise<VisitLogPage> {
+  const where = logConditions(query);
+  const column = sortColumns[query.sort];
+  const order = query.dir === "asc" ? asc(column) : desc(column);
+  const [rows, [totals], [bounds]] = await Promise.all([
+    database.select().from(visitorVisits).where(where).orderBy(order, desc(visitorVisits.id)).limit(query.pageSize).offset((query.page - 1) * query.pageSize),
+    database.select({ total: count(), unique: countDistinct(visitorVisits.ipAddress) }).from(visitorVisits).where(where),
+    database.select({ first: min(visitorVisits.startedAt), last: max(visitorVisits.lastSeenAt) }).from(visitorVisits),
+  ]);
+  return { rows, total: totals?.total ?? 0, uniqueIps: totals?.unique ?? 0, page: query.page, pageSize: query.pageSize, retentionDays: visitRetentionDays, firstSeen: bounds?.first ? new Date(bounds.first).toISOString() : null, lastSeen: bounds?.last ? new Date(bounds.last).toISOString() : null };
+}
+
+/** Các dòng khớp bộ lọc để xuất CSV (tối đa `visitExportLimit`, cùng thứ tự sắp xếp với bảng). */
+export function exportVisitorVisits(query: VisitLogQuery, database = getDb()) {
+  const column = sortColumns[query.sort];
+  return database.select().from(visitorVisits).where(logConditions(query)).orderBy(query.dir === "asc" ? asc(column) : desc(column), desc(visitorVisits.id)).limit(visitExportLimit);
 }

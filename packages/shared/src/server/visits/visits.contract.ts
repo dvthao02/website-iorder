@@ -40,3 +40,36 @@ export type VisitorVisitsOverview = {
   /** Các lượt mới nhất (tối đa `visitListLimit`). */
   visits: VisitorVisitItem[];
 };
+
+// Nhật ký IP có tìm kiếm, lọc, sắp xếp và phân trang ở máy chủ (CMS › Thống kê truy cập › Nhật ký IP).
+export const visitSortKeys = ["last", "started", "ip", "country", "views"] as const;
+export type VisitSortKey = (typeof visitSortKeys)[number];
+
+export const visitLogQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(10_000).catch(1),
+  pageSize: z.coerce.number().int().catch(25).transform((value) => ([25, 50, 100] as number[]).includes(value) ? value : 25),
+  search: z.string().trim().max(100).catch("").transform((value) => value.replace(/[\u0000-\u001f]/g, " ").trim()),
+  country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).optional().catch(undefined),
+  /** Ngày đầu và ngày cuối (YYYY-MM-DD, giờ Việt Nam) của lần cuối ghi nhận. */
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().catch(undefined),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().catch(undefined),
+  sort: z.enum(visitSortKeys).catch("last"),
+  dir: z.enum(["asc", "desc"]).catch("desc"),
+});
+export type VisitLogQuery = z.infer<typeof visitLogQuerySchema>;
+
+/** Số dòng tối đa của một lần xuất CSV. */
+export const visitExportLimit = 5000;
+
+export type VisitLogPage = {
+  rows: VisitorVisitItem[];
+  /** Số lượt khớp bộ lọc và số IP khác nhau trong đó. */
+  total: number;
+  uniqueIps: number;
+  page: number;
+  pageSize: number;
+  retentionDays: number;
+  /** Mốc ghi sớm nhất và muộn nhất còn lưu (ISO); null khi chưa có lượt nào. Tên không kết thúc bằng "At": CMS tự đổi khóa đó thành Date. */
+  firstSeen: string | null;
+  lastSeen: string | null;
+};

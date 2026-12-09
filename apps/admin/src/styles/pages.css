@@ -442,3 +442,99 @@
     .admin-footer-settings__switches, .admin-footer-preview__main { grid-template-columns: minmax(0, 1fr); }
   }
 }
+/* Thống kê truy cập (nhiều tab, bộ lọc chung). Thang chữ riêng của trang: tiêu đề thẻ 15px, nội dung 13,5px, chú thích 12px, chỉ số lớn 28px; khoảng cách, viền và bo góc dùng token chung của CMS. */
+@layer components {
+  .admin-analytics { --ax-title: 15px; --ax-body: 13.5px; --ax-caption: 12px; --ax-kpi: 28px; font-size: var(--ax-body); }
+  .admin-analytics-body { display: grid; min-width: 0; gap: var(--cms-block-gap); }
+  .admin-analytics-caption { color: var(--cms-muted); font-size: var(--ax-caption); line-height: 1.5; }
+  .admin-analytics .admin-card > header h2 { font-size: var(--ax-title); font-weight: 600; line-height: 1.35; }
+  .admin-analytics .admin-card > header p { font-size: var(--ax-caption); }
+  .admin-analytics .admin-bar-row, .admin-analytics .admin-donut__item { font-size: var(--ax-body); }
+  .admin-analytics-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; color: var(--cms-muted); font-size: var(--ax-caption); }
+  .admin-analytics-status__item { display: inline-flex; align-items: center; gap: 6px; }
+  .admin-analytics-filters { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px var(--cms-card-padding); border: 1px solid var(--cms-border); border-radius: var(--cms-radius-card); background: var(--cms-card); transition: opacity 120ms ease; }
+  .admin-analytics-filters[data-pending="true"] { opacity: 0.7; }
+  .admin-analytics-filters__divider { width: 1px; height: 22px; background: var(--cms-border); }
+  .admin-analytics-filters__custom { display: flex; flex-basis: 100%; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 8px; border-top: 1px dashed var(--cms-border); }
+  .admin-analytics-filters__custom label:not([class]) { display: inline-flex; align-items: center; gap: 6px; color: var(--cms-muted); font-size: var(--ax-body); font-weight: 500; }
+  .admin-analytics-filters select.admin-input, .admin-analytics-filters .admin-input { width: auto; min-width: 140px; height: var(--cms-control-height-sm); font-size: var(--ax-body); }
+  .admin-analytics-filters .admin-analytics-filters__path { min-width: 200px; }
+  .admin-analytics-filters__check { display: inline-flex; min-height: var(--cms-control-height-sm); align-items: center; gap: 6px; font-size: var(--ax-body); cursor: pointer; }
+  /* Nút liền nhau của bộ chọn (khoảng thời gian, chỉ số, độ chi tiết) dùng thẻ button thay vì liên kết. */
+  button.admin-range-filter__item { border: 0; border-radius: 0; background: transparent; cursor: pointer; font-family: inherit; }
+  button.admin-range-filter__item + button.admin-range-filter__item { border-left: 1px solid var(--cms-border); }
+  button.admin-range-filter__item:hover { background: var(--cms-subtle); color: var(--cms-text); }
+  button.admin-range-filter__item:focus-visible { outline: 2px solid var(--cms-primary); outline-offset: -2px; }
+  button.admin-range-filter__item[aria-pressed="true"] { background: var(--cms-primary-fill); color: var(--cms-on-primary); font-weight: 600; }
+  .admin-analytics-kpis { display: grid; min-width: 0; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-card); background: var(--cms-border); }
+  .admin-analytics-kpi { display: grid; min-width: 0; align-content: start; gap: 4px; padding: 14px var(--cms-card-padding); background: var(--cms-card); }
+  .admin-analytics-kpi__label { display: inline-flex; align-items: center; gap: 4px; color: var(--cms-muted); font-size: var(--ax-body); }
+  .admin-analytics-kpi strong { font-size: var(--ax-kpi); font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; overflow-wrap: anywhere; }
+  .admin-analytics-kpi__note { display: inline-flex; align-items: center; gap: 3px; color: var(--cms-muted); font-size: var(--ax-caption); }
+  .admin-analytics-kpis__foot { grid-column: 1 / -1; padding: 8px var(--cms-card-padding); background: var(--cms-card); }
+  .admin-analytics-row { display: grid; min-width: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--cms-block-gap); }
+  .admin-analytics-row > * { min-width: 0; }
+  .admin-analytics-row > .is-wide { grid-column: span 2; }
+  .admin-analytics-empty { margin: 0; padding: 12px 16px; border: 1px dashed var(--cms-border); border-radius: var(--cms-radius-card); color: var(--cms-muted); }
+  .admin-analytics-error { display: grid; justify-items: start; gap: 6px; }
+  .admin-analytics-definitions { margin: 4px 0 8px; padding-left: 16px; }
+  .admin-analytics-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .admin-analytics-toolbar__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .admin-analytics-toolbar .admin-search { min-width: min(100%, 300px); }
+  .admin-analytics-tabbody { margin-top: 14px; }
+  .admin-analytics-details { font-size: var(--ax-caption); }
+  .admin-analytics-details > summary { cursor: pointer; color: var(--cms-muted); }
+  .admin-analytics-details table { width: 100%; margin-top: 8px; border-collapse: collapse; text-align: left; }
+  .admin-analytics-details th, .admin-analytics-details td { padding: 4px 8px 4px 0; border-top: 1px solid var(--cms-border); }
+  .admin-analytics-details th { color: var(--cms-muted); font-weight: 600; }
+  .admin-trend { display: grid; min-width: 0; gap: 12px; }
+  .admin-trend__controls { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+  .admin-trend__figure { display: grid; min-width: 0; margin: 0; gap: 8px; }
+  .admin-trend__plot { position: relative; }
+  .admin-trend__max { position: absolute; top: 0; left: 0; color: var(--cms-muted); font-size: 11px; }
+  .admin-trend__bars { position: absolute; inset: 18px 0 0; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--cms-border); }
+  .admin-trend__bar { display: flex; height: 100%; min-width: 0; flex: 1 1 0; align-items: flex-end; justify-content: center; padding: 0; border: 0; background: transparent; cursor: default; outline: none; }
+  .admin-trend__bar > span { display: block; width: 100%; max-width: 40px; border-radius: 4px 4px 0 0; background: var(--cms-primary); transition: opacity 120ms ease; }
+  .admin-trend__bar:focus-visible { box-shadow: 0 0 0 2px var(--cms-primary); }
+  .admin-trend__axis { display: flex; gap: 2px; color: var(--cms-muted); font-size: 11px; }
+  .admin-trend__axis > span { position: relative; height: 16px; min-width: 0; flex: 1 1 0; }
+  .admin-trend__axis > span > span { position: absolute; top: 0; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+  .admin-trend__axis > span:first-child > span { left: 0; transform: none; }
+  .admin-trend__axis > span:last-child > span { right: 0; left: auto; transform: none; }
+  .admin-heatmap__scroll { overflow-x: auto; }
+  .admin-heatmap__grid { display: grid; min-width: 520px; gap: 2px; }
+  .admin-heatmap__line { display: grid; grid-template-columns: 28px repeat(24, minmax(0, 1fr)); align-items: center; gap: 2px; }
+  .admin-heatmap__cell { height: 22px; border-radius: 3px; background: var(--cms-subtle); }
+  .admin-heatmap__hour, .admin-heatmap__day { color: var(--cms-muted); font-size: 11px; text-align: center; }
+  .admin-heatmap__legend { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 8px; color: var(--cms-muted); font-size: 11px; }
+  .admin-heatmap__legend i { width: 80px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--cms-primary) 14%, var(--cms-card)), var(--cms-primary)); }
+  .admin-analytics-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0 0 16px; }
+  .admin-analytics-facts dt { color: var(--cms-muted); font-size: var(--ax-caption); }
+  .admin-analytics-facts dd { margin: 0; font-size: var(--ax-body); overflow-wrap: anywhere; }
+  .admin-analytics-subtitle { margin: 4px 0 8px; font-size: 14px; font-weight: 600; }
+  .admin-journey { display: grid; margin: 0 0 12px 6px; padding: 0; border-left: 2px solid var(--cms-border); list-style: none; }
+  .admin-journey__step { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; padding: 8px 0 8px 14px; }
+  .admin-journey__step::before { position: absolute; top: 13px; left: -7px; width: 12px; height: 12px; box-sizing: border-box; border: 2px solid var(--cms-card); border-radius: 50%; background: var(--cms-primary); content: ""; }
+  .admin-journey__step time { color: var(--cms-muted); font-size: var(--ax-caption); font-variant-numeric: tabular-nums; }
+  .admin-journey__step > div { display: grid; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
+  .admin-analytics-skeleton { display: grid; gap: var(--cms-block-gap); }
+  .admin-skeleton { display: block; border-radius: var(--cms-radius-card); background: linear-gradient(90deg, var(--cms-subtle), var(--cms-hover), var(--cms-subtle)); background-size: 200% 100%; animation: admin-skeleton 1.2s ease-in-out infinite; }
+  .admin-skeleton--bar { height: 44px; }
+  .admin-skeleton--kpi { height: 92px; border-radius: 0; }
+  .admin-skeleton--card { height: 280px; }
+  @keyframes admin-skeleton { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) { .admin-skeleton { animation: none; } }
+  @media (max-width: 1100px) {
+    .admin-analytics-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .admin-analytics-kpi:nth-of-type(5) { grid-column: span 2; }
+    .admin-analytics-row { grid-template-columns: minmax(0, 1fr); }
+    .admin-analytics-row > .is-wide { grid-column: auto; }
+  }
+  @media (max-width: 680px) {
+    .admin-analytics-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .admin-analytics-filters .admin-input, .admin-analytics-filters select.admin-input, .admin-analytics-filters .admin-analytics-filters__path { min-width: 0; width: 100%; flex: 1 1 100%; }
+    .admin-analytics-filters__divider { display: none; }
+    .admin-analytics-facts { grid-template-columns: minmax(0, 1fr); }
+    .admin-journey__step { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  }
+}
