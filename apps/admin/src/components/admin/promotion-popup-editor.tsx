@@ -1,16 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 
 import { defaultPromotionPopup, promotionPopupSchema, type PromotionPopupSettings } from "@iorder/shared/server/settings/consult-popup.contract";
 import { MediaPicker } from "./media-picker";
-import { PopupDisplayFields, PopupSiblingNote, PopupStatusSwitch } from "./popup-display-fields";
+import { PopupDisplayFields, PopupSiblingNote, PopupStatusSwitch, timingSummary } from "./popup-display-fields";
 import { PromotionPreview } from "./popup-preview";
 import { usePopupSettingEditor } from "./use-popup-setting-editor";
-import { AdminButton } from "./ui/admin-button";
-import { AdminEditorActions } from "./ui/admin-editor-actions";
+import { AdminEditPanel, AdminSummaryCard, useAdminEditPanel } from "./ui/admin-edit-panel";
 import { AdminEditorSection } from "./ui/admin-editor-section";
-import { AdminNotice } from "./ui/admin-feedback";
+import { AdminNotice, AdminStatusBadge } from "./ui/admin-feedback";
 import { AdminFormField } from "./ui/admin-form-field";
 
 type PromoLayout = PromotionPopupSettings["layout"];
@@ -56,7 +55,7 @@ function PromoLayoutChoice({ badge, checked, description, detail, label, layout,
 
 export function PromotionPopupEditor({ initial, initialVersion, formEnabled }: { initial: PromotionPopupSettings | null; initialVersion: number; formEnabled: boolean }) {
   const [uploading, setUploading] = useState(false);
-  const { value: form, update, timingMode, setTimingMode, busy, locked, canUpdate, message, isDirty, save, discard, validation } = usePopupSettingEditor<PromotionPopupSettings>({
+  const { value: form, saved, update, timingMode, setTimingMode, busy, locked, canUpdate, message, isDirty, save, discard, validation } = usePopupSettingEditor<PromotionPopupSettings>({
     endpoint: "/api/v1/admin/promotion-popup",
     responseKey: "promotion",
     schema: promotionPopupSchema,
@@ -72,13 +71,26 @@ export function PromotionPopupEditor({ initial, initialVersion, formEnabled }: {
   const usesImage = form.layout === "card" || form.layout === "image" || form.layout === "split";
   const imageHint = form.layout === "image" ? "Chọn ảnh quảng cáo hoàn chỉnh có sẵn chữ. Ảnh giữ nguyên tỉ lệ." : form.layout === "split" ? "Bắt buộc có ảnh. Ưu tiên ảnh dọc hoặc vuông, chủ thể nằm giữa." : "Ưu tiên ảnh ngang 16:9. Có thể bỏ trống nếu chỉ muốn hiển thị chữ.";
 
-  return <form className="admin-consult-popup" data-testid="promotion-popup-editor" noValidate onSubmit={save}>
+  const panel = useAdminEditPanel({ busy, dirty: isDirty, discard });
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => { if (await save(event)) panel.finish(); };
+  const layoutLabel = layoutChoices.find((choice) => choice.layout === saved.layout)?.label ?? saved.layout;
+
+  return <div className="admin-consult-popup" data-testid="promotion-popup-editor">
     {!canUpdate ? <AdminNotice tone="info">Bạn chỉ có quyền xem cấu hình. Cần quyền sửa cài đặt để thay đổi.</AdminNotice> : null}
-    {validation.summary}{message ? <AdminNotice tone="error">{message}</AdminNotice> : null}
-    <PopupStatusSwitch checked={form.enabled} description={form.enabled ? "Quảng cáo có thể xuất hiện khi đạt điều kiện hiển thị bên dưới." : "Quảng cáo đang ẩn; nội dung vẫn được giữ nguyên."} disabled={locked} id="promotion-popup" label="Quảng cáo" onChange={(enabled) => update("enabled", enabled)} />
-    <PopupSiblingNote siblingEnabled={formEnabled} siblingHref="/admin/consult-popup" siblingLabel="Biểu mẫu tư vấn" thisEnabled={form.enabled} />
-    <div className="admin-consult-popup__workspace">
-      <aside aria-label="Xem trước quảng cáo" className="admin-consult-popup__aside"><PromotionPreview value={form} /></aside>
+    <PopupSiblingNote siblingEnabled={formEnabled} siblingHref="/admin/consult-popup" siblingLabel="Biểu mẫu tư vấn" thisEnabled={saved.enabled} />
+    <AdminSummaryCard canEdit={canUpdate} description="Hộp quảng cáo tự hiện khi khách đạt điều kiện. Bấm “Chỉnh sửa” để đổi." id="promotion-popup" items={[
+      { label: "Mẫu hiển thị", value: layoutLabel }, { label: "Trang hiển thị", value: saved.scope === "home" ? "Chỉ trang chủ" : "Mọi trang phù hợp" },
+      { label: "Tiêu đề", value: saved.title, wide: true }, { label: "Mô tả", value: saved.description, wide: true },
+      { label: "Chữ trên nút", value: saved.actionLabel }, { label: "Mở liên kết", value: saved.actionUrl },
+      { label: "Ảnh quảng cáo", value: saved.mediaId ? "Đã chọn ảnh" : null },
+      { label: "Cách hoạt động", value: timingSummary(saved), wide: true },
+    ]} onEdit={panel.open} status={<AdminStatusBadge tone={saved.enabled ? "success" : "neutral"}>{saved.enabled ? "Đang bật" : "Đang tắt"}</AdminStatusBadge>} title="Quảng cáo">
+      <aside aria-label="Xem trước quảng cáo" className="mt-4 min-w-0"><PromotionPreview value={saved} /></aside>
+    </AdminSummaryCard>
+    <AdminEditPanel busy={busy} canUpdate={canUpdate} dirty={isDirty} id="promotion-popup-form" isOpen={panel.isOpen} note="Chưa đăng lên website cho tới khi bấm “Lưu quảng cáo”." onCancel={() => void panel.cancel()} onSubmit={(event) => void onSubmit(event)} pending={uploading} saveLabel="Lưu quảng cáo" title="Quảng cáo">
+      {validation.summary}{message ? <AdminNotice tone="error">{message}</AdminNotice> : null}
+      <PopupStatusSwitch checked={form.enabled} description={form.enabled ? "Quảng cáo có thể xuất hiện khi đạt điều kiện hiển thị bên dưới." : "Quảng cáo đang ẩn; nội dung vẫn được giữ nguyên."} disabled={locked} id="promotion-popup" label="Quảng cáo" onChange={(enabled) => update("enabled", enabled)} />
+      <aside aria-label="Xem trước quảng cáo đang nhập" className="min-w-0"><PromotionPreview value={form} /></aside>
       <fieldset className="admin-consult-popup__sections" disabled={locked}>
         <legend className="sr-only">Thiết lập quảng cáo</legend>
         <AdminEditorSection className="admin-consult-popup__section" id="promotion-content" step={1} title="Nội dung quảng cáo">
@@ -100,10 +112,6 @@ export function PromotionPopupEditor({ initial, initialVersion, formEnabled }: {
           <PopupDisplayFields name="promotion" onChange={update} setTimingMode={setTimingMode} timingMode={timingMode} validation={validation} value={form} />
         </AdminEditorSection>
       </fieldset>
-    </div>
-    <AdminEditorActions><p role="status">{uploading ? "Đang tải ảnh lên…" : busy ? "Đang lưu…" : isDirty ? "Có thay đổi chưa lưu." : "Mọi thay đổi đã được lưu."}</p>
-      {isDirty ? <AdminButton disabled={busy || uploading} onClick={discard} variant="secondary">Bỏ thay đổi</AdminButton> : null}
-      <AdminButton disabled={busy || uploading || !isDirty} permission="settings.update" type="submit">{busy ? "Đang lưu…" : "Lưu quảng cáo"}</AdminButton>
-    </AdminEditorActions>
-  </form>;
+    </AdminEditPanel>
+  </div>;
 }

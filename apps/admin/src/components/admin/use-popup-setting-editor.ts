@@ -69,11 +69,12 @@ export function usePopupSettingEditor<Value extends PopupDisplay>({ endpoint, re
   const update = <Key extends keyof Value>(key: Key, next: Value[Key]) => setValue((current) => ({ ...current, [key]: next }));
   const locked = busy || !canUpdate;
 
-  async function save(event: FormEvent<HTMLFormElement>) {
+  /** Trả về true khi đã lưu được (để màn đóng khung sửa). */
+  async function save(event: FormEvent<HTMLFormElement>): Promise<boolean> {
     event.preventDefault();
-    if (saving.current || !canUpdate || !isDirty || pending) return;
+    if (saving.current || !canUpdate || !isDirty || pending) return false;
     const parsed = schema.safeParse(prepare ? prepare(value) : value);
-    if (!parsed.success) { validation.report(parsed.error.issues); return; }
+    if (!parsed.success) { validation.report(parsed.error.issues); return false; }
     validation.reset(); setMessage(""); saving.current = true; setBusy(true);
     try {
       const response = await fetch(endpoint, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ values: parsed.data, expectedVersion: version.current }) });
@@ -85,8 +86,10 @@ export function usePopupSettingEditor<Value extends PopupDisplay>({ endpoint, re
       if (!savedValue.success || !savedVersion.success) throw new Error(`Phản hồi lưu ${subject} không hợp lệ. Hãy tải lại trước khi lưu tiếp.`);
       version.current = savedVersion.data; setValue(savedValue.data); setTimingMode(getTimingPreset(savedValue.data)); markSaved(savedValue.data);
       showToast(`Đã cập nhật ${subject} trên website.`, "success");
+      return true;
     } catch (error) {
       const notice = error instanceof Error ? error.message : "Không kết nối được máy chủ."; setMessage(notice); showToast(notice, "error");
+      return false;
     } finally { saving.current = false; setBusy(false); }
   }
 
@@ -95,5 +98,5 @@ export function usePopupSettingEditor<Value extends PopupDisplay>({ endpoint, re
     setValue(saved); setTimingMode(getTimingPreset(saved)); setMessage(""); validation.reset();
   }
 
-  return { value, update, timingMode, setTimingMode, busy, locked, canUpdate, message, isDirty, save, discard, validation };
+  return { value, saved: getSavedValue(), update, timingMode, setTimingMode, busy, locked, canUpdate, message, isDirty, save, discard, validation };
 }

@@ -30,7 +30,21 @@ const isExternal = (href: string) => /^(https?:)?\/\//i.test(href);
 // Khổ A4 dọc khi tệp chưa ghi kích thước ảnh; chỉ dùng để giữ tỉ lệ trước khi ảnh tải xong.
 const fallbackSize = { width: 1240, height: 1754 };
 
-function CardFace({ card, eager }: { card: DocumentCard; eager: boolean }) {
+export type DocumentGridVariant = "grid" | "showcase";
+
+function CardFace({ card, eager, variant }: { card: DocumentCard; eager: boolean; variant: DocumentGridVariant }) {
+  // "Trình diễn": tờ giấy lớn tỉ lệ đứng đồng đều (ảnh nằm gọn bên trong) và thanh tiêu đề đậm ngay bên dưới.
+  if (variant === "showcase") return <>
+    <span className="document-showcase__sheet">
+      {card.image
+        ? <Image alt={card.image.alt} className="document-showcase__image" fill loading={eager ? "eager" : undefined} sizes="(min-width: 1024px) 34vw, (min-width: 640px) 50vw, 86vw" src={card.image.url} />
+        : <span aria-hidden="true" className="document-showcase__empty"><FileText size={56} strokeWidth={1.2} /></span>}
+    </span>
+    <span className="document-showcase__caption">
+      <strong data-builder-field="title">{card.title}</strong>
+      {card.caption ? <span data-builder-field="description">{card.caption}</span> : null}
+    </span>
+  </>;
   return <>
     <span className="document-card__frame">
       {card.image
@@ -49,7 +63,8 @@ function CardFace({ card, eager }: { card: DocumentCard; eager: boolean }) {
 // ảnh phóng to nổi lên trên thẻ; bấm thẻ mở ảnh đầy đủ trong hộp thoại (Esc, bấm nền hoặc nút Đóng để thoát, mũi tên trái/phải chuyển giữa các giấy tờ).
 // Hàng tự trượt từng thẻ, dừng khi rê chuột/chạm/focus vào hàng hoặc đang mở ảnh lớn, và không tự trượt khi người dùng bật giảm chuyển động.
 // Thẻ có đường dẫn thì là liên kết thường, không mở hộp thoại. Màn hình cảm ứng không có bước phóng to khi rê chuột.
-export function DocumentGrid({ cards, eager = false }: { cards: DocumentCard[]; eager?: boolean }) {
+export function DocumentGrid({ cards, eager = false, variant = "grid" }: { cards: DocumentCard[]; eager?: boolean; variant?: DocumentGridVariant }) {
+  const showcase = variant === "showcase";
   const t = useT();
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -167,7 +182,8 @@ export function DocumentGrid({ cards, eager = false }: { cards: DocumentCard[]; 
   }, [cardStep, clearHover, reducedMotion, slideTo]);
 
   const startHover = useCallback((event: React.PointerEvent<HTMLElement>, index: number) => {
-    if (event.pointerType !== "mouse") return;
+    // Kiểu "trình diễn" đã hiện ảnh lớn sẵn nên không cần phóng to khi rê chuột.
+    if (event.pointerType !== "mouse" || showcase) return;
     const target = event.currentTarget;
     if (hoverTimer.current) clearTimeout(hoverTimer.current);
     hoverTimer.current = setTimeout(() => {
@@ -177,7 +193,7 @@ export function DocumentGrid({ cards, eager = false }: { cards: DocumentCard[]; 
       const y = Math.min(Math.max(rect.top + rect.height / 2, window.innerHeight * 0.4), window.innerHeight * 0.6);
       setPreview({ index, x, y });
     }, hoverDelayMs);
-  }, []);
+  }, [showcase]);
 
   // Toàn màn hình cho hộp thoại ảnh; trình duyệt không hỗ trợ (ví dụ iPhone) thì không hiện nút.
   useEffect(() => {
@@ -202,12 +218,12 @@ export function DocumentGrid({ cards, eager = false }: { cards: DocumentCard[]; 
   }, [position, viewable]);
 
   return <>
-    <div className="document-carousel" onBlur={() => { interacting.current = false; }} onFocus={() => { interacting.current = true; }} onPointerEnter={() => { interacting.current = true; }} onPointerLeave={() => { interacting.current = false; }}>
+    <div className={showcase ? "document-carousel document-carousel--showcase" : "document-carousel"} onBlur={() => { interacting.current = false; }} onFocus={() => { interacting.current = true; }} onPointerEnter={() => { interacting.current = true; }} onPointerLeave={() => { interacting.current = false; }}>
       {edges.start ? <button aria-label={t("documents.previous")} className="document-carousel__nav document-carousel__nav--previous" onClick={() => scrollByPage(-1)} type="button"><ChevronLeft aria-hidden="true" size={20} /></button> : null}
       {edges.end ? <button aria-label={t("documents.next")} className="document-carousel__nav document-carousel__nav--next" onClick={() => scrollByPage(1)} type="button"><ChevronRight aria-hidden="true" size={20} /></button> : null}
-    <ul className="document-grid" onPointerDown={stopSlide} onScroll={() => { measure(); clearHover(); }} onTouchStart={stopSlide} onWheel={stopSlide} ref={track}>
+    <ul className={showcase ? "document-grid document-grid--showcase" : "document-grid"} onPointerDown={stopSlide} onScroll={() => { measure(); clearHover(); }} onTouchStart={stopSlide} onWheel={stopSlide} ref={track}>
       {cards.map((item, index) => {
-        const face = <CardFace card={item} eager={eager && index < 5} />;
+        const face = <CardFace card={item} eager={eager && index < (showcase ? 3 : 5)} variant={variant} />;
         const label = t("documents.view", { name: item.title });
         let content;
         if (item.href) {
@@ -219,7 +235,7 @@ export function DocumentGrid({ cards, eager = false }: { cards: DocumentCard[]; 
         } else {
           content = <div className="document-card__open document-card__open--static">{face}</div>;
         }
-        return <li className="document-card" data-builder-item={`items:${index}`} key={`${item.title}-${index}`} onClickCapture={clearHover} onPointerEnter={item.image ? event => startHover(event, index) : undefined} onPointerLeave={clearHover}>{content}</li>;
+        return <li className={showcase ? "document-card document-card--showcase" : "document-card"} data-builder-item={`items:${index}`} key={`${item.title}-${index}`} onClickCapture={clearHover} onPointerEnter={item.image ? event => startHover(event, index) : undefined} onPointerLeave={clearHover}>{content}</li>;
       })}
     </ul>
     </div>

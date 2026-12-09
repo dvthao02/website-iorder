@@ -1,13 +1,13 @@
 "use client";
 
+import type { FormEvent } from "react";
 import { consultFormSchema, defaultConsultForm, type ConsultFormSettings } from "@iorder/shared/server/settings/consult-popup.contract";
-import { PopupDisplayFields, PopupSiblingNote, PopupStatusSwitch } from "./popup-display-fields";
+import { PopupDisplayFields, PopupSiblingNote, PopupStatusSwitch, timingSummary } from "./popup-display-fields";
 import { ConsultFormPreview } from "./popup-preview";
 import { usePopupSettingEditor } from "./use-popup-setting-editor";
-import { AdminButton } from "./ui/admin-button";
-import { AdminEditorActions } from "./ui/admin-editor-actions";
+import { AdminEditPanel, AdminSummaryCard, useAdminEditPanel } from "./ui/admin-edit-panel";
 import { AdminEditorSection } from "./ui/admin-editor-section";
-import { AdminNotice } from "./ui/admin-feedback";
+import { AdminNotice, AdminStatusBadge } from "./ui/admin-feedback";
 import { AdminFormField } from "./ui/admin-form-field";
 import { AdminListEditor } from "./ui/admin-list-editor";
 
@@ -24,7 +24,7 @@ const fields: Record<keyof ConsultFormSettings, { label: string; message: string
 };
 
 export function ConsultFormEditor({ initial, initialVersion, promotionEnabled }: { initial: ConsultFormSettings | null; initialVersion: number; promotionEnabled: boolean }) {
-  const { value: form, update, timingMode, setTimingMode, busy, locked, canUpdate, message, isDirty, save, discard, validation } = usePopupSettingEditor<ConsultFormSettings>({
+  const { value: form, saved, update, timingMode, setTimingMode, busy, locked, canUpdate, message, isDirty, save, discard, validation } = usePopupSettingEditor<ConsultFormSettings>({
     endpoint: "/api/v1/admin/consult-form",
     responseKey: "form",
     schema: consultFormSchema,
@@ -37,13 +37,25 @@ export function ConsultFormEditor({ initial, initialVersion, promotionEnabled }:
     prepare: (value) => ({ ...value, needOptions: value.needOptions.map((option) => option.trim()).filter(Boolean) }),
   });
 
-  return <form className="admin-consult-popup" data-testid="consult-form-editor" noValidate onSubmit={save}>
+  const panel = useAdminEditPanel({ busy, dirty: isDirty, discard });
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => { if (await save(event)) panel.finish(); };
+
+  return <div className="admin-consult-popup" data-testid="consult-form-editor">
     {!canUpdate ? <AdminNotice tone="info">Bạn chỉ có quyền xem cấu hình. Cần quyền sửa cài đặt để thay đổi.</AdminNotice> : null}
-    {validation.summary}{message ? <AdminNotice tone="error">{message}</AdminNotice> : null}
-    <PopupStatusSwitch checked={form.enabled} description={form.enabled ? "Khách có thể nhận biểu mẫu khi đạt điều kiện hiển thị bên dưới." : "Biểu mẫu đang ẩn; nội dung vẫn được giữ nguyên."} disabled={locked} id="consult-form" label="Biểu mẫu tư vấn" onChange={(enabled) => update("enabled", enabled)} />
-    <PopupSiblingNote siblingEnabled={promotionEnabled} siblingHref="/admin/promotion-popup" siblingLabel="Quảng cáo" thisEnabled={form.enabled} />
-    <div className="admin-consult-popup__workspace">
-      <aside aria-label="Xem trước biểu mẫu" className="admin-consult-popup__aside"><ConsultFormPreview value={form} /></aside>
+    <PopupSiblingNote siblingEnabled={promotionEnabled} siblingHref="/admin/promotion-popup" siblingLabel="Quảng cáo" thisEnabled={saved.enabled} />
+    <AdminSummaryCard canEdit={canUpdate} description="Thông tin khách để lại sẽ vào mục Khách hàng tiềm năng. Bấm “Chỉnh sửa” để đổi." id="consult-form" items={[
+      { label: "Tiêu đề", value: saved.title }, { label: "Chữ trên nút gửi", value: saved.submitLabel },
+      { label: "Mô tả", value: saved.description, wide: true },
+      { label: "Nhu cầu khách có thể chọn", value: saved.needOptions.length ? saved.needOptions.join(" · ") : null, wide: true },
+      { label: "Trang hiển thị", value: saved.scope === "home" ? "Chỉ trang chủ" : "Mọi trang phù hợp" },
+      { label: "Cách hoạt động", value: timingSummary(saved), wide: true },
+    ]} onEdit={panel.open} status={<AdminStatusBadge tone={saved.enabled ? "success" : "neutral"}>{saved.enabled ? "Đang bật" : "Đang tắt"}</AdminStatusBadge>} title="Biểu mẫu tư vấn">
+      <aside aria-label="Xem trước biểu mẫu" className="mt-4 min-w-0"><ConsultFormPreview value={saved} /></aside>
+    </AdminSummaryCard>
+    <AdminEditPanel busy={busy} canUpdate={canUpdate} dirty={isDirty} id="consult-form-editor-form" isOpen={panel.isOpen} note="Chưa đăng lên website cho tới khi bấm “Lưu biểu mẫu”." onCancel={() => void panel.cancel()} onSubmit={(event) => void onSubmit(event)} saveLabel="Lưu biểu mẫu" title="Biểu mẫu tư vấn">
+      {validation.summary}{message ? <AdminNotice tone="error">{message}</AdminNotice> : null}
+      <PopupStatusSwitch checked={form.enabled} description={form.enabled ? "Khách có thể nhận biểu mẫu khi đạt điều kiện hiển thị bên dưới." : "Biểu mẫu đang ẩn; nội dung vẫn được giữ nguyên."} disabled={locked} id="consult-form" label="Biểu mẫu tư vấn" onChange={(enabled) => update("enabled", enabled)} />
+      <aside aria-label="Xem trước biểu mẫu đang nhập" className="min-w-0"><ConsultFormPreview value={form} /></aside>
       <fieldset className="admin-consult-popup__sections" disabled={locked}>
         <legend className="sr-only">Thiết lập biểu mẫu tư vấn</legend>
         <AdminEditorSection className="admin-consult-popup__section" description="Thông tin khách để lại sẽ vào mục Khách hàng tiềm năng." id="consult-form-content" step={1} title="Nội dung biểu mẫu">
@@ -61,11 +73,6 @@ export function ConsultFormEditor({ initial, initialVersion, promotionEnabled }:
         <AdminEditorSection className="admin-consult-popup__section" description="Chỉ áp dụng cho biểu mẫu tư vấn." id="consult-form-display" step={2} title="Điều kiện hiển thị">
           <PopupDisplayFields name="consult-form" onChange={update} setTimingMode={setTimingMode} timingMode={timingMode} validation={validation} value={form} />
         </AdminEditorSection>
-      </fieldset>
-    </div>
-    <AdminEditorActions><p role="status">{busy ? "Đang lưu…" : isDirty ? "Có thay đổi chưa lưu." : "Mọi thay đổi đã được lưu."}</p>
-      {isDirty ? <AdminButton disabled={busy} onClick={discard} variant="secondary">Bỏ thay đổi</AdminButton> : null}
-      <AdminButton disabled={busy || !isDirty} permission="settings.update" type="submit">{busy ? "Đang lưu…" : "Lưu biểu mẫu"}</AdminButton>
-    </AdminEditorActions>
-  </form>;
+      </fieldset>    </AdminEditPanel>
+  </div>;
 }

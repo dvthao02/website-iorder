@@ -250,6 +250,10 @@ async function Block({ block, first, frame: blockFrame, staticPage, run = 0 }: {
       <SplitHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
       <DocumentCards first={first} items={block.data.items} />
     </FrameSection>;
+    if (block.data.cardStyle === "document_slider") return <FrameSection frame={frame}>
+      <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
+      <DocumentCards first={first} items={block.data.items} variant="showcase" />
+    </FrameSection>;
     if (block.data.cardStyle === "slider") return <FrameSection frame={frame}>
       <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
       <StoreSlider first={first} items={block.data.items} label={block.data.title} />

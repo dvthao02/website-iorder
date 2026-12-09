@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Eye, Link2, MapPin, Menu, Phone, Save, Share2, Smartphone, X } from "lucide-react";
+import { Building2, Eye, Link2, MapPin, Menu, Phone, Share2, Smartphone, X } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 
@@ -12,7 +12,7 @@ import type { ProfileInput } from "@iorder/shared/server/settings/profile.contra
 import { expectedVersionSchema } from "@iorder/shared/server/shared/content-version";
 import { SettingsDetailPage } from "./settings-detail-page";
 import { AdminButton } from "./ui/admin-button";
-import { AdminEditorActions } from "./ui/admin-editor-actions";
+import { AdminEditPanel, AdminSummaryCard, useAdminEditPanel } from "./ui/admin-edit-panel";
 import { useAdminToast } from "./ui/admin-feedback";
 import { AdminFormField } from "./ui/admin-form-field";
 import { AdminInput } from "./ui/admin-input";
@@ -31,6 +31,8 @@ const fields = {
   dmcaLabel: { label: "Tên chứng nhận bảo vệ", message: "Nhập tên từ 1 đến 80 ký tự." },
   dmcaUrl: { label: "Liên kết chứng nhận bảo vệ", message: "Nhập URL đầy đủ hợp lệ hoặc để trống." },
 } as const;
+
+const areaLabels: Array<[keyof FooterConfig, string]> = [["showCompanyInfo", "Thông tin doanh nghiệp"], ["showDescription", "Mô tả ngắn"], ["showContact", "Thông tin liên hệ"], ["showSocials", "Mạng xã hội"], ["showNavigation", "Menu chân trang"], ["showAddresses", "Địa chỉ văn phòng"], ["showAppDownloads", "Nút tải ứng dụng"], ["showCopyright", "Dòng bản quyền"], ["showDmca", "Chứng nhận bảo vệ bản quyền"]];
 
 function descendants(items: NavigationItems, key: string) {
   const result: NavigationItems = [];
@@ -90,6 +92,8 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
 
   const update = <Key extends keyof FooterConfig>(key: Key, value: FooterConfig[Key]) => setConfig((current) => ({ ...current, [key]: value }));
   const locked = busy || !canUpdate;
+  const discard = () => { setConfig(getSavedValue()); validation.reset(); };
+  const panel = useAdminEditPanel({ busy, dirty: isDirty, discard });
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -112,20 +116,29 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
       if (!saved.success) throw new Error("Phản hồi lưu chân trang không hợp lệ. Hãy tải lại trước khi lưu tiếp.");
       version.current = saved.data.version; setConfig(saved.data.config); markSaved(saved.data.config);
       show("Đã cập nhật chân trang website.", "success");
+      panel.finish();
     } catch (error) {
       show(error instanceof Error ? error.message : "Không kết nối được máy chủ.", "error");
     } finally { saving.current = false; setBusy(false); }
   }
 
+  const saved = getSavedValue();
   return <SettingsDetailPage bare className="admin-footer-settings" description="Quản lý tập trung nội dung và các vùng hiển thị ở cuối website. Thay đổi chỉ áp dụng sau khi bấm Lưu." title="Chân trang website">
     <div className="admin-footer-settings__layout">
-      <form className="admin-settings-page__section admin-footer-settings__form" noValidate onSubmit={save}>
-        <header className="admin-footer-settings__heading"><div><h2>Nội dung và cách hiển thị</h2><p>Giữ bố cục, màu và kiểu chữ theo giao diện website để chân trang luôn đồng nhất.</p></div><AdminButton data-testid="open-footer-preview" leadingIcon={<Eye aria-hidden="true" size={16} />} onClick={() => previewDialog.current?.showModal()} variant="secondary">Xem trước chân trang</AdminButton></header>
+      <AdminSummaryCard canEdit={canUpdate} description="Quản lý tập trung nội dung và các vùng hiển thị ở cuối website. Bấm “Chỉnh sửa” để đổi; thay đổi chỉ áp dụng sau khi bấm Lưu." id="footer" items={[
+        ...areaLabels.map(([key, label]) => ({ label, value: <span className={saved[key] ? "" : "admin-text-muted"}>{saved[key] ? "Hiện" : "Ẩn"}</span> })),
+        { label: "Nội dung mô tả riêng", value: saved.description, wide: true },
+        { label: "Chủ sở hữu bản quyền", value: saved.copyrightName }, { label: "Đơn vị phát triển", value: saved.developerName },
+        { label: "Tên chứng nhận bảo vệ", value: saved.dmcaLabel },
+      ]} onEdit={panel.open} status={<AdminButton data-testid="open-footer-preview" leadingIcon={<Eye aria-hidden="true" size={16} />} onClick={() => previewDialog.current?.showModal()} variant="secondary">Xem trước chân trang</AdminButton>} title="Nội dung và cách hiển thị">
         <div className="admin-footer-settings__links" aria-label="Dữ liệu dùng trong chân trang">
           <AdminButton href="/admin/company-profile" leadingIcon={<Building2 aria-hidden="true" size={15} />} size="sm" variant="secondary">Thông tin doanh nghiệp</AdminButton>
           <AdminButton href="/admin/menu?location=footer" leadingIcon={<Menu aria-hidden="true" size={15} />} size="sm" variant="secondary">Menu chân trang</AdminButton>
           <AdminButton href="/admin/external-links" leadingIcon={<Link2 aria-hidden="true" size={15} />} size="sm" variant="secondary">Liên kết & Mạng xã hội</AdminButton>
         </div>
+      </AdminSummaryCard>
+      <AdminEditPanel busy={busy} canUpdate={canUpdate} dirty={isDirty} id="footer-editor" isOpen={panel.isOpen} note="Giữ bố cục, màu và kiểu chữ theo giao diện website. Chưa đăng cho tới khi bấm “Lưu chân trang”." onCancel={() => void panel.cancel()} onSubmit={save} saveLabel="Lưu chân trang" title="Chân trang website">
+        {validation.summary}
         <fieldset className="grid gap-4" disabled={locked}>
           <AdminFormField error={validation.message("description")} hint="Để trống thì dùng Mô tả mặc định trong mục Tên miền & SEO. Tắt vùng mô tả nếu không muốn hiện dòng này." id={validation.props("description").id} label="Mô tả ngắn dưới tên doanh nghiệp" wide>
             <textarea {...validation.props("description")} className="block w-full" maxLength={500} onChange={(event) => update("description", event.target.value || null)} rows={3} value={config.description ?? ""} />
@@ -157,12 +170,7 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
             </div>
           </fieldset>
         </section>
-
-        <AdminEditorActions variant="inline"><p role="status">{busy ? "Đang lưu chân trang…" : isDirty ? "Có thay đổi chưa lưu." : "Không có thay đổi chưa lưu."}</p>
-          {isDirty ? <AdminButton disabled={busy} onClick={() => { setConfig(getSavedValue()); validation.reset(); }} variant="secondary">Bỏ thay đổi</AdminButton> : null}
-          <AdminButton disabled={busy || !isDirty} leadingIcon={<Save aria-hidden="true" size={16} />} permission="settings.update" type="submit">{busy ? "Đang lưu…" : "Lưu chân trang"}</AdminButton>
-        </AdminEditorActions>
-      </form>
+      </AdminEditPanel>
 
       <dialog aria-labelledby="footer-preview-title" className="admin-footer-preview-dialog" data-testid="footer-preview-dialog" onMouseDown={(event) => { if (event.target === event.currentTarget) previewDialog.current?.close(); }} ref={previewDialog}>
         <header><div><h2 id="footer-preview-title">Xem trước chân trang</h2><p>Dữ liệu doanh nghiệp, menu và mạng xã hội được lấy từ các màn quản lý hiện có.</p></div><AdminButton leadingIcon={<X aria-hidden="true" size={16} />} onClick={() => previewDialog.current?.close()} variant="secondary">Đóng xem trước</AdminButton></header>

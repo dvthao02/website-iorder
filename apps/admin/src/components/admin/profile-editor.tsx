@@ -2,12 +2,14 @@
 
 import { adminApiError, readAdminJson } from "@/lib/admin-api";
 import { useCallback, useRef, useState, type FormEvent } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { z } from "zod";
-import { maxBankAccounts, profileInputSchema, type BankAccount, type ProfileInput } from "@iorder/shared/server/settings/profile.contract";
+import { bankAccountSchema, maxBankAccounts, profileInputSchema, type BankAccount, type ProfileInput } from "@iorder/shared/server/settings/profile.contract";
 import { expectedVersionSchema } from "@iorder/shared/server/shared/content-version";
 import { AdminNotice, useAdminToast } from "./ui/admin-feedback";
-import { AdminEditorActions } from "./ui/admin-editor-actions";
+import { AdminCard } from "./ui/admin-card";
+import { useAdminConfirm } from "./ui/admin-confirm-dialog";
+import { AdminEditPanel, AdminSummaryCard, useAdminEditPanel, type AdminSummaryItem } from "./ui/admin-edit-panel";
 import { AdminButton } from "./ui/admin-button";
 import { useAdminPermissions } from "./ui/admin-permissions";
 import { AdminFormField } from "./ui/admin-form-field";
@@ -15,14 +17,22 @@ import { useAdminFormValidation } from "./ui/use-admin-form-validation";
 import { useUnsavedChanges } from "./ui/use-unsaved-changes";
 import { useNavigationGuard } from "./ui/use-navigation-guard";
 import { MediaPicker } from "./media-picker";
+import { AdminDataTable, type AdminDataTableColumn } from "./ui/admin-data-table";
+import { AdminRowEditIcon } from "./ui/admin-row-title";
+import { AdminSidePanel } from "./ui/admin-side-panel";
 
 const fields = [
   ["companyName", "Tên doanh nghiệp"], ["legalName", "Tên pháp lý"], ["hotline", "Hotline"],
   ["supportEmail", "Email hỗ trợ"], ["salesEmail", "Email kinh doanh"], ["address", "Địa chỉ"], ["workingHours", "Giờ làm việc"],
 ] as const;
-const bankFields = [
-  ["bankName", "Ngân hàng", "Ví dụ: Vietcombank"], ["accountNumber", "Số tài khoản", ""], ["accountName", "Chủ tài khoản", "Tên công ty, viết hoa không dấu hoặc có dấu như đăng ký ở ngân hàng"], ["branch", "Chi nhánh", "Không bắt buộc"],
-] as const;
+type BankRow = BankAccount & { id: string; index: number };
+const bankColumns: AdminDataTableColumn<BankRow>[] = [
+  { id: "bank", label: "Ngân hàng", defaultWidth: 200, minWidth: 140, cell: (row) => <strong>{row.bankName}</strong> },
+  { id: "number", label: "Số tài khoản", defaultWidth: 200, minWidth: 140, cell: (row) => <span className="tabular-nums">{row.accountNumber}</span> },
+  { id: "holder", label: "Chủ tài khoản", defaultWidth: 240, minWidth: 160, cell: (row) => <span className="admin-text-muted">{row.accountName}</span> },
+  { id: "branch", label: "Chi nhánh", defaultWidth: 200, minWidth: 120, cell: (row) => <span className="admin-text-muted">{row.branch ?? "—"}</span> },
+  { id: "actions", label: "Thao tác", defaultWidth: 100, minWidth: 100, align: "right", cell: () => <AdminRowEditIcon /> },
+];
 const emptyBankAccount: BankAccount = { bankName: "", accountNumber: "", accountName: "", branch: null };
 const saveResponseSchema = z.object({ profile: profileInputSchema, version: expectedVersionSchema });
 
@@ -30,17 +40,19 @@ export function ProfileEditor({ initial, initialVersion }: { initial: ProfileInp
   const version = useRef(initialVersion);
   const { can } = useAdminPermissions();
   const canUpdate = can("settings.update");
-  const [form, setForm] = useState<ProfileInput>(() => initial ?? {
+  // `profile` là bản đã lưu trên máy chủ; `form` là bản nháp đang sửa trong khung "Chỉnh sửa thông tin" (không chứa thay đổi tài khoản ngân hàng, mục này có khung riêng và lưu ngay).
+  const [profile, setProfile] = useState<ProfileInput>(() => initial ?? {
     companyName: "", legalName: null, hotline: null, supportEmail: null,
     salesEmail: null, address: null, workingHours: null, bankAccounts: [], logoMediaId: null,
   });
+  const [form, setForm] = useState<ProfileInput>(profile);
   const { isDirty, markSaved, getSavedValue } = useUnsavedChanges(form);
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
   const uploading = useRef(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [message, setMessage] = useState("");
   const { show: showToast } = useAdminToast();
+  const { confirm } = useAdminConfirm();
   const validation = useAdminFormValidation<keyof ProfileInput>("profile", {
     companyName: { label: "Tên doanh nghiệp", message: "Nhập tên doanh nghiệp từ 1 đến 220 ký tự." },
     legalName: { label: "Tên pháp lý", message: "Tên pháp lý không vượt quá 220 ký tự." },
@@ -52,69 +64,128 @@ export function ProfileEditor({ initial, initialVersion }: { initial: ProfileInp
     bankAccounts: { label: "Tài khoản ngân hàng", message: "Mỗi tài khoản cần đủ ngân hàng, số tài khoản và chủ tài khoản (tối đa 6 tài khoản)." },
     logoMediaId: { label: "Logo", message: "Chọn logo hợp lệ từ thư viện." },
   });
+  const discard = useCallback(() => { setForm(getSavedValue()); validation.reset(); }, [getSavedValue, validation]);
+  const panel = useAdminEditPanel({ busy: busy || isUploading, dirty: isDirty, discard });
   const handleUploadingChange = useCallback((pending: boolean) => { uploading.current = pending; setIsUploading(pending); }, []);
   useNavigationGuard(busy || isUploading, () => showToast("Đang xử lý thông tin doanh nghiệp. Vui lòng chờ trước khi rời trang.", "info"));
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (saving.current || uploading.current || !canUpdate || !isDirty) return;
-    setMessage("");
-    // Dòng tài khoản để trống hoàn toàn thì bỏ qua; dòng điền dở sẽ báo lỗi ở bước kiểm tra.
-    const bankAccounts = form.bankAccounts.map(account => ({ bankName: account.bankName.trim(), accountNumber: account.accountNumber.trim(), accountName: account.accountName.trim(), branch: account.branch?.trim() || null }))
-      .filter(account => account.bankName || account.accountNumber || account.accountName || account.branch);
-    const values = { ...form, bankAccounts, ...Object.fromEntries(fields.map(([key]) => [key, key === "companyName" ? form.companyName.trim() : form[key]?.trim() || null])) };
-    const parsed = profileInputSchema.safeParse(values);
-    if (!parsed.success) { validation.report(parsed.error.issues); return; }
-    validation.reset();
+  /** Gửi cả hồ sơ lên máy chủ (khóa phiên bản, HTTP 409 báo qua toast). Trả về true khi lưu được. */
+  async function persist(values: ProfileInput, success: string) {
+    if (saving.current) return false;
     saving.current = true;
     setBusy(true);
     try {
-      const response = await fetch("/api/v1/admin/profile", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ values: parsed.data, expectedVersion: version.current }) });
+      const response = await fetch("/api/v1/admin/profile", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ values, expectedVersion: version.current }) });
       const payload: unknown = await readAdminJson(response);
       if (!response.ok) throw adminApiError(payload, "Không thể lưu thông tin doanh nghiệp.");
       const saved = saveResponseSchema.safeParse(payload);
       if (!saved.success) throw new Error("Phản hồi lưu thông tin không hợp lệ. Hãy tải lại để kiểm tra trước khi lưu tiếp.");
       version.current = saved.data.version;
-      setForm(saved.data.profile); markSaved(saved.data.profile);
-      showToast("Đã cập nhật thông tin doanh nghiệp trên website.", "success");
+      setProfile(saved.data.profile); setForm(saved.data.profile); markSaved(saved.data.profile);
+      showToast(success, "success");
+      return true;
     } catch (error) {
-      const notice = error instanceof Error ? error.message : "Không kết nối được máy chủ.";
-      setMessage(notice); showToast(notice, "error");
+      showToast(error instanceof Error ? error.message : "Không kết nối được máy chủ.", "error");
+      return false;
     } finally { saving.current = false; setBusy(false); }
   }
 
-  return <form className="grid gap-4" noValidate onSubmit={submit}>
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving.current || uploading.current || !canUpdate || !isDirty) return;
+    const values = { ...form, bankAccounts: profile.bankAccounts, ...Object.fromEntries(fields.map(([key]) => [key, key === "companyName" ? form.companyName.trim() : form[key]?.trim() || null])) };
+    const parsed = profileInputSchema.safeParse(values);
+    if (!parsed.success) { validation.report(parsed.error.issues); return; }
+    validation.reset();
+    if (await persist(parsed.data, "Đã cập nhật thông tin doanh nghiệp trên website.")) panel.finish();
+  }
+
+  // Tài khoản ngân hàng: mỗi dòng có bút chì mở khung trượt riêng (bản nháp một tài khoản), "Lưu" đăng lên website ngay.
+  const [editing, setEditing] = useState<{ index: number | null; draft: BankAccount } | null>(null);
+  const bankValidation = useAdminFormValidation<keyof BankAccount>("bank-account", {
+    bankName: { label: "Ngân hàng", message: "Nhập tên ngân hàng (tối đa 160 ký tự)." },
+    accountNumber: { label: "Số tài khoản", message: "Nhập số tài khoản (tối đa 40 ký tự)." },
+    accountName: { label: "Chủ tài khoản", message: "Nhập tên chủ tài khoản (tối đa 220 ký tự)." },
+    branch: { label: "Chi nhánh", message: "Chi nhánh không vượt quá 220 ký tự." },
+  });
+  const bankRows: BankRow[] = profile.bankAccounts.map((account, index) => ({ ...account, id: String(index), index }));
+  function openBank(index: number | null) {
+    bankValidation.reset();
+    setEditing({ index, draft: index === null ? { ...emptyBankAccount } : { ...profile.bankAccounts[index] } });
+  }
+  function closeBank() { if (busy) return; setEditing(null); bankValidation.reset(); }
+  async function applyBank(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editing || !canUpdate) return;
+    const parsed = bankAccountSchema.safeParse({ bankName: editing.draft.bankName.trim(), accountNumber: editing.draft.accountNumber.trim(), accountName: editing.draft.accountName.trim(), branch: editing.draft.branch?.trim() || null });
+    if (!parsed.success) { bankValidation.report(parsed.error.issues); return; }
+    const { index } = editing;
+    const bankAccounts = index === null ? [...profile.bankAccounts, parsed.data] : profile.bankAccounts.map((item, position) => position === index ? parsed.data : item);
+    if (await persist({ ...profile, bankAccounts }, "Đã cập nhật tài khoản ngân hàng trên website.")) { setEditing(null); bankValidation.reset(); }
+  }
+  async function removeBank() {
+    const index = editing?.index;
+    if (index === null || index === undefined || !canUpdate) return;
+    if (!await confirm({ confirmLabel: "Xóa tài khoản", message: `Tài khoản ${profile.bankAccounts[index]?.bankName ?? ""} sẽ bị gỡ khỏi website ngay.`, title: "Xóa tài khoản ngân hàng?", tone: "danger" })) return;
+    if (await persist({ ...profile, bankAccounts: profile.bankAccounts.filter((_, position) => position !== index) }, "Đã xóa tài khoản ngân hàng khỏi website.")) { setEditing(null); bankValidation.reset(); }
+  }
+
+  const summary: AdminSummaryItem[] = [
+    { label: "Tên doanh nghiệp", value: profile.companyName }, { label: "Tên pháp lý", value: profile.legalName },
+    { label: "Hotline", value: profile.hotline }, { label: "Email hỗ trợ", value: profile.supportEmail },
+    { label: "Email kinh doanh", value: profile.salesEmail }, { label: "Giờ làm việc", value: profile.workingHours },
+    { label: "Logo", value: profile.logoMediaId ? "Đã chọn logo" : null }, { label: "Địa chỉ", value: profile.address, wide: true },
+  ];
+
+  return <div className="grid gap-4">
     {!canUpdate ? <AdminNotice tone="info">Bạn chỉ có quyền xem cấu hình. Cần quyền sửa cài đặt để thay đổi.</AdminNotice> : null}
-    {validation.summary}
-    {message ? <AdminNotice tone="error">{message}</AdminNotice> : null}
-    <fieldset className="grid gap-4" disabled={busy || isUploading || !canUpdate}>
-      <div className="admin-form-grid">{fields.map(([key, label]) => <AdminFormField error={validation.message(key)} id={validation.props(key).id} key={key} label={label} hint={key === "address" ? "Mỗi dòng một văn phòng hoặc chi nhánh, ví dụ: Đà Nẵng: 21 Phạm Nhữ Tăng, Phường Thanh Khê, Thành phố Đà Nẵng. Hiện ở chân trang website." : undefined} wide={key === "address"}>
-        {key === "address"
-          ? <textarea {...validation.props(key)} className="block w-full" name={key} onChange={(event) => setForm((current) => ({ ...current, [key]: event.target.value || null }))} rows={3} value={form[key] ?? ""} />
-          : <input {...validation.props(key)} className="block w-full" name={key} onChange={(event) => setForm((current) => ({ ...current, [key]: key === "companyName" ? event.target.value : event.target.value || null }))} required={key === "companyName"} type={key.endsWith("Email") ? "email" : "text"} value={form[key] ?? ""} />}
-      </AdminFormField>)}</div>
-      <section aria-labelledby="profile-bank-title" className="grid gap-3" {...validation.props("bankAccounts")} tabIndex={-1}>
-        <div>
-          <h3 className="m-0 text-base font-semibold" id="profile-bank-title">Tài khoản ngân hàng</h3>
-          <p className="admin-help">Hiện ở khối “Tài khoản ngân hàng” trên trang chủ (thêm khối này ở Trang › Trang chủ). Nhập tối đa {maxBankAccounts} tài khoản.</p>
+    <AdminSummaryCard canEdit={canUpdate} description="Hiện ở đầu trang, chân trang và trang liên hệ. Bấm “Chỉnh sửa” để đổi." id="profile-info" items={summary} onEdit={panel.open} title="Thông tin hiển thị" />
+    <AdminCard aria-labelledby="profile-bank-title">
+      <header>
+        <div><h2 id="profile-bank-title">Tài khoản ngân hàng</h2><p>Hiện ở khối “Tài khoản ngân hàng” trên trang chủ (thêm khối này ở Trang › Trang chủ). Bấm một dòng để sửa, tối đa {maxBankAccounts} tài khoản.</p></div>
+        <AdminButton disabled={profile.bankAccounts.length >= maxBankAccounts || !canUpdate} leadingIcon={<Plus aria-hidden="true" size={16} />} onClick={() => openBank(null)} variant="secondary">Thêm tài khoản</AdminButton>
+      </header>
+      <AdminDataTable columns={bankColumns} emptyMessage="Chưa có tài khoản ngân hàng." getRowId={(row) => row.id} getRowLabel={(row) => `${row.bankName} ${row.accountNumber}`} onRowClick={(row) => openBank(row.index)} rows={bankRows} showSettingsButton={false} tableId="cms-bank-accounts" />
+    </AdminCard>
+
+    <AdminEditPanel busy={busy} canUpdate={canUpdate} dirty={isDirty} id="profile-editor" isOpen={panel.isOpen} label="Chỉnh sửa thông tin doanh nghiệp" note="Chưa đăng lên website cho tới khi bấm “Lưu thông tin”." onCancel={() => void panel.cancel()} onSubmit={submit} pending={isUploading} saveLabel="Lưu thông tin" title="Thông tin doanh nghiệp">
+      {validation.summary}
+      <fieldset className="grid gap-4" disabled={busy || isUploading || !canUpdate}>
+        {fields.map(([key, label]) => <AdminFormField error={validation.message(key)} id={validation.props(key).id} key={key} label={label} hint={key === "address" ? "Mỗi dòng một văn phòng hoặc chi nhánh, ví dụ: Đà Nẵng: 21 Phạm Nhữ Tăng, Phường Thanh Khê, Thành phố Đà Nẵng. Hiện ở chân trang website." : undefined}>
+          {key === "address"
+            ? <textarea {...validation.props(key)} className="block w-full" name={key} onChange={(event) => setForm((current) => ({ ...current, [key]: event.target.value || null }))} rows={4} value={form[key] ?? ""} />
+            : <input {...validation.props(key)} className="block w-full" name={key} onChange={(event) => setForm((current) => ({ ...current, [key]: key === "companyName" ? event.target.value : event.target.value || null }))} required={key === "companyName"} type={key.endsWith("Email") ? "email" : "text"} value={form[key] ?? ""} />}
+        </AdminFormField>)}
+        <div {...validation.props("logoMediaId")} tabIndex={-1}>
+          <MediaPicker disabled={busy} hint="Hiện ở đầu và cuối website. Nên dùng PNG hoặc WebP nền trong suốt." label="Logo doanh nghiệp" value={form.logoMediaId} onUploadingChange={handleUploadingChange} onChange={(logoMediaId) => setForm((current) => ({ ...current, logoMediaId }))} />
+          {validation.message("logoMediaId")}
         </div>
-        {form.bankAccounts.map((account, index) => <div className="admin-form-grid rounded-lg border p-3" key={index} style={{ borderColor: "var(--cms-border)" }}>
-          {bankFields.map(([key, label, hint]) => <AdminFormField hint={hint || undefined} id={`profile-bank-${index}-${key}`} key={key} label={`${label} ${index + 1}`}>
-            <input autoComplete="off" className="block w-full" id={`profile-bank-${index}-${key}`} inputMode={key === "accountNumber" ? "numeric" : undefined} name={`bank-${index}-${key}`} onChange={(event) => setForm((current) => ({ ...current, bankAccounts: current.bankAccounts.map((item, position) => position === index ? { ...item, [key]: event.target.value || (key === "branch" ? null : "") } : item) }))} type="text" value={account[key] ?? ""} />
+      </fieldset>
+    </AdminEditPanel>
+
+    <AdminSidePanel
+      footer={<>
+        <span className="admin-list-manager__footer-start">{editing?.index !== null && editing ? <AdminButton disabled={!canUpdate || busy} onClick={() => void removeBank()} type="button" variant="danger">Xóa tài khoản</AdminButton> : null}</span>
+        <AdminButton disabled={busy} onClick={closeBank} type="button" variant="secondary">Hủy</AdminButton>
+        <AdminButton disabled={!canUpdate || busy} form="bank-account-editor" type="submit">{busy ? "Đang lưu…" : "Lưu tài khoản"}</AdminButton>
+      </>}
+      isOpen={editing !== null}
+      label="Biên tập tài khoản ngân hàng"
+      onClose={closeBank}
+    >
+      {editing ? <form id="bank-account-editor" noValidate onSubmit={(event) => void applyBank(event)}>
+        <header className="admin-list-manager__panel-header">
+          <p>{editing.index === null ? "Thêm mới" : "Chỉnh sửa"}</p>
+          <h2>Tài khoản ngân hàng</h2>
+          <small>Bấm “Lưu tài khoản” để đăng lên website ngay.</small>
+        </header>
+        <fieldset className="admin-list-manager__form" disabled={!canUpdate || busy}>
+          {bankValidation.summary}
+          {([["bankName", "Ngân hàng", "Ví dụ: Vietcombank"], ["accountNumber", "Số tài khoản", ""], ["accountName", "Chủ tài khoản", "Tên công ty như đăng ký ở ngân hàng"], ["branch", "Chi nhánh", "Không bắt buộc"]] as const).map(([key, label, hint]) => <AdminFormField error={bankValidation.message(key)} hint={hint || undefined} id={bankValidation.props(key).id} key={key} label={label}>
+            <input {...bankValidation.props(key)} autoComplete="off" className="block w-full" inputMode={key === "accountNumber" ? "numeric" : undefined} name={key} onChange={(event) => setEditing((current) => current ? { ...current, draft: { ...current.draft, [key]: event.target.value || (key === "branch" ? null : "") } } : current)} type="text" value={editing.draft[key] ?? ""} />
           </AdminFormField>)}
-          <div className="admin-field admin-field--wide"><AdminButton leadingIcon={<Trash2 aria-hidden="true" size={16} />} onClick={() => setForm((current) => ({ ...current, bankAccounts: current.bankAccounts.filter((_, position) => position !== index) }))} size="sm" variant="danger">Xóa tài khoản {index + 1}</AdminButton></div>
-        </div>)}
-        {validation.message("bankAccounts")}
-        <div><AdminButton disabled={form.bankAccounts.length >= maxBankAccounts} leadingIcon={<Plus aria-hidden="true" size={16} />} onClick={() => setForm((current) => ({ ...current, bankAccounts: [...current.bankAccounts, { ...emptyBankAccount }] }))} variant="secondary">Thêm tài khoản ngân hàng</AdminButton></div>
-      </section>
-      <div {...validation.props("logoMediaId")} tabIndex={-1}>
-        <MediaPicker disabled={busy} hint="Hiện ở đầu và cuối website. Nên dùng PNG hoặc WebP nền trong suốt." label="Logo doanh nghiệp" value={form.logoMediaId} onUploadingChange={handleUploadingChange} onChange={(logoMediaId) => setForm((current) => ({ ...current, logoMediaId }))} />
-        {validation.message("logoMediaId")}
-      </div>
-    </fieldset>
-    <AdminEditorActions><p role="status">{isUploading ? "Đang tải logo lên…" : busy ? "Đang lưu thông tin…" : isDirty ? "Có thay đổi chưa lưu." : "Không có thay đổi chưa lưu."}</p>
-      {isDirty ? <AdminButton disabled={busy || isUploading} onClick={() => { setForm(getSavedValue()); setMessage(""); validation.reset(); }} variant="secondary">Bỏ thay đổi</AdminButton> : null}
-      <AdminButton disabled={busy || isUploading || !isDirty} permission="settings.update" type="submit">{busy ? "Đang lưu…" : "Lưu thông tin doanh nghiệp"}</AdminButton>
-    </AdminEditorActions>
-  </form>;
+        </fieldset>
+      </form> : null}
+    </AdminSidePanel>
+  </div>;
 }

@@ -6,8 +6,7 @@ import { z } from "zod";
 import { externalLinksSchema, type ExternalLinks } from "@iorder/shared/server/settings/external-links.contract";
 import { expectedVersionSchema } from "@iorder/shared/server/shared/content-version";
 import { AdminNotice, useAdminToast } from "./ui/admin-feedback";
-import { AdminEditorActions } from "./ui/admin-editor-actions";
-import { AdminButton } from "./ui/admin-button";
+import { AdminEditPanel, AdminSummaryCard, useAdminEditPanel } from "./ui/admin-edit-panel";
 import { useAdminPermissions } from "./ui/admin-permissions";
 import { AdminFormField } from "./ui/admin-form-field";
 import { useAdminFormValidation } from "./ui/use-admin-form-validation";
@@ -35,6 +34,8 @@ export function ExternalLinksEditor({ initial, initialVersion }: { initial: Exte
   const { show: showToast } = useAdminToast();
   const validation = useAdminFormValidation("external-links", fieldDefinitions);
   useNavigationGuard(busy, () => showToast("Đang lưu liên kết. Vui lòng chờ trước khi rời trang.", "info"));
+  const discard = () => { setLinks(getSavedValue()); setMessage(""); validation.reset(); };
+  const panel = useAdminEditPanel({ busy, dirty: isDirty, discard });
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -56,24 +57,25 @@ export function ExternalLinksEditor({ initial, initialVersion }: { initial: Exte
       setLinks(saved.data.links);
       markSaved(saved.data.links);
       showToast("Đã cập nhật liên kết ngoài trên website.", "success");
+      panel.finish();
     } catch (error) {
       const notice = error instanceof Error ? error.message : "Không kết nối được máy chủ.";
       setMessage(notice); showToast(notice, "error");
     } finally { saving.current = false; setBusy(false); }
   }
 
-  return <form className="grid gap-4" noValidate onSubmit={save}>
+  const saved = getSavedValue();
+  return <div className="grid gap-4">
     {!canUpdate ? <AdminNotice tone="info">Bạn chỉ có quyền xem cấu hình. Cần quyền sửa cài đặt để thay đổi.</AdminNotice> : null}
-    {validation.summary}
-    {message ? <AdminNotice tone="error">{message}</AdminNotice> : null}
-    <fieldset className="grid gap-4" disabled={busy || !canUpdate}>
-      {fields.map(([key, label]) => <AdminFormField error={validation.message(key)} id={validation.props(key).id} key={key} label={label}>
-        <input {...validation.props(key)} className="block w-full" onChange={event => setLinks(current => ({ ...current, [key]: event.target.value || null }))} placeholder="https://…" type="url" value={links[key] ?? ""} />
-      </AdminFormField>)}
-    </fieldset>
-    <AdminEditorActions><p role="status">{busy ? "Đang lưu liên kết…" : isDirty ? "Có thay đổi chưa lưu." : "Không có thay đổi chưa lưu."}</p>
-      {isDirty ? <AdminButton disabled={busy} onClick={() => { setLinks(getSavedValue()); setMessage(""); validation.reset(); }} variant="secondary">Bỏ thay đổi</AdminButton> : null}
-      <AdminButton disabled={busy || !isDirty} permission="settings.update" type="submit">{busy ? "Đang lưu…" : "Lưu liên kết ngoài"}</AdminButton>
-    </AdminEditorActions>
-  </form>;
+    <AdminSummaryCard canEdit={canUpdate} description="Hiện ở đầu và cuối website (nút đăng nhập, dùng thử, mạng xã hội, tải ứng dụng). Bấm “Chỉnh sửa” để đổi." id="external-links" items={fields.map(([key, label]) => { const url = saved[key]; return { label, value: url ? <a className="admin-link" href={url} rel="noreferrer" target="_blank">{url}</a> : null }; })} onEdit={panel.open} title="Liên kết ngoài" />
+    <AdminEditPanel busy={busy} canUpdate={canUpdate} dirty={isDirty} id="external-links-editor" isOpen={panel.isOpen} note="Để trống ô nào thì website ẩn nút tương ứng. Chưa đăng cho tới khi bấm “Lưu liên kết”." onCancel={() => void panel.cancel()} onSubmit={save} saveLabel="Lưu liên kết" title="Liên kết & Mạng xã hội">
+      {validation.summary}
+      {message ? <AdminNotice tone="error">{message}</AdminNotice> : null}
+      <fieldset className="grid gap-4" disabled={busy || !canUpdate}>
+        {fields.map(([key, label]) => <AdminFormField error={validation.message(key)} id={validation.props(key).id} key={key} label={label}>
+          <input {...validation.props(key)} className="block w-full" onChange={event => setLinks(current => ({ ...current, [key]: event.target.value || null }))} placeholder="https://…" type="url" value={links[key] ?? ""} />
+        </AdminFormField>)}
+      </fieldset>
+    </AdminEditPanel>
+  </div>;
 }
