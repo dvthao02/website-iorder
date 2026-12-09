@@ -682,6 +682,7 @@ a.site-footer__heading:hover { color: var(--color-brand-700); }
 .site-footer__bank-branch { color: var(--color-muted); font-size: .75rem; line-height: 1.4; }
 .site-footer__bank-holder { margin: 0; color: var(--color-muted); font-size: .8125rem; line-height: 1.5; }
 .site-footer__sub-note { margin: 14px 0 0; padding-left: var(--footer-sub-indent); color: var(--color-muted); font-size: .8125rem; line-height: 1.5; }
+.site-footer__sub .site-footer__stores { padding-left: var(--footer-sub-indent); }
 .site-footer__stores a { display: inline-flex; height: 42px; align-items: center; gap: 8px; border-radius: var(--radius-control); background: #0b0d12; padding: 0 12px 0 10px; color: white; transition: background-color 150ms ease; }
 .site-footer__stores a:hover { background: #262d3b; }
 .site-footer__stores span { display: grid; font-size: .875rem; font-weight: 600; line-height: 1.05; }

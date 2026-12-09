@@ -106,6 +106,10 @@ export async function SiteFooter({ profile, navigation, externalLinks, config, s
             <a className="site-footer__address" href={mapUrl(street)} rel="noopener noreferrer" target="_blank" title={t("footer.openMap")}>{street}</a>
           </li>)}</ul>
         </section> : null}
+        {stores.length ? <section className="site-footer__sub-group" data-group="apps">
+          <h3 className="site-footer__sub-title"><Smartphone aria-hidden="true" size={20} />{t("footer.downloadApp")}</h3>
+          <ul aria-label={t("footer.apps")} className="site-footer__stores">{stores.map(([key, caption, name, mark]) => <li key={key}><a aria-label={`${caption} ${name}`} href={externalLinks![key]!} rel="noopener noreferrer" target="_blank">{mark}<span><small>{caption}</small>{name}</span></a></li>)}</ul>
+        </section> : null}
         {banks.length ? <section className="site-footer__sub-group" data-group="payment">
           <h3 className="site-footer__sub-title"><Landmark aria-hidden="true" size={20} />{t("footer.paymentInfo")}</h3>
           <ul aria-label={t("footer.bankAccounts")} className="site-footer__sub-list">{banks.map((account, index) => <li className="site-footer__bank" key={`${account.bankName}-${account.accountNumber}-${index}`}>
@@ -115,10 +119,6 @@ export async function SiteFooter({ profile, navigation, externalLinks, config, s
             {holders.length > 1 ? <p className="site-footer__bank-holder">{t("footer.accountHolder")} {account.accountName}</p> : null}
           </li>)}</ul>
           {holders.length === 1 ? <p className="site-footer__sub-note">{t("footer.accountHolder")} {holders[0]}</p> : null}
-        </section> : null}
-        {stores.length ? <section className="site-footer__sub-group" data-group="apps">
-          <h3 className="site-footer__sub-title"><Smartphone aria-hidden="true" size={20} />{t("footer.downloadApp")}</h3>
-          <ul aria-label={t("footer.apps")} className="site-footer__stores">{stores.map(([key, caption, name, mark]) => <li key={key}><a aria-label={`${caption} ${name}`} href={externalLinks![key]!} rel="noopener noreferrer" target="_blank">{mark}<span><small>{caption}</small>{name}</span></a></li>)}</ul>
         </section> : null}
       </div> : null}
 
