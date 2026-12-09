@@ -4,7 +4,7 @@ import { Pencil } from "lucide-react";
 import React, { useCallback, useState, type FormEvent, type ReactNode } from "react";
 
 import { AdminButton } from "./admin-button";
-import { AdminCard } from "./admin-card";
+import { AdminCard, AdminCardTitle } from "./admin-card";
 import { useAdminConfirm } from "./admin-confirm-dialog";
 import { AdminSidePanel } from "./admin-side-panel";
 
@@ -18,6 +18,7 @@ export function AdminSummaryCard({ canEdit = true, children, description, editLa
   canEdit?: boolean;
   /** Nội dung thêm bên dưới danh sách (ví dụ hình xem trước). */
   children?: ReactNode;
+  /** Lời giải thích cố định, hiện trong chú thích ⓘ cạnh tiêu đề. */
   description?: ReactNode;
   editLabel?: string;
   id: string;
@@ -29,8 +30,8 @@ export function AdminSummaryCard({ canEdit = true, children, description, editLa
 }) {
   return <AdminCard aria-labelledby={`${id}-title`} data-testid={`${id}-summary`}>
     <header>
-      <div><h2 id={`${id}-title`}>{title}</h2>{description ? <p>{description}</p> : null}</div>
-      <span className="inline-flex items-center gap-2">{status}
+      <div><AdminCardTitle hint={description} id={`${id}-title`}>{title}</AdminCardTitle></div>
+      <span className="inline-flex flex-wrap items-center gap-2">{status}
         <AdminButton aria-label={`${editLabel}: ${title}`} data-testid={`${id}-edit`} disabled={!canEdit} leadingIcon={<Pencil aria-hidden="true" size={16} />} onClick={onEdit} variant="secondary">{editLabel}</AdminButton></span>
     </header>
     {items?.length ? <dl className="admin-description-list admin-summary-list">

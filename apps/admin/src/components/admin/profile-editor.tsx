@@ -7,7 +7,7 @@ import { z } from "zod";
 import { bankAccountSchema, maxBankAccounts, profileInputSchema, type BankAccount, type ProfileInput } from "@iorder/shared/server/settings/profile.contract";
 import { expectedVersionSchema } from "@iorder/shared/server/shared/content-version";
 import { AdminNotice, useAdminToast } from "./ui/admin-feedback";
-import { AdminCard } from "./ui/admin-card";
+import { AdminCard, AdminCardTitle } from "./ui/admin-card";
 import { useAdminConfirm } from "./ui/admin-confirm-dialog";
 import { AdminEditPanel, AdminSummaryCard, useAdminEditPanel, type AdminSummaryItem } from "./ui/admin-edit-panel";
 import { AdminButton } from "./ui/admin-button";
@@ -143,10 +143,10 @@ export function ProfileEditor({ initial, initialVersion }: { initial: ProfileInp
 
   return <div className="grid gap-4">
     {!canUpdate ? <AdminNotice tone="info">Bạn chỉ có quyền xem cấu hình. Cần quyền sửa cài đặt để thay đổi.</AdminNotice> : null}
-    <AdminSummaryCard canEdit={canUpdate} description="Hiện ở đầu trang, chân trang và trang liên hệ. Bấm “Chỉnh sửa” để đổi." id="profile-info" items={summary} onEdit={panel.open} title="Thông tin hiển thị" />
+    <AdminSummaryCard canEdit={canUpdate} description="Hiện ở đầu trang, chân trang và trang liên hệ." id="profile-info" items={summary} onEdit={panel.open} title="Thông tin hiển thị" />
     <AdminCard aria-labelledby="profile-bank-title">
       <header>
-        <div><h2 id="profile-bank-title">Tài khoản ngân hàng</h2><p>Hiện ở chân trang (bật ở Chân trang website) và khối “Tài khoản ngân hàng” nếu trang có thêm khối này. Có thể kèm logo ngân hàng và mã QR nhận tiền. Bấm một dòng để sửa, tối đa {maxBankAccounts} tài khoản.</p></div>
+        <div><AdminCardTitle hint={<>Hiện ở chân trang (bật ở Chân trang website) và khối “Tài khoản ngân hàng” nếu trang có thêm khối này. Có thể kèm logo ngân hàng và mã QR nhận tiền. Bấm một dòng để sửa, tối đa {maxBankAccounts} tài khoản.</>} id="profile-bank-title">Tài khoản ngân hàng</AdminCardTitle></div>
         <AdminButton disabled={profile.bankAccounts.length >= maxBankAccounts || !canUpdate} leadingIcon={<Plus aria-hidden="true" size={16} />} onClick={() => openBank(null)} variant="secondary">Thêm tài khoản</AdminButton>
       </header>
       <AdminDataTable columns={bankColumns} emptyMessage="Chưa có tài khoản ngân hàng." getRowId={(row) => row.id} getRowLabel={(row) => `${row.bankName} ${row.accountNumber}`} onRowClick={(row) => openBank(row.index)} rows={bankRows} showSettingsButton={false} tableId="cms-bank-accounts" />

@@ -11,10 +11,11 @@ import { vpsRestoreSteps, vpsScheduleSteps, type BackupStep } from "@/lib/backup
 import { backupDateTime, formatBackupSize, formatBackupStamp } from "@/lib/backup-format";
 import { BackupLibrary } from "./backup-library";
 import { AdminButton } from "./ui/admin-button";
-import { AdminCard } from "./ui/admin-card";
+import { AdminCard, AdminCardTitle } from "./ui/admin-card";
 import { useAdminConfirm } from "./ui/admin-confirm-dialog";
 import { AdminDataTable, type AdminDataTableColumn } from "./ui/admin-data-table";
 import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
+import { AdminHelpTip } from "./ui/admin-help-tip";
 import { AdminInput } from "./ui/admin-input";
 
 const kindLabel = { success: "Thành công", failure: "Lỗi", restore: "Đã phục hồi" } as const;
@@ -152,7 +153,7 @@ export function BackupManager({ canOperate, history, keep, local, oneClick, sche
 
   return <div className="admin-backup">
     <AdminCard>
-      <header><div><h2>Sao lưu</h2><p>Dump database (kèm khôi phục thử) và toàn bộ ảnh, tệp media vào máy này; giữ {keep.value} bản database gần nhất.</p></div></header>
+      <header><div><AdminCardTitle hint={<>Dump database (kèm khôi phục thử) và toàn bộ ảnh, tệp media vào máy này; giữ {keep.value} bản database gần nhất. Bản sao lưu nằm cùng máy với dữ liệu nên hỏng ổ đĩa là mất cả hai: thỉnh thoảng tải bản sao lưu về hoặc chép thư mục sao lưu ra ổ khác hay lưu trữ đám mây.</>}>Sao lưu</AdminCardTitle></div></header>
       {canOperate ? <>
         {oneClick ? <div className="admin-backup__actions">
           <AdminButton leadingIcon={running ? <LoaderCircle aria-hidden="true" className="admin-content-actions__spinner" size={16} /> : <Save aria-hidden="true" size={16} />} disabled={running} onClick={() => void runNow()}>{running ? "Đang sao lưu…" : "Sao lưu ngay"}</AdminButton>
@@ -164,12 +165,11 @@ export function BackupManager({ canOperate, history, keep, local, oneClick, sche
         {oneClick && !scheduleSupported ? <p className="admin-help">Lịch tự động mỗi đêm: CMS chạy trong Docker không tự đăng ký được. Chạy <code>pnpm backup:schedule</code> một lần trên máy Windows (gỡ bằng <code>pnpm backup:unschedule</code>); bản chạy theo lịch lưu vào cùng thư mục và hiện ở Lịch sử.</p> : null}
         <form className="admin-backup__keep" onSubmit={(event) => void saveKeep(event)}>
           <label htmlFor="backup-keep">Số bản database giữ lại</label>
-          <AdminInput aria-describedby="backup-keep-help" id="backup-keep" inputMode="numeric" max={keep.max} min={keep.min} onChange={(event) => setKeepInput(event.target.value)} step={1} type="number" value={keepInput} />
+          <AdminInput id="backup-keep" inputMode="numeric" max={keep.max} min={keep.min} onChange={(event) => setKeepInput(event.target.value)} step={1} type="number" value={keepInput} />
           <AdminButton disabled={savingKeep || !keepValid || keepNumber === savedKeep.value} leadingIcon={savingKeep ? <LoaderCircle aria-hidden="true" className="admin-content-actions__spinner" size={16} /> : undefined} type="submit" variant="secondary">Lưu</AdminButton>
-          <span className="admin-help" id="backup-keep-help">Từ {keep.min} đến {keep.max}. Áp dụng từ lần sao lưu sau, kể cả sao lưu tự động; bản cũ hơn bị xóa. Ảnh và tệp media không bị dọn.</span>
+          <AdminHelpTip label="Giải thích: Số bản database giữ lại">Từ {keep.min} đến {keep.max}. Áp dụng từ lần sao lưu sau, kể cả sao lưu tự động; bản cũ hơn bị xóa. Ảnh và tệp media không bị dọn.</AdminHelpTip>
         </form>
       </> : <p className="admin-help">Chỉ Super Admin sao lưu, phục hồi, tải về, xóa và bật lịch tự động được; bạn xem được lịch sử bên dưới.</p>}
-      <p className="admin-help">Bản sao lưu đang nằm cùng máy với dữ liệu: hỏng ổ đĩa là mất cả hai. Nên thỉnh thoảng tải bản sao lưu về hoặc chép thư mục sao lưu ra ổ khác hoặc lưu trữ đám mây.</p>
     </AdminCard>
 
     {local ? <BackupLibrary canOperate={canOperate} keep={keep.value} library={local} /> : null}
@@ -183,12 +183,12 @@ export function BackupManager({ canOperate, history, keep, local, oneClick, sche
     </AdminCard>
 
     {vpsSuccesses.length ? <AdminCard>
-      <header><div><h2>Phục hồi trên máy chủ thật (VPS)</h2><p>CMS không tự phục hồi được lên máy chủ ở xa; làm theo các lệnh dưới đây trên VPS, chạy lần lượt.</p></div></header>
+      <header><div><AdminCardTitle hint="CMS không tự phục hồi được lên máy chủ ở xa; làm theo các lệnh dưới đây trên VPS, chạy lần lượt.">Phục hồi trên máy chủ thật (VPS)</AdminCardTitle></div></header>
       <Steps steps={vpsRestoreSteps(vpsSuccesses[0]!)} />
     </AdminCard> : null}
 
     <AdminCard>
-      <header><div><h2>Lên lịch trên máy chủ thật (VPS)</h2><p>Khi đã triển khai lên VPS, lên lịch sao lưu tự động bằng cron.</p></div></header>
+      <header><div><AdminCardTitle hint="Khi đã triển khai lên VPS, lên lịch sao lưu tự động bằng cron.">Lên lịch trên máy chủ thật (VPS)</AdminCardTitle></div></header>
       <Steps steps={vpsScheduleSteps(latestVpsRepo)} />
     </AdminCard>
   </div>;

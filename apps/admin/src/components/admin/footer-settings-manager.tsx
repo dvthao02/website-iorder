@@ -13,6 +13,7 @@ import type { ProfileInput } from "@iorder/shared/server/settings/profile.contra
 import { expectedVersionSchema } from "@iorder/shared/server/shared/content-version";
 import { SettingsDetailPage } from "./settings-detail-page";
 import { AdminButton } from "./ui/admin-button";
+import { AdminCardTitle } from "./ui/admin-card";
 import { AdminEditPanel, AdminSummaryCard, useAdminEditPanel } from "./ui/admin-edit-panel";
 import { useAdminToast } from "./ui/admin-feedback";
 import { AdminFormField } from "./ui/admin-form-field";
@@ -211,7 +212,7 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
   const counts = declaredCounts(profile, links, navigation);
   return <SettingsDetailPage bare className="admin-footer-settings" description="Quản lý tập trung nội dung và các vùng hiển thị ở cuối website. Thay đổi chỉ áp dụng sau khi bấm Lưu." title="Chân trang website">
     <div className="admin-footer-settings__layout">
-      <AdminSummaryCard canEdit={canUpdate} description="Quản lý tập trung nội dung và các vùng hiển thị ở cuối website. Bấm “Chỉnh sửa” để đổi; thay đổi chỉ áp dụng sau khi bấm Lưu." id="footer" items={[
+      <AdminSummaryCard canEdit={canUpdate} id="footer" items={[
         ...areaLabels.map(([key, label]) => {
           const area = areaCounts[key];
           const count = area ? counts[area[0]] : null;
@@ -238,7 +239,7 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
         </fieldset>
 
         <section className="admin-footer-settings__group" aria-labelledby="footer-left-title">
-          <header><GripVertical aria-hidden="true" size={17} /><div><h3 id="footer-left-title">Cột giới thiệu (bên trái menu)</h3><p>Kéo thả hoặc dùng mũi tên để đổi vị trí từ trên xuống (cả trên điện thoại); công tắc bật/tắt ngay trên từng hàng. Khối đang ẩn hoặc chưa có dữ liệu vẫn giữ chỗ trong thứ tự nhưng không hiện.</p></div></header>
+          <header><GripVertical aria-hidden="true" size={17} /><AdminCardTitle as="h3" hint="Kéo thả hoặc dùng mũi tên để đổi vị trí từ trên xuống (cả trên điện thoại); công tắc bật/tắt ngay trên từng hàng. Khối đang ẩn hoặc chưa có dữ liệu vẫn giữ chỗ trong thứ tự nhưng không hiện." id="footer-left-title">Cột giới thiệu (bên trái menu)</AdminCardTitle></header>
           <FooterBlockOrder ariaLabel="Thứ tự các khối ở cột giới thiệu chân trang" config={config} counts={counts} disabled={locked} meta={profileMeta} onChange={(next) => update("profileOrder", next)} onToggle={(show, value) => update(show, value)} order={config.profileOrder} />
         </section>
 
@@ -250,12 +251,12 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
         </section>
 
         <section className="admin-footer-settings__group" aria-labelledby="footer-order-title">
-          <header><GripVertical aria-hidden="true" size={17} /><div><h3 id="footer-order-title">Dải thông tin dưới menu</h3><p>Văn phòng, thanh toán và ứng dụng xếp từ trái sang phải theo thứ tự này (trên điện thoại: từ trên xuống, ngay sau cột giới thiệu và trước menu). Tài khoản ngân hàng, logo ngân hàng và mã QR nhận tiền nhập ở Thông tin doanh nghiệp.</p></div></header>
+          <header><GripVertical aria-hidden="true" size={17} /><AdminCardTitle as="h3" hint="Văn phòng, thanh toán và ứng dụng xếp từ trái sang phải theo thứ tự này (trên điện thoại: từ trên xuống, ngay sau cột giới thiệu và trước menu). Tài khoản ngân hàng, logo ngân hàng và mã QR nhận tiền nhập ở Thông tin doanh nghiệp." id="footer-order-title">Dải thông tin dưới menu</AdminCardTitle></header>
           <FooterBlockOrder ariaLabel="Thứ tự các nhóm ở dải thông tin chân trang" config={config} counts={counts} disabled={locked} meta={subGroupMeta} onChange={(next) => update("subOrder", next)} onToggle={(show, value) => update(show, value)} order={config.subOrder} />
         </section>
 
         <section className="admin-footer-settings__group" aria-labelledby="footer-copyright-title">
-          <header><Share2 aria-hidden="true" size={17} /><div><h3 id="footer-copyright-title">Bản quyền và đơn vị phát triển</h3><p>Năm bản quyền tự cập nhật theo năm hiện tại.</p></div></header>
+          <header><Share2 aria-hidden="true" size={17} /><AdminCardTitle as="h3" hint="Năm bản quyền tự cập nhật theo năm hiện tại." id="footer-copyright-title">Bản quyền và đơn vị phát triển</AdminCardTitle></header>
           <fieldset className="grid gap-4" disabled={locked}>
             <AdminSwitch checked={config.showCopyright} disabled={locked} label="Hiện dòng bản quyền" onChange={(value) => update("showCopyright", value)} />
             <div className="admin-form-grid">

@@ -69,7 +69,7 @@ export function PublishingConfigEditor({ initial, initialVersion }: { initial: P
 
   return <div className="grid gap-4">
     {!canUpdate ? <AdminNotice tone="info">Bạn chỉ có quyền xem cấu hình. Cần quyền sửa cài đặt để thay đổi.</AdminNotice> : null}
-    <AdminSummaryCard canEdit={canUpdate} description="Dùng cho Google và khi chia sẻ liên kết. Bấm “Chỉnh sửa” để đổi." id="publishing" items={[
+    <AdminSummaryCard canEdit={canUpdate} description="Dùng cho Google và khi chia sẻ liên kết." id="publishing" items={[
       { label: "Địa chỉ website chính thức", value: savedConfig.siteUrl },
       { label: "Hiển thị trên công cụ tìm kiếm", value: savedConfig.allowSearchIndexing ? "Cho phép" : "Không cho phép" },
       { label: "Tiêu đề mặc định", value: savedConfig.defaultTitle, wide: true },

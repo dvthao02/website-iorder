@@ -10,7 +10,7 @@ import { maintenanceTaskNames, type MaintenanceResult, type MaintenanceTask } fr
 import type { SystemCheck, SystemCheckState, SystemStatus, SystemUsage } from "@iorder/shared/server/system/system-status.contract";
 
 import { AdminButton } from "./ui/admin-button";
-import { AdminCard } from "./ui/admin-card";
+import { AdminCard, AdminCardTitle } from "./ui/admin-card";
 import { useAdminConfirm } from "./ui/admin-confirm-dialog";
 import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
 import { useOptionalAdminPermissions } from "./ui/admin-permissions";
@@ -154,7 +154,7 @@ export function SystemStatusView({ status, now = new Date(), checking = false, o
     </AdminCard>
 
     <AdminCard>
-      <header><div><h2>Dịch vụ</h2><p>Các thành phần hệ thống phụ thuộc vào nhau; hỏng một thành phần có thể làm lỗi chức năng khác.</p></div></header>
+      <header><div><AdminCardTitle hint="Các thành phần hệ thống phụ thuộc vào nhau; hỏng một thành phần có thể làm lỗi chức năng khác.">Dịch vụ</AdminCardTitle></div></header>
       <ul className="admin-status-list">
         <Row check={database} label="Database (PostgreSQL)">{[database.version, database.sizeBytes !== undefined ? `dung lượng ${formatBytes(database.sizeBytes)}` : null, database.connections ? `${database.connections.used}/${database.connections.max} kết nối` : null].filter(Boolean).join(" · ")}</Row>
         <Row check={services.migrations} label="Migration database">{[services.migrations.lastAppliedAt ? `lần áp dụng gần nhất ${relativeTime(services.migrations.lastAppliedAt, now)}` : null].filter(Boolean).join(" · ")}</Row>

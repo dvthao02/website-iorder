@@ -79,7 +79,7 @@ export function PromotionPopupEditor({ initial, initialVersion, formEnabled }: {
   return <div className="admin-consult-popup" data-testid="promotion-popup-editor">
     {!canUpdate ? <AdminNotice tone="info">Bạn chỉ có quyền xem cấu hình. Cần quyền sửa cài đặt để thay đổi.</AdminNotice> : null}
     <PopupSiblingNote siblingEnabled={formEnabled} siblingHref="/admin/consult-popup" siblingLabel="Biểu mẫu tư vấn" thisEnabled={saved.enabled} />
-    <AdminSummaryCard canEdit={canUpdate} description="Hộp quảng cáo tự hiện khi khách đạt điều kiện. Bấm “Chỉnh sửa” để đổi." id="promotion-popup" items={[
+    <AdminSummaryCard canEdit={canUpdate} description="Hộp quảng cáo tự hiện khi khách đạt điều kiện." id="promotion-popup" items={[
       { label: "Mẫu hiển thị", value: layoutLabel }, { label: "Trang hiển thị", value: saved.scope === "home" ? "Chỉ trang chủ" : "Mọi trang phù hợp" },
       { label: "Tiêu đề", value: saved.title, wide: true }, { label: "Mô tả", value: saved.description, wide: true },
       { label: "Chữ trên nút", value: saved.actionLabel }, { label: "Mở liên kết", value: saved.actionUrl },

@@ -60,8 +60,9 @@
   .admin-card--flush { padding: 0; overflow: clip; }
   /* Đổ bóng thẻ theo theme (mặc định không có); màn "flush" tràn khít vùng nội dung nên không đổ bóng. */
   .admin-page:not(.admin-page--flush) .admin-card { box-shadow: var(--cms-shadow-card); }
-  .admin-card > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-  .admin-card > header > div { display: grid; min-width: 0; gap: 2px; }
+  .admin-card > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  /* Tiêu đề giữ tối thiểu 16rem; màn hẹp thì nút hành động xuống dòng thay vì bóp tiêu đề thành cột chữ dọc. */
+  .admin-card > header > div { display: grid; flex: 1 1 16rem; min-width: 0; gap: 2px; }
   .admin-card > header p { color: var(--cms-muted); font-size: var(--cms-text-sm); }
   .admin-card > header > a { flex: 0 0 auto; color: var(--cms-primary); font-size: var(--cms-text-sm); white-space: nowrap; }
   .admin-card > header > a:hover { text-decoration: underline; }

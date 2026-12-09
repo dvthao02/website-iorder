@@ -9,7 +9,7 @@ import { AnalyticsContentView, AnalyticsOverviewView, AnalyticsSourcesView, Anal
 import { AnalyticsFilterBar } from "@/components/admin/analytics-filter-bar";
 import { AnalyticsIpLog } from "@/components/admin/analytics-ip-log";
 import { AnalyticsStatusBar, type AnalyticsSourceStatus } from "@/components/admin/analytics-status-bar";
-import { AdminCard } from "@/components/admin/ui/admin-card";
+import { AdminCard, AdminCardTitle } from "@/components/admin/ui/admin-card";
 import { AdminPage } from "@/components/admin/ui/admin-page";
 import { AdminRouteTabs } from "@/components/admin/ui/admin-route-tabs";
 import { requireAdminPermission } from "@/lib/admin-guard";
@@ -99,7 +99,7 @@ async function ipView({ query, page, pageSize, search, params, retry }: { query:
     internalLastSeen: log.lastSeen,
     options: null,
     body: <AdminCard>
-      <header><div><h2>Nhật ký IP truy cập</h2><p>Website tự ghi mỗi lần khách mở trang (không qua Umami); IP tự xóa sau {log.retentionDays} ngày nên khoảng thời gian cũ hơn không còn dữ liệu. Mỗi dòng là một lần vào website.</p></div></header>
+      <header><div><AdminCardTitle hint={<>Website tự ghi mỗi lần khách mở trang (không qua Umami); IP tự xóa sau {log.retentionDays} ngày nên khoảng thời gian cũ hơn không còn dữ liệu. Mỗi dòng là một lần vào website.</>}>Nhật ký IP truy cập</AdminCardTitle></div></header>
       <AnalyticsIpLog country={query.filters.country} from={query.from} log={log} search={search} sort={sort} to={query.to} />
     </AdminCard>,
   };

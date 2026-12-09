@@ -43,7 +43,7 @@ export function ConsultFormEditor({ initial, initialVersion, promotionEnabled }:
   return <div className="admin-consult-popup" data-testid="consult-form-editor">
     {!canUpdate ? <AdminNotice tone="info">Bạn chỉ có quyền xem cấu hình. Cần quyền sửa cài đặt để thay đổi.</AdminNotice> : null}
     <PopupSiblingNote siblingEnabled={promotionEnabled} siblingHref="/admin/promotion-popup" siblingLabel="Quảng cáo" thisEnabled={saved.enabled} />
-    <AdminSummaryCard canEdit={canUpdate} description="Thông tin khách để lại sẽ vào mục Khách hàng tiềm năng. Bấm “Chỉnh sửa” để đổi." id="consult-form" items={[
+    <AdminSummaryCard canEdit={canUpdate} description="Thông tin khách để lại sẽ vào mục Khách hàng tiềm năng." id="consult-form" items={[
       { label: "Tiêu đề", value: saved.title }, { label: "Chữ trên nút gửi", value: saved.submitLabel },
       { label: "Mô tả", value: saved.description, wide: true },
       { label: "Nhu cầu khách có thể chọn", value: saved.needOptions.length ? saved.needOptions.join(" · ") : null, wide: true },

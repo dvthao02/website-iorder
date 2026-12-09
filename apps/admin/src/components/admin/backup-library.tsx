@@ -9,7 +9,7 @@ import { AdminApiError, requestAdminJson } from "@/lib/admin-api";
 import { backupDateTime, formatBackupSize, formatBackupStamp } from "@/lib/backup-format";
 import { deleteConfirmWord, restoreConfirmWord } from "@/lib/restore-confirm";
 import { AdminButton } from "./ui/admin-button";
-import { AdminCard } from "./ui/admin-card";
+import { AdminCard, AdminCardTitle } from "./ui/admin-card";
 import { AdminDataTable, type AdminDataTableColumn } from "./ui/admin-data-table";
 import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
 import { AdminInput } from "./ui/admin-input";
@@ -109,7 +109,7 @@ export function BackupLibrary({ canOperate, keep, library }: { canOperate: boole
     </AdminCard>
 
     {canOperate ? <AdminCard>
-      <header><div><h2>Nhập bản sao lưu</h2><p>Đưa bản sao lưu từ máy khác (hoặc gói .zip đã tải về) vào đây bằng cách tải lên, hoặc chép thư mục vào máy chủ.</p></div></header>
+      <header><div><AdminCardTitle hint="Đưa bản sao lưu từ máy khác (hoặc gói .zip đã tải về) vào đây bằng cách tải lên, hoặc chép thư mục vào máy chủ.">Nhập bản sao lưu</AdminCardTitle></div></header>
       <p><strong>Cách 1: Tải lên</strong></p>
       <BackupUploadForm />
       <p><strong>Cách 2: Chép thư mục vào máy chủ</strong></p>
