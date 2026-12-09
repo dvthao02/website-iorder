@@ -637,6 +637,7 @@ a.site-footer__contact-value:hover { color: var(--color-brand-700); text-decorat
 .site-footer__socials a { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: white; transition: border-color 150ms ease, background-color 150ms ease; }
 .site-footer__socials a:hover { border-color: var(--color-brand-300); background: var(--color-brand-50); }
 .site-footer__socials svg { width: 20px; height: 20px; }
+.site-footer__socials a.site-footer__social-text { width: auto; padding-inline: 12px; color: var(--color-ink); font-size: .875rem; font-weight: 600; white-space: nowrap; }
 .site-footer__column { min-width: 0; }
 .site-footer__heading { display: block; margin: 0 0 12px; color: var(--color-ink); font-size: 1rem; font-weight: 600; line-height: 1.5; }
 a.site-footer__heading { transition: color 150ms ease; }

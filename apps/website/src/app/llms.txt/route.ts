@@ -44,6 +44,7 @@ export async function GET() {
     { title: "Facebook", url: externalLinks?.facebook ?? "" }, { title: "Zalo", url: externalLinks?.zalo ?? "" }, { title: "YouTube", url: externalLinks?.youtube ?? "" },
     { title: "Ứng dụng trên App Store", url: externalLinks?.appStore ?? "" }, { title: "Ứng dụng trên Google Play", url: externalLinks?.googlePlay ?? "" },
     { title: "Đăng nhập ứng dụng", url: externalLinks?.appLogin ?? "" }, { title: "Dùng thử miễn phí", url: externalLinks?.trial ?? "" },
+    ...(externalLinks?.others ?? []).map((link) => ({ title: link.label, url: link.url })),
   ].filter((link) => link.url);
 
   const text = buildLlmsTxt({

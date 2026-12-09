@@ -3,7 +3,7 @@ import { SiteLink as Link } from "@/components/site/site-link";
 import type { CSSProperties, ReactNode } from "react";
 import { Clock, Landmark, Mail, MapPin, Phone } from "lucide-react";
 import type { NavigationItems } from "@iorder/shared/server/navigation/navigation.contract";
-import type { ExternalLinks } from "@iorder/shared/server/settings/external-links.contract";
+import type { ExternalLinks, FixedExternalLinks } from "@iorder/shared/server/settings/external-links.contract";
 import type { FooterConfig } from "@iorder/shared/server/settings/footer-config.contract";
 import { getMediaById } from "@/lib/backend";
 import { addressLines } from "@/lib/address-lines";
@@ -20,9 +20,9 @@ const tel = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
 const mapUrl = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 
 // Mạng xã hội: logo đúng màu thương hiệu trong ô vuông viền mảnh.
-const socialOrder: Array<[keyof ExternalLinks, string, ReactNode]> = [["facebook", "Facebook", <FacebookIcon key="facebook" size={24} />], ["zalo", "Zalo", <ZaloIcon key="zalo" size={24} />], ["youtube", "YouTube", <YouTubeIcon key="youtube" size={24} />]];
+const socialOrder: Array<[keyof FixedExternalLinks, string, ReactNode]> = [["facebook", "Facebook", <FacebookIcon key="facebook" size={24} />], ["zalo", "Zalo", <ZaloIcon key="zalo" size={24} />], ["youtube", "YouTube", <YouTubeIcon key="youtube" size={24} />]];
 // Kho ứng dụng: nút nền đen kiểu huy hiệu (dòng nhỏ + tên kho).
-const storeOrder: Array<[keyof ExternalLinks, string, string, ReactNode]> = [["appStore", "Download on the", "App Store", <AppleIcon key="apple" size={22} />], ["googlePlay", "GET IT ON", "Google Play", <GooglePlayIcon key="play" size={20} />]];
+const storeOrder: Array<[keyof FixedExternalLinks, string, string, ReactNode]> = [["appStore", "Download on the", "App Store", <AppleIcon key="apple" size={22} />], ["googlePlay", "GET IT ON", "Google Play", <GooglePlayIcon key="play" size={20} />]];
 // Đăng nhập ứng dụng và Đăng ký dùng thử đã có ở header (luôn hiện khi cuộn) nên chân trang không lặp lại.
 
 // Tên pháp lý in hoa (CÔNG TY TNHH …): phần loại hình viết thường cho dễ đọc, tên riêng giữ in hoa và in đậm.
@@ -46,6 +46,7 @@ export async function SiteFooter({ profile, navigation, externalLinks, config, s
   const items = config.showNavigation ? navigation.filter((item) => item.isEnabled) : [];
   const groups = items.filter((item) => item.parentKey === null);
   const socials = config.showSocials ? socialOrder.filter(([key]) => externalLinks?.[key]) : [];
+  const otherLinks = config.showSocials ? externalLinks?.others ?? [] : [];
   const stores = config.showAppDownloads ? storeOrder.filter(([key]) => externalLinks?.[key]) : [];
   const emails = [profile?.salesEmail, profile?.supportEmail].filter((email, index, list): email is string => Boolean(email) && list.indexOf(email) === index);
   const contacts: ContactItem[] = config.showContact ? [
@@ -62,7 +63,7 @@ export async function SiteFooter({ profile, navigation, externalLinks, config, s
   const description = config.showDescription ? config.description?.trim() || seoDescription?.trim() || null : null;
   // Mô tả ngắn hay được đặt trùng tên pháp lý (khác nhau chỉ ở hoa/thường): chỉ hiện một dòng.
   const visibleDescription = description?.toLocaleLowerCase("vi") === legalName?.toLocaleLowerCase("vi") ? null : description;
-  const showProfile = config.showCompanyInfo || Boolean(visibleDescription) || contacts.length > 0 || socials.length > 0;
+  const showProfile = config.showCompanyInfo || Boolean(visibleDescription) || contacts.length > 0 || socials.length > 0 || otherLinks.length > 0;
   const showBottom = config.showCopyright || config.showDmca;
   if (!showProfile && !groups.length && !branches.length && !banks.length && !stores.length && !showBottom) return null;
   const mainClassName = `site-footer__main${showProfile && !groups.length ? " site-footer__main--profile-only" : ""}${!showProfile ? " site-footer__main--menus-only" : ""}`;
@@ -79,7 +80,7 @@ export async function SiteFooter({ profile, navigation, externalLinks, config, s
             <span className="site-footer__contact-label">{label}</span>
             {href ? <a className="site-footer__contact-value" href={href}>{value}</a> : <span className="site-footer__contact-value">{value}</span>}
           </li>)}</ul> : null}
-          {socials.length ? <ul aria-label={t("footer.socials")} className="site-footer__socials">{socials.map(([key, label, mark]) => <li key={key}><a aria-label={label} href={externalLinks![key]!} rel="noopener noreferrer" target="_blank" title={label}>{mark}</a></li>)}</ul> : null}
+          {socials.length || otherLinks.length ? <ul aria-label={t("footer.socials")} className="site-footer__socials">{socials.map(([key, label, mark]) => <li key={key}><a aria-label={label} href={externalLinks![key]!} rel="noopener noreferrer" target="_blank" title={label}>{mark}</a></li>)}{otherLinks.map((link) => <li key={`${link.label}-${link.url}`}><a className="site-footer__social-text" href={link.url} rel="noopener noreferrer" target="_blank">{link.label}</a></li>)}</ul> : null}
         </section> : null}
         {groups.map((group) => {
           const heading = group.url && group.url !== "#"

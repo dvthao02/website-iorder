@@ -48,7 +48,7 @@ function FooterPreview({ config, profile, links, navigation, seoDescription }: {
   const groups = items.filter((item) => item.parentKey === null);
   const description = config.showDescription ? config.description || seoDescription : null;
   const contacts = config.showContact ? [profile?.hotline, profile?.salesEmail, profile?.supportEmail, profile?.workingHours].filter(Boolean) : [];
-  const socials = config.showSocials ? [["Facebook", links?.facebook], ["Zalo", links?.zalo], ["YouTube", links?.youtube]].filter(([, url]) => Boolean(url)) : [];
+  const socials = config.showSocials ? [["Facebook", links?.facebook], ["Zalo", links?.zalo], ["YouTube", links?.youtube], ...(links?.others ?? []).map((link) => [link.label, link.url])].filter(([, url]) => Boolean(url)) : [];
   const banks = config.showBankAccounts ? profile?.bankAccounts ?? [] : [];
   const stores = config.showAppDownloads ? [["App Store", links?.appStore], ["Google Play", links?.googlePlay]].filter(([, url]) => Boolean(url)) : [];
   const addresses = config.showAddresses ? (profile?.address ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean) : [];
