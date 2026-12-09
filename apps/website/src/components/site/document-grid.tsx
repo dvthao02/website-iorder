@@ -3,6 +3,7 @@
 import { ArrowUpRight, ChevronLeft, ChevronRight, FileText, Maximize2, Minimize2, X } from "lucide-react";
 import Image from "next/image";
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useT } from "./messages-provider";
 import { SiteLink } from "./site-link";
 
@@ -29,6 +30,14 @@ type Preview = { index: number; x: number; y: number };
 const isExternal = (href: string) => /^(https?:)?\/\//i.test(href);
 // Khổ A4 dọc khi tệp chưa ghi kích thước ảnh; chỉ dùng để giữ tỉ lệ trước khi ảnh tải xong.
 const fallbackSize = { width: 1240, height: 1754 };
+
+/**
+ * Kích thước ảnh trong khung xem ngay từ lúc chưa tải xong: nếu để `width: auto` thì ảnh chưa tải rộng 0 và cả khung (rộng theo ảnh) co lại, tiêu đề
+ * bị xuống dòng từng chữ. Tính từ tỉ lệ ảnh: không vượt cỡ gốc, chiều ngang màn hình (96vw) và chiều cao còn lại của khung (cùng giới hạn với CSS).
+ */
+export function viewerImageStyle(width: number, height: number) {
+  return { width: `min(${width}px, 96vw, calc((100dvh - 7.5rem) * ${width} / ${height}))`, height: "auto", aspectRatio: `${width} / ${height}` };
+}
 
 export type DocumentGridVariant = "grid" | "showcase";
 
@@ -188,12 +197,18 @@ export function DocumentGrid({ cards, eager = false, variant = "grid" }: { cards
     if (hoverTimer.current) clearTimeout(hoverTimer.current);
     hoverTimer.current = setTimeout(() => {
       const rect = target.getBoundingClientRect();
-      const half = Math.min(previewWidth, window.innerWidth - 24) / 2 + 12;
-      const x = Math.min(Math.max(rect.left + rect.width / 2, half), window.innerWidth - half);
-      const y = Math.min(Math.max(rect.top + rect.height / 2, window.innerHeight * 0.4), window.innerHeight * 0.6);
+      const card = cards[index];
+      const width = Math.min(previewWidth, window.innerWidth - 24);
+      // Chiều cao khung xem trước = ảnh theo tỉ lệ (không quá 76% màn hình) + viền và tiêu đề; dùng để giữ trọn khung trong màn hình.
+      const ratio = (card?.image?.height ?? fallbackSize.height) / (card?.image?.width ?? fallbackSize.width);
+      const height = Math.min((width - 20) * ratio, window.innerHeight * 0.76 - 48) + 62;
+      const halfWidth = width / 2 + 12;
+      const halfHeight = height / 2 + 12;
+      const x = Math.min(Math.max(rect.left + rect.width / 2, halfWidth), window.innerWidth - halfWidth);
+      const y = halfHeight * 2 >= window.innerHeight ? window.innerHeight / 2 : Math.min(Math.max(rect.top + rect.height / 2, halfHeight), window.innerHeight - halfHeight);
       setPreview({ index, x, y });
     }, hoverDelayMs);
-  }, [showcase]);
+  }, [cards, showcase]);
 
   // Toàn màn hình cho hộp thoại ảnh; trình duyệt không hỗ trợ (ví dụ iPhone) thì không hiện nút.
   useEffect(() => {
@@ -239,10 +254,10 @@ export function DocumentGrid({ cards, eager = false, variant = "grid" }: { cards
       })}
     </ul>
     </div>
-    {previewCard?.image && preview ? <div aria-hidden="true" className="document-preview" style={{ left: preview.x, top: preview.y }}>
+    {previewCard?.image && preview ? createPortal(<div aria-hidden="true" className="document-preview" style={{ left: preview.x, top: preview.y }}>
       <Image alt="" className="document-preview__image" height={previewCard.image.height ?? fallbackSize.height} sizes="340px" src={previewCard.image.url} width={previewCard.image.width ?? fallbackSize.width} />
       <span className="document-preview__title">{previewCard.title}</span>
-    </div> : null}
+    </div>, document.body) : null}
     <dialog aria-labelledby={titleId} className="document-viewer" onClick={event => { if (event.target === event.currentTarget) close(); }} onClose={close} onKeyDown={event => { if (event.key === "ArrowLeft") step(-1); if (event.key === "ArrowRight") step(1); }} ref={dialog}>
       {card?.image ? <div className="document-viewer__panel" ref={panel}>
         <div className="document-viewer__bar">
@@ -252,7 +267,7 @@ export function DocumentGrid({ cards, eager = false, variant = "grid" }: { cards
           <button aria-label={t("documents.close")} className="document-viewer__button document-viewer__button--icon" onClick={close} type="button"><X aria-hidden="true" size={18} /></button>
         </div>
         <div className="document-viewer__stage">
-          <Image alt={card.image.alt} className="document-viewer__image" height={card.image.height ?? fallbackSize.height} sizes="(min-width: 1024px) 640px, 96vw" src={card.image.url} width={card.image.width ?? fallbackSize.width} />
+          <Image alt={card.image.alt} className="document-viewer__image" height={card.image.height ?? fallbackSize.height} sizes="(min-width: 1024px) 640px, 96vw" src={card.image.url} style={viewerImageStyle(card.image.width ?? fallbackSize.width, card.image.height ?? fallbackSize.height)} width={card.image.width ?? fallbackSize.width} />
           {viewable.length > 1 ? <>
             <button aria-label={t("documents.previous")} className="document-viewer__nav document-viewer__nav--previous" onClick={() => step(-1)} type="button"><ChevronLeft aria-hidden="true" size={22} /></button>
             <button aria-label={t("documents.next")} className="document-viewer__nav document-viewer__nav--next" onClick={() => step(1)} type="button"><ChevronRight aria-hidden="true" size={22} /></button>

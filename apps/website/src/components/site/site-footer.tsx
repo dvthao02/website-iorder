@@ -109,13 +109,9 @@ export async function SiteFooter({ profile, navigation, externalLinks, config, s
         {banks.length ? <section className="site-footer__sub-group" data-group="payment">
           <h3 className="site-footer__sub-title"><Landmark aria-hidden="true" size={20} />{t("footer.paymentInfo")}</h3>
           <ul aria-label={t("footer.bankAccounts")} className="site-footer__sub-list">{banks.map((account, index) => <li className="site-footer__bank" key={`${account.bankName}-${account.accountNumber}-${index}`}>
-            <span aria-hidden="true" className="site-footer__bank-mark"><Landmark size={20} /></span>
-            <div className="site-footer__bank-info">
-              <strong className="site-footer__item-title">{account.bankName}</strong>
-              <span className="site-footer__bank-number">{t("footer.accountNumber")} <b>{account.accountNumber}</b></span>
-              {account.branch ? <span className="site-footer__bank-branch">{account.branch}</span> : null}
-            </div>
-            <BankCopyButton value={account.accountNumber} />
+            <strong className="site-footer__item-title" title={account.bankName}>{account.bankName}</strong>
+            <span className="site-footer__bank-number"><span>{t("footer.accountNumber")} <b>{account.accountNumber}</b></span><BankCopyButton value={account.accountNumber} /></span>
+            {account.branch ? <span className="site-footer__bank-branch">{account.branch}</span> : null}
             {holders.length > 1 ? <p className="site-footer__bank-holder">{t("footer.accountHolder")} {account.accountName}</p> : null}
           </li>)}</ul>
           {holders.length === 1 ? <p className="site-footer__sub-note">{t("footer.accountHolder")} {holders[0]}</p> : null}

@@ -654,6 +654,7 @@ a.site-footer__heading:hover { color: var(--color-brand-700); }
 .site-footer__sub-group:first-child { padding-left: 0; }
 .site-footer__sub-group:last-child { padding-right: 0; }
 .site-footer__sub-group + .site-footer__sub-group { border-left: 1px solid var(--color-line); }
+.site-footer__sub { --footer-sub-indent: 30px; }
 .site-footer__sub-title { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; color: var(--color-ink); font-size: 1rem; font-weight: 600; line-height: 1.5; }
 .site-footer__sub-title svg { flex: none; color: var(--color-brand-600); }
 /* Khi khung chỉ đủ hai cột (theo bề rộng khung, không theo màn hình): hàng thứ hai không có đường kẻ dọc ở đầu hàng, nhóm lẻ cuối chiếm cả hàng. */
@@ -666,25 +667,21 @@ a.site-footer__heading:hover { color: var(--color-brand-700); }
     .site-footer__sub-group:last-child:nth-child(odd) { grid-column: 1 / -1; padding-inline: 0; }
   }
 }
-.site-footer__sub-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 14px 28px; margin: 0; padding: 0; list-style: none; }
+.site-footer__sub-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 14px 28px; margin: 0; padding: 0 0 0 var(--footer-sub-indent); list-style: none; }
 .site-footer__sub-list > li { min-width: 0; overflow-wrap: anywhere; }
 .site-footer__item-title { color: var(--color-ink); font-size: .9375rem; font-weight: 600; line-height: 1.5; }
 /* Văn phòng: chấm xanh, tên chi nhánh đậm, địa chỉ nhỏ bên dưới (bấm mở bản đồ). */
-.site-footer__office { display: grid; grid-template-columns: 8px minmax(0, 1fr); column-gap: 12px; align-items: start; }
-.site-footer__office::before { content: ""; width: 8px; height: 8px; margin-top: 8px; border-radius: 999px; background: var(--color-brand-300); }
-.site-footer__office > * { grid-column: 2; }
+.site-footer__office { display: grid; gap: 2px; }
 .site-footer__address { color: #4b5565; font-size: .8125rem; line-height: 1.5; transition: color 150ms ease; }
 .site-footer__address:hover { color: var(--color-brand-700); text-decoration: underline; }
 /* Ngân hàng: ô biểu tượng, tên và số tài khoản, nút sao chép bên phải; chủ tài khoản ghi một lần ở cuối nhóm. */
-.site-footer__bank { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; max-width: 26rem; align-items: center; gap: 2px 12px; }
-.site-footer__bank-mark { display: grid; width: 44px; height: 36px; place-items: center; border: 1px solid var(--color-line); border-radius: 8px; background: #fff; color: var(--color-brand-600); }
-.site-footer__bank-info { display: grid; min-width: 0; gap: 1px; }
-.site-footer__bank-number { color: var(--color-muted); font-size: .8125rem; line-height: 1.5; }
+.site-footer__bank { display: grid; max-width: 26rem; gap: 2px; }
+.site-footer__bank > .site-footer__item-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.site-footer__bank-number { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--color-muted); font-size: .8125rem; line-height: 1.5; }
 .site-footer__bank-number b { color: var(--color-ink); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .site-footer__bank-branch { color: var(--color-muted); font-size: .75rem; line-height: 1.4; }
-.site-footer__bank > button { padding: 2px 10px; font-size: .75rem; }
-.site-footer__bank-holder { grid-column: 1 / -1; margin: 0; color: var(--color-muted); font-size: .8125rem; line-height: 1.5; }
-.site-footer__sub-note { margin: 14px 0 0; color: var(--color-muted); font-size: .8125rem; line-height: 1.5; }
+.site-footer__bank-holder { margin: 0; color: var(--color-muted); font-size: .8125rem; line-height: 1.5; }
+.site-footer__sub-note { margin: 14px 0 0; padding-left: var(--footer-sub-indent); color: var(--color-muted); font-size: .8125rem; line-height: 1.5; }
 .site-footer__stores a { display: inline-flex; height: 42px; align-items: center; gap: 8px; border-radius: var(--radius-control); background: #0b0d12; padding: 0 12px 0 10px; color: white; transition: background-color 150ms ease; }
 .site-footer__stores a:hover { background: #262d3b; }
 .site-footer__stores span { display: grid; font-size: .875rem; font-weight: 600; line-height: 1.05; }
@@ -702,8 +699,13 @@ a.site-footer__heading:hover { color: var(--color-brand-700); }
   .site-footer__bottom { padding-bottom: calc(var(--float-edge) + var(--float-zalo-size) + var(--float-gap) + var(--float-size) + var(--float-gap)); }
 }
 @media (max-width: 767px) {
-  .site-footer__frame { padding-top: 32px; }
-  .site-footer__main { grid-template-columns: minmax(0, 1fr); gap: 0; padding-bottom: 8px; }
+  .site-footer__frame { display: flex; flex-direction: column; padding-top: 32px; }
+  /* Thứ tự trên mobile: giới thiệu/liên hệ → văn phòng, thanh toán, ứng dụng → các mục menu (accordion) → bản quyền. */
+  .site-footer__main { display: contents; }
+  .site-footer__profile { order: 0; }
+  .site-footer__sub { order: 1; }
+  .site-footer__column { order: 2; }
+  .site-footer__bottom { order: 3; margin-top: 8px; }
   .site-footer__profile { padding-bottom: 24px; }
   .site-footer__contacts { grid-template-columns: minmax(0, 1fr); }
   .site-footer__column { border-top: 1px solid var(--color-line); }
