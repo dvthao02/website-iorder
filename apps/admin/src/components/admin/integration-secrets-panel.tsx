@@ -55,43 +55,29 @@ export function IntegrationSecretsView({ overview, editingTool, onEditTool, onCl
   const locked = overview.masterKey !== "ok";
   const openTool = editingTool ? integrationTools.find((tool) => tool.id === editingTool) : undefined;
   return <div className="admin-status-stack admin-status-stack--wide">
-    <AdminCard>
-      <p className="admin-integration-intro">Điền thông tin để CMS nối với các công cụ bên dưới. Thông tin được mã hóa, và mỗi lần lưu cần nhập lại mật khẩu của bạn.</p>
-      {overview.masterKey === "missing" && overview.canCreateMasterKey ? <>
-        <AdminNotice tone="warning">Chưa có khóa chủ nên chưa lưu được khóa ở CMS. Bấm “Tạo khóa chủ”: CMS tự tạo một khóa ngẫu nhiên và cất trong tệp riêng trên máy chủ{overview.keyFilePath ? <> (<code>{overview.keyFilePath}</code>)</> : null}, không nằm trong database hay bản sao lưu database. Khóa chủ không xem lại được, dùng được ngay, không cần khởi động lại. Hoặc người quản trị máy chủ đặt biến <code>SECRETS_MASTER_KEY</code>.</AdminNotice>
-        <div><AdminButton leadingIcon={<KeyRound aria-hidden="true" />} onClick={onCreateMasterKey} variant="primary">Tạo khóa chủ</AdminButton></div>
-      </> : null}
-      {overview.masterKey === "missing" && !overview.canCreateMasterKey ? <AdminNotice tone="warning">Chưa đặt khóa chủ nên chưa lưu được khóa ở CMS. Người quản trị máy chủ tạo khóa bằng lệnh <code>openssl rand -base64 32</code>, đặt vào biến <code>SECRETS_MASTER_KEY</code> rồi khởi động lại Backend. Cất khóa chủ ở nơi riêng (ví dụ trình quản lý mật khẩu): mất khóa này thì phải nhập lại toàn bộ khóa API.</AdminNotice> : null}
-      {overview.masterKey === "invalid" ? <AdminNotice tone="error">Khóa chủ {overview.masterKeySource === "file" ? <>trong tệp trên máy chủ{overview.keyFilePath ? <> (<code>{overview.keyFilePath}</code>)</> : null} không đọc được hoặc</> : <><code>SECRETS_MASTER_KEY</code></>} sai định dạng: cần base64 của đúng 32 byte (tạo bằng <code>openssl rand -base64 32</code>). Sửa rồi khởi động lại Backend. CMS không tự tạo đè lên khóa đã có.</AdminNotice> : null}
-      <details className="admin-integration-details">
-        <summary className="admin-link">Bảo mật và chi tiết kỹ thuật</summary>
-        <ul className="admin-status-list admin-status-list--tight">
-          <li>Khóa bí mật chỉ ghi: lưu xong không xem lại được, muốn đổi thì nhập khóa mới. Địa chỉ và mã không bí mật thì hiện lại được.</li>
-          <li>Mỗi lần lưu hoặc xóa đều phải <strong>nhập lại mật khẩu của chính bạn</strong>; nhập sai nhiều lần sẽ bị chặn tạm.</li>
-          <li>Khóa được <strong>mã hóa</strong> trước khi lưu vào cơ sở dữ liệu; khóa giải mã nằm ở máy chủ, không nằm trong database hay bản sao lưu.</li>
-          <li>Nếu máy chủ đã đặt biến môi trường tương ứng thì biến <strong>thắng</strong>: giá trị ở đây chưa có hiệu lực cho tới khi gỡ biến đó.</li>
-          <li>Mọi thay đổi được ghi vào Nhật ký hoạt động (chỉ ghi ai đổi khóa nào, không ghi giá trị).</li>
-        </ul>
-        {overview.masterKey === "ok" && overview.masterKeySource === "file" ? <AdminNotice tone="info">Khóa chủ đang cất trong tệp trên máy chủ{overview.keyFilePath ? <> (<code>{overview.keyFilePath}</code>)</> : null}. Sao lưu riêng tệp này (nó không nằm trong sao lưu database); mất tệp thì phải nhập lại toàn bộ khóa API.</AdminNotice> : null}
-        {overview.masterKey === "ok" && overview.masterKeySource === "env" ? <AdminNotice tone="info">Khóa chủ lấy từ biến môi trường <code>SECRETS_MASTER_KEY</code> của máy chủ.</AdminNotice> : null}
-      </details>
-    </AdminCard>
+    {overview.masterKey === "missing" && overview.canCreateMasterKey ? <>
+      <AdminNotice tone="warning">Chưa có khóa chủ nên chưa lưu được khóa ở CMS. Bấm “Tạo khóa chủ”: CMS tự tạo một khóa ngẫu nhiên và cất trong tệp riêng trên máy chủ{overview.keyFilePath ? <> (<code>{overview.keyFilePath}</code>)</> : null}, không nằm trong database hay bản sao lưu database. Khóa chủ không xem lại được, dùng được ngay, không cần khởi động lại. Hoặc người quản trị máy chủ đặt biến <code>SECRETS_MASTER_KEY</code>.</AdminNotice>
+      <div><AdminButton leadingIcon={<KeyRound aria-hidden="true" />} onClick={onCreateMasterKey} variant="primary">Tạo khóa chủ</AdminButton></div>
+    </> : null}
+    {overview.masterKey === "missing" && !overview.canCreateMasterKey ? <AdminNotice tone="warning">Chưa đặt khóa chủ nên chưa lưu được khóa ở CMS. Người quản trị máy chủ tạo khóa bằng lệnh <code>openssl rand -base64 32</code>, đặt vào biến <code>SECRETS_MASTER_KEY</code> rồi khởi động lại Backend. Cất khóa chủ ở nơi riêng (ví dụ trình quản lý mật khẩu): mất khóa này thì phải nhập lại toàn bộ khóa API.</AdminNotice> : null}
+    {overview.masterKey === "invalid" ? <AdminNotice tone="error">Khóa chủ {overview.masterKeySource === "file" ? <>trong tệp trên máy chủ{overview.keyFilePath ? <> (<code>{overview.keyFilePath}</code>)</> : null} không đọc được hoặc</> : <><code>SECRETS_MASTER_KEY</code></>} sai định dạng: cần base64 của đúng 32 byte (tạo bằng <code>openssl rand -base64 32</code>). Sửa rồi khởi động lại Backend. CMS không tự tạo đè lên khóa đã có.</AdminNotice> : null}
 
+    <AdminCard className="admin-integration-list">
     {integrationTools.map((tool) => {
       const fields = fieldsOf(tool, overview);
       const overridden = fields.filter((secret) => secret.envOverrides);
       const overriddenNames = [...new Set(overridden.flatMap((secret) => secretMetas[secret.key].envNames))];
       const state = toolState(tool, fields);
-      return <AdminCard key={tool.id}>
-        <header>
+      return <section className="admin-integration-tool" key={tool.id}>
+        <div className="admin-integration-tool__head">
           <div><h2>{tool.label}</h2><p>{tool.description}</p></div>
-          <AdminStatusBadge tone={state.tone}>{state.label}</AdminStatusBadge>
-        </header>
-        {overridden.length ? <small className="admin-status-note">Máy chủ đang dùng cấu hình riêng nên giá trị nhập ở đây chưa có tác dụng.</small> : null}
-        <div className="admin-status-tags">
-          <AdminButton disabled={locked} leadingIcon={<KeyRound aria-hidden="true" />} onClick={() => onEditTool?.(tool.id)} variant="primary">Cấu hình</AdminButton>
-          {tool.id === "gmail" ? <AdminButton href="/admin/integrations/gmail" variant="secondary">Kết nối Gmail</AdminButton> : null}
+          <span><AdminStatusBadge tone={state.tone}>{state.label}</AdminStatusBadge></span>
+          <div className="admin-status-tags">
+            {tool.id === "gmail" ? <AdminButton href="/admin/integrations/gmail" variant="secondary">Kết nối Gmail</AdminButton> : null}
+            <AdminButton disabled={locked} leadingIcon={<KeyRound aria-hidden="true" />} onClick={() => onEditTool?.(tool.id)} variant={state.tone === "success" ? "secondary" : "primary"}>Cấu hình</AdminButton>
+          </div>
         </div>
+        {overridden.length ? <small className="admin-status-note">Máy chủ đang dùng cấu hình riêng nên giá trị nhập ở đây chưa có tác dụng.</small> : null}
         {locked ? <small className="admin-status-note">Chưa lưu được: máy chủ chưa có khóa chủ hợp lệ (xem khung cảnh báo ở đầu trang).</small> : null}
         <details className="admin-integration-details">
           <summary className="admin-link">Xem từng mục ({fields.length})</summary>
@@ -111,8 +97,26 @@ export function IntegrationSecretsView({ overview, editingTool, onEditTool, onCl
             })}
           </ul>
         </details>
-      </AdminCard>;
+      </section>;
     })}
+    </AdminCard>
+
+    {/* Giải thích chung đặt sau danh sách: người vào đây để xem công cụ nào đã nối, ai cần chi tiết thì mở ra. */}
+    <div className="admin-status-stack">
+      <p className="admin-integration-intro">Thông tin được mã hóa, và mỗi lần lưu cần nhập lại mật khẩu của bạn.</p>
+      <details className="admin-integration-details">
+        <summary className="admin-link">Bảo mật và chi tiết kỹ thuật</summary>
+        <ul className="admin-status-list admin-status-list--tight">
+          <li>Khóa bí mật chỉ ghi: lưu xong không xem lại được, muốn đổi thì nhập khóa mới. Địa chỉ và mã không bí mật thì hiện lại được.</li>
+          <li>Mỗi lần lưu hoặc xóa đều phải <strong>nhập lại mật khẩu của chính bạn</strong>; nhập sai nhiều lần sẽ bị chặn tạm.</li>
+          <li>Khóa được <strong>mã hóa</strong> trước khi lưu vào cơ sở dữ liệu; khóa giải mã nằm ở máy chủ, không nằm trong database hay bản sao lưu.</li>
+          <li>Nếu máy chủ đã đặt biến môi trường tương ứng thì biến <strong>thắng</strong>: giá trị ở đây chưa có hiệu lực cho tới khi gỡ biến đó.</li>
+          <li>Mọi thay đổi được ghi vào Nhật ký hoạt động (chỉ ghi ai đổi khóa nào, không ghi giá trị).</li>
+        </ul>
+        {overview.masterKey === "ok" && overview.masterKeySource === "file" ? <AdminNotice tone="info">Khóa chủ đang cất trong tệp trên máy chủ{overview.keyFilePath ? <> (<code>{overview.keyFilePath}</code>)</> : null}. Sao lưu riêng tệp này (nó không nằm trong sao lưu database); mất tệp thì phải nhập lại toàn bộ khóa API.</AdminNotice> : null}
+        {overview.masterKey === "ok" && overview.masterKeySource === "env" ? <AdminNotice tone="info">Khóa chủ lấy từ biến môi trường <code>SECRETS_MASTER_KEY</code> của máy chủ.</AdminNotice> : null}
+      </details>
+    </div>
 
     <AdminSidePanel className="admin-integration-panel" closeLabel="Đóng" isOpen={Boolean(openTool)} label={openTool ? `Cấu hình ${openTool.label}` : "Cấu hình kết nối"} onClose={() => onCloseEdit?.()}>
       {openTool ? <div className="admin-status-stack admin-integration-panel__body">

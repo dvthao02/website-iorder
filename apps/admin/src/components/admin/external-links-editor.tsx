@@ -8,7 +8,7 @@ import { externalLinksSchema, maxOtherLinks, type ExternalLinks, type OtherLink 
 import { expectedVersionSchema } from "@iorder/shared/server/shared/content-version";
 import { AdminNotice, useAdminToast } from "./ui/admin-feedback";
 import { AdminButton } from "./ui/admin-button";
-import { AdminEditPanel, AdminSummaryCard, useAdminEditPanel } from "./ui/admin-edit-panel";
+import { AdminEditPanel, AdminSettingsSheet, useAdminEditPanel, type AdminSettingsGroup } from "./ui/admin-edit-panel";
 import { useAdminPermissions } from "./ui/admin-permissions";
 import { AdminFormField } from "./ui/admin-form-field";
 import { useAdminFormValidation } from "./ui/use-admin-form-validation";
@@ -70,9 +70,20 @@ export function ExternalLinksEditor({ initial, initialVersion }: { initial: Exte
   }
 
   const saved = getSavedValue();
+  const link = (url: string) => <a className="admin-link" href={url} rel="noreferrer" target="_blank">{url}</a>;
+  const row = (key: (typeof fields)[number][0]) => {
+    const url = saved[key];
+    return { field: validation.props(key).id, label: fields.find(([name]) => name === key)![1], value: url ? link(url) : null, empty: "Chưa nhập, website đang ẩn nút này" };
+  };
+  const groups: AdminSettingsGroup[] = [
+    { title: "Ứng dụng", description: "Nút đăng nhập và dùng thử trên website.", rows: [row("appLogin"), row("trial")] },
+    { title: "Mạng xã hội", description: "Biểu tượng mạng xã hội ở chân trang.", rows: [row("facebook"), row("zalo"), row("youtube"), ...saved.others.map((other) => ({ field: validation.props("others").id, label: other.label, value: link(other.url) }))] },
+    { title: "Tải ứng dụng", description: "Liên kết tải ứng dụng iOrder cho điện thoại.", rows: [row("appStore"), row("googlePlay")] },
+  ];
+
   return <div className="grid gap-4">
     {!canUpdate ? <AdminNotice tone="info">Bạn chỉ có quyền xem cấu hình. Cần quyền sửa cài đặt để thay đổi.</AdminNotice> : null}
-    <AdminSummaryCard canEdit={canUpdate} description="Hiện ở đầu và cuối website (nút đăng nhập, dùng thử, mạng xã hội, tải ứng dụng)." id="external-links" items={[...fields.map(([key, label]) => { const url = saved[key]; return { label, value: url ? <a className="admin-link" href={url} rel="noreferrer" target="_blank">{url}</a> : null }; }), ...saved.others.map((link) => ({ label: link.label, value: <a className="admin-link" href={link.url} rel="noreferrer" target="_blank">{link.url}</a> }))]} onEdit={panel.open} title="Liên kết ngoài" />
+    <AdminSettingsSheet canEdit={canUpdate} groups={groups} id="external-links" onEdit={panel.open} />
     <AdminEditPanel busy={busy} canUpdate={canUpdate} dirty={isDirty} id="external-links-editor" isOpen={panel.isOpen} note="Để trống ô nào thì website ẩn nút tương ứng. Chưa đăng cho tới khi bấm “Lưu liên kết”." onCancel={() => void panel.cancel()} onSubmit={save} saveLabel="Lưu liên kết" title="Liên kết & Mạng xã hội">
       {validation.summary}
       {message ? <AdminNotice tone="error">{message}</AdminNotice> : null}

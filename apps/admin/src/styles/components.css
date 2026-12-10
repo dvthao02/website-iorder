@@ -141,6 +141,60 @@
   .admin-media-summary { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
   .admin-media-summary__thumb { display: inline-flex; max-width: 100%; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); background: var(--cms-subtle); padding: 4px; }
   .admin-media-summary__thumb img { width: auto; max-width: 100%; height: auto; max-height: 56px; object-fit: contain; }
+
+  /* Màn cài đặt: mỗi nhóm một hàng (tên nhóm và nơi hiện trên website bên trái, các giá trị bên phải). Cả dòng bấm được để sửa đúng ô đó. */
+  .admin-card.admin-sheet { padding: 0; }
+  .admin-sheet > section { display: grid; grid-template-columns: minmax(0, 250px) minmax(0, 1fr); gap: 8px 32px; padding: 18px var(--cms-card-padding); }
+  .admin-sheet > section + section { border-top: 1px solid var(--cms-border); }
+  .admin-sheet__intro { align-self: start; }
+  .admin-sheet__intro p { margin-top: 4px; color: var(--cms-muted); font-size: var(--cms-text-sm); }
+  .admin-sheet dl { display: grid; align-content: start; margin: -8px 0; }
+  .admin-sheet dl > div { position: relative; display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr) 32px; align-items: center; gap: 2px 16px; min-height: 44px; padding: 6px 8px; }
+  .admin-sheet dl > div + div { border-top: 1px solid var(--cms-border); }
+  .admin-sheet dt { color: var(--cms-muted); font-size: var(--cms-text-sm); }
+  .admin-sheet dd { min-width: 0; margin: 0; overflow-wrap: anywhere; white-space: pre-line; font-weight: 500; }
+  .admin-sheet dd .admin-link { position: relative; z-index: 1; display: inline; white-space: normal; overflow-wrap: anywhere; }
+  .admin-sheet__empty { color: var(--cms-muted); font-weight: 400; }
+  .admin-sheet dd.admin-sheet__edit { display: flex; justify-content: flex-end; }
+  .admin-sheet__edit button { display: grid; width: 32px; height: 32px; place-items: center; border: 0; border-radius: var(--cms-radius-sm); background: transparent; color: var(--cms-muted); cursor: pointer; }
+  .admin-sheet__edit button::after { content: ""; position: absolute; inset: 0; }
+  .admin-sheet__edit button:focus-visible { outline: none; box-shadow: none; }
+  .admin-sheet dl > div[data-editable]:hover { background: var(--cms-hover); }
+  .admin-sheet dl > div[data-editable]:hover .admin-sheet__edit button { color: var(--cms-primary); }
+  .admin-sheet dl > div:has(.admin-sheet__edit button:focus-visible) { outline: 2px solid var(--cms-primary); outline-offset: -2px; }
+  .admin-sheet .admin-media-summary__thumb + span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 800px) {
+    .admin-sheet > section { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-block: 14px; }
+    .admin-sheet dl { margin: 0 -8px -6px; }
+    .admin-sheet dl > div { grid-template-columns: minmax(0, 1fr) 32px; }
+    .admin-sheet dt, .admin-sheet dd { grid-column: 1; }
+    .admin-sheet dd.admin-sheet__edit { grid-column: 2; grid-row: 1 / span 2; }
+  }
+  /* Màn rộng: các nhóm đứng cạnh nhau thành cột để bảng dùng hết bề ngang. */
+  @media (min-width: 1280px) {
+    .admin-card.admin-sheet { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+    .admin-sheet > section { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; }
+    .admin-sheet > section + section { border-top: 0; border-left: 1px solid var(--cms-border); }
+    .admin-sheet__intro { min-height: 3.5rem; }
+    .admin-sheet dl { margin: 0 -8px; }
+    .admin-sheet dl > div { grid-template-columns: minmax(0, 1fr) 32px; }
+    .admin-sheet dt, .admin-sheet dd { grid-column: 1; }
+    .admin-sheet dd.admin-sheet__edit { grid-column: 2; grid-row: 1 / span 2; }
+  }
+  /* Xem trước kết quả Google và thẻ chia sẻ của các giá trị mặc định (Tên miền & SEO). */
+  .admin-share-preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; gap: 20px 32px; }
+  .admin-share-preview figure { display: grid; gap: 8px; min-width: 0; margin: 0; }
+  .admin-share-preview figcaption { color: var(--cms-muted); font-size: var(--cms-text-sm); }
+  .admin-share-preview__card { max-width: 520px; overflow: hidden; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-card); }
+  .admin-share-preview__card .admin-media-summary { display: block; }
+  .admin-share-preview__card .admin-media-summary__thumb { display: block; border-width: 0 0 1px; border-radius: 0; padding: 0; }
+  .admin-share-preview__card .admin-media-summary__thumb img { width: 100%; max-height: none; aspect-ratio: 1200 / 630; object-fit: cover; }
+  .admin-share-preview__card .admin-media-summary__thumb + span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .admin-share-preview__noimage { display: grid; aspect-ratio: 1200 / 630; place-items: center; border-bottom: 1px solid var(--cms-border); background: var(--cms-subtle); color: var(--cms-muted); font-size: var(--cms-text-sm); }
+  .admin-share-preview__card > div { display: grid; gap: 2px; padding: 10px 12px; }
+  .admin-share-preview__card > div small, .admin-share-preview__card > div p { margin: 0; color: var(--cms-muted); font-size: var(--cms-text-xs); }
+  .admin-share-preview__card > div strong { font-size: var(--cms-text-sm); }
+
   .admin-readonly { display: flex; min-height: var(--cms-control-height); align-items: center; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); background: var(--cms-hover); padding: 0 10px; color: var(--cms-muted); font-weight: 400; }
   .admin-field__hint { color: var(--cms-muted); font-size: var(--cms-text-xs); font-weight: 400; }
   .admin-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }

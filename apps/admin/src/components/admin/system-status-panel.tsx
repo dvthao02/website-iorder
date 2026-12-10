@@ -136,23 +136,21 @@ export function SystemStatusView({ status, now = new Date(), checking = false, o
   const usageParts = usageBreakdown(usage);
 
   return <div className="admin-status-stack admin-status-stack--wide">
-    <AdminCard>
-      <header>
-        <div>
-          <h2>Tình trạng hệ thống</h2>
-          <p>Kiểm tra lúc {dateTime.format(new Date(status.checkedAt))} · {status.app.environment}{status.app.commit ? ` · bản ${status.app.commit}` : ""}</p>
-        </div>
-        <span className="admin-status-tags">
-          <AdminStatusBadge tone={overall.tone}>{overallText(status)}</AdminStatusBadge>
-          <AdminButton disabled={checking} leadingIcon={<RefreshCw aria-hidden="true" />} onClick={onRefresh} variant="secondary">{checking ? "Đang kiểm tra…" : "Kiểm tra lại"}</AdminButton>
-        </span>
-      </header>
-      {problems.length ? <div className="admin-status-stack">
+    {/* Câu trả lời cho "có ổn không" đứng một dòng trên cùng; chỉ khi có vấn đề mới thêm khung liệt kê. */}
+    <div className="admin-status-summary">
+      <AdminStatusBadge tone={overall.tone}>{overallText(status)}</AdminStatusBadge>
+      <p>Kiểm tra lúc {dateTime.format(new Date(status.checkedAt))} · {status.app.environment}{status.app.commit ? ` · bản ${status.app.commit}` : ""}. Tự làm mới mỗi phút.</p>
+      <AdminButton disabled={checking} leadingIcon={<RefreshCw aria-hidden="true" />} onClick={onRefresh} variant="secondary">{checking ? "Đang kiểm tra…" : "Kiểm tra lại"}</AdminButton>
+    </div>
+    {problems.length ? <AdminCard>
+      <div className="admin-status-stack">
         <AdminNotice tone={status.overall === "error" ? "error" : "warning"}>{status.overall === "error" ? "Có phần đang hỏng, cần xử lý ngay:" : "Có phần cần chú ý:"}</AdminNotice>
         <ul className="admin-status-list admin-status-list--tight">{problems.map((problem) => <li key={`${problem.label}-${problem.summary}`}><AdminStatusBadge tone={stateBadge[problem.state].tone}>{stateBadge[problem.state].label}</AdminStatusBadge> <strong>{problem.label}</strong>: {problem.summary}</li>)}</ul>
-      </div> : <p className="admin-dashboard__empty">Database, kho tệp, website, sao lưu và tài nguyên máy chủ đều trong ngưỡng an toàn. Trang tự làm mới mỗi phút.</p>}
-    </AdminCard>
+      </div>
+    </AdminCard> : null}
 
+    <div className="admin-status-columns">
+    <div className="admin-status-stack admin-status-stack--wide">
     <AdminCard>
       <header><div><AdminCardTitle hint="Các thành phần hệ thống phụ thuộc vào nhau; hỏng một thành phần có thể làm lỗi chức năng khác.">Dịch vụ</AdminCardTitle></div></header>
       <ul className="admin-status-list">
@@ -187,7 +185,9 @@ export function SystemStatusView({ status, now = new Date(), checking = false, o
         {usageParts.map((part) => <Meter detail={formatBytes(part.bytes)} key={part.key} label={part.label} state="ok" usedRatio={usage.totalBytes > 0 ? part.bytes / usage.totalBytes : 0} />)}
       </div>
     </AdminCard>
+    </div>
 
+    <div className="admin-status-stack admin-status-stack--wide">
     <AdminCard>
       <header>
         <div><h2>Sao lưu</h2><p>Chi tiết và lịch sử ở màn Sao lưu &amp; phục hồi.</p></div>
@@ -212,6 +212,8 @@ export function SystemStatusView({ status, now = new Date(), checking = false, o
         </li>)}
       </ul>
     </AdminCard>
+    </div>
+    </div>
   </div>;
 }
 

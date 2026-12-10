@@ -60,9 +60,11 @@
   .admin-dashboard__backup-actions > a:hover { text-decoration: underline; }
 
   /* Sao lưu & phục hồi: nội dung chính + thẻ trạng thái bên phải (xuống dưới trên màn hẹp). */
-  .admin-backup__layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: var(--cms-block-gap); }
-  .admin-backup { display: grid; min-width: 0; gap: var(--cms-block-gap); }
+  .admin-backup__layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); align-items: start; gap: var(--cms-block-gap); }
+  .admin-backup { display: flex; min-width: 0; flex-direction: column; gap: var(--cms-block-gap); }
   .admin-backup__flush-header { margin: 0; padding: 12px var(--cms-card-padding); }
+  .admin-backup__more > summary { width: fit-content; cursor: pointer; padding: 4px 0; font-size: var(--cms-text-sm); }
+  .admin-backup__more[open] > summary { margin-bottom: 8px; }
   .admin-backup .admin-notice { margin-bottom: 12px; }
   .admin-backup__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
   .admin-backup__keep { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 4px 0 8px; }
@@ -92,7 +94,8 @@
   .admin-backup-steps__command pre { margin: 0; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); background: var(--cms-subtle); padding: 8px 40px 8px 10px; font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
   .admin-backup-steps__command button { position: absolute; top: 5px; right: 5px; display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-sm); background: var(--cms-card); color: var(--cms-muted); cursor: pointer; }
   .admin-backup-steps__command button:hover { color: var(--cms-text); }
-  @media (max-width: 960px) { .admin-backup__layout { grid-template-columns: minmax(0, 1fr); } .admin-backup__layout > aside { order: -1; } }
+  /* Hẹp: một cột, thẻ Tình trạng lên đầu. */
+  @media (max-width: 960px) { .admin-backup__layout { display: flex; flex-direction: column; } .admin-backup { display: contents; } .admin-backup--side > :first-child { order: -1; } }
   .admin-dashboard__backup-error { margin: 10px 0 0; color: var(--cms-status-error-text); font-size: var(--cms-text-sm); }
 
   /* Biểu đồ Tổng quan (dashboard-charts.tsx): SVG/CSS thuần, màu theo token nên tự đổi theo bảng màu và chế độ tối. */
@@ -342,10 +345,54 @@
     .admin-gmail-card > header { flex-wrap: wrap; }
     .admin-gmail-card > header > div { flex: 1 1 100%; }
     .admin-gmail-card > header > .admin-status-badge { order: -1; }
-    /* Câu mô tả phụ dưới tên thẻ chỉ giải thích thêm: bỏ trên điện thoại cho màn gọn (thẻ đầu giữ vì có giờ kiểm tra). */
-    .admin-status-stack .admin-card:not(:first-child) > header p { display: none; }
-    /* Tên thẻ đầu trùng tên trang ngay phía trên: chỉ còn cho trình đọc màn hình, để giờ kiểm tra và huy hiệu/nút lên đầu thẻ. */
-    .admin-status-stack .admin-card:first-child > header h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    /* Câu mô tả phụ dưới tên thẻ chỉ giải thích thêm: bỏ trên điện thoại cho màn gọn. */
+    .admin-status-columns .admin-card > header p { display: none; }
+  }
+
+  /* Dòng trả lời nhanh "có ổn không" đứng trên cùng, rồi hai cột: trái là thứ đang chạy, phải là việc bảo trì và cấu hình. */
+  .admin-status-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .admin-status-summary p { flex: 1 1 18rem; min-width: 0; margin: 0; color: var(--cms-muted); font-size: var(--cms-text-sm); }
+  .admin-status-columns { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--cms-page-gutter); }
+  @media (min-width: 1280px) { .admin-status-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  /* Gmail báo liên hệ: trái là điều khiển, phải là hướng dẫn làm một lần; ô nhập địa chỉ CC và nút Thêm cùng một hàng. */
+  .admin-gmail-card__body { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 20px 32px; }
+  @media (min-width: 1280px) {
+    .admin-gmail-card__body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .admin-gmail-card__guide[open] { border-left: 1px solid var(--cms-border); padding-left: 32px; }
+  }
+  .admin-gmail-card__guide ol { gap: 10px; margin-top: 10px; }
+  .admin-gmail-card .admin-status-tags:has(> .admin-input) { display: flex; flex-wrap: nowrap; }
+  .admin-gmail-card .admin-status-tags > .admin-input { flex: 1 1 0; min-width: 0; }
+  .admin-gmail-card .admin-integration-rows li { align-items: center; padding: 6px 0; }
+
+  /* Kết nối & khóa API: mỗi công cụ một hàng (tên và việc nó làm, tình trạng, nút), thay cho ba thẻ cao giống nhau. */
+  .admin-card.admin-integration-list { padding: 0; }
+  .admin-integration-tool { display: grid; gap: 8px; padding: 16px var(--cms-card-padding); }
+  .admin-integration-tool + .admin-integration-tool { border-top: 1px solid var(--cms-border); }
+  .admin-integration-tool__head { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem 16rem; align-items: center; gap: 8px 16px; }
+  .admin-integration-tool__head p { margin: 2px 0 0; color: var(--cms-muted); font-size: var(--cms-text-sm); }
+  .admin-integration-tool__head > .admin-status-tags { justify-content: flex-end; }
+  @media (max-width: 800px) {
+    .admin-integration-tool__head { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  }
+  /* Màn rộng: mỗi công cụ một cột, dùng hết bề ngang. */
+  @media (min-width: 1280px) {
+    .admin-card.admin-integration-list { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+    .admin-integration-tool { align-content: start; }
+    .admin-integration-tool + .admin-integration-tool { border-top: 0; border-left: 1px solid var(--cms-border); }
+    .admin-integration-tool__head { grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: start; }
+    .admin-integration-tool__head > div:first-child { min-height: 5.25rem; }
+  }
+
+  /* Màn danh sách trên máy tính: bảng cao tới đáy vùng làm việc, thanh phân trang nằm sát đáy.
+     Các trang khác cao theo nội dung, không kéo khung xuống đáy. */
+  @media (min-width: 1101px) {
+    .admin-shell .admin-shell__scroll:has(> .admin-page--flush > .admin-list-page:last-child) { display: flex; flex-direction: column; padding-bottom: 0; }
+    .admin-shell .admin-shell__scroll > .admin-page--flush:has(> .admin-list-page:last-child) { display: flex; flex: 1 0 auto; flex-direction: column; }
+    .admin-shell .admin-page--flush > .admin-list-page:last-child { display: flex; flex: 1 0 auto; flex-direction: column; }
+    .admin-shell .admin-page--flush > .admin-list-page:last-child > :is(.admin-card, .admin-list-manager__card):last-child { flex: 1 0 auto; }
+    .admin-shell .admin-page--flush > .admin-list-page:last-child .admin-pagination { margin-top: auto; }
   }
 
   /* Giao diện CMS: hai danh sách chọn (bảng màu, font) cạnh nhau. */

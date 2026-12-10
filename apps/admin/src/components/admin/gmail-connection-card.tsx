@@ -151,32 +151,19 @@ export function GmailConnectionCard() {
 
   return <AdminCard className="admin-gmail-card">
     <header>
-      <div><h2>Gmail báo liên hệ mới</h2><p>Khi khách gửi liên hệ từ website, CMS gửi thư báo từ chính Gmail của bạn và CC thêm cho những địa chỉ bạn chọn. Chỉ xin quyền gửi thư, không đọc được hộp thư.</p></div>
+      {/* Đã nối thì đầu thẻ là chính hộp thư đang gửi (tên trang đã nói đây là Gmail báo liên hệ). */}
+      <div>
+        <h2>{connection ? connection.email : "Chưa kết nối Gmail"}</h2>
+        <p>{connection ? `Kết nối lúc ${dateTime.format(new Date(connection.connectedAt))}${connection.lastSentAt ? ` · thư gần nhất ${dateTime.format(new Date(connection.lastSentAt))}` : " · chưa gửi thư nào"}` : "Khi khách gửi liên hệ từ website, CMS gửi thư báo từ chính Gmail của bạn. Chỉ xin quyền gửi thư, không đọc được hộp thư."}</p>
+      </div>
       {badge}
     </header>
+    <div className="admin-gmail-card__body">
     <div className="admin-status-stack">
 
     {status.masterKey !== "ok" ? <AdminNotice tone="warning">CMS chưa có khóa chủ hợp lệ nên chưa đọc được Client ID và Client secret đã nhập (hoặc chưa lưu được giá trị mới). Vào <Link className="admin-link" href="/admin/integrations">Hệ thống → Kết nối &amp; khóa API</Link>, bấm <strong>Tạo khóa chủ</strong>, rồi nhập lại hai giá trị đó ở thẻ “Gmail (gửi thư báo liên hệ mới)”.</AdminNotice>
       : !status.clientConfigured ? <AdminNotice tone="warning">Chưa có Client ID và Client secret. Điền ở thẻ “Gmail (gửi thư báo liên hệ mới)” trong <Link className="admin-link" href="/admin/integrations">Hệ thống → Kết nối &amp; khóa API</Link> (bấm Cấu hình), rồi quay lại đây bấm Kết nối.</AdminNotice> : null}
-    <details>
-      <summary className="admin-link">Cách tạo Client ID ở Google Cloud (làm một lần)</summary>
-      <ol className="admin-status-list admin-status-list--tight">
-        <li><strong>1.</strong> Vào Google Cloud Console, tạo một project, bật <strong>Gmail API</strong> (APIs &amp; Services → Library).</li>
-        <li><strong>2.</strong> OAuth consent screen: chọn <strong>External</strong>, thêm email của bạn vào Test users, rồi bấm <strong>Publish app</strong> để quyền không tự hết hạn sau 7 ngày. Google sẽ hiện cảnh báo “chưa xác minh” khi bạn cấp quyền; với Gmail của chính bạn thì chọn Tiếp tục.</li>
-        <li><strong>3.</strong> Credentials → Create credentials → OAuth client ID → loại <strong>Web application</strong>. Ở Authorized redirect URIs thêm đúng địa chỉ: <code>{redirectUri}</code></li>
-        <li><strong>4.</strong> Chép Client ID và Client secret vào thẻ “Gmail (gửi thư báo liên hệ mới)” ở <Link className="admin-link" href="/admin/integrations">Kết nối &amp; khóa API</Link>.</li>
-      </ol>
-    </details>
-
-    {connection ? <ul className="admin-integration-rows">
-      <li>
-        <div>
-          <strong>{connection.email}</strong>
-          <small className="admin-status-note">Kết nối lúc {dateTime.format(new Date(connection.connectedAt))}{connection.lastSentAt ? ` · thư gần nhất ${dateTime.format(new Date(connection.lastSentAt))}` : " · chưa gửi thư nào"}</small>
-          {connection.lastError ? <small className="admin-text-warning">Lần gửi lỗi gần nhất{connection.lastErrorAt ? ` (${dateTime.format(new Date(connection.lastErrorAt))})` : ""}: {connection.lastError}</small> : null}
-        </div>
-      </li>
-    </ul> : null}
+    {connection?.lastError ? <small className="admin-text-warning">Lần gửi lỗi gần nhất{connection.lastErrorAt ? ` (${dateTime.format(new Date(connection.lastErrorAt))})` : ""}: {connection.lastError}</small> : null}
 
     {prompt ? <form className="admin-status-stack admin-integration-form" noValidate onSubmit={(event) => void confirmPrompt(event)}>
       <AdminFormField hint="Mật khẩu đăng nhập CMS của chính bạn, để xác nhận đây đúng là bạn." id="gmail-password" label="Mật khẩu của bạn">
@@ -206,6 +193,19 @@ export function GmailConnectionCard() {
       {cc.length ? <ul className="admin-integration-rows">{cc.map((address) => <li key={address}><div><strong>{address}</strong></div><AdminButton disabled={busy} onClick={() => setCc(cc.filter((item) => item !== address))} size="sm" variant="ghost">Gỡ</AdminButton></li>)}</ul> : <small className="admin-status-note">Chưa có địa chỉ CC nào.</small>}
       <div className="admin-status-tags"><AdminButton disabled={busy || !dirty} onClick={() => void save()} variant="primary">{busy ? "Đang lưu…" : "Lưu cài đặt"}</AdminButton>{dirty ? <small className="admin-status-note">Có thay đổi chưa lưu.</small> : null}</div>
     </div> : null}
+
+    </div>
+
+    {/* Hướng dẫn làm một lần: đứng cột bên phải, không chen giữa các nút thao tác. */}
+    <details className="admin-gmail-card__guide" open={!status.clientConfigured}>
+      <summary className="admin-link">Cách tạo Client ID ở Google Cloud (làm một lần)</summary>
+      <ol className="admin-status-list admin-status-list--tight">
+        <li><strong>1.</strong> Vào Google Cloud Console, tạo một project, bật <strong>Gmail API</strong> (APIs &amp; Services → Library).</li>
+        <li><strong>2.</strong> OAuth consent screen: chọn <strong>External</strong>, thêm email của bạn vào Test users, rồi bấm <strong>Publish app</strong> để quyền không tự hết hạn sau 7 ngày. Google sẽ hiện cảnh báo “chưa xác minh” khi bạn cấp quyền; với Gmail của chính bạn thì chọn Tiếp tục.</li>
+        <li><strong>3.</strong> Credentials → Create credentials → OAuth client ID → loại <strong>Web application</strong>. Ở Authorized redirect URIs thêm đúng địa chỉ: <code>{redirectUri}</code></li>
+        <li><strong>4.</strong> Chép Client ID và Client secret vào thẻ “Gmail (gửi thư báo liên hệ mới)” ở <Link className="admin-link" href="/admin/integrations">Kết nối &amp; khóa API</Link>.</li>
+      </ol>
+    </details>
     </div>
   </AdminCard>;
 }

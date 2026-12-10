@@ -9,7 +9,7 @@ import { expectedVersionSchema } from "@iorder/shared/server/shared/content-vers
 import { AdminNotice, useAdminToast } from "./ui/admin-feedback";
 import { AdminCard, AdminCardTitle } from "./ui/admin-card";
 import { useAdminConfirm } from "./ui/admin-confirm-dialog";
-import { AdminEditPanel, AdminSummaryCard, useAdminEditPanel, type AdminSummaryItem } from "./ui/admin-edit-panel";
+import { AdminEditPanel, AdminSettingsSheet, useAdminEditPanel, type AdminSettingsGroup } from "./ui/admin-edit-panel";
 import { AdminButton } from "./ui/admin-button";
 import { AdminMediaSummary } from "./ui/admin-media-summary";
 import { useAdminPermissions } from "./ui/admin-permissions";
@@ -24,16 +24,16 @@ import { AdminSidePanel } from "./ui/admin-side-panel";
 
 const fields = [
   ["companyName", "Tên doanh nghiệp"], ["legalName", "Tên pháp lý"], ["hotline", "Hotline"],
-  ["supportEmail", "Email hỗ trợ"], ["salesEmail", "Email kinh doanh"], ["address", "Địa chỉ"], ["workingHours", "Giờ làm việc"],
+  ["salesEmail", "Email kinh doanh"], ["supportEmail", "Email hỗ trợ"], ["workingHours", "Giờ làm việc"], ["address", "Địa chỉ"],
 ] as const;
 type BankRow = BankAccount & { id: string; index: number };
 const bankColumns: AdminDataTableColumn<BankRow>[] = [
-  { id: "bank", label: "Ngân hàng", defaultWidth: 220, minWidth: 140, cell: (row) => <strong>{row.bankName}</strong> },
-  { id: "number", label: "Số tài khoản", defaultWidth: 200, minWidth: 140, cell: (row) => <span className="tabular-nums">{row.accountNumber}</span> },
-  { id: "holder", label: "Chủ tài khoản", defaultWidth: 240, minWidth: 160, cell: (row) => <span className="admin-text-muted">{row.accountName}</span> },
-  { id: "branch", label: "Chi nhánh", defaultWidth: 200, minWidth: 120, cell: (row) => <span className="admin-text-muted">{row.branch ?? "—"}</span> },
-  { id: "images", label: "Logo, mã QR", defaultWidth: 140, minWidth: 110, cell: (row) => { const parts = [row.logoMediaId ? "Logo" : null, row.qrMediaId ? "Mã QR" : null].filter(Boolean); return parts.length ? <span>{parts.join(", ")}</span> : <span className="admin-text-muted">Chưa có</span>; } },
-  { id: "actions", label: "Thao tác", defaultWidth: 100, minWidth: 100, align: "right", cell: () => <AdminRowEditIcon /> },
+  { id: "bank", label: "Ngân hàng", defaultWidth: 270, minWidth: 140, cell: (row) => <strong>{row.bankName}</strong> },
+  { id: "number", label: "Số tài khoản", defaultWidth: 150, minWidth: 140, cell: (row) => <span className="tabular-nums">{row.accountNumber}</span> },
+  { id: "holder", label: "Chủ tài khoản", defaultWidth: 190, minWidth: 160, cell: (row) => <span className="admin-text-muted">{row.accountName}</span> },
+  { id: "branch", label: "Chi nhánh", defaultWidth: 170, minWidth: 120, cell: (row) => <span className="admin-text-muted">{row.branch ?? "—"}</span> },
+  { id: "images", label: "Logo, mã QR", defaultWidth: 120, minWidth: 110, cell: (row) => { const parts = [row.logoMediaId ? "Logo" : null, row.qrMediaId ? "Mã QR" : null].filter(Boolean); return parts.length ? <span>{parts.join(", ")}</span> : <span className="admin-text-muted">Chưa có</span>; } },
+  { id: "actions", label: "Thao tác", defaultWidth: 104, minWidth: 104, align: "right", cell: () => <AdminRowEditIcon /> },
 ];
 const emptyBankAccount: BankAccount = { bankName: "", accountNumber: "", accountName: "", branch: null, logoMediaId: null, qrMediaId: null };
 const saveResponseSchema = z.object({ profile: profileInputSchema, version: expectedVersionSchema });
@@ -134,22 +134,31 @@ export function ProfileEditor({ initial, initialVersion }: { initial: ProfileInp
     if (await persist({ ...profile, bankAccounts: profile.bankAccounts.filter((_, position) => position !== index) }, "Đã xóa tài khoản ngân hàng khỏi website.")) { setEditing(null); bankValidation.reset(); }
   }
 
-  const summary: AdminSummaryItem[] = [
-    { label: "Tên doanh nghiệp", value: profile.companyName }, { label: "Tên pháp lý", value: profile.legalName },
-    { label: "Hotline", value: profile.hotline }, { label: "Email hỗ trợ", value: profile.supportEmail },
-    { label: "Email kinh doanh", value: profile.salesEmail }, { label: "Giờ làm việc", value: profile.workingHours },
-    { label: "Logo", value: profile.logoMediaId ? <AdminMediaSummary label="Đã chọn logo" mediaId={profile.logoMediaId} /> : null }, { label: "Địa chỉ", value: profile.address, wide: true },
+  const row = (key: keyof ProfileInput, label: string, value: AdminSettingsGroup["rows"][number]["value"], empty?: string) => ({ field: validation.props(key).id, label, value, empty });
+  const groups: AdminSettingsGroup[] = [
+    { title: "Thương hiệu", description: "Hiện ở đầu và cuối website.", rows: [
+      row("logoMediaId", "Logo", profile.logoMediaId ? <AdminMediaSummary label="Đã chọn logo" mediaId={profile.logoMediaId} /> : null, "Chưa chọn logo"),
+      row("companyName", "Tên doanh nghiệp", profile.companyName),
+      row("legalName", "Tên pháp lý", profile.legalName),
+    ] },
+    { title: "Liên hệ", description: "Khách dùng để gọi và gửi thư, hiện ở chân trang và trang Liên hệ.", rows: [
+      row("hotline", "Hotline", profile.hotline),
+      row("salesEmail", "Email kinh doanh", profile.salesEmail),
+      row("supportEmail", "Email hỗ trợ", profile.supportEmail),
+      row("workingHours", "Giờ làm việc", profile.workingHours),
+    ] },
+    { title: "Văn phòng", description: "Mỗi dòng là một địa chỉ ở chân trang.", rows: [row("address", "Địa chỉ", profile.address)] },
   ];
 
   return <div className="grid gap-4">
     {!canUpdate ? <AdminNotice tone="info">Bạn chỉ có quyền xem cấu hình. Cần quyền sửa cài đặt để thay đổi.</AdminNotice> : null}
-    <AdminSummaryCard canEdit={canUpdate} description="Hiện ở đầu trang, chân trang và trang liên hệ." id="profile-info" items={summary} onEdit={panel.open} title="Thông tin hiển thị" />
+    <AdminSettingsSheet canEdit={canUpdate} groups={groups} id="profile-info" onEdit={panel.open} />
     <AdminCard aria-labelledby="profile-bank-title">
       <header>
         <div><AdminCardTitle hint={<>Hiện ở chân trang (bật ở Chân trang website) và khối “Tài khoản ngân hàng” nếu trang có thêm khối này. Có thể kèm logo ngân hàng và mã QR nhận tiền. Bấm một dòng để sửa, tối đa {maxBankAccounts} tài khoản.</>} id="profile-bank-title">Tài khoản ngân hàng</AdminCardTitle></div>
         <AdminButton disabled={profile.bankAccounts.length >= maxBankAccounts || !canUpdate} leadingIcon={<Plus aria-hidden="true" size={16} />} onClick={() => openBank(null)} variant="secondary">Thêm tài khoản</AdminButton>
       </header>
-      <AdminDataTable columns={bankColumns} emptyMessage="Chưa có tài khoản ngân hàng." getRowId={(row) => row.id} getRowLabel={(row) => `${row.bankName} ${row.accountNumber}`} onRowClick={(row) => openBank(row.index)} rows={bankRows} showSettingsButton={false} tableId="cms-bank-accounts" />
+      <AdminDataTable columns={bankColumns} emptyMessage="Chưa có tài khoản ngân hàng." getRowId={(row) => row.id} getRowLabel={(row) => `${row.bankName} ${row.accountNumber}`} onRowClick={(row) => openBank(row.index)} rows={bankRows} showSettingsButton={false} tableId="cms-bank-list" />
     </AdminCard>
 
     <AdminEditPanel busy={busy} canUpdate={canUpdate} dirty={isDirty} id="profile-editor" isOpen={panel.isOpen} label="Chỉnh sửa thông tin doanh nghiệp" note="Chưa đăng lên website cho tới khi bấm “Lưu thông tin”." onCancel={() => void panel.cancel()} onSubmit={submit} pending={isUploading} saveLabel="Lưu thông tin" title="Thông tin doanh nghiệp">

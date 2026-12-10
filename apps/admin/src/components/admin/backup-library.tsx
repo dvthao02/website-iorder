@@ -42,6 +42,42 @@ function useCompactViewport() {
 
 const downloadHref = (stamp: string) => `/api/v1/admin/backup/download?stamp=${encodeURIComponent(stamp)}`;
 
+/** Đưa bản sao lưu từ nơi khác vào danh sách: tải tệp lên, hoặc chép thư mục vào máy chủ rồi quét lại. Chỉ Super Admin. */
+export function BackupImportCard({ keep, library }: { keep: number; library: LocalBackupLibrary }) {
+  const router = useRouter();
+  const { show } = useAdminToast();
+  const [rescanning, startRescan] = useTransition();
+
+  async function copyPath() {
+    try { await navigator.clipboard.writeText(library.dbDir); show("Đã sao chép đường dẫn.", "success"); }
+    catch { show("Trình duyệt không cho sao chép tự động. Hãy bôi đen đường dẫn rồi sao chép.", "error"); }
+  }
+
+  return <AdminCard>
+      <header><div><AdminCardTitle hint="Đưa bản sao lưu từ máy khác (hoặc gói .zip đã tải về) vào đây bằng cách tải lên, hoặc chép thư mục vào máy chủ.">Nhập bản sao lưu</AdminCardTitle></div></header>
+      {library.ignored.length ? <AdminNotice tone="warning">Chưa nhận ra: {library.ignored.join(", ")}. Tên thư mục bản sao lưu phải đúng dạng 20261122T100000Z.</AdminNotice> : null}
+      <details className="admin-backup__more">
+      <summary className="admin-link">Tải tệp bản sao lưu lên</summary>
+      <BackupUploadForm />
+      </details>
+      <details className="admin-backup__more">
+      <summary className="admin-link">Hoặc chép thư mục vào máy chủ</summary>
+      <ol className="admin-backup-steps">
+        <li><strong>Chuẩn bị thư mục bản sao lưu</strong><p>Trong thư mục có tệp <code>.dump</code> và tệp <code>SHA256SUMS</code>. Giải nén gói .zip đã tải về là có đủ cả hai.</p></li>
+        <li><strong>Đặt tên thư mục theo giờ UTC</strong><p>Dạng <code>20261122T100000Z</code> (năm, tháng, ngày, chữ T, giờ, phút, giây, chữ Z). Gói .zip tải về có sẵn mã này trong tên tệp.</p></li>
+        <li><strong>Chép thư mục vào đúng chỗ</strong>{library.dbDir.startsWith("/") || /^[a-zA-Z]:/.test(library.dbDir) ? null :<p>Đường dẫn tính từ thư mục mã nguồn.</p>}
+          <div className="admin-backup-steps__command"><pre><code>{library.dbDir}</code></pre><button aria-label="Chép đường dẫn thư mục" onClick={() => void copyPath()} title="Chép đường dẫn" type="button"><Copy aria-hidden="true" size={15} /></button></div>
+        </li>
+        <li><strong>Quét lại</strong><p>Bản vừa chép hiện ở danh sách phía trên; bấm &quot;Phục hồi&quot; như mọi bản khác. Phục hồi vẫn kiểm tra checksum và thử trên cơ sở dữ liệu tạm trước khi dùng.</p></li>
+      </ol>
+      <div className="admin-backup__actions">
+        <AdminButton disabled={rescanning} leadingIcon={<RefreshCw aria-hidden="true" className={rescanning ? "admin-content-actions__spinner" : undefined} size={16} />} onClick={() => startRescan(() => router.refresh())} variant="secondary">{rescanning ? "Đang quét…" : "Quét lại thư mục"}</AdminButton>
+      </div>
+      <p className="admin-help">Bản chép vào tính vào số bản giữ lại (đang giữ {keep}), nên bản cũ nhất bị dọn ở lần sao lưu sau: phục hồi ngay hoặc tải về cất riêng. Bản tạo từ phiên bản hệ thống mới hơn bản đang chạy bị từ chối. Ảnh và tệp media nằm ở thư mục media riêng, không có trong gói .zip.</p>
+      </details>
+  </AdminCard>;
+}
+
 /**
  * Các bản sao lưu đang nằm trên đĩa máy này: phục hồi, tải về, xóa tay (chỉ Super Admin), và hướng dẫn nhập bản
  * sao lưu từ nơi khác bằng cách chép thư mục vào đúng chỗ (không tải tệp lớn lên qua trình duyệt).
@@ -53,7 +89,6 @@ export function BackupLibrary({ canOperate, keep, library }: { canOperate: boole
   // Phục hồi ghi đè toàn bộ dữ liệu nên đòi thêm mật khẩu của chính tài khoản đang đăng nhập (Backend kiểm lại, sai quá 5 lần bị khóa tạm).
   const [restorePassword, setRestorePassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [rescanning, startRescan] = useTransition();
   const compact = useCompactViewport();
   const rows = useMemo<Row[]>(() => library.backups.map((backup) => ({ ...backup, id: backup.stamp })), [library.backups]);
 
@@ -80,11 +115,6 @@ export function BackupLibrary({ canOperate, keep, library }: { canOperate: boole
     }
   }
 
-  async function copyPath() {
-    try { await navigator.clipboard.writeText(library.dbDir); show("Đã sao chép đường dẫn.", "success"); }
-    catch { show("Trình duyệt không cho sao chép tự động. Hãy bôi đen đường dẫn rồi sao chép.", "error"); }
-  }
-
   const columns: AdminDataTableColumn<Row>[] = [
     { id: "takenAt", label: "Thời điểm", defaultWidth: 130, minWidth: 110, cell: (row) => <span className="whitespace-nowrap">{backupDateTime.format(new Date(row.takenAt))}</span> },
     { id: "size", label: "Dung lượng", defaultWidth: 110, minWidth: 100, cell: (row) => formatBackupSize(row.bytes) },
@@ -107,26 +137,6 @@ export function BackupLibrary({ canOperate, keep, library }: { canOperate: boole
       <header className="admin-backup__flush-header"><div><h2>Bản sao lưu trên máy này</h2><p>{rows.length ? `${rows.length} bản, mới nhất trước. ` : ""}Chỉ giữ {keep} bản gần nhất; bản cũ hơn tự bị xóa ở lần sao lưu sau.</p></div></header>
       <AdminDataTable columns={columns} emptyMessage="Chưa có bản sao lưu nào trên máy này." getRowId={(row) => row.id} rows={rows} showSettingsButton={false} tableId="backup-library" />
     </AdminCard>
-
-    {canOperate ? <AdminCard>
-      <header><div><AdminCardTitle hint="Đưa bản sao lưu từ máy khác (hoặc gói .zip đã tải về) vào đây bằng cách tải lên, hoặc chép thư mục vào máy chủ.">Nhập bản sao lưu</AdminCardTitle></div></header>
-      <p><strong>Cách 1: Tải lên</strong></p>
-      <BackupUploadForm />
-      <p><strong>Cách 2: Chép thư mục vào máy chủ</strong></p>
-      <ol className="admin-backup-steps">
-        <li><strong>Chuẩn bị thư mục bản sao lưu</strong><p>Trong thư mục có tệp <code>.dump</code> và tệp <code>SHA256SUMS</code>. Giải nén gói .zip đã tải về là có đủ cả hai.</p></li>
-        <li><strong>Đặt tên thư mục theo giờ UTC</strong><p>Dạng <code>20261122T100000Z</code> (năm, tháng, ngày, chữ T, giờ, phút, giây, chữ Z). Gói .zip tải về có sẵn mã này trong tên tệp.</p></li>
-        <li><strong>Chép thư mục vào đúng chỗ</strong>{library.dbDir.startsWith("/") || /^[a-zA-Z]:/.test(library.dbDir) ? null :<p>Đường dẫn tính từ thư mục mã nguồn.</p>}
-          <div className="admin-backup-steps__command"><pre><code>{library.dbDir}</code></pre><button aria-label="Chép đường dẫn thư mục" onClick={() => void copyPath()} title="Chép đường dẫn" type="button"><Copy aria-hidden="true" size={15} /></button></div>
-        </li>
-        <li><strong>Quét lại</strong><p>Bản vừa chép hiện ở danh sách phía trên; bấm &quot;Phục hồi&quot; như mọi bản khác. Phục hồi vẫn kiểm tra checksum và thử trên cơ sở dữ liệu tạm trước khi dùng.</p></li>
-      </ol>
-      <div className="admin-backup__actions">
-        <AdminButton disabled={rescanning} leadingIcon={<RefreshCw aria-hidden="true" className={rescanning ? "admin-content-actions__spinner" : undefined} size={16} />} onClick={() => startRescan(() => router.refresh())} variant="secondary">{rescanning ? "Đang quét…" : "Quét lại thư mục"}</AdminButton>
-      </div>
-      {library.ignored.length ? <AdminNotice tone="warning">Chưa nhận ra: {library.ignored.join(", ")}. Tên thư mục bản sao lưu phải đúng dạng 20261122T100000Z.</AdminNotice> : null}
-      <p className="admin-help">Bản chép vào tính vào số bản giữ lại (đang giữ {keep}), nên bản cũ nhất bị dọn ở lần sao lưu sau: phục hồi ngay hoặc tải về cất riêng. Bản tạo từ phiên bản hệ thống mới hơn bản đang chạy bị từ chối. Ảnh và tệp media nằm ở thư mục media riêng, không có trong gói .zip.</p>
-    </AdminCard> : null}
 
     {pending?.kind === "restore" ? <AdminTypedConfirmDialog busy={busy} confirmDisabled={!restorePassword} confirmLabel="Phục hồi dữ liệu" onClose={() => { if (!busy) { setPending(null); setRestorePassword(""); } }} onConfirm={() => void confirmPending()} title="Phục hồi dữ liệu?" word={restoreConfirmWord}>
       <p>Toàn bộ dữ liệu hiện tại (bài viết, trang, tài khoản, cấu hình…) sẽ bị thay bằng dữ liệu của bản sao lưu lúc <strong>{pendingTime}</strong>. Website và CMS có thể báo lỗi vài giây trong lúc phục hồi.</p>

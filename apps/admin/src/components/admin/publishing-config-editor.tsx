@@ -5,10 +5,11 @@ import { useCallback, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { publishingConfigSchema, type PublishingConfig } from "@iorder/shared/server/settings/publishing.contract";
 import { expectedVersionSchema } from "@iorder/shared/server/shared/content-version";
-import { AdminNotice, useAdminToast } from "./ui/admin-feedback";
+import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
 import { MediaPicker } from "./media-picker";
-import { AdminEditPanel, AdminSummaryCard, useAdminEditPanel } from "./ui/admin-edit-panel";
+import { AdminEditPanel, AdminSettingsSheet, useAdminEditPanel, type AdminSettingsGroup } from "./ui/admin-edit-panel";
 import { AdminMediaSummary } from "./ui/admin-media-summary";
+import { AdminCard } from "./ui/admin-card";
 import { useAdminPermissions } from "./ui/admin-permissions";
 import { AdminFormField } from "./ui/admin-form-field";
 import { useAdminFormValidation } from "./ui/use-admin-form-validation";
@@ -67,15 +68,42 @@ export function PublishingConfigEditor({ initial, initialVersion }: { initial: P
     } finally { saving.current = false; setBusy(false); }
   }
 
+  const row = (key: keyof PublishingConfig, label: string, value: AdminSettingsGroup["rows"][number]["value"], empty?: string) => ({ field: validation.props(key).id, label, value, empty });
+  const groups: AdminSettingsGroup[] = [
+    { title: "Tên miền", description: "Google và liên kết chia sẻ dùng địa chỉ này.", rows: [
+      row("siteUrl", "Địa chỉ website chính thức", savedConfig.siteUrl ? <a className="admin-link" href={savedConfig.siteUrl} rel="noreferrer" target="_blank">{savedConfig.siteUrl}</a> : null, "Chưa nhập tên miền"),
+      row("allowSearchIndexing", "Hiển thị trên Google", <AdminStatusBadge tone={savedConfig.allowSearchIndexing ? "success" : "warning"}>{savedConfig.allowSearchIndexing ? "Đang cho phép" : "Đang chặn"}</AdminStatusBadge>),
+    ] },
+    { title: "Mặc định khi chia sẻ", description: "Chỉ dùng cho trang chưa có tiêu đề, mô tả hoặc ảnh riêng.", rows: [
+      row("defaultTitle", "Tiêu đề", savedConfig.defaultTitle),
+      row("defaultDescription", "Mô tả", savedConfig.defaultDescription),
+      row("defaultOgMediaId", "Ảnh chia sẻ", savedConfig.defaultOgMediaId ? <AdminMediaSummary label="Đã chọn ảnh" mediaId={savedConfig.defaultOgMediaId} /> : null, "Chưa chọn ảnh"),
+    ] },
+  ];
+
+  const previewHost = savedConfig.siteUrl?.replace(/^https?:\/\//, "") ?? "Chưa có tên miền";
+  const previewTitle = savedConfig.defaultTitle ?? "Chưa nhập tiêu đề mặc định";
+  const previewDescription = savedConfig.defaultDescription ?? "Chưa nhập mô tả mặc định";
+
   return <div className="grid gap-4">
     {!canUpdate ? <AdminNotice tone="info">Bạn chỉ có quyền xem cấu hình. Cần quyền sửa cài đặt để thay đổi.</AdminNotice> : null}
-    <AdminSummaryCard canEdit={canUpdate} description="Dùng cho Google và khi chia sẻ liên kết." id="publishing" items={[
-      { label: "Địa chỉ website chính thức", value: savedConfig.siteUrl },
-      { label: "Hiển thị trên công cụ tìm kiếm", value: savedConfig.allowSearchIndexing ? "Cho phép" : "Không cho phép" },
-      { label: "Tiêu đề mặc định", value: savedConfig.defaultTitle, wide: true },
-      { label: "Mô tả mặc định", value: savedConfig.defaultDescription, wide: true },
-      { label: "Ảnh chia sẻ mặc định", value: savedConfig.defaultOgMediaId ? <AdminMediaSummary label="Đã chọn ảnh" mediaId={savedConfig.defaultOgMediaId} /> : null },
-    ]} onEdit={panel.open} title="Tên miền & SEO" />
+    <AdminSettingsSheet canEdit={canUpdate} groups={groups} id="publishing" onEdit={panel.open} />
+    <AdminCard>
+      <header><div><h2>Xem trước</h2><p>Trang chưa có tiêu đề, mô tả và ảnh riêng sẽ hiện như sau.</p></div></header>
+      <div className="admin-share-preview">
+        <figure>
+          <figcaption>Trên Google</figcaption>
+          <div className="admin-seo__preview"><small>{previewHost}</small><strong>{previewTitle}</strong><p>{previewDescription}</p></div>
+        </figure>
+        <figure>
+          <figcaption>Khi gửi liên kết qua Facebook, Zalo</figcaption>
+          <div className="admin-share-preview__card">
+            {savedConfig.defaultOgMediaId ? <AdminMediaSummary label="Ảnh chia sẻ" mediaId={savedConfig.defaultOgMediaId} /> : <span className="admin-share-preview__noimage">Chưa chọn ảnh chia sẻ</span>}
+            <div><small>{previewHost}</small><strong>{previewTitle}</strong><p>{previewDescription}</p></div>
+          </div>
+        </figure>
+      </div>
+    </AdminCard>
     <AdminEditPanel busy={busy} canUpdate={canUpdate} dirty={dirty} id="publishing-editor" isOpen={panel.isOpen} note="Chưa đăng lên website cho tới khi bấm “Lưu thay đổi”." onCancel={() => void panel.cancel()} onSubmit={save} pending={isUploading} saveLabel="Lưu thay đổi" title="Tên miền & SEO">
       {validation.summary}
       {message ? <AdminNotice tone="error">{message}</AdminNotice> : null}

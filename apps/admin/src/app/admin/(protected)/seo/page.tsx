@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function SeoSettingsPage() {
   await requireAdminPermission("settings.view");
   return <SettingsDetailPage
+    bare
     description="Thiết lập tên miền chính thức, lập chỉ mục và thông tin hiển thị khi chia sẻ liên kết."
     eyebrow="Cài đặt"
     title="Tên miền & SEO"
