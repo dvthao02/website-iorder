@@ -21,7 +21,7 @@ const layoutOptions: ReadonlyArray<LayoutOption<DetailHeroLayout["layout"]>> = [
 const maxExtraImages = 7;
 
 // Ảnh trượt thêm (ngoài ảnh bìa). Ô vừa thêm chưa chọn ảnh chỉ nằm trong form, không gửi đi cho tới khi chọn ảnh.
-function HeroExtraImages({ ids, onChange, disabled, onUploadingChange }: { ids: string[]; onChange: (ids: string[]) => void; disabled?: boolean; onUploadingChange?: (pending: boolean) => void }) {
+export function HeroExtraImages({ ids, onChange, disabled, onUploadingChange }: { ids: string[]; onChange: (ids: string[]) => void; disabled?: boolean; onUploadingChange?: (pending: boolean) => void }) {
   const [draft, setDraft] = useState(ids);
   // Giá trị đổi từ bên ngoài (bỏ thay đổi, khôi phục phiên bản) thì lấy lại theo đó.
   if (draft.filter(Boolean).join() !== ids.join()) setDraft(ids);

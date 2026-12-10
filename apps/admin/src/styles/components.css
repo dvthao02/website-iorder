@@ -912,12 +912,10 @@
   .admin-spec-group .admin-spec-group__title { flex: 1 1 auto; min-width: 0; font-weight: 600; }
   .admin-spec-group__pair { display: grid; min-width: 0; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 6px; }
   @media (max-width: 680px) { .admin-spec-group__pair { grid-template-columns: minmax(0, 1fr); } }
-  @media (min-width: 900px) { .admin-equipment-sale { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  /* Form thiết bị: trái là thông số bán hàng, phải là mô tả và ảnh bìa; màn hẹp xếp một cột. */
-  .admin-equipment-views { margin: 0; }
-  .admin-equipment-info { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 14px 24px; }
-  .admin-equipment-info > div { display: grid; min-width: 0; align-content: start; gap: 14px; }
-  @media (min-width: 1100px) { .admin-equipment-info { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+  /* Trang sửa thiết bị: các ô cùng một việc nằm chung hàng khi đủ rộng, hẹp thì tự xuống dòng. */
+  .admin-equipment-row { align-items: start; }
+  .admin-equipment-row { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .admin-equipment-fields { display: grid; gap: 14px; }
   .admin-post-document-editor__head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
   .admin-post-document-editor__head > strong { flex: 1 1 auto; font-size: var(--cms-text-sm); }
   /* Trình soạn thảo kiểu Word (Tiptap). */
@@ -1379,6 +1377,16 @@
   .admin-post-editor > fieldset > .admin-post-editor__side { display: contents; }
   .admin-post-editor > fieldset > .admin-post-editor__side > :first-child { order: -1; grid-column: 1; }
   .admin-post-editor > fieldset > .admin-post-editor__side > :not(:first-child) { order: 1; grid-column: 1; }
+  /* Thiết bị: hàng tab trên cùng. Tab thông tin trên màn rộng chia hai cột, trái là form, phải là trang xem trước đứng yên khi cuộn; màn hẹp xem trước nằm cuối. */
+  .admin-post-editor > fieldset > .admin-equipment-views { order: -2; grid-column: 1 / -1; margin: 0; }
+  @media (min-width: 1100px) {
+    .admin-post-editor.admin-equipment-editor { grid-template-columns: minmax(0, 1fr) minmax(420px, 48%); }
+    .admin-post-editor.admin-equipment-editor > fieldset > .admin-equipment-views { grid-row: 1; }
+    .admin-post-editor.admin-equipment-editor > .col-span-full { grid-column: 1; }
+    /* Ba hàng bên trái: Xuất bản, form, Hiển thị trên website. */
+    .admin-post-editor.admin-equipment-editor > .admin-equipment-preview { position: sticky; top: 0; grid-column: 2; grid-row: 2 / span 3; align-self: start; height: calc(100dvh - 190px); }
+  }
+  .admin-equipment-preview { order: 2; }
   .admin-blocks--split .admin-blocks__list { gap: 6px; overflow: visible; border: 0; }
   .admin-blocks--split .admin-block { min-width: 0; border: 1px solid var(--cms-border); border-radius: 6px; background: var(--cms-card); }
   .admin-blocks--split .admin-block--open { border-color: var(--cms-border-strong); background: var(--cms-hover); }

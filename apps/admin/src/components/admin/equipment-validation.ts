@@ -24,7 +24,7 @@ const fieldMessages: Record<string, string> = {
   seoDescription: "Mô tả Google tối đa 180 ký tự (mục Google & chia sẻ mạng xã hội).",
   seo: "Kiểm tra lại mục Google & chia sẻ mạng xã hội.",
   canonicalUrl: "Địa chỉ chính thức phải là một địa chỉ web đầy đủ, bắt đầu bằng https://.",
-  pageLayout: "Giao diện của một phần chưa hợp lệ. Kiểm tra tab Bố cục khối trong Bố cục & xem trước.",
+  pageLayout: "Giao diện của một phần chưa hợp lệ. Kiểm tra mục Bố cục khối ở tab Bố cục trang.",
 };
 
 /**
@@ -41,7 +41,7 @@ export function equipmentSaveProblem(values: EquipmentInput): { message: string;
     if (key === "items" && itemIndex !== undefined) return { message: `${group}, dòng ${Number(itemIndex) + 1}: ${itemKey === "label" ? "ô Tên thông số" : "ô Giá trị"} đang trống hoặc quá dài.`, field: `spec:${index}:${itemIndex}` };
     return { message: key === "title" ? `${group}: tên nhóm đang trống hoặc quá dài.` : `${group}: tối đa 100 dòng thông số.`, field: `specGroup:${index}` };
   }
-  if (name === "blocks") return { message: `Thành phần thêm số ${Number(index) + 1} còn thiếu hoặc sai nội dung. Kiểm tra trong Bố cục & xem trước.` };
+  if (name === "blocks") return { message: `Thành phần thêm số ${Number(index) + 1} còn thiếu hoặc sai nội dung. Kiểm tra ở tab Bố cục trang.` };
   const field = name === "name" ? "title" : name === "groupId" ? "category" : name;
   return { message: fieldMessages[name] ?? "Dữ liệu thiết bị chưa hợp lệ. Tải lại trang rồi thử lại.", field };
 }
