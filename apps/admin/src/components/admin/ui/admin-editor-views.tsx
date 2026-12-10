@@ -1,9 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { flushSync } from "react-dom";
+import { createContext, useContext, useState, type FormEvent } from "react";
+import { createPortal, flushSync } from "react-dom";
 
 import { AdminHelpTip } from "./admin-help-tip";
+
+/** Chỗ dành cho thanh tab trong tiêu đề của AdminDetailPanel. Không có (ví dụ khi dựng riêng) thì tab nằm tại chỗ. */
+export const AdminEditorViewsSlot = createContext<HTMLElement | null>(null);
 
 export type EditorView = "content" | "layout" | "publish";
 type EditorViewTab = readonly [EditorView, string];
@@ -34,8 +37,10 @@ export function useEditorViews() {
 }
 
 export function AdminEditorViewTabs({ view, onChange, help, tabs = builderTabs }: { view: EditorView; onChange: (view: EditorView) => void; tabs?: ReadonlyArray<EditorViewTab>; /** Hướng dẫn của trang đang sửa, nằm trong ⓘ cuối hàng tab. */ help?: string }) {
-  return <div className="admin-block-tabs admin-editor-views">
+  const slot = useContext(AdminEditorViewsSlot);
+  const bar = <div className="admin-block-tabs admin-editor-views">
     <div aria-label="Phần đang sửa" className="contents" role="tablist">{tabs.map(([key, label]) => <button aria-selected={view === key} className="admin-block-tabs__tab" key={key} onClick={() => onChange(key)} role="tab" type="button">{label}</button>)}</div>
     {help ? <span className="admin-editor-views__help"><AdminHelpTip label="Hướng dẫn sửa trang">{help}</AdminHelpTip></span> : null}
   </div>;
+  return slot ? createPortal(bar, slot) : bar;
 }

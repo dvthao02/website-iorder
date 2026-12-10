@@ -3,7 +3,7 @@
 import { adminApiError, readAdminJson } from "@/lib/admin-api";
 import { anyMediaAccept } from "@iorder/shared/server/media/media-types";
 import { useWebsiteUrl } from "./website-origin-context";
-import { ChevronLeft, ChevronRight, Copy, ExternalLink, ImageIcon, LayoutGrid, List, Paperclip, Trash2, UploadCloud } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, ExternalLink, ImageIcon, LayoutGrid, List, Trash2, UploadCloud } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type FormEvent } from "react";
@@ -40,6 +40,7 @@ function matchesFilter(asset: MediaAsset, filter: MediaFilter) {
   return true;
 }
 type MediaView = "grid" | "list";
+const uploadHint = "Ảnh PNG, JPEG, WebP, GIF, AVIF, SVG; tệp PDF, ZIP, RAR, 7Z, GZ, Word, Excel, PowerPoint. Tối đa 20 MB mỗi tệp.";
 
 // Kiểu xem (lưới/danh sách) nhớ theo trình duyệt; bộ nhớ trình duyệt bị chặn thì nhớ trong phiên.
 const viewKey = "iorder.cms.media-view";
@@ -68,7 +69,7 @@ export function MediaManager({ initialPage, initialQuery }: { initialPage: { ass
   const [pageSize, setPageSize] = useState(initialPage.pageSize);
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const [loading, setLoading] = useState(false);
-  const [pickedName, setPickedName] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const listing = useRef(false);
@@ -198,7 +199,7 @@ export function MediaManager({ initialPage, initialQuery }: { initialPage: { ass
 
   // Tải lên từ nút chọn tệp hoặc kéo thả (một hay nhiều tệp, lần lượt từng tệp).
   // Một tệp: xong thì mở chi tiết để thêm mô tả ngay. Nhiều tệp: báo tổng kết.
-  async function uploadFiles(files: File[], form?: HTMLFormElement) {
+  async function uploadFiles(files: File[]) {
     if (!files.length || uploading.current || listing.current) return;
     if (editing()) {
       showToast("Hãy lưu hoặc bỏ thay đổi thông tin tệp trước khi tải tệp mới lên.", "warning");
@@ -228,11 +229,9 @@ export function MediaManager({ initialPage, initialQuery }: { initialPage: { ass
           }
           if (!query && fits) setTotal((current) => current + 1);
         } catch (error) {
-          failures.push(`${file.name}: ${error instanceof Error ? error.message : "không kết nối được máy chủ"}`);
+          failures.push(`${file.name}: ${error instanceof Error && !(error instanceof TypeError) ? error.message : "không kết nối được máy chủ"}`);
         }
       }
-      form?.reset();
-      setPickedName("");
       if (files.length === 1 && lastShown) setActiveId(lastShown);
       if (failures.length) showToast([uploaded ? `Đã tải lên ${uploaded}/${files.length} tệp.` : "Không tải được tệp nào.", ...failures.slice(0, 3)].join(" "), uploaded ? "warning" : "error");
       else showToast(query ? "Đã tải tệp lên. Tìm kiếm lại hoặc xóa từ khóa để thấy tệp mới." : files.length > 1 ? `Đã tải lên ${uploaded} tệp.` : "Đã tải tệp lên thư viện.", "success");
@@ -243,14 +242,11 @@ export function MediaManager({ initialPage, initialQuery }: { initialPage: { ass
     }
   }
 
-  function upload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const files = Array.from((form.elements.namedItem("file") as HTMLInputElement | null)?.files ?? []);
-    void uploadFiles(files, form);
-  }
+  const canUpload = can("media.create");
+  const draggingFiles = (event: DragEvent<HTMLElement>) => canUpload && event.dataTransfer.types.includes("Files");
 
-  function drop(event: DragEvent<HTMLFormElement>) {
+  function drop(event: DragEvent<HTMLElement>) {
+    if (!draggingFiles(event)) return;
     event.preventDefault();
     setDragging(false);
     if (!busy && !loading) void uploadFiles(Array.from(event.dataTransfer.files ?? []));
@@ -258,27 +254,23 @@ export function MediaManager({ initialPage, initialQuery }: { initialPage: { ass
 
   const [sortKey, sortDir] = order.split(":") as [string, "asc" | "desc"];
   const columns: AdminDataTableColumn<MediaAsset>[] = [
-    { id: "file", label: "Tệp", defaultWidth: 380, minWidth: 240, sortKey: "name", sortFirst: "asc", cell: (asset) => <span className="admin-media-row"><Thumb asset={asset} size={40} /><span><strong>{asset.originalName}</strong><small>{asset.mimeType}</small></span></span> },
+    { id: "file", label: "Tệp", defaultWidth: 380, minWidth: 240, sortKey: "name", sortFirst: "asc", cell: (asset) => <span className="admin-media-row"><Thumb asset={asset} size={40} /><span><strong>{asset.originalName}</strong><small>{fileTypeLabel(asset)}</small></span></span> },
     { id: "size", label: "Dung lượng", defaultWidth: 130, align: "right", sortKey: "size", sortFirst: "desc", cell: (asset) => formatFileSize(asset.fileSize) },
     { id: "alt", label: "Mô tả ảnh", defaultWidth: 260, cell: (asset) => !isImage(asset) ? <span className="admin-field__hint">—</span> : asset.altText ? <span className="admin-media-row__alt" title={asset.altText}>{asset.altText}</span> : <AdminStatusBadge tone="warning">Thiếu mô tả ảnh</AdminStatusBadge> },
-    { id: "caption", label: "Chú thích", defaultWidth: 220, cell: (asset) => asset.caption ? <span className="admin-media-row__alt" title={asset.caption}>{asset.caption}</span> : <span className="admin-field__hint">—</span> },
+    { id: "caption", label: "Chú thích", defaultWidth: 220, defaultHidden: true, cell: (asset) => asset.caption ? <span className="admin-media-row__alt" title={asset.caption}>{asset.caption}</span> : <span className="admin-field__hint">—</span> },
   ];
   const emptyTitle = loading ? "Đang tải thư viện…" : filter === "all" && !query && total === 0 ? "Thư viện chưa có tệp" : "Không có kết quả";
-  const emptyDescription = loading ? "Vui lòng chờ trong giây lát." : filter === "all" && !query && total === 0 ? "Kéo thả hoặc chọn tệp ở trên để tải ảnh và tài liệu lên." : "Thử từ khóa hoặc bộ lọc khác; nếu trang hiện tại đã hết dữ liệu, hãy quay về trang trước.";
+  const emptyDescription = loading ? "Vui lòng chờ trong giây lát." : filter === "all" && !query && total === 0 ? `Bấm “Tải tệp lên” hoặc kéo thả tệp vào đây. ${uploadHint}` : "Thử từ khóa hoặc bộ lọc khác; nếu trang hiện tại đã hết dữ liệu, hãy quay về trang trước.";
 
   return <AdminListPage>
-    <AdminCard>
-      <AdminListHeader description={`${total} tệp`} title="Thư viện hình ảnh & tệp" />
-      <form className={dragging ? "admin-list-toolbar admin-media-upload admin-media-upload--drop" : "admin-list-toolbar admin-media-upload"} onDragLeave={() => setDragging(false)} onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDragging(true); } }} onDrop={drop} onSubmit={upload}>
-        {/* Ô chọn tệp gốc của trình duyệt hiện chữ tiếng Anh; dùng nút riêng và hiện tên tệp đã chọn. */}
-        <input accept={anyMediaAccept} aria-label="Chọn ảnh hoặc tài liệu" className="sr-only" id="media-upload-file" multiple name="file" onChange={(event) => { const picked = Array.from(event.target.files ?? []); setPickedName(picked.length > 1 ? `Đã chọn ${picked.length} tệp` : picked[0]?.name ?? ""); }} required type="file" />
-        <label className="admin-button admin-button--secondary admin-button--sm" htmlFor="media-upload-file"><Paperclip aria-hidden="true" size={14} />Chọn tệp</label>
-        <span className={pickedName ? "min-w-0 truncate text-[var(--cms-text-sm)]" : "admin-field__hint"} title={pickedName || undefined}>{progress ? `Đang tải lên ${progress.done + 1}/${progress.total}…` : dragging ? "Thả tệp để tải lên" : pickedName || "hoặc kéo thả một hay nhiều tệp vào đây · ảnh PNG, JPEG, WebP, GIF, AVIF, SVG; tệp PDF, ZIP, RAR, 7Z, GZ, Word, Excel, PowerPoint; tối đa 20 MB mỗi tệp"}</span>
-        <AdminButton className="ml-auto" disabled={busy || loading} permission="media.create" type="submit"><UploadCloud aria-hidden="true" />{busy ? "Đang tải…" : "Tải lên"}</AdminButton>
-      </form>
+    <AdminCard className="admin-media-library" onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }} onDragOver={(event) => { if (draggingFiles(event)) { event.preventDefault(); setDragging(true); } }} onDrop={drop}>
+      <AdminListHeader actions={<AdminButton disabled={busy || loading} hideWithoutPermission leadingIcon={<UploadCloud aria-hidden="true" size={16} />} onClick={() => fileInput.current?.click()} permission="media.create" title={uploadHint}>{progress ? `Đang tải ${progress.done + 1}/${progress.total}…` : "Tải tệp lên"}</AdminButton>} description={`${total} tệp`} title="Thư viện hình ảnh & tệp" />
+      {/* Chọn xong là tải lên ngay; ô chọn tệp gốc của trình duyệt hiện chữ tiếng Anh nên giấu đi. */}
+      <input accept={anyMediaAccept} aria-label="Chọn ảnh hoặc tài liệu" className="sr-only" multiple onChange={(event) => { const picked = Array.from(event.target.files ?? []); event.target.value = ""; void uploadFiles(picked); }} ref={fileInput} tabIndex={-1} type="file" />
+      {dragging ? <div aria-hidden="true" className="admin-media-library__drop">Thả tệp để tải lên</div> : null}
       <AdminFilterBar onSubmit={(event) => { event.preventDefault(); void loadPage(1, filter, searchDraft); }} chips={chips} onClearAll={() => { setSearchDraft(""); void loadPage(1, "all", ""); }} search={<AdminSearchField disabled={loading || busy} label="Tìm tệp" maxLength={160} onChange={event => setSearchDraft(event.target.value)} placeholder="Tên tệp, mô tả hoặc chú thích" value={searchDraft} />}>
         <select aria-label="Lọc loại tệp" disabled={loading || busy} onChange={(event) => changeFilter(event.target.value as MediaFilter)} value={filter}><option value="all">Tất cả loại tệp</option><option value="images">Hình ảnh</option><option value="documents">Tài liệu</option><option value="missing_alt">Ảnh thiếu mô tả</option></select>
-        <select aria-label="Sắp xếp tệp" disabled={loading || busy} onChange={(event) => void loadPage(1, filter, query, event.target.value)} value={order}><option value="createdAt:desc">Mới tải lên trước</option><option value="createdAt:asc">Cũ nhất trước</option><option value="name:asc">Tên A → Z</option><option value="name:desc">Tên Z → A</option><option value="size:desc">Dung lượng lớn nhất</option><option value="size:asc">Dung lượng nhỏ nhất</option></select>
+        {view === "grid" ? <select aria-label="Sắp xếp tệp" disabled={loading || busy} onChange={(event) => void loadPage(1, filter, query, event.target.value)} value={order}><option value="createdAt:desc">Mới tải lên trước</option><option value="createdAt:asc">Cũ nhất trước</option><option value="name:asc">Tên A → Z</option><option value="name:desc">Tên Z → A</option><option value="size:desc">Dung lượng lớn nhất</option><option value="size:asc">Dung lượng nhỏ nhất</option></select> : null}
         <div aria-label="Kiểu hiển thị" className="admin-view-toggle" role="group">
           <button aria-pressed={view === "grid"} className={view === "grid" ? "admin-view-toggle__btn admin-view-toggle__btn--active" : "admin-view-toggle__btn"} onClick={() => writeView("grid")} title="Dạng lưới" type="button"><LayoutGrid aria-hidden="true" size={16} /><span>Lưới</span></button>
           <button aria-pressed={view === "list"} className={view === "list" ? "admin-view-toggle__btn admin-view-toggle__btn--active" : "admin-view-toggle__btn"} onClick={() => writeView("list")} title="Dạng danh sách" type="button"><List aria-hidden="true" size={16} /><span>Danh sách</span></button>
@@ -291,7 +283,10 @@ export function MediaManager({ initialPage, initialQuery }: { initialPage: { ass
       <fieldset className="min-w-0" disabled={loading || busy}>
         {listError && visibleAssets.length === 0 ? null : visibleAssets.length === 0 ? <div className="p-[var(--cms-card-padding)]"><AdminEmptyState action={(filter !== "all" || Boolean(query)) && !listError ? <AdminButton disabled={loading || busy} onClick={() => { setSearchDraft(""); void loadPage(1, "all", ""); }} variant="secondary">Xóa bộ lọc</AdminButton> : undefined} description={emptyDescription} icon={<ImageIcon aria-hidden="true" size={21} />} title={emptyTitle} /></div>
           : view === "grid" ? <>
-          <label className="admin-media-select-all"><input checked={allSelected} onChange={(event) => setSelectedIds(event.target.checked ? visibleAssets.map((asset) => asset.id) : [])} type="checkbox" />Chọn tất cả trên trang</label>
+          <div className="admin-media-select-row">
+            <label className="admin-media-select-all"><input checked={allSelected} onChange={(event) => setSelectedIds(event.target.checked ? visibleAssets.map((asset) => asset.id) : [])} type="checkbox" />Chọn tất cả trên trang</label>
+            {canUpload ? <span>Kéo thả tệp vào đây để tải lên, tối đa 20 MB mỗi tệp</span> : null}
+          </div>
           <ul aria-label="Tệp trong thư viện" className="admin-media-grid">{visibleAssets.map((asset) => <li className={selectedIds.includes(asset.id) ? "admin-media-grid__item admin-media-grid__item--selected" : "admin-media-grid__item"} key={asset.id}>
             <input aria-label={`Chọn ${asset.originalName}`} checked={selectedIds.includes(asset.id)} className="admin-media-grid__check" onChange={(event) => toggleSelected(asset.id, event.target.checked)} type="checkbox" />
             <button aria-label={`Xem chi tiết ${asset.originalName}`} className={asset.id === activeId ? "admin-media-tile admin-media-tile--active" : "admin-media-tile"} onClick={() => setActiveId(asset.id)} type="button">
@@ -419,7 +414,7 @@ function MediaDetail({ asset, navigation, onDeleted, onSaved, onStateChange }: {
     </div>
     <header className="admin-media-detail__head">
       <h2 title={asset.originalName}>{asset.originalName}</h2>
-      <p className="admin-field__hint">{[asset.mimeType, formatFileSize(asset.fileSize), dimensions ? `${dimensions.width} × ${dimensions.height} px` : null].filter(Boolean).join(" · ")}</p>
+      <p className="admin-field__hint">{[fileTypeLabel(asset), formatFileSize(asset.fileSize), dimensions ? `${dimensions.width} × ${dimensions.height} px` : null].filter(Boolean).join(" · ")}</p>
       {dimensions && dimensions.width < 800 ? <p className="admin-help admin-text-warning">Ảnh nhỏ (rộng dưới 800px) có thể bị mờ khi làm ảnh bìa hoặc ảnh chia sẻ.</p> : null}
       <p className="admin-media-detail__links"><a href={asset.url} rel="noreferrer" target="_blank"><ExternalLink aria-hidden="true" size={14} />Mở tệp</a><button onClick={() => void copyLink()} type="button"><Copy aria-hidden="true" size={14} />Sao chép đường dẫn</button></p>
     </header>
@@ -445,4 +440,9 @@ function MediaDetail({ asset, navigation, onDeleted, onSaved, onStateChange }: {
 }
 
 function isImage(asset: MediaAsset) { return asset.mimeType.startsWith("image/"); }
+// "Ảnh PNG", "Tệp ZIP" thay cho mã kỹ thuật kiểu "image/png".
+function fileTypeLabel(asset: MediaAsset) {
+  const extension = /\.([a-z0-9]{1,5})$/i.exec(asset.originalName)?.[1] ?? /\/([a-z0-9]{1,5})/.exec(asset.mimeType)?.[1] ?? "";
+  return `${isImage(asset) ? "Ảnh" : "Tệp"} ${extension.toUpperCase()}`.trim();
+}
 function formatFileSize(bytes: number) { return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${(bytes / 1024).toFixed(1)} KB`; }

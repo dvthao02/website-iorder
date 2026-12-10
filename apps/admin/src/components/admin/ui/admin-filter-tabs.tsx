@@ -19,7 +19,7 @@ export function AdminFilterTabs<Value extends string>({ ariaLabel, items, onValu
     if (document.activeElement !== document.body) return;
     container.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
   }, [restoreNavigationFocus, disabled, value]);
-  return <div ref={container} style={{ minWidth: 0 }}>{AdminFilterTabsContent({ ariaLabel, items, onValueChange, value, disabled })}</div>;
+  return <div className="admin-view-tabs-wrap" ref={container} style={{ minWidth: 0 }}>{AdminFilterTabsContent({ ariaLabel, items, onValueChange, value, disabled })}</div>;
 }
 
 export function AdminFilterTabsContent<Value extends string>({ ariaLabel, items, onValueChange, value, disabled = false }: AdminFilterTabsProps<Value>) {

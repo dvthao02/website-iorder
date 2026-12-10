@@ -2,8 +2,10 @@
 
 import { Pencil, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AdminEditorViewsSlot } from "./admin-editor-views";
 import { AdminHelpTip } from "./admin-help-tip";
+import { observePanelHeader } from "./admin-page-bar";
 import { useNavigationGuard } from "./use-navigation-guard";
 
 const editPathEvent = "admin:edit-path";
@@ -37,14 +39,16 @@ type AdminDetailPanelProps = {
 
 export function AdminDetailPanel({ actions, backHref, canEditPath = false, children, description, eyebrow, hasUnsavedChanges = false, help, notice, title }: AdminDetailPanelProps) {
   useNavigationGuard(hasUnsavedChanges);
+  const [viewsSlot, setViewsSlot] = useState<HTMLDivElement | null>(null);
   // Tên trang trùng nhãn phía trước (ví dụ "Trang chủ / Trang chủ") thì bỏ nhãn cho khỏi lặp.
   const showEyebrow = eyebrow.trim().toLocaleLowerCase("vi") !== title.trim().toLocaleLowerCase("vi");
 
   return <section className="admin-detail-panel">
-    <header className="admin-detail-panel__header admin-panel-header">
+    <header className="admin-detail-panel__header admin-panel-header" ref={observePanelHeader}>
       <div className="admin-detail-panel__heading">{showEyebrow ? <p>{eyebrow}</p> : null}<h1 title={title}>{title}</h1>{help ? <AdminHelpTip label="Giới thiệu màn này">{help}</AdminHelpTip> : null}{description ? <small>{description}</small> : null}{canEditPath ? <button aria-label="Sửa đường dẫn trang" className="admin-detail-panel__edit-path" onClick={() => window.dispatchEvent(new Event(editPathEvent))} title="Sửa đường dẫn trang" type="button"><Pencil aria-hidden="true" size={14} /></button> : null}</div>
       <div className="admin-detail-panel__header-actions">{actions}<Link aria-label="Đóng và quay lại danh sách" className="admin-detail-panel__close" href={backHref} title="Đóng và quay lại danh sách"><X aria-hidden="true" size={18} /></Link></div>
+      <div className="admin-detail-panel__views" ref={setViewsSlot} />
     </header>
-    <div className="admin-detail-panel__body"><div className="admin-detail-panel__content">{notice}{children}</div></div>
+    <div className="admin-detail-panel__body"><div className="admin-detail-panel__content"><AdminEditorViewsSlot.Provider value={viewsSlot}>{notice}{children}</AdminEditorViewsSlot.Provider></div></div>
   </section>;
 }

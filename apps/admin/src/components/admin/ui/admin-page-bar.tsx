@@ -31,3 +31,11 @@ export function AdminPageBarMeta({ children }: { children: ReactNode }) {
 export function AdminPageBarHelp({ children }: { children: ReactNode }) {
   return <AdminPageBarSlot slotId={adminPageBarMetaId}><AdminHelpTip label="Giới thiệu màn này">{children}</AdminHelpTip></AdminPageBarSlot>;
 }
+
+/** Ref của thanh tiêu đề đang hiện: ghi chiều cao của nó vào --cms-panel-header-height để phần ghim khi cuộn (thanh tab, thanh định dạng) dính ngay bên dưới. */
+export function observePanelHeader(element: HTMLElement | null) {
+  if (!element || typeof ResizeObserver === "undefined") return;
+  const observer = new ResizeObserver(() => document.documentElement.style.setProperty("--cms-panel-header-height", `${element.offsetHeight}px`));
+  observer.observe(element);
+  return () => observer.disconnect();
+}

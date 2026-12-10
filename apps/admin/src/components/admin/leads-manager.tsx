@@ -249,7 +249,7 @@ export function LeadsManager({ initialPage, initialQuery, initialOpen = null }: 
   }
 
   const columns: AdminDataTableColumn<Lead>[] = [
-    { id: "name", label: "Khách hàng", defaultWidth: 250, minWidth: 200, sortKey: "name", cell: (lead) => {
+    { id: "name", label: "Khách hàng", defaultWidth: 220, minWidth: 200, sortKey: "name", cell: (lead) => {
       const phone = phoneLinks(lead.phone);
       return <span className="grid justify-items-start gap-0.5">
         <button className="admin-list-manager__identity" onClick={(event) => { event.stopPropagation(); setOpenId(lead.id); }} type="button"><strong>{lead.name}</strong></button>
@@ -259,7 +259,7 @@ export function LeadsManager({ initialPage, initialQuery, initialOpen = null }: 
     } },
     { id: "email", label: "Email", defaultWidth: 180, minWidth: 130, defaultHidden: true, cell: (lead) => lead.email ? <a className="admin-text-muted" href={`mailto:${lead.email}`}>{lead.email}</a> : <span className="admin-text-muted">—</span> },
     // Dòng đầu: thiết bị hỏi mua (kèm tình trạng, giá lúc hỏi) hoặc nhu cầu. Dòng sau: ghi chú mới nhất của nhân viên, chưa có thì lời khách nhắn.
-    { id: "need", label: "Nhu cầu", defaultWidth: 340, minWidth: 200, cell: (lead) => {
+    { id: "need", label: "Nhu cầu", defaultWidth: 300, minWidth: 200, cell: (lead) => {
       const noteLine = lead.internalNote?.trim().split("\n").at(-1);
       return <span className="grid min-w-0 gap-0.5">
         {lead.context ? <span className="flex min-w-0 flex-wrap items-center gap-x-2">
@@ -351,7 +351,7 @@ export function LeadsManager({ initialPage, initialQuery, initialOpen = null }: 
       <AdminBulkBar count={selectedLeads.length} onClear={clear}>
         <AdminBulkMenu busy={bulkBusy || merging} actions={bulkActions} />
       </AdminBulkBar>
-      <AdminDataTable columns={columns} emptyMessage={filter === "all" && !filtered ? "Chưa có liên hệ nào. Liên hệ gửi từ biểu mẫu website sẽ xuất hiện tại đây." : "Không có liên hệ khớp bộ lọc. Thử đổi trạng thái, nguồn, người phụ trách, từ khóa hoặc khoảng thời gian."} getRowId={(lead) => lead.id} getRowLabel={(lead) => lead.name} onRowClick={(lead) => setOpenId(lead.id)} onSelectionChange={setSelectedIds} onSortChange={(next) => navigate(filter, 1, initialQuery.query, { sort: next?.key, dir: next?.dir })} rows={leads} selectedIds={selectedIds} sort={sort} tableId="leads" />
+      <AdminDataTable columns={columns} emptyMessage={filter === "all" && !filtered ? "Chưa có liên hệ nào. Liên hệ gửi từ biểu mẫu website sẽ xuất hiện tại đây." : "Không có liên hệ khớp bộ lọc. Thử đổi trạng thái, nguồn, người phụ trách, từ khóa hoặc khoảng thời gian."} getRowId={(lead) => lead.id} getRowLabel={(lead) => lead.name} onRowClick={(lead) => setOpenId(lead.id)} onSelectionChange={setSelectedIds} onSortChange={(next) => navigate(filter, 1, initialQuery.query, { sort: next?.key, dir: next?.dir })} rows={leads} selectedIds={selectedIds} sort={sort} tableId="leads-list" />
       <AdminPagination unit="liên hệ" disabled={loading || busy.size > 0} label="Phân trang liên hệ" onChange={(page) => navigate(filter, page)} onPageSizeChange={(pageSize) => navigate(filter, 1, initialQuery.query, { pageSize })} page={initialPage.page} pageSize={initialPage.pageSize} total={initialPage.total} totalPages={initialPage.totalPages} />
     </AdminCard>
 

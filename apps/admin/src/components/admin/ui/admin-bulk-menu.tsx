@@ -1,9 +1,8 @@
 "use client";
 
 import { ChevronDown, ListChecks } from "lucide-react";
-import { Fragment, useContext, useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
+import { Fragment, useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
 
-import { AdminBulkCountContext } from "./admin-bulk-bar";
 
 export type AdminBulkMenuAction = {
   key: string;
@@ -27,8 +26,6 @@ export type AdminBulkMenuAction = {
 // Danh sách đặt cố định theo vị trí nút (thoát khỏi thẻ/bảng có overflow ẩn, không bị cắt khi bảng ít dòng); cuộn trang thì đóng.
 export function AdminBulkMenu({ actions, busy }: { actions: AdminBulkMenuAction[]; busy: boolean }) {
   const [position, setPosition] = useState<CSSProperties | null>(null);
-  // Chưa chọn dòng nào: nút vẫn hiện (kiểu thường), mục trong menu mờ.
-  const nothingSelected = useContext(AdminBulkCountContext) === 0;
   const close = (event: MouseEvent<HTMLElement>) => event.currentTarget.closest("details")?.removeAttribute("open");
   function place(event: SyntheticEvent<HTMLDetailsElement>) {
     const menu = event.currentTarget;
@@ -45,10 +42,10 @@ export function AdminBulkMenu({ actions, busy }: { actions: AdminBulkMenuAction[
     return () => { window.removeEventListener("scroll", closeOnScroll, true); window.removeEventListener("resize", closeOnScroll); };
   }, [position]);
   return <details className="admin-popover admin-bulk-menu" onToggle={place}>
-    <summary aria-label="Chọn thao tác cho các dòng đã chọn"><span className={nothingSelected ? "admin-button admin-button--secondary" : "admin-button admin-button--primary"}><ListChecks aria-hidden="true" size={15} />{busy ? "Đang xử lý…" : "Thao tác"}<ChevronDown aria-hidden="true" size={14} /></span></summary>
+    <summary aria-label="Chọn thao tác cho các dòng đã chọn"><span className="admin-button admin-button--primary"><ListChecks aria-hidden="true" size={15} />{busy ? "Đang xử lý…" : "Thao tác"}<ChevronDown aria-hidden="true" size={14} /></span></summary>
     <div className="admin-header-popover admin-bulk-menu__list" role="menu" style={position ?? undefined}>
       {actions.map((action, index) => {
-        const reason = nothingSelected ? "Chọn dòng trong bảng trước" : action.disabledReason ?? (action.count === 0 ? "Không có dòng phù hợp" : undefined);
+        const reason = action.disabledReason ?? (action.count === 0 ? "Không có dòng phù hợp" : undefined);
         const disabled = busy || Boolean(reason);
         const className = `admin-bulk-menu__item${action.tone === "danger" ? " admin-bulk-menu__item--danger" : ""}`;
         const content = <>

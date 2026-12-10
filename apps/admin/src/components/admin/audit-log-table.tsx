@@ -83,7 +83,7 @@ export function AuditLogTable({ canManage = false, entries, emptyMessage = "Chư
 
   return <>
     {canManage ? <AdminBulkBar count={selection.selectedIds.length} onClear={selection.clear}>
-      <AdminButton disabled={!selection.selectedIds.length} leadingIcon={<Trash2 aria-hidden="true" size={16} />} onClick={() => setPurging(true)} variant="secondary">Xóa các dòng đã chọn</AdminButton>
+      <AdminButton leadingIcon={<Trash2 aria-hidden="true" size={16} />} onClick={() => setPurging(true)} variant="secondary">Xóa các dòng đã chọn</AdminButton>
     </AdminBulkBar> : null}
     <AdminDataTable columns={columns} emptyMessage={emptyMessage} getRowId={(entry) => entry.id} getRowLabel={(entry) => `${auditActionLabel(entry.action)} lúc ${formatter.format(new Date(entry.createdAt))}`} onRowClick={setSelected} onSelectionChange={canManage ? selection.setSelectedIds : undefined} onSortChange={setSort} rows={entries} selectedIds={canManage ? selection.selectedIds : undefined} sort={sort} tableId="audit-log" />
     {purging ? <AuditLogPurgeDialog filter={filter} onClose={() => setPurging(false)} onDone={() => { setPurging(false); selection.clear(); router.refresh(); }} selectedIds={selection.selectedIds} /> : null}

@@ -80,7 +80,7 @@ export function AdminGlobalSearch() {
       } else if (event.key === "Enter" && showResults && items[activeIndex]) {
         event.preventDefault(); optionRefs.current[activeIndex]?.click();
       }
-    }} placeholder={compact ? "Tìm trong CMS…" : "Tìm toàn CMS: tiêu đề, slug, URL, tệp…"} ref={inputRef} role="combobox" value={query} />
+    }} placeholder={compact ? "Tìm trong CMS…" : "Tìm toàn CMS: tiêu đề, đường dẫn, tệp…"} ref={inputRef} role="combobox" value={query} />
     {isLoading ? <LoaderCircle aria-hidden="true" className="admin-global-search__loading" size={16} /> : null}
     {query ? <button aria-label="Xóa tìm kiếm" onClick={() => { setQuery(""); setResult(null); setActiveIndex(-1); inputRef.current?.focus(); }} type="button"><X aria-hidden="true" size={15} /></button> : null}
     {showResults ? <div className="admin-global-search__results">

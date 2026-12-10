@@ -25,7 +25,7 @@ import { AdminIconButton } from "@/components/admin/ui/admin-icon-button";
 import { AdminLoadingBar } from "@/components/admin/ui/admin-loading-bar";
 import { AdminPopover } from "@/components/admin/ui/admin-popover";
 import { usePopoverDismiss } from "@/components/admin/ui/use-popover-dismiss";
-import { adminPageBarActionsId, adminPageBarMetaId } from "@/components/admin/ui/admin-page-bar";
+import { adminPageBarActionsId, adminPageBarMetaId, observePanelHeader } from "@/components/admin/ui/admin-page-bar";
 import { AdminVersionConflictBanner } from "@/components/admin/ui/admin-version-conflict";
 import { CmsThemeProvider } from "@/components/admin/admin-theme-settings";
 import { AdminGlobalSearch } from "@/components/admin/admin-global-search";
@@ -262,7 +262,7 @@ export function AdminShell({ administrator, children, notifications }: { adminis
 
         <div className="admin-shell__main">
         <div className="admin-shell__content">
-          {isEditorRoute(pathname) ? null : <div className="admin-page-bar admin-panel-header">
+          {isEditorRoute(pathname) ? null : <div className="admin-page-bar admin-panel-header" ref={observePanelHeader}>
             <div className="admin-page-bar__title">
               <nav aria-label="Vị trí hiện tại" className="admin-page-bar__crumbs">{pageBarCrumbs(pathname, currentNavigation).map((crumb, index, all) => <span aria-current={index === all.length - 1 ? "page" : undefined} key={crumb.label}>{crumb.href && index < all.length - 1 ? <Link href={crumb.href}>{crumb.label}</Link> : crumb.label}{index < all.length - 1 ? <ChevronRight aria-hidden="true" size={14} /> : null}</span>)}</nav>
               <span className="admin-page-bar__meta" id={adminPageBarMetaId} />
