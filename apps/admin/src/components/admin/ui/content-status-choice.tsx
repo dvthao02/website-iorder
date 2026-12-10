@@ -2,7 +2,6 @@
 
 import React from "react";
 
-import { AdminHelpTip } from "./admin-help-tip";
 
 export type ContentStatus = "draft" | "review" | "scheduled" | "published" | "archived";
 
@@ -44,12 +43,15 @@ export function ContentStatusChoice({ value, savedStatus, canPublish, noun, onCh
   ];
   const isLocked = (status: ContentStatus) => !canPublish && (status === "published" || status === "scheduled") && status !== savedStatus;
   const active = choices.find((choice) => choice.status === value);
+  const leavesWebsite = savedStatus === "published" && value !== "published" && value !== "scheduled";
   return <fieldset className="admin-status-choice"><legend>Trạng thái</legend>
     <div className="admin-status-choice__grid">{choices.map((choice) => <label className={value === choice.status ? "admin-status-choice__item admin-status-choice__item--active" : "admin-status-choice__item"} key={choice.status} title={isLocked(choice.status) ? "Cần quyền xuất bản" : choice.hint}>
       <input aria-label={choice.label} checked={value === choice.status} disabled={isLocked(choice.status)} name="content-status" onChange={() => onChange(choice.status)} type="radio" value={choice.status} />
       <span className="admin-status-choice__full">{choice.label}</span><span aria-hidden="true" className="admin-status-choice__short">{choice.short}</span>
+      <small className="admin-status-choice__hint">{isLocked(choice.status) ? "Cần quyền xuất bản." : choice.hint}</small>
     </label>)}</div>
-    {active ? <AdminHelpTip className="admin-help-tip--corner" label={`Giải thích trạng thái ${active.label}`}>{active.hint}</AdminHelpTip> : null}
+    {active ? <p className="admin-help admin-status-choice__active-hint">{active.hint}</p> : null}
+    {leavesWebsite ? <p className="admin-help admin-text-warning" role="status">Khi lưu, {noun} sẽ bị gỡ khỏi website.</p> : null}
     {!canPublish ? <p className="admin-help">Đăng ngay và hẹn giờ cần quyền xuất bản.</p> : null}
   </fieldset>;
 }

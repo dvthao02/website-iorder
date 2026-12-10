@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import type { ContentSeo, StructuredDataDocument } from "@iorder/shared/server/shared/content-seo";
 import { MediaPicker } from "./media-picker";
 import { AdminButton } from "./ui/admin-button";
@@ -20,7 +20,7 @@ function RobotsChoice({ label, hint, yes, no, value, onChange }: { label: string
 }
 
 /** SEO mở rộng độc lập với Rich Text/Page Builder; dùng chung cho pages, posts và offerings. */
-export function ContentSeoEditor({ value, onChange, title, description, disabled = false, onUploadingChange }: { value: ContentSeo; onChange: (value: ContentSeo) => void; title: string; description: string; disabled?: boolean; onUploadingChange?: (pending: boolean) => void }) {
+export function ContentSeoEditor({ value, onChange, title, description, disabled = false, onUploadingChange, children }: { value: ContentSeo; onChange: (value: ContentSeo) => void; title: string; description: string; disabled?: boolean; onUploadingChange?: (pending: boolean) => void; /** Ô kỹ thuật riêng của từng loại nội dung, nằm trong "Nâng cao". */ children?: ReactNode }) {
   const uploads = useRef(new Set<string>());
   const track = (key: string, pending: boolean) => { if (pending) uploads.current.add(key); else uploads.current.delete(key); onUploadingChange?.(uploads.current.size > 0); };
   const set = (patch: Partial<ContentSeo>) => onChange({ ...value, ...patch });
@@ -30,20 +30,21 @@ export function ContentSeoEditor({ value, onChange, title, description, disabled
   const robotsChoice = (key: RobotsKey, label: string, yes: string, no: string, hint?: string) => <RobotsChoice hint={hint} label={label} no={no} onChange={choice => set({ [key]: choice })} value={value[key]} yes={yes} />;
   return <fieldset className="grid min-w-0 gap-4" disabled={disabled}>
     <legend className="sr-only">Thiết lập SEO mở rộng</legend>
-    <details className="admin-post-editor__panel"><summary><strong>Thu thập dữ liệu, sitemap và breadcrumb</strong></summary><div className="admin-post-editor__panel-body">
-      <div className="admin-form-grid">{robotsChoice("index", "Cho phép xuất hiện trên công cụ tìm kiếm", "Cho phép (index)", "Không cho phép (noindex)", "Trang noindex tự loại khỏi sitemap. Cấu hình ngăn lập chỉ mục của toàn website luôn được ưu tiên.")}{robotsChoice("follow", "Cho phép theo liên kết trong trang", "Cho phép (follow)", "Không cho phép (nofollow)")}{robotsChoice("sitemap", "Đưa vào sitemap XML", "Có", "Không", "Trang noindex tự loại khỏi sitemap dù chọn Có.")}{robotsChoice("breadcrumbs", "Dữ liệu đường dẫn phân cấp", "Có", "Không")}</div>
-    </div></details>
-    <details className="admin-post-editor__panel"><summary><strong>Open Graph và Twitter/X</strong></summary><div className="admin-post-editor__panel-body">
-      <SeoTextField hint="Để trống các trường chia sẻ bên dưới để dùng tiêu đề, mô tả SEO và ảnh bìa hiện có." label="Tiêu đề chia sẻ Facebook/Zalo" value={value.openGraph?.title} maxLength={220} onChange={next => set({ openGraph: { ...value.openGraph, title: next } })} />
+    <details className="admin-post-editor__panel"><summary><strong>Ảnh và chữ khi chia sẻ lên Facebook, Zalo</strong></summary><div className="admin-post-editor__panel-body">
+      <SeoTextField hint="Để trống thì dùng tiêu đề, mô tả SEO và ảnh bìa hiện có." label="Tiêu đề chia sẻ Facebook/Zalo" value={value.openGraph?.title} maxLength={220} onChange={next => set({ openGraph: { ...value.openGraph, title: next } })} />
       <SeoTextField label="Mô tả chia sẻ Facebook/Zalo" value={value.openGraph?.description} multiline onChange={next => set({ openGraph: { ...value.openGraph, description: next } })} />
       <MediaPicker compact disabled={disabled} social label="Ảnh chia sẻ Facebook/Zalo" onChange={imageMediaId => set({ openGraph: { ...value.openGraph, imageMediaId } })} onUploadingChange={pending => track("og", pending)} value={value.openGraph?.imageMediaId ?? null} />
-      <SeoTextField label="Tiêu đề chia sẻ Twitter/X" value={value.twitter?.title} maxLength={220} onChange={next => set({ twitter: { ...value.twitter, title: next } })} />
-      <SeoTextField label="Mô tả chia sẻ Twitter/X" value={value.twitter?.description} multiline onChange={next => set({ twitter: { ...value.twitter, description: next } })} />
-      <label className="admin-field">Kiểu thẻ Twitter/X<select value={value.twitter?.card ?? "summary_large_image"} onChange={event => set({ twitter: { ...value.twitter, card: event.target.value as "summary" | "summary_large_image" } })}><option value="summary_large_image">Ảnh lớn</option><option value="summary">Tóm tắt</option></select></label>
-      <MediaPicker compact disabled={disabled} social label="Ảnh chia sẻ Twitter/X" onChange={imageMediaId => set({ twitter: { ...value.twitter, imageMediaId } })} onUploadingChange={pending => track("twitter", pending)} value={value.twitter?.imageMediaId ?? null} />
-      <div aria-label="Xem trước chia sẻ" className="admin-content-section"><small className="admin-help">Facebook/Zalo</small><strong>{value.openGraph?.title || title}</strong><p>{value.openGraph?.description || description}</p><small className="admin-help">Twitter/X</small><strong>{value.twitter?.title || value.openGraph?.title || title}</strong><p>{value.twitter?.description || value.openGraph?.description || description}</p></div>
+      <div aria-label="Xem trước chia sẻ" className="admin-content-section"><small className="admin-help">Khi chia sẻ sẽ hiện</small><strong>{value.openGraph?.title || title}</strong><p>{value.openGraph?.description || description}</p></div>
+      <details className="admin-seo__checks"><summary>Đặt riêng cho Twitter/X (không bắt buộc)</summary><div className="grid gap-3 pt-3">
+        <SeoTextField label="Tiêu đề chia sẻ Twitter/X" value={value.twitter?.title} maxLength={220} onChange={next => set({ twitter: { ...value.twitter, title: next } })} />
+        <SeoTextField label="Mô tả chia sẻ Twitter/X" value={value.twitter?.description} multiline onChange={next => set({ twitter: { ...value.twitter, description: next } })} />
+        <label className="admin-field">Kiểu thẻ Twitter/X<select value={value.twitter?.card ?? "summary_large_image"} onChange={event => set({ twitter: { ...value.twitter, card: event.target.value as "summary" | "summary_large_image" } })}><option value="summary_large_image">Ảnh lớn</option><option value="summary">Tóm tắt</option></select></label>
+        <MediaPicker compact disabled={disabled} social label="Ảnh chia sẻ Twitter/X" onChange={imageMediaId => set({ twitter: { ...value.twitter, imageMediaId } })} onUploadingChange={pending => track("twitter", pending)} value={value.twitter?.imageMediaId ?? null} />
+      </div></details>
     </div></details>
-    <details className="admin-post-editor__panel"><summary><strong>Dữ liệu cấu trúc (JSON-LD)</strong></summary><div className="admin-post-editor__panel-body">
+    <details className="admin-post-editor__panel"><summary><span><strong>Nâng cao</strong><small>Ẩn khỏi Google, sitemap, dữ liệu cấu trúc. Bình thường không cần đổi.</small></span></summary><div className="admin-post-editor__panel-body">
+      <div className="admin-form-grid">{robotsChoice("index", "Cho phép xuất hiện trên công cụ tìm kiếm", "Cho phép (index)", "Không cho phép (noindex)", "Trang noindex tự loại khỏi sitemap. Cấu hình ngăn lập chỉ mục của toàn website luôn được ưu tiên.")}{robotsChoice("follow", "Cho phép theo liên kết trong trang", "Cho phép (follow)", "Không cho phép (nofollow)")}{robotsChoice("sitemap", "Đưa vào sitemap XML", "Có", "Không", "Trang noindex tự loại khỏi sitemap dù chọn Có.")}{robotsChoice("breadcrumbs", "Dữ liệu đường dẫn phân cấp", "Có", "Không")}</div>
+      {children}
       <AdminFormField hint="Thiết lập qua các trường bên dưới; hệ thống tự tạo JSON-LD hợp lệ. Chỉ khai báo thông tin có thật và hiển thị trên trang." id={schemaModeId} label="Cách tạo dữ liệu cấu trúc"><select id={schemaModeId} value={value.structuredData === undefined ? "auto" : documents.length ? "custom" : "none"} onChange={event => set({ structuredData: event.target.value === "auto" ? undefined : event.target.value === "none" ? [] : [{ type: "WebPage" }] })}><option value="auto">Tự động theo loại trang</option><option value="custom">Thiết lập riêng</option><option value="none">Không thêm schema nội dung</option></select></AdminFormField>
       {documents.map((document, index) => <details className="admin-post-editor__panel" key={index} open={index === 0}><summary><strong>{index + 1}. {document.type}</strong></summary><div className="admin-post-editor__panel-body">
         <label className="admin-field">Loại schema<select onChange={event => setDocument(index, { type: event.target.value as StructuredDataDocument["type"] })} value={document.type}>{["WebPage", "Article", "Service", "Product", "Organization", "FAQPage"].map(type => <option key={type}>{type}</option>)}</select></label>
@@ -56,7 +57,7 @@ export function ContentSeoEditor({ value, onChange, title, description, disabled
         {document.type === "FAQPage" ? <AdminFaqEditor items={document.questions ?? []} maxItems={50} onChange={questions => setDocument(index, { questions })} /> : null}
         <div className="flex flex-wrap gap-2"><AdminButton disabled={index === 0} onClick={() => { const next = [...documents]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; set({ structuredData: next }); }} size="sm" variant="secondary">Đưa lên</AdminButton><AdminButton onClick={() => set({ structuredData: documents.filter((_, current) => current !== index) })} size="sm" variant="danger">Xóa schema</AdminButton></div>
       </div></details>)}
-      {value.structuredData !== undefined && documents.length > 0 && documents.length < 10 ? <AdminButton onClick={() => set({ structuredData: [...documents, { type: "WebPage" }] })} size="sm" variant="secondary">Thêm schema</AdminButton> : null}
+      {value.structuredData !== undefined && documents.length > 0 && documents.length < 10 ? <AdminButton className="justify-self-start" onClick={() => set({ structuredData: [...documents, { type: "WebPage" }] })} size="sm" variant="secondary">Thêm schema</AdminButton> : null}
     </div></details>
   </fieldset>;
 }

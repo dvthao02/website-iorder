@@ -19,7 +19,6 @@ import { RevisionHistory } from "./revision-history";
 import { AdminEditorActions } from "./ui/admin-editor-actions";
 import { AdminInput } from "./ui/admin-input";
 import { AdminEditorViewTabs, useEditorViews } from "./ui/admin-editor-views";
-import { AdminHelpTip } from "./ui/admin-help-tip";
 import { useUnsavedChanges } from "./ui/use-unsaved-changes";
 import { AdminDetailPanel, useEditPathRequest } from "./ui/admin-detail-panel";
 import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
@@ -74,7 +73,6 @@ export function PageEditorDetail({ page }: { page?: AdminPage }) {
   const fixedPage = page ? getFixedWebsitePage(page.slug) : undefined;
   const listingSlug = page && isListingPageSlug(page.slug) ? page.slug : undefined;
   const canComposePage = !fixedPage && !listingSlug;
-  const pageType = listingSlug ? "Trang danh sách tự động" : fixedPage ? "Trang có sẵn" : "Trang tự tạo";
   const publicPath = fixedPage?.publicPath ?? `/pages/${form.slug || "duong-dan"}`;
   const { can, canAny } = useAdminPermissions();
   // Trang danh sách thuộc module của nó; Trang chủ mở từ sidebar; trang khác nằm trong "Trang website".
@@ -166,10 +164,8 @@ export function PageEditorDetail({ page }: { page?: AdminPage }) {
           <header className="admin-post-editor__card-head"><h3>Xuất bản</h3>{page ? <AdminStatusBadge tone={contentStatusBadge[page.status].tone}>{contentStatusBadge[page.status].label}</AdminStatusBadge> : <span className="admin-help">Trang mới — chưa lưu.</span>}{page ? <PublishedPreviewLink id={page.id} kind="page" slug={page.slug} status={page.status} /> : null}</header>
           {page && isDirty ? <p className="admin-help">Xem trước hiển thị bản đã lưu — lưu trước để thấy thay đổi mới.</p> : null}
           <ContentStatusChoice canPublish={canPublish} noun="trang" onChange={status => set("status", status)} savedStatus={page?.status} value={form.status} />
+          {canComposePage ? <p className="admin-help">Đăng xong, nhớ thêm trang vào Menu để khách tìm thấy.</p> : null}
           {form.status === "scheduled" ? <label className="admin-field">Thời điểm đăng<AdminInput onChange={event => set("scheduledAt", event.target.value)} required type="datetime-local" value={form.scheduledAt} /></label> : null}
-        </section>
-        <section className="admin-content-section">
-          <header className="admin-post-editor__card-head"><div className="admin-label-row"><h3>Loại trang</h3><AdminHelpTip label="Giải thích: Loại trang">{listingSlug ? "Danh sách trên trang được cập nhật tự động. Bạn chỉ cần sửa phần giới thiệu, bố cục và thông tin Google." : fixedPage ? "Trang có sẵn của website; địa chỉ không thể thay đổi." : "Trang do bạn tạo. Sau khi xuất bản, hãy thêm trang vào Menu để khách truy cập."}</AdminHelpTip></div><AdminStatusBadge tone="neutral">{pageType}</AdminStatusBadge></header>
         </section>
       </aside>
       <div className="admin-post-editor__main">
@@ -182,12 +178,13 @@ export function PageEditorDetail({ page }: { page?: AdminPage }) {
           <CmsPageBuilder readOnly={!canEdit} documentId={page?.id ?? null} document={{ kind: "page", values: { ...form, blocks: withoutEmptyGroupedListItems(withoutEmptyHeroSlides(form.blocks as PageBlock[])), seoTitle: form.seoTitle || null, seoDescription: form.seoDescription || null, canonicalUrl: form.canonicalUrl || null, scheduledAt: form.scheduledAt || null } }} blocks={form.blocks as PageBlock[]} disabled={processing} listing={Boolean(listingSlug)} onChange={blocks => set("blocks", blocks)} onOpenIndexChange={setOpenBlock} onUploadingChange={handleUploadingChange} openIndex={openBlock} showGroupPicker={canComposePage} />
         </section>
         {listingSlug && listingChildPages[listingSlug].length ? <section className="admin-content-section" data-editor-view="content"><header><h3>Trang con</h3></header><p className="admin-help">Các trang chi tiết không sửa ở đây: mỗi trang lấy nội dung từ mục quản lý tương ứng.</p><div className="admin-check-list">{listingChildPages[listingSlug].map((child) => <Link href={child.href} key={child.path}><span aria-hidden="true" /><span><strong>{child.label} <code>{child.path}</code></strong><small>{child.source}</small></span><span className="admin-link">Mở</span></Link>)}</div></section> : null}
-        <details className="admin-post-editor__panel" data-editor-view="publish">
+        <details className="admin-post-editor__panel" data-editor-view="publish" open>
           <summary><span><strong>Google &amp; chia sẻ mạng xã hội</strong><small>Tiêu đề và mô tả khi trang hiện trên Google, Facebook, Zalo.</small></span><AdminStatusBadge tone={seoPassed === seoResults.length ? "success" : "warning"}>SEO {seoPassed}/{seoResults.length} đạt</AdminStatusBadge></summary>
           <div className="admin-post-editor__panel-body">
             <SeoAssistant guideKind="page" checkIds={seoCheckIds} excerpt={autoDescription} focusKeyword={form.seo.focusKeyword ?? ""} hasCover={false} suggestKeyword={!fixedPage} onFocusKeywordChange={focusKeyword => set("seo", { ...form.seo, focusKeyword: focusKeyword || undefined })} onChange={(field, value) => set(field, value)} path={publicPath} seoDescription={form.seoDescription} seoTitle={form.seoTitle} slug={form.slug} title={form.title} />
-            <ContentSeoEditor value={form.seo} onChange={seo => set("seo", seo)} title={form.seoTitle || form.title} description={form.seoDescription || ""} disabled={processing || !canEdit} onUploadingChange={handleUploadingChange} />
-            <label className="admin-field">Địa chỉ chính thức của nội dung (nâng cao)<input className="admin-input" onChange={event => set("canonicalUrl", event.target.value)} placeholder="Chỉ điền khi nội dung này được sao chép từ một địa chỉ khác" type="url" value={form.canonicalUrl} /></label>
+            <ContentSeoEditor value={form.seo} onChange={seo => set("seo", seo)} title={form.seoTitle || form.title} description={form.seoDescription || ""} disabled={processing || !canEdit} onUploadingChange={handleUploadingChange}>
+              <label className="admin-field">Địa chỉ chính thức của nội dung<input className="admin-input" onChange={event => set("canonicalUrl", event.target.value)} placeholder="Chỉ điền khi nội dung này được sao chép từ một địa chỉ khác" type="url" value={form.canonicalUrl} /></label>
+            </ContentSeoEditor>
           </div>
         </details>
         {page && can("pages.view") ? <details className="admin-post-editor__panel" data-editor-view="publish" onToggle={event => setHistoryOpen(event.currentTarget.open)}>

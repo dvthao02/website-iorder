@@ -376,12 +376,13 @@ export function PostEditor({ post, taxonomy, onSaved, onError, contentType, onDi
           </fieldset> : null}
         </EditorSection>
         </div>
-        <details className="admin-post-editor__panel" data-editor-view="publish">
-          <summary><span><strong>Google &amp; chia sẻ mạng xã hội</strong><small>Mặc định lấy từ tiêu đề và tóm tắt — chỉ mở khi muốn đặt riêng.</small></span><AdminStatusBadge tone={seoPassed === checks.length ? "success" : "warning"}>SEO {seoPassed}/{checks.length} đạt</AdminStatusBadge></summary>
+        <details className="admin-post-editor__panel" data-editor-view="publish" open>
+          <summary><span><strong>Google &amp; chia sẻ mạng xã hội</strong><small>Để trống thì website tự lấy từ tiêu đề và tóm tắt.</small></span><AdminStatusBadge tone={seoPassed === checks.length ? "success" : "warning"}>SEO {seoPassed}/{checks.length} đạt</AdminStatusBadge></summary>
           <div className="admin-post-editor__panel-body">
             <SeoAssistant guideKind="post" content={form.content} excerpt={form.excerpt} focusKeyword={form.seo?.focusKeyword ?? ""} hasCover={Boolean(form.coverMediaId)} onFocusKeywordChange={focusKeyword => update("seo", { ...form.seo, focusKeyword: focusKeyword || undefined })} searchConsolePath={savedStatus === "published" && post ? `${post.type === "guide" ? "/support/guides" : "/news"}/${post.slug}` : undefined} relatedKeywords={form.seo?.relatedKeywords ?? []} onRelatedKeywordsChange={relatedKeywords => update("seo", { ...form.seo, relatedKeywords: relatedKeywords.length ? relatedKeywords : undefined })} onChange={(field, value) => update(field, value)} path={publicPath} seoDescription={form.seoDescription} seoTitle={form.seoTitle} slug={form.slug} title={form.title} />
-            <ContentSeoEditor value={form.seo} onChange={seo => update("seo", seo)} title={form.seoTitle || form.title} description={form.seoDescription || form.excerpt} disabled={processing || !canEdit} onUploadingChange={handleUploadingChange} />
-            <label className={labelClassName}>Địa chỉ chính thức của nội dung (nâng cao)<input className={inputClassName} onChange={(event) => update("canonicalUrl", event.target.value)} placeholder="Chỉ điền khi nội dung này được sao chép từ một địa chỉ khác" type="url" value={form.canonicalUrl} /></label>
+            <ContentSeoEditor value={form.seo} onChange={seo => update("seo", seo)} title={form.seoTitle || form.title} description={form.seoDescription || form.excerpt} disabled={processing || !canEdit} onUploadingChange={handleUploadingChange}>
+              <label className={labelClassName}>Địa chỉ chính thức của nội dung<input className={inputClassName} onChange={(event) => update("canonicalUrl", event.target.value)} placeholder="Chỉ điền khi nội dung này được sao chép từ một địa chỉ khác" type="url" value={form.canonicalUrl} /></label>
+            </ContentSeoEditor>
           </div>
         </details>
         {post ? <details className="admin-post-editor__panel" data-editor-view="publish" onToggle={(event) => setHistoryOpen(event.currentTarget.open)}>

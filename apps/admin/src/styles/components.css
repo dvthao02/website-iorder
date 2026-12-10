@@ -866,17 +866,23 @@
   .admin-status-choice { display: grid; min-width: 0; gap: 6px; margin: 0; border: 0; padding: 0; }
   .admin-status-choice > legend { margin-bottom: 6px; padding: 0; color: var(--cms-text); font-size: var(--cms-text-sm); font-weight: 500; }
   /* Một hàng nút gọn rộng theo chữ (tự xuống dòng khi hẹp), không kéo giãn hết bề ngang panel. */
-  .admin-status-choice__grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .admin-status-choice__grid { display: grid; gap: 6px; }
   .admin-status-choice__item { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); padding: 6px 14px 6px 10px; font-size: var(--cms-text-sm); font-weight: 500; white-space: nowrap; cursor: pointer; }
   .admin-status-choice__item:hover { background: var(--cms-subtle); }
   .admin-status-choice__item--active { border-color: var(--cms-primary); background: var(--cms-primary-soft); }
   .admin-status-choice__item:has(input:disabled) { cursor: not-allowed; opacity: .55; }
   .admin-status-choice__item > input { margin: 0; accent-color: var(--cms-primary); }
-  .admin-status-choice__short { display: none; }
+  .admin-status-choice__short, .admin-status-choice__active-hint { display: none; }
+  /* Mỗi lựa chọn một dòng, kèm câu nói rõ chọn xong website sẽ thế nào. */
+  .admin-status-choice__grid > .admin-status-choice__item { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; white-space: normal; }
+  .admin-status-choice > p.admin-text-warning { color: var(--cms-status-warning-text); font-weight: 500; }
+  .admin-status-choice__hint { grid-column: 2; color: var(--cms-muted); font-size: var(--cms-text-xs); font-weight: 400; line-height: 1.4; }
   /* Điện thoại: bốn nút trạng thái vừa một hàng (nhãn rút gọn, bỏ ô tròn, nút đang chọn nổi bằng viền và nền). Không đủ chỗ (màn rất hẹp) thì tự xuống dòng và giãn đều. */
   @media (max-width: 640px) {
-    .admin-status-choice__grid { gap: 4px; }
-    .admin-status-choice:has(> .admin-help-tip--corner) .admin-status-choice__grid { padding-right: 22px; }
+    .admin-status-choice__grid { display: flex; flex-wrap: wrap; gap: 4px; }
+    .admin-status-choice__grid > .admin-status-choice__item { display: flex; }
+    .admin-status-choice__hint { display: none; }
+    .admin-status-choice__active-hint { display: block; }
     .admin-status-choice__item { position: relative; flex: 1 1 auto; justify-content: center; padding: 7px 5px; font-size: 12.5px; }
     .admin-status-choice__item > input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
     .admin-status-choice__item:has(input:focus-visible) { outline: 2px solid var(--cms-primary); outline-offset: 1px; }
@@ -1483,6 +1489,12 @@
   .admin-editor-views__help { display: inline-flex; margin-left: auto; align-self: center; }
   .admin-page-editor .admin-post-editor__card-head { justify-content: flex-start; align-items: center; gap: 4px 10px; }
   .admin-page-editor .admin-post-editor__card-head > :nth-child(3) { margin-left: auto; }
+  /* Tab Xuất bản & SEO, màn rộng: trái là Google và lịch sử, phải là trạng thái và các thiết lập đăng. */
+  @media (min-width: 1100px) {
+    .admin-post-editor.admin-post-editor[data-view="publish"] { grid-template-columns: minmax(0, 1fr) 320px; grid-auto-flow: row dense; align-items: start; }
+    .admin-post-editor[data-view="publish"] > fieldset > .admin-post-editor__main { grid-column: 1; }
+    .admin-post-editor[data-view="publish"] > fieldset > .admin-post-editor__side { display: grid; position: static; max-height: none; grid-column: 2; order: 0; align-content: start; gap: var(--cms-block-gap); overflow: visible; }
+  }
   /* Tab đang chọn quyết định phần nào hiện (xem useEditorViews). */
   .admin-post-editor[data-view="content"] [data-editor-view="publish"], .admin-post-editor[data-view="publish"] [data-editor-view="content"] { display: none !important; }
   /* Tab có xem trước, màn rộng: hai cột, trái là form, phải là trang xem trước đứng yên khi cuộn; màn hẹp xem trước nằm cuối. */

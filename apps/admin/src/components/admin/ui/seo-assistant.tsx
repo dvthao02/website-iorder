@@ -48,8 +48,8 @@ function Counter({ value, limit }: { value: number; limit: number }) {
 }
 
 /**
- * Trợ lý SEO cho người không rành kỹ thuật: một điểm "sẵn sàng lên Google" kèm vài việc quan trọng nhất (có nút sửa nhanh
- * khi máy làm đúng được), xem trước kết quả Google, ô cụm từ khách hay gõ, tiêu đề/mô tả. Danh sách đầy đủ nằm trong mục thu gọn.
+ * Trợ lý SEO cho người không rành kỹ thuật: xem trước kết quả Google, tiêu đề/mô tả, rồi điểm "sẵn sàng lên Google" kèm vài việc
+ * quan trọng nhất (có nút sửa nhanh khi máy làm đúng được), ô cụm từ khách hay gõ. Danh sách đầy đủ nằm trong mục thu gọn.
  * Ô tiêu đề/mô tả để trống thì website tự dùng đúng giá trị gợi ý hiện trong ô (placeholder).
  */
 export function SeoAssistant({ title, seoTitle, seoDescription, excerpt, slug, path, hasCover, content, disabled, checkIds, focusKeyword = "", onFocusKeywordChange, suggestKeyword = true, relatedKeywords, onRelatedKeywordsChange, searchConsolePath, guideKind, onChange }: SeoAssistantProps) {
@@ -72,8 +72,27 @@ export function SeoAssistant({ title, seoTitle, seoDescription, excerpt, slug, p
   const checks = seoChecks(input).filter((check) => !checkIds || checkIds.includes(check.id));
   const guide = seoGuide(input, { checkIds });
   const pageGuide = guideKind ? seoPageGuides[guideKind] : null;
+  // Nút điền gợi ý chỉ có ích khi còn ô trống mà máy có gợi ý.
+  const canFill = Boolean((!seoTitle.trim() && suggestedTitle) || (!seoDescription.trim() && suggestedDescription));
 
   return <div className="admin-seo" id="seo-assistant">
+    <div aria-label="Xem trước trên Google" className="admin-seo__preview" role="group">
+      <small>{url.replace(/^https?:\/\//, "").replace(/\//g, " › ")}</small>
+      <strong>{googleTitle.length > seoTitleLimit ? `${googleTitle.slice(0, seoTitleLimit)}…` : googleTitle}</strong>
+      <p>{shownDescription}</p>
+    </div>
+    <label className="admin-field">
+      <span className="admin-seo__label">Tiêu đề SEO <Counter limit={seoTitleLimit} value={(seoTitle.trim() || suggestedTitle).length} /></span>
+      <input className="admin-input" disabled={disabled} maxLength={70} onChange={(event) => onChange("seoTitle", event.target.value)} placeholder={suggestedTitle || "Tự lấy từ tiêu đề bài viết"} value={seoTitle} />
+    </label>
+    <label className="admin-field">
+      <span className="admin-seo__label">Mô tả SEO <Counter limit={seoDescriptionLimit} value={(seoDescription.trim() || suggestedDescription).length} /></span>
+      <textarea className="admin-input" disabled={disabled} maxLength={180} onChange={(event) => onChange("seoDescription", event.target.value)} placeholder={suggestedDescription || "Tự lấy từ tóm tắt hoặc đoạn văn đầu tiên"} rows={3} value={seoDescription} />
+    </label>
+    {canFill ? <div className="admin-seo__actions">
+      <AdminButton disabled={disabled} leadingIcon={<Sparkles aria-hidden="true" size={15} />} onClick={() => { if (!seoTitle.trim() && suggestedTitle) onChange("seoTitle", suggestedTitle); if (!seoDescription.trim() && suggestedDescription) onChange("seoDescription", suggestedDescription); }} size="sm" variant="secondary">Điền theo gợi ý để chỉnh tiếp</AdminButton>
+      <AdminHelpTip label="Giải thích: tiêu đề và mô tả SEO để trống">Để trống thì website tự dùng nội dung gợi ý (chữ mờ trong ô).</AdminHelpTip>
+    </div> : null}
     <div className={`admin-seo__score admin-seo__score--${guide.status}`} role="group" aria-label="Mức sẵn sàng lên Google">
       <div className="admin-seo__score-head">
         {guide.status === "ready" ? <CircleCheck aria-hidden="true" size={18} /> : <CircleAlert aria-hidden="true" size={18} />}
@@ -94,13 +113,6 @@ export function SeoAssistant({ title, seoTitle, seoDescription, excerpt, slug, p
         <ul className="admin-seo__hints">{guide.hints.map((hint) => <li key={hint.id}>{hint.message}</li>)}</ul>
       </> : null}
     </div>
-
-    <div aria-label="Xem trước trên Google" className="admin-seo__preview" role="group">
-      <small>{url.replace(/^https?:\/\//, "").replace(/\//g, " › ")}</small>
-      <strong>{googleTitle.length > seoTitleLimit ? `${googleTitle.slice(0, seoTitleLimit)}…` : googleTitle}</strong>
-      <p>{shownDescription}</p>
-    </div>
-
     {onFocusKeywordChange ? <AdminHintedField hint="Cụm từ khách hàng hay gõ trên Google để tìm nội dung này, ví dụ “phần mềm quản lý nhà hàng”. Chỉ dùng để chấm điểm bên dưới, không hiện ra website." label="Cụm từ khách hay gõ">
       <label className="admin-field">
         <span className="admin-seo__label">Khách hay gõ cụm từ nào để tìm nội dung này?</span>
@@ -115,18 +127,6 @@ export function SeoAssistant({ title, seoTitle, seoDescription, excerpt, slug, p
       </label>
     </AdminHintedField> : null}
     {searchConsolePath ? <SearchConsoleQueries disabled={disabled} onUse={onFocusKeywordChange} path={searchConsolePath} /> : null}
-    <label className="admin-field">
-      <span className="admin-seo__label">Tiêu đề SEO <Counter limit={seoTitleLimit} value={(seoTitle.trim() || suggestedTitle).length} /></span>
-      <input className="admin-input" disabled={disabled} maxLength={70} onChange={(event) => onChange("seoTitle", event.target.value)} placeholder={suggestedTitle || "Tự lấy từ tiêu đề bài viết"} value={seoTitle} />
-    </label>
-    <label className="admin-field">
-      <span className="admin-seo__label">Mô tả SEO <Counter limit={seoDescriptionLimit} value={(seoDescription.trim() || suggestedDescription).length} /></span>
-      <textarea className="admin-input" disabled={disabled} maxLength={180} onChange={(event) => onChange("seoDescription", event.target.value)} placeholder={suggestedDescription || "Tự lấy từ tóm tắt hoặc đoạn văn đầu tiên"} rows={3} value={seoDescription} />
-    </label>
-    <div className="admin-seo__actions">
-      <AdminButton disabled={disabled || (!suggestedTitle && !suggestedDescription)} leadingIcon={<Sparkles aria-hidden="true" size={15} />} onClick={() => { if (!seoTitle.trim() && suggestedTitle) onChange("seoTitle", suggestedTitle); if (!seoDescription.trim() && suggestedDescription) onChange("seoDescription", suggestedDescription); }} size="sm" variant="secondary">Điền theo gợi ý để chỉnh tiếp</AdminButton>
-      <AdminHelpTip label="Giải thích: tiêu đề và mô tả SEO để trống">Để trống thì website tự dùng nội dung gợi ý (chữ mờ trong ô).</AdminHelpTip>
-    </div>
 
     {pageGuide ? <details className="admin-seo__checks admin-seo__all admin-seo__guide">
       <summary>Hướng dẫn SEO cho {pageGuide.title.toLocaleLowerCase("vi")}</summary>
