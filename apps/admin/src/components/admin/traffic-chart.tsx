@@ -2,23 +2,19 @@
 
 import { useState } from "react";
 
+import { trendAxisLabel, trendFullLabel } from "@/lib/analytics-format";
+
 import { useChartTip } from "./chart-tip";
 import { useAdminToast } from "./ui/admin-feedback";
 
 type Day = { date: string; pageviews: number; visitors: number };
 
-const dayLabel = new Intl.DateTimeFormat("vi-VN", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" });
-const axisFormat = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
 const number = new Intl.NumberFormat("vi-VN");
 
-function label(date: string) {
-  return dayLabel.format(new Date(`${date}T00:00:00Z`));
-}
-
+// Không dùng Intl cho ngày: Node ghi "Thứ 4", trình duyệt ghi "Th 4", làm React báo lệch và dựng lại cả trang.
+const label = (date: string) => trendFullLabel(date, date, "day");
 // Nhãn trục chỉ ghi ngày/tháng cho ngắn (thứ trong tuần đã có ở khung số liệu và bảng): nhãn dài làm trục rộng hơn khung trên màn hình hẹp.
-function axisLabel(date: string) {
-  return axisFormat.format(new Date(`${date}T00:00:00Z`));
-}
+const axisLabel = (date: string) => trendAxisLabel(date, "day");
 
 // Nhãn đặt tuyệt đối theo cột nên không đẩy rộng hàng: nhãn đầu dựa mép trái, nhãn cuối dựa mép phải, còn lại căn giữa cột.
 function axisAlign(index: number, count: number) {
