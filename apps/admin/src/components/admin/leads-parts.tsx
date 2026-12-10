@@ -103,26 +103,42 @@ export function LeadWaiting({ lead }: { lead: Lead }) {
   return <AdminStatusBadge tone="error">Chờ {formatWaitingTime(created, new Date(now))}</AdminStatusBadge>;
 }
 
-/** Giờ gửi chính xác, kèm "5 phút trước" hoặc, nếu liên hệ mới bị bỏ quên, mức chờ. */
+/** Đã gửi bao lâu (hoặc mức chờ nếu liên hệ mới bị bỏ quên), kèm giờ gửi chính xác bên dưới. */
 export function LeadAge({ lead }: { lead: Lead }) {
   const now = useNowMinute();
   const created = new Date(lead.createdAt);
   const waiting = lead.status === "new" && now > 0 && now - created.getTime() >= overdueMs;
   return <span className="grid justify-items-start gap-0.5">
-    <span className="admin-text-muted">{dateTimeFormatter.format(created)}</span>
-    {waiting ? <LeadWaiting lead={lead} /> : now ? <span className="admin-text-muted text-xs">{formatTimeAgo(created, new Date(now))}</span> : null}
+    {waiting ? <LeadWaiting lead={lead} /> : now ? <span>{formatTimeAgo(created, new Date(now))}</span> : null}
+    <span className="admin-text-muted text-xs">{dateTimeFormatter.format(created)}</span>
   </span>;
 }
+
+/** "Gửi 5 phút trước" ở đầu khung chi tiết; liên hệ đang bị bỏ quên thì để nhãn "Chờ …" nói thay. */
+export function LeadSentAgo({ lead }: { lead: Lead }) {
+  const now = useNowMinute();
+  const created = new Date(lead.createdAt);
+  if (!now) return <span>Gửi lúc {dateTimeFormatter.format(created)}</span>;
+  if (lead.status === "new" && now - created.getTime() >= overdueMs) return null;
+  return <span title={dateTimeFormatter.format(created)}>Gửi {formatTimeAgo(created, new Date(now))}</span>;
+}
+
+// Kết quả cuộc gọi hay gặp: bấm là ghi kèm giờ, đỡ phải gõ trên điện thoại.
+const callResults = ["Không nghe máy", "Hẹn gọi lại", "Đã gửi báo giá"];
 
 /** Ghi chú nội bộ. Cha giữ bản đang gõ và tự lưu khi đóng khung, chuyển khách hoặc đổi trạng thái, nên chữ đã gõ không bị mất. */
 export function LeadNoteEditor({ lead, draft, canUpdate, saving, onDraftChange, onSave }: { lead: Lead; draft: string | undefined; canUpdate: boolean; saving: boolean; onDraftChange: (note: string) => void; onSave: (note: string) => void }) {
   const saved = lead.internalNote ?? "";
   const value = draft ?? saved;
   const dirty = value.trim() !== saved;
+  const addResult = (result: string) => onDraftChange([value.trimEnd(), `${dateTimeFormatter.format(new Date())} – ${result}`].filter(Boolean).join("\n").slice(0, leadInternalNoteMaxLength));
   return <div className="grid gap-2">
-    <textarea aria-label="Ghi chú nội bộ" className="admin-input" disabled={!canUpdate || saving} maxLength={leadInternalNoteMaxLength} onChange={(event) => onDraftChange(event.target.value)} placeholder="Kết quả cuộc gọi, hẹn gọi lại, báo giá đã gửi…" rows={4} value={value} />
+    {canUpdate ? <div aria-label="Ghi nhanh kết quả cuộc gọi" className="flex flex-wrap gap-2" role="group">
+      {callResults.map((result) => <AdminButton disabled={saving} key={result} onClick={() => addResult(result)} size="sm" type="button" variant="secondary">{result}</AdminButton>)}
+    </div> : null}
+    <textarea aria-label="Ghi chú nội bộ" className="admin-input" disabled={!canUpdate || saving} maxLength={leadInternalNoteMaxLength} onChange={(event) => onDraftChange(event.target.value)} placeholder="Khách nói gì, hẹn gọi lại lúc nào… (chỉ nhân viên thấy)" rows={4} value={value} />
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <small className="admin-text-muted" role="status">{dirty ? "Chưa lưu · tự lưu khi bạn đóng hoặc chuyển khách" : "Chỉ nhân viên CMS thấy"} · {value.length}/{leadInternalNoteMaxLength}</small>
+      <small className="admin-text-muted" role="status">{dirty ? "Chưa lưu · tự lưu khi bạn đóng hoặc chuyển khách" : `${value.length}/${leadInternalNoteMaxLength}`}</small>
       <AdminButton disabled={!canUpdate || !dirty || saving} onClick={() => onSave(value)} size="sm" type="button" variant="secondary">{saving ? "Đang lưu…" : "Lưu ghi chú"}</AdminButton>
     </div>
   </div>;

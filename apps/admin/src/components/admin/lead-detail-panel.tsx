@@ -1,12 +1,12 @@
 "use client";
 
-import { CheckCircle2, ChevronLeft, ChevronRight, Mail, Pencil, Phone, PhoneCall, RotateCcw, Trash2, UserCheck } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Mail, Pencil, PhoneCall, RotateCcw, Trash2, UserCheck } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { equipmentAvailabilityLabels } from "@iorder/shared/server/equipment/equipment-availability";
 import type { LeadAssignee } from "@iorder/shared/server/leads/leads.contract";
 
-import { availabilityTone, dateTimeFormatter, LeadAssigneeSelect, LeadContactEditor, LeadNoteEditor, LeadPhoneActions, LeadStatusSelect, LeadWaiting, phoneLinks, priceFormatter, statusLabel, statusTone, type Lead, type LeadPatch, type LeadStatus } from "./leads-parts";
+import { availabilityTone, dateTimeFormatter, LeadAssigneeSelect, LeadContactEditor, LeadNoteEditor, LeadPhoneActions, LeadSentAgo, LeadStatusSelect, LeadWaiting, phoneLinks, priceFormatter, statusLabel, type Lead, type LeadPatch, type LeadStatus } from "./leads-parts";
 import { AdminButton } from "./ui/admin-button";
 import { AdminStatusBadge } from "./ui/admin-feedback";
 
@@ -29,50 +29,56 @@ type LeadDetailPanelProps = {
 
 const deniedUpdate = "Cần quyền cập nhật liên hệ.";
 
-// Khung chi tiết một liên hệ: thông tin khách (sửa được), thiết bị hỏi mua, trạng thái, người phụ trách, ghi chú nội bộ, xóa.
+// Khung chi tiết một liên hệ, xếp theo đúng thứ tự một cuộc gọi: đầu khung là trạng thái và người phụ trách, rồi số để gọi,
+// khách cần gì, ghi lại kết quả. Mục nào khách không điền thì không hiện.
 // Cha đặt `key` theo mã liên hệ nên mở liên hệ khác thì biểu mẫu sửa tự đóng.
 export function LeadDetailPanel({ lead, assignees, userId, myName, canUpdate, busy, onUpdate, onShowSamePhone, noteDraft, onNoteDraft }: LeadDetailPanelProps) {
   const [editing, setEditing] = useState(false);
   const phone = phoneLinks(lead.phone);
+  const about = [lead.need, lead.businessModel, lead.branches ? `Số chi nhánh: ${lead.branches}` : null].filter(Boolean).join(" · ");
+  const history = [
+    `Gửi lúc ${dateTimeFormatter.format(new Date(lead.createdAt))}`,
+    lead.assignedAt ? `Giao việc lúc ${dateTimeFormatter.format(new Date(lead.assignedAt))}` : null,
+    lead.handledAt ? `Xử lý lúc ${dateTimeFormatter.format(new Date(lead.handledAt))}${lead.handledByName ? ` bởi ${lead.handledByName}` : ""}` : null,
+  ].filter(Boolean);
   return <>
     <header className="admin-list-manager__panel-header">
-      <p>Khách hàng tiềm năng</p>
       <h2>{lead.name}</h2>
-      <small className="inline-flex flex-wrap items-center gap-2"><AdminStatusBadge tone={statusTone[lead.status]}>{statusLabel[lead.status]}</AdminStatusBadge><LeadWaiting lead={lead} /></small>
+      <small className="inline-flex flex-wrap items-center gap-2"><LeadSentAgo lead={lead} /><LeadWaiting lead={lead} /></small>
+      <div className="admin-lead-detail__controls">
+        <LeadStatusSelect disabled={busy || !canUpdate} label="Trạng thái liên hệ" lead={lead} onChange={(status) => void onUpdate({ status })} />
+        <LeadAssigneeSelect assignees={assignees} disabled={busy || !canUpdate} label="Người phụ trách liên hệ" lead={lead} onChange={(assignedTo) => void onUpdate({ assignedTo })} userId={userId} />
+        {userId && myName && !lead.assignedToId ? <AdminButton disabled={!canUpdate || busy} leadingIcon={<UserCheck aria-hidden="true" size={14} />} onClick={() => void onUpdate({ assignedTo: userId })} size="sm" title={canUpdate ? "Giao liên hệ này cho bạn" : deniedUpdate} type="button" variant="secondary">Nhận xử lý</AdminButton> : null}
+      </div>
     </header>
-    <div className="admin-list-manager__form">
-      {editing ? <div className="mb-4 border-b border-[var(--cms-border)] pb-4"><LeadContactEditor lead={lead} onCancel={() => setEditing(false)} onSave={onUpdate} saving={busy} /></div> : null}
-      <dl className="admin-description-list grid-cols-1">
-        <div><dt>Điện thoại</dt><dd className="grid gap-2">
-          <span className="inline-flex flex-wrap items-center gap-2"><a className="inline-flex items-center gap-1.5" href={phone.tel}><Phone aria-hidden="true" size={15} />{phone.text}</a>{phone.valid ? null : <AdminStatusBadge tone="warning">Số chưa chuẩn</AdminStatusBadge>}</span>
-          <span className="inline-flex flex-wrap items-center gap-2">
+    <div className="admin-lead-detail">
+      <section aria-label="Liên lạc">
+        {editing ? <LeadContactEditor lead={lead} onCancel={() => setEditing(false)} onSave={onUpdate} saving={busy} /> : <>
+          <p className="admin-lead-detail__phone"><a href={phone.tel}>{phone.text}</a>{phone.valid ? null : <AdminStatusBadge tone="warning">Số chưa chuẩn</AdminStatusBadge>}</p>
+          {lead.email ? <a className="inline-flex items-center gap-1.5 justify-self-start break-all" href={`mailto:${lead.email}`}><Mail aria-hidden="true" size={15} />{lead.email}</a> : null}
+          <div className="flex flex-wrap items-center gap-2">
             <LeadPhoneActions labeled raw={lead.phone} />
-            {canUpdate && !editing ? <AdminButton leadingIcon={<Pencil aria-hidden="true" size={14} />} onClick={() => setEditing(true)} size="sm" type="button" variant="ghost">Sửa thông tin</AdminButton> : null}
-          </span>
-        </dd></div>
-        {lead.sameCustomerCount > 1 ? <div><dt>Khách gửi lại</dt><dd className="font-normal">Số này đã gửi {lead.sameCustomerCount} liên hệ. <button className="admin-link" onClick={onShowSamePhone} type="button">Xem tất cả</button> để chọn và gộp liên hệ trùng.</dd></div> : null}
-        <div><dt>Email</dt><dd>{lead.email ? <a className="inline-flex items-center gap-1.5" href={`mailto:${lead.email}`}><Mail aria-hidden="true" size={15} />{lead.email}</a> : "—"}</dd></div>
-        <div><dt>Mô hình kinh doanh</dt><dd>{lead.businessModel ?? "—"}</dd></div>
-        <div><dt>Số chi nhánh</dt><dd>{lead.branches ?? "—"}</dd></div>
-        <div><dt>Nhu cầu</dt><dd>{lead.need ?? "—"}</dd></div>
-        {lead.context ? <div><dt>Thiết bị hỏi mua</dt><dd className="grid gap-1 font-normal">
+            {canUpdate ? <AdminButton leadingIcon={<Pencil aria-hidden="true" size={14} />} onClick={() => setEditing(true)} size="sm" type="button" variant="ghost">Sửa thông tin</AdminButton> : null}
+          </div>
+        </>}
+        {lead.sameCustomerCount > 1 ? <p className="admin-text-muted">Số này đã gửi {lead.sameCustomerCount} liên hệ. <button className="admin-link" onClick={onShowSamePhone} type="button">Xem tất cả</button> để chọn và gộp liên hệ trùng.</p> : null}
+      </section>
+      <section>
+        <h3>Khách cần gì</h3>
+        {about ? <p>{about}</p> : null}
+        {lead.context ? <p className="grid gap-1">
           <a className="admin-link font-semibold" href={`/admin/equipment/${lead.context.equipmentId}`}>{lead.context.name}</a>
-          <span>{[lead.context.modelCode ? `Mã / quy cách: ${lead.context.modelCode}` : null, lead.context.brand, lead.context.groupName].filter(Boolean).join(" · ") || "—"}</span>
+          <span className="admin-text-muted">{[lead.context.modelCode ? `Mã / quy cách: ${lead.context.modelCode}` : null, lead.context.brand, lead.context.groupName].filter(Boolean).join(" · ")}</span>
           <span><AdminStatusBadge tone={availabilityTone[lead.context.availability]}>{equipmentAvailabilityLabels[lead.context.availability]}</AdminStatusBadge> · {priceFormatter.format(lead.context.priceVnd)} <span className="admin-text-muted">(lúc {dateTimeFormatter.format(new Date(lead.context.capturedAt))}, có thể khác hiện tại)</span></span>
-        </dd></div> : null}
-        <div><dt>Lời nhắn</dt><dd className="whitespace-pre-wrap font-normal">{lead.message ?? "—"}</dd></div>
-        <div><dt>Gửi lúc</dt><dd>{dateTimeFormatter.format(new Date(lead.createdAt))}</dd></div>
-        {lead.handledAt ? <div><dt>Xử lý lúc</dt><dd>{dateTimeFormatter.format(new Date(lead.handledAt))}{lead.handledByName ? <span className="admin-text-muted"> · {lead.handledByName}</span> : null}</dd></div> : null}
-        <div><dt>Trạng thái</dt><dd><LeadStatusSelect disabled={busy || !canUpdate} label="Trạng thái liên hệ" lead={lead} onChange={(status) => void onUpdate({ status })} /></dd></div>
-        <div><dt>Người phụ trách</dt><dd className="grid gap-2 font-normal">
-          <LeadAssigneeSelect assignees={assignees} disabled={busy || !canUpdate} label="Người phụ trách liên hệ" lead={lead} onChange={(assignedTo) => void onUpdate({ assignedTo })} userId={userId} />
-          <span className="inline-flex flex-wrap items-center gap-2">
-            {userId && myName && lead.assignedToId !== userId ? <AdminButton disabled={!canUpdate || busy} leadingIcon={<UserCheck aria-hidden="true" size={14} />} onClick={() => void onUpdate({ assignedTo: userId })} size="sm" title={canUpdate ? "Giao liên hệ này cho bạn" : deniedUpdate} type="button" variant="secondary">Nhận xử lý</AdminButton> : null}
-            {lead.assignedAt ? <small className="admin-text-muted">Giao lúc {dateTimeFormatter.format(new Date(lead.assignedAt))}</small> : <small className="admin-text-muted">Chưa giao cho ai.</small>}
-          </span>
-        </dd></div>
-        <div><dt>Ghi chú nội bộ</dt><dd className="font-normal"><LeadNoteEditor canUpdate={canUpdate} draft={noteDraft} lead={lead} onDraftChange={onNoteDraft} onSave={(note) => void onUpdate({ internalNote: note })} saving={busy} /></dd></div>
-      </dl>
+        </p> : null}
+        {lead.message ? <p className="admin-lead-detail__message">{lead.message}</p> : null}
+        {about || lead.context || lead.message ? null : <p className="admin-text-muted">Khách chỉ để lại thông tin liên lạc.</p>}
+      </section>
+      <section>
+        <h3>Ghi chú nội bộ</h3>
+        <LeadNoteEditor canUpdate={canUpdate} draft={noteDraft} lead={lead} onDraftChange={onNoteDraft} onSave={(note) => void onUpdate({ internalNote: note })} saving={busy} />
+      </section>
+      <p className="admin-lead-detail__history">{history.join(" · ")}</p>
     </div>
   </>;
 }

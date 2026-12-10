@@ -1,8 +1,8 @@
 "use client";
 
 import { adminApiError, readAdminJson } from "@/lib/admin-api";
-import { FileSpreadsheet, GitMerge, Repeat, StickyNote, Trash2, UserCheck, UserMinus, UserPlus } from "lucide-react";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { ChevronDown, FileSpreadsheet, GitMerge, Repeat, StickyNote, Trash2, UserCheck, UserMinus, UserPlus } from "lucide-react";
+import { useEffect, useRef, useState, useTransition, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { LeadAssignee, LeadListQuery } from "@iorder/shared/server/leads/leads.contract";
 import { equipmentAvailabilityLabels } from "@iorder/shared/server/equipment/equipment-availability";
@@ -11,11 +11,13 @@ import { leadMergeResponseSchema, leadUpdateResponseSchema } from "@iorder/share
 import { formatPhoneDisplay } from "@iorder/shared/server/leads/leads.phone";
 
 import { LeadDetailFooter, LeadDetailPanel } from "./lead-detail-panel";
-import { availabilityTone, focusLabels, LeadAge, LeadAssigneeSelect, LeadPhoneActions, LeadStatusSelect, phoneLinks, priceFormatter, sourceLabels, statusIcons, statusLabel, statuses, type Lead, type LeadFocus, type LeadPatch, type LeadSource, type LeadStatus } from "./leads-parts";
+import { focusLabels, LeadAge, LeadAssigneeSelect, LeadPhoneActions, LeadStatusSelect, phoneLinks, priceFormatter, sourceLabels, statusIcons, statusLabel, statuses, type Lead, type LeadFocus, type LeadPatch, type LeadSource, type LeadStatus } from "./leads-parts";
 import { AdminBulkBar } from "./ui/admin-bulk-bar";
 import { AdminBulkMenu, type AdminBulkMenuAction } from "./ui/admin-bulk-menu";
 import { AdminCard } from "./ui/admin-card";
 import { useAdminConfirm } from "./ui/admin-confirm-dialog";
+import { AdminFileIcon } from "./ui/admin-file-icon";
+import { AdminPopover } from "./ui/admin-popover";
 import { AdminDataTable, type AdminDataTableColumn, type AdminTableSort } from "./ui/admin-data-table";
 import { AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
 import { AdminFilterBar, type AdminFilterChip } from "./ui/admin-filter-bar";
@@ -31,10 +33,13 @@ import { useBulkAction } from "./ui/use-bulk-action";
 import { useNavigationGuard } from "./ui/use-navigation-guard";
 import { useAdminPermissions } from "./ui/admin-permissions";
 
+// Đóng menu <details> sau khi chọn một mục.
+const closeMenu = (event: MouseEvent<HTMLElement>) => event.currentTarget.closest("details")?.removeAttribute("open");
+
 type LeadsPageData = ListResult<Lead> & { counts: Record<"all" | LeadStatus, number>; assignees: LeadAssignee[] };
 
 // Xóa và gộp xóa cả thông tin cá nhân của khách (Backend: scrubbedLead): nói rõ trước khi xác nhận.
-const deleteMessage = "Liên hệ biến khỏi danh sách, thông báo và thống kê, và thông tin cá nhân của khách (tên, số điện thoại, email, lời nhắn, ghi chú) bị xóa vĩnh viễn. Hệ thống chỉ giữ số điện thoại dạng chữ số, IP đã băm và thiết bị để chặn gửi rác lặp lại. Không hoàn tác được.";
+const deleteMessage = "Liên hệ biến khỏi danh sách, thông báo và thống kê, và thông tin cá nhân của khách (tên, số điện thoại, email, lời nhắn, ghi chú) bị xóa vĩnh viễn. Hệ thống chỉ giữ lại số điện thoại, loại thiết bị và địa chỉ mạng (đã mã hóa) để chặn gửi rác lặp lại. Không hoàn tác được.";
 
 export function LeadsManager({ initialPage, initialQuery, initialOpen = null }: { initialPage: LeadsPageData; initialQuery: LeadListQuery; /** Liên hệ mở sẵn khung chi tiết (từ thông báo), kể cả khi không nằm ở trang danh sách đang xem. */ initialOpen?: Lead | null }) {
   const { can, userId } = useAdminPermissions();
@@ -244,26 +249,27 @@ export function LeadsManager({ initialPage, initialQuery, initialOpen = null }: 
   }
 
   const columns: AdminDataTableColumn<Lead>[] = [
-    { id: "name", label: "Khách hàng", defaultWidth: 170, minWidth: 140, sortKey: "name", cell: (lead) => <span className="grid justify-items-start gap-0.5">
-      <button className="admin-list-manager__identity" onClick={(event) => { event.stopPropagation(); setOpenId(lead.id); }} type="button"><strong>{lead.name}</strong></button>
-      {lead.sameCustomerCount > 1 || lead.internalNote ? <span className="admin-text-muted inline-flex items-center gap-2 text-xs">
-        {lead.sameCustomerCount > 1 ? <span className="inline-flex items-center gap-1" title={`Số điện thoại này đã gửi ${lead.sameCustomerCount} liên hệ`}><Repeat aria-hidden="true" size={12} />Gửi {lead.sameCustomerCount} lần</span> : null}
-        {lead.internalNote ? <span className="inline-flex items-center gap-1" title={lead.internalNote}><StickyNote aria-hidden="true" size={12} />Có ghi chú</span> : null}
-      </span> : null}
-    </span> },
-    { id: "phone", label: "Điện thoại", defaultWidth: 195, minWidth: 150, cell: (lead) => {
+    { id: "name", label: "Khách hàng", defaultWidth: 250, minWidth: 200, sortKey: "name", cell: (lead) => {
       const phone = phoneLinks(lead.phone);
       return <span className="grid justify-items-start gap-0.5">
-        <span className="inline-flex items-center gap-1"><a href={phone.tel} onClick={(event) => event.stopPropagation()}>{phone.text}</a><LeadPhoneActions raw={lead.phone} /></span>
-        {phone.valid ? null : <AdminStatusBadge tone="warning">Số chưa chuẩn</AdminStatusBadge>}
+        <button className="admin-list-manager__identity" onClick={(event) => { event.stopPropagation(); setOpenId(lead.id); }} type="button"><strong>{lead.name}</strong></button>
+        <span className="inline-flex flex-wrap items-center gap-1 font-normal"><a href={phone.tel} onClick={(event) => event.stopPropagation()}>{phone.text}</a><LeadPhoneActions raw={lead.phone} />{phone.valid ? null : <AdminStatusBadge tone="warning">Số chưa chuẩn</AdminStatusBadge>}</span>
+        {lead.sameCustomerCount > 1 ? <span className="admin-text-muted inline-flex items-center gap-1 text-xs font-normal" title={`Số điện thoại này đã gửi ${lead.sameCustomerCount} liên hệ`}><Repeat aria-hidden="true" size={12} />Gửi {lead.sameCustomerCount} lần</span> : null}
       </span>;
     } },
     { id: "email", label: "Email", defaultWidth: 180, minWidth: 130, defaultHidden: true, cell: (lead) => lead.email ? <a className="admin-text-muted" href={`mailto:${lead.email}`}>{lead.email}</a> : <span className="admin-text-muted">—</span> },
-    // Liên hệ hỏi mua thiết bị hiện thẻ thiết bị (tên, tình trạng, giá lúc hỏi); liên hệ chung hiện nhu cầu khách chọn.
-    { id: "need", label: "Nhu cầu / thiết bị", defaultWidth: 250, minWidth: 170, cell: (lead) => lead.context ? <span className="grid gap-1">
-      <a className="admin-link" href={`/admin/equipment/${lead.context.equipmentId}`} onClick={(event) => event.stopPropagation()}>{lead.context.name}</a>
-      <span className="admin-text-muted"><AdminStatusBadge tone={availabilityTone[lead.context.availability]}>{equipmentAvailabilityLabels[lead.context.availability]}</AdminStatusBadge> · {priceFormatter.format(lead.context.priceVnd)}</span>
-    </span> : <span title={[lead.need, lead.businessModel].filter(Boolean).join(" · ")}>{lead.need ?? "—"}{lead.businessModel ? <span className="admin-text-muted"> · {lead.businessModel}</span> : null}</span> },
+    // Dòng đầu: thiết bị hỏi mua (kèm tình trạng, giá lúc hỏi) hoặc nhu cầu. Dòng sau: ghi chú mới nhất của nhân viên, chưa có thì lời khách nhắn.
+    { id: "need", label: "Nhu cầu", defaultWidth: 340, minWidth: 200, cell: (lead) => {
+      const noteLine = lead.internalNote?.trim().split("\n").at(-1);
+      return <span className="grid min-w-0 gap-0.5">
+        {lead.context ? <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+          <a className="admin-link" href={`/admin/equipment/${lead.context.equipmentId}`} onClick={(event) => event.stopPropagation()}>{lead.context.name}</a>
+          <span className="admin-text-muted text-xs">{equipmentAvailabilityLabels[lead.context.availability]} · {priceFormatter.format(lead.context.priceVnd)}</span>
+        </span> : <span className="truncate" title={[lead.need, lead.businessModel].filter(Boolean).join(" · ")}>{lead.need ?? "—"}{lead.businessModel ? <span className="admin-text-muted"> · {lead.businessModel}</span> : null}</span>}
+        {noteLine ? <span className="admin-text-muted flex min-w-0 items-center gap-1 text-xs" title={lead.internalNote ?? undefined}><StickyNote aria-hidden="true" className="shrink-0" size={12} /><span className="truncate">{noteLine}</span></span>
+          : lead.message ? <span className="admin-text-muted truncate text-xs" title={lead.message}>“{lead.message}”</span> : null}
+      </span>;
+    } },
     { id: "assignee", label: "Phụ trách", defaultWidth: 185, minWidth: 150, cell: (lead) => <span onClick={(event) => event.stopPropagation()}><LeadAssigneeSelect assignees={assignees} disabled={loading || busy.has(lead.id) || !canUpdate} label={`Người phụ trách của ${lead.name}`} lead={lead} onChange={(assignedTo) => update(lead.id, { assignedTo })} userId={userId} /></span> },
     { id: "createdAt", label: "Gửi lúc", defaultWidth: 135, minWidth: 120, sortKey: "createdAt", sortFirst: "desc", cell: (lead) => <LeadAge lead={lead} /> },
     { id: "status", label: "Trạng thái", defaultWidth: 140, minWidth: 130, cell: (lead) => <LeadStatusSelect disabled={loading || busy.has(lead.id) || !canUpdate} label={`Trạng thái của ${lead.name}`} lead={lead} onChange={(status) => update(lead.id, { status })} /> },
@@ -317,10 +323,13 @@ export function LeadsManager({ initialPage, initialQuery, initialOpen = null }: 
 
   return <AdminListPage variant="dense">
     <AdminCard>
-      <AdminListHeader actions={counts.all ? <>
-        <a className="admin-button admin-button--export admin-file-tone--excel" download href={`/api/v1/admin/leads/export?${exportParams("xlsx")}`} title="Tải Excel theo bộ lọc đang xem"><FileSpreadsheet aria-hidden="true" size={16} />Xuất Excel</a>
-        <a className="admin-button admin-button--ghost admin-file-tone--csv" download href={`/api/v1/admin/leads/export?${exportParams("csv")}`} title="Tải CSV theo bộ lọc đang xem"><FileSpreadsheet aria-hidden="true" size={16} />CSV</a>
-      </> : undefined} description={loading ? "Đang tải danh sách liên hệ…" : `${initialPage.total} liên hệ${filtered ? " khớp bộ lọc" : ""} · ${counts.new} mới cần xử lý`} title="Khách hàng tiềm năng" />
+      <AdminListHeader actions={counts.all ? <AdminPopover className="admin-create-menu" label="Xuất danh sách liên hệ" trigger={<span className="admin-button admin-button--export admin-file-tone--excel"><FileSpreadsheet aria-hidden="true" size={16} /><span className="admin-button__label">Xuất file</span><ChevronDown aria-hidden="true" size={14} /></span>}>
+        <div className="admin-header-popover admin-header-popover--menu admin-transfer-menu">
+          <span className="admin-transfer-menu__group">Theo bộ lọc đang xem</span>
+          <a className="admin-transfer-menu__item" download href={`/api/v1/admin/leads/export?${exportParams("xlsx")}`} onClick={closeMenu}><AdminFileIcon action="export" kind="excel" size="sm" /><span><strong>Excel (.xlsx)</strong></span></a>
+          <a className="admin-transfer-menu__item" download href={`/api/v1/admin/leads/export?${exportParams("csv")}`} onClick={closeMenu}><AdminFileIcon action="export" kind="csv" size="sm" /><span><strong>CSV</strong></span></a>
+        </div>
+      </AdminPopover> : undefined} description={loading ? "Đang tải danh sách liên hệ…" : `${initialPage.total} liên hệ${filtered ? " khớp bộ lọc" : ""} · ${counts.new} mới cần xử lý`} title="Khách hàng tiềm năng" />
       <AdminFilterTabs ariaLabel="Lọc liên hệ" disabled={loading || busy.size > 0} items={filterItems} onValueChange={value => navigate(value)} value={filter} />
       <AdminFilterBar chips={chips} more={<>
         <select aria-label="Nguồn liên hệ" disabled={loading || busy.size > 0} onChange={(event) => navigate(filter, 1, initialQuery.query, { source: event.target.value as LeadSource })} value={source}>
