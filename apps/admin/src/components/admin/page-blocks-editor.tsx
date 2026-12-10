@@ -997,13 +997,15 @@ export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange
               <button aria-label={`Xóa ${blockLabel(block.type)}`} className="admin-content-actions__button admin-content-actions__delete" disabled={locked || pinned || blockLocked} onClick={() => void remove(index)} title="Xóa thành phần" type="button"><Trash2 aria-hidden="true" /></button>
             </div>;
   }
+  // Số dòng đang có trong danh sách, tính cả phần cố định (trang thiết bị, sản phẩm… có phần cố định dù chưa thêm thành phần nào).
+  const sectionCount = blocks.length + [...(leads ?? []), ...(tails ?? [])].filter((section) => !section.hidden).length;
   const selectedBlock = openIndex === null ? undefined : blocks[openIndex];
   // Tên mục con đang chọn (thẻ, câu hỏi, gói…) để tiêu đề bảng thuộc tính nói rõ đang sửa cấp nào.
   const activeItem = itemSelection?.section === openIndex ? itemSelection.item : null;
   const childLabel = activeChildLabel(selectedBlock, activeItem);
   return <section className={layout === "builder" ? `admin-blocks admin-blocks--split admin-blocks--builder${canvasWide ? " admin-blocks--wide" : ""}` : layout === "split" ? "admin-blocks admin-blocks--split" : "admin-blocks"}>
     <div className="admin-blocks__navigation">
-    {layout !== "accordion" ? <h3>Thành phần ({blocks.length})</h3> : null}
+    {layout !== "accordion" ? <h3>Thành phần ({sectionCount})</h3> : null}
     {showGroupPicker && layout !== "builder" && blocks.length === 0 ? <section aria-label="Mẫu bố cục nhanh" className="admin-page-presets">
       <div className="admin-page-presets__heading"><div className="admin-label-row"><strong>Bố cục nhanh</strong><AdminHelpTip label="Giải thích: Bố cục nhanh">Thêm sẵn một nhóm thành phần theo mục đích trang. Bạn có thể sửa, đổi thứ tự hoặc xóa từng phần sau đó.</AdminHelpTip></div></div>
       <div className="admin-page-presets__grid">{presets.map((preset) => <button disabled={locked} key={preset.id} onClick={() => addPreset(preset)} type="button"><strong>{preset.label}</strong><small>{preset.description}</small><span>{preset.types.filter((type) => canAddType(type) && (type !== "hero" || !hasHero)).length} thành phần</span></button>)}</div>
@@ -1032,7 +1034,7 @@ export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange
       })}
       {tails?.map((tail, tailIndex) => tail.hidden ? null : <FixedSectionRow active={openIndex === -tailIndex - 11} caption="Cố định cuối trang" disabled={locked} id={`page-block--${tailIndex + 11}`} key={`tail-${tailIndex}`} number={visibleLeadCount + blocks.length + visibleBefore(tails, tailIndex) + 1} onRemove={() => void removeFixed(tail)} onSelect={() => setOpenIndex(-tailIndex - 11)} readOnly={readOnly} section={tail} />)}
     </ol>
-    {blocks.length === 0 ? <p className="admin-help">Trang chưa có thành phần nào.</p> : null}
+    {sectionCount === 0 ? <p className="admin-help">Trang chưa có thành phần nào.</p> : null}
     <BlockLibrary disabled={locked} groups={removedItems.length ? [...blockGroups, "Phần đã xóa"] : blockGroups} items={libraryItems} onPick={addLibraryItem} showGroupPicker={showGroupPicker && layout !== "builder"} />
     </div>
     {preview}

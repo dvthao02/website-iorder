@@ -913,6 +913,11 @@
   .admin-spec-group__pair { display: grid; min-width: 0; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 6px; }
   @media (max-width: 680px) { .admin-spec-group__pair { grid-template-columns: minmax(0, 1fr); } }
   @media (min-width: 900px) { .admin-equipment-sale { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  /* Form thiết bị: trái là thông số bán hàng, phải là mô tả và ảnh bìa; màn hẹp xếp một cột. */
+  .admin-equipment-views { margin: 0; }
+  .admin-equipment-info { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 14px 24px; }
+  .admin-equipment-info > div { display: grid; min-width: 0; align-content: start; gap: 14px; }
+  @media (min-width: 1100px) { .admin-equipment-info { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
   .admin-post-document-editor__head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
   .admin-post-document-editor__head > strong { flex: 1 1 auto; font-size: var(--cms-text-sm); }
   /* Trình soạn thảo kiểu Word (Tiptap). */
