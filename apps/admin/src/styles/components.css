@@ -1924,6 +1924,23 @@
   .admin-role-matrix__hint { display: block; max-width: 34ch; margin: 2px 0 0 26px; color: var(--cms-muted); font-size: var(--cms-text-xs); font-weight: 400; line-height: 1.35; }
   .admin-role-matrix input:disabled { opacity: 0.5; cursor: not-allowed; }
   .admin-role-matrix__na { color: var(--cms-muted); }
+  .admin-role-matrix__action { display: none; }
+  /* Điện thoại: sáu cột không vừa (Xóa, Xuất bản, Khóa bị khuất), nên mỗi nhóm thành một khối: tên ở trên, quyền kèm tên xếp ba ô một hàng. */
+  @media (max-width: 680px) {
+    .admin-role-matrix table { min-width: 0; }
+    .admin-role-matrix :is(table, thead, tbody) { display: block; }
+    .admin-role-matrix tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .admin-role-matrix tbody tr { border-bottom: 1px solid var(--cms-border); padding-bottom: 4px; }
+    .admin-role-matrix tbody tr:last-child { border-bottom: 0; }
+    .admin-role-matrix thead th:first-child { position: static; grid-column: 1 / -1; display: flex; align-items: center; }
+    .admin-role-matrix thead th:not(:first-child) { display: none; }
+    .admin-role-matrix tbody th[scope="row"] { position: static; grid-column: 1 / -1; display: block; height: auto; border-bottom: 0; padding-top: 10px; }
+    .admin-role-matrix tbody th .admin-role-matrix__group { font-weight: 600; }
+    .admin-role-matrix tbody td { height: auto; border-bottom: 0; text-align: left; }
+    .admin-role-matrix tbody td:has(> .admin-role-matrix__na) { display: none; }
+    .admin-role-matrix__cell { display: flex; min-height: 36px; align-items: center; gap: 8px; cursor: pointer; }
+    .admin-role-matrix__action { display: inline; }
+  }
 
   /* Chọn/tải ảnh */
   .media-picker { position: relative; display: grid; gap: 8px; }
