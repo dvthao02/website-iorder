@@ -1,15 +1,22 @@
 "use client";
 
-import type { FormEvent } from "react";
+import Link from "next/link";
+import { useState, type FormEvent, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { consultFormSchema, defaultConsultForm, type ConsultFormSettings } from "@iorder/shared/server/settings/consult-popup.contract";
-import { PopupDisplayFields, PopupSiblingNote, PopupStatusSwitch, timingSummary } from "./popup-display-fields";
-import { ConsultFormPreview } from "./popup-preview";
+import { PopupDisplayFields, PopupSiblingNote, PopupStatusSwitch } from "./popup-display-fields";
+import { ConsultFormPreview, previewDevices, type PreviewDevice } from "./popup-preview";
 import { usePopupSettingEditor } from "./use-popup-setting-editor";
-import { AdminEditPanel, AdminSummaryCard, useAdminEditPanel } from "./ui/admin-edit-panel";
-import { AdminEditorSection } from "./ui/admin-editor-section";
-import { AdminNotice, AdminStatusBadge } from "./ui/admin-feedback";
+import { AdminButton } from "./ui/admin-button";
+import { useAdminConfirm } from "./ui/admin-confirm-dialog";
+import { AdminEditorActions } from "./ui/admin-editor-actions";
+import { AdminNotice } from "./ui/admin-feedback";
+import { AdminFilterTabs } from "./ui/admin-filter-tabs";
 import { AdminFormField } from "./ui/admin-form-field";
+import { AdminHelpTip } from "./ui/admin-help-tip";
 import { AdminListEditor } from "./ui/admin-list-editor";
+import { useAdminPermissions } from "./ui/admin-permissions";
+import { useNavigationGuard } from "./ui/use-navigation-guard";
 
 const fields: Record<keyof ConsultFormSettings, { label: string; message: string }> = {
   enabled: { label: "Trạng thái", message: "Chọn trạng thái biểu mẫu." },
@@ -23,8 +30,15 @@ const fields: Record<keyof ConsultFormSettings, { label: string; message: string
   scope: { label: "Trang hiển thị", message: "Chọn phạm vi hiển thị." },
 };
 
+type Tab = "content" | "display" | "after";
+const tabs: Array<{ value: Tab; label: string }> = [{ value: "content", label: "Nội dung" }, { value: "display", label: "Hiển thị" }, { value: "after", label: "Sau khi gửi" }];
+const contentFields = new Set(["title", "description", "submitLabel", "needOptions"]);
+const tabOfField = (field: string): Tab => contentFields.has(field) ? "content" : "display";
+const formId = "consult-form-editor-form";
+
 export function ConsultFormEditor({ initial, initialVersion, promotionEnabled }: { initial: ConsultFormSettings | null; initialVersion: number; promotionEnabled: boolean }) {
-  const { value: form, saved, update, timingMode, setTimingMode, busy, locked, canUpdate, message, isDirty, save, discard, validation } = usePopupSettingEditor<ConsultFormSettings>({
+  const prepare = (value: ConsultFormSettings) => ({ ...value, needOptions: value.needOptions.map((option) => option.trim()).filter(Boolean) });
+  const { value: form, saved, update, timingMode, setTimingMode, busy, locked, canUpdate, isDirty, save, discard, validation } = usePopupSettingEditor<ConsultFormSettings>({
     endpoint: "/api/v1/admin/consult-form",
     responseKey: "form",
     schema: consultFormSchema,
@@ -34,45 +48,81 @@ export function ConsultFormEditor({ initial, initialVersion, promotionEnabled }:
     subject: "biểu mẫu tư vấn",
     formId: "consult-form",
     fields,
-    prepare: (value) => ({ ...value, needOptions: value.needOptions.map((option) => option.trim()).filter(Boolean) }),
+    prepare,
   });
+  const [tab, setTab] = useState<Tab>("content");
+  const [device, setDevice] = useState<PreviewDevice>("desktop");
+  const { confirm } = useAdminConfirm();
+  const { canOpenPath } = useAdminPermissions();
+  useNavigationGuard(isDirty && !busy);
 
-  const panel = useAdminEditPanel({ busy, dirty: isDirty, discard });
-  const onSubmit = async (event: FormEvent<HTMLFormElement>) => { if (await save(event)) panel.finish(); };
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    // Ô sai có thể nằm ở tab đang ẩn: mở tab đó trước để người dùng thấy lời nhắc.
+    const parsed = consultFormSchema.safeParse(prepare(form));
+    if (!parsed.success) flushSync(() => setTab(tabOfField(String(parsed.error.issues[0]?.path[0] ?? ""))));
+    await save(event);
+  }
 
-  return <div className="admin-consult-popup" data-testid="consult-form-editor">
+  // Bấm tên mục trong khung báo lỗi: mở tab chứa ô đó trước khi khung đặt con trỏ vào.
+  function openErrorTab(event: MouseEvent<HTMLDivElement>) {
+    const href = (event.target as HTMLElement).closest("a")?.getAttribute("href");
+    if (href) flushSync(() => setTab(tabOfField(href.replace("#consult-form-", ""))));
+  }
+
+  async function revert() {
+    if (await confirm({ title: "Bỏ thay đổi chưa lưu?", message: "Biểu mẫu sẽ trở về như bản đang dùng trên website.", confirmLabel: "Bỏ thay đổi", cancelLabel: "Tiếp tục sửa", tone: "danger" })) discard();
+  }
+
+  const status = busy ? "Đang lưu…" : isDirty ? "Có thay đổi chưa lưu." : "Đã lưu.";
+
+  return <div className="admin-consult-popup admin-consult-form" data-testid="consult-form-editor">
     {!canUpdate ? <AdminNotice tone="info">Bạn chỉ có quyền xem cấu hình. Cần quyền sửa cài đặt để thay đổi.</AdminNotice> : null}
-    <PopupSiblingNote siblingEnabled={promotionEnabled} siblingHref="/admin/promotion-popup" siblingLabel="Quảng cáo" thisEnabled={saved.enabled} />
-    <AdminSummaryCard canEdit={canUpdate} description="Thông tin khách để lại sẽ vào mục Khách hàng tiềm năng." id="consult-form" items={[
-      { label: "Tiêu đề", value: saved.title }, { label: "Chữ trên nút gửi", value: saved.submitLabel },
-      { label: "Mô tả", value: saved.description, wide: true },
-      { label: "Nhu cầu khách có thể chọn", value: saved.needOptions.length ? saved.needOptions.join(" · ") : null, wide: true },
-      { label: "Trang hiển thị", value: saved.scope === "home" ? "Chỉ trang chủ" : "Mọi trang phù hợp" },
-      { label: "Cách hoạt động", value: timingSummary(saved), wide: true },
-    ]} onEdit={panel.open} status={<AdminStatusBadge tone={saved.enabled ? "success" : "neutral"}>{saved.enabled ? "Đang bật" : "Đang tắt"}</AdminStatusBadge>} title="Biểu mẫu tư vấn">
-      <aside aria-label="Xem trước biểu mẫu" className="mt-4 min-w-0"><ConsultFormPreview value={saved} /></aside>
-    </AdminSummaryCard>
-    <AdminEditPanel busy={busy} canUpdate={canUpdate} dirty={isDirty} id="consult-form-editor-form" isOpen={panel.isOpen} note="Chưa đăng lên website cho tới khi bấm “Lưu biểu mẫu”." onCancel={() => void panel.cancel()} onSubmit={(event) => void onSubmit(event)} saveLabel="Lưu biểu mẫu" size="md" title="Biểu mẫu tư vấn">
-      {validation.summary}{message ? <AdminNotice tone="error">{message}</AdminNotice> : null}
-      <PopupStatusSwitch checked={form.enabled} description={form.enabled ? "Khách có thể nhận biểu mẫu khi đạt điều kiện hiển thị bên dưới." : "Biểu mẫu đang ẩn; nội dung vẫn được giữ nguyên."} disabled={locked} id="consult-form" label="Biểu mẫu tư vấn" onChange={(enabled) => update("enabled", enabled)} />
-      <aside aria-label="Xem trước biểu mẫu đang nhập" className="min-w-0"><ConsultFormPreview value={form} /></aside>
-      <fieldset className="admin-consult-popup__sections" disabled={locked}>
-        <legend className="sr-only">Thiết lập biểu mẫu tư vấn</legend>
-        <AdminEditorSection className="admin-consult-popup__section" description="Thông tin khách để lại sẽ vào mục Khách hàng tiềm năng." id="consult-form-content" step={1} title="Nội dung biểu mẫu">
-          <div className="admin-form-grid">
-            <AdminFormField error={validation.message("title")} id={validation.props("title").id} label="Tiêu đề" wide><input {...validation.props("title")} className="block w-full" maxLength={120} onChange={(event) => update("title", event.target.value)} value={form.title} /></AdminFormField>
-            <AdminFormField error={validation.message("description")} id={validation.props("description").id} label="Mô tả" wide><textarea {...validation.props("description")} className="block w-full" maxLength={400} onChange={(event) => update("description", event.target.value || null)} rows={3} value={form.description ?? ""} /></AdminFormField>
-            <AdminFormField error={validation.message("submitLabel")} id={validation.props("submitLabel").id} label="Chữ trên nút gửi"><input {...validation.props("submitLabel")} className="block w-full" maxLength={60} onChange={(event) => update("submitLabel", event.target.value)} value={form.submitLabel} /></AdminFormField>
-            <div className="admin-field admin-field--wide" {...validation.props("needOptions")} tabIndex={-1}>
-              <span className="admin-consult-popup__field-label">Nhu cầu khách có thể chọn</span><p className="admin-help">Có thể để trống nếu chỉ cần họ tên và số điện thoại.</p>
-              <AdminListEditor addLabel="Thêm nhu cầu" itemLabel="Nhu cầu" items={form.needOptions} maxItems={10} maxLength={120} onChange={(needOptions) => update("needOptions", needOptions)} placeholder="Ví dụ: Phần mềm bán hàng" />
-              {validation.message("needOptions")}
+    <form className="admin-consult-form__layout" id={formId} noValidate onSubmit={(event) => void onSubmit(event)}>
+      <div className="admin-consult-form__config">
+        <PopupStatusSwitch checked={form.enabled} description={form.enabled ? "Hiện cho khách khi đạt điều kiện ở tab Hiển thị." : "Đang ẩn với khách. Nội dung vẫn được giữ nguyên."} disabled={locked} id="consult-form" label="Biểu mẫu tư vấn" onChange={(enabled) => update("enabled", enabled)} />
+        <div onClickCapture={openErrorTab}>{validation.summary}</div>
+        <div className="admin-consult-form__card">
+          <AdminFilterTabs ariaLabel="Nhóm cấu hình biểu mẫu" items={tabs} onValueChange={setTab} value={tab} />
+          <fieldset className="admin-consult-form__fields" disabled={locked}>
+            <legend className="sr-only">Thiết lập biểu mẫu tư vấn</legend>
+            <div className="admin-consult-form__panel" hidden={tab !== "content"} role="tabpanel">
+              <AdminFormField error={validation.message("title")} id={validation.props("title").id} label="Tiêu đề" wide><input {...validation.props("title")} className="block w-full" maxLength={120} onChange={(event) => update("title", event.target.value)} value={form.title} /></AdminFormField>
+              <AdminFormField error={validation.message("description")} id={validation.props("description").id} label="Mô tả" wide><textarea {...validation.props("description")} className="block w-full" maxLength={400} onChange={(event) => update("description", event.target.value || null)} rows={3} value={form.description ?? ""} /></AdminFormField>
+              <AdminFormField error={validation.message("submitLabel")} id={validation.props("submitLabel").id} label="Chữ trên nút gửi" wide><input {...validation.props("submitLabel")} className="block w-full" maxLength={60} onChange={(event) => update("submitLabel", event.target.value)} value={form.submitLabel} /></AdminFormField>
+              <div className="admin-field" {...validation.props("needOptions")} tabIndex={-1}>
+                <span className="admin-label-row"><span className="admin-consult-popup__field-label">Nhu cầu khách có thể chọn</span><AdminHelpTip label="Giải thích danh sách nhu cầu">Họ tên và số điện thoại luôn có. Để trống danh sách nếu không cần hỏi nhu cầu.</AdminHelpTip></span>
+                <AdminListEditor addLabel="Thêm nhu cầu" itemLabel="Nhu cầu" items={form.needOptions} maxItems={10} maxLength={120} onChange={(needOptions) => update("needOptions", needOptions)} placeholder="Ví dụ: Phần mềm bán hàng" />
+                {validation.message("needOptions")}
+              </div>
             </div>
-          </div>
-        </AdminEditorSection>
-        <AdminEditorSection className="admin-consult-popup__section" description="Chỉ áp dụng cho biểu mẫu tư vấn." id="consult-form-display" step={2} title="Điều kiện hiển thị">
-          <PopupDisplayFields name="consult-form" onChange={update} setTimingMode={setTimingMode} timingMode={timingMode} validation={validation} value={form} />
-        </AdminEditorSection>
-      </fieldset>    </AdminEditPanel>
+            <div className="admin-consult-form__panel" hidden={tab !== "display"} role="tabpanel">
+              <PopupDisplayFields name="consult-form" onChange={update} setTimingMode={setTimingMode} timingMode={timingMode} validation={validation} value={form} />
+              <PopupSiblingNote siblingEnabled={promotionEnabled} siblingHref="/admin/promotion-popup" siblingLabel="Quảng cáo" thisEnabled={saved.enabled} />
+            </div>
+            <div className="admin-consult-form__panel" hidden={tab !== "after"} role="tabpanel">
+              <dl className="admin-consult-form__after">
+                <div><dt>Khách thấy</dt><dd>Lời cảm ơn như ở khung xem trước. Đây là câu có sẵn của website.</dd></div>
+                <div><dt>Thông tin khách để lại</dt><dd>Vào mục {canOpenPath("/admin/leads") ? <Link className="admin-link" href="/admin/leads">Khách hàng tiềm năng</Link> : "Khách hàng tiềm năng"}.</dd></div>
+                <div><dt>Báo cho bạn</dt><dd>Gửi email khi đã kết nối {canOpenPath("/admin/integrations/gmail") ? <Link className="admin-link" href="/admin/integrations/gmail">Gmail báo liên hệ</Link> : "Gmail báo liên hệ"}.</dd></div>
+                <div><dt>Hiện lại biểu mẫu</dt><dd>Khách đã gửi sẽ không thấy lại trong 30 ngày.</dd></div>
+              </dl>
+            </div>
+          </fieldset>
+        </div>
+      </div>
+      <aside aria-label="Xem trước biểu mẫu" className="admin-consult-form__preview">
+        <div className="admin-consult-form__preview-head">
+          <h2>Xem trước{tab === "after" ? " sau khi gửi" : ""}</h2>
+          <AdminFilterTabs ariaLabel="Thiết bị xem trước" items={previewDevices} onValueChange={setDevice} value={device} />
+        </div>
+        {form.enabled ? null : <p className="admin-help">Biểu mẫu đang tắt nên khách chưa thấy.</p>}
+        <ConsultFormPreview device={device} submitted={tab === "after"} value={form} />
+      </aside>
+      <AdminEditorActions>
+        <p className={isDirty ? "admin-help admin-text-warning" : "admin-help"} role="status">{status}</p>
+        {isDirty ? <AdminButton disabled={busy} onClick={() => void revert()} variant="secondary">Bỏ thay đổi</AdminButton> : null}
+        <AdminButton disabled={busy || !isDirty} permission="settings.update" type="submit">{busy ? "Đang lưu…" : "Lưu thay đổi"}</AdminButton>
+      </AdminEditorActions>
+    </form>
   </div>;
 }
