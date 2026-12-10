@@ -20,7 +20,7 @@ export const equipmentPageLayoutSchema = z.object({
 }).strict();
 export type EquipmentPageLayout = z.infer<typeof equipmentPageLayoutSchema>;
 
-// Tình trạng bán: lưu nội bộ và ghi kèm liên hệ hỏi mua (website hiện không hiện và không khai trong dữ liệu cấu trúc). Không gửi trường này thì giữ giá trị đã lưu (mặc định còn hàng).
+// Tình trạng bán: ghi kèm liên hệ hỏi mua và khai trong dữ liệu cấu trúc cùng giá (website hiện không hiện nhãn này). Không gửi trường này thì giữ giá trị đã lưu (mặc định còn hàng).
 export const equipmentAvailabilitySchema = z.enum(equipmentAvailabilityValues);
 export { equipmentAvailabilityLabels, equipmentAvailabilitySchemaOrg, equipmentAvailabilityValues, type EquipmentAvailability };
 export const equipmentInputSchema = z.object({

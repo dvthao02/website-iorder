@@ -23,7 +23,7 @@ export const availabilityLabelKeys: Record<EquipmentAvailability, UiMessageKey> 
 };
 
 /**
- * Nhãn tình trạng hàng. HIỆN KHÔNG trang nào dùng: website đang ẩn tình trạng hàng của thiết bị (cùng với giá). Giữ lại để bật lại nhanh.
+ * Nhãn tình trạng hàng. HIỆN KHÔNG trang nào dùng: website đang ẩn nhãn tình trạng hàng của thiết bị. Giữ lại để bật lại nhanh.
  * Mặc định chỉ hiện khi khác "Còn hàng" để lưới thiết bị không rối;
  * trang chi tiết truyền `always` để luôn nói rõ (khớp với dữ liệu cấu trúc gửi Google). Nơi dùng truyền `t` để nhãn theo ngôn ngữ khách chọn.
  */

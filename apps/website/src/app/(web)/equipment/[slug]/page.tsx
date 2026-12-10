@@ -4,6 +4,7 @@ import { contentMetadata } from "@/lib/page-metadata";
 import { BadgeCheck, ShieldCheck } from "lucide-react";
 import { SiteHeader } from "@/components/site/site-header";
 import { getT } from "@/lib/messages";
+import { equipmentPriceText } from "@/lib/equipment-price";
 import { DetailHero } from "@/components/site/detail-hero";
 import { loadBlockImages } from "@/components/site/section-blocks";
 import { FrameSection, IconTile, SectionHeading, TextLink } from "@/components/ui";
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: Props, parent: ResolvingMetad
   const item = (await getEquipment(true)).find(row => row.slug === slug);
   return item ? contentMetadata({ title: item.seoTitle || (await getT())("equipment.metaTitle", { name: item.name }), description: item.seoDescription || item.summary, path: `/equipment/${item.slug}`, canonicalUrl: item.canonicalUrl, seo: item.seo, image: item.coverUrl ? { url: item.coverUrl, alt: item.coverAlt } : null }, parent) : { title: (await getT())("equipment.notFoundTitle") };
 }
-// Trang chi tiết thiết bị: phần đầu một màn hình (ảnh trong khung, "Giá liên hệ", bảo hành, nút liên hệ; không hiện giá và tình trạng hàng) → thông số kỹ thuật theo nhóm
+// Trang chi tiết thiết bị: phần đầu một màn hình (ảnh trong khung, giá, bảo hành, nút liên hệ; không hiện tình trạng hàng) → thông số kỹ thuật theo nhóm
 // → thiết bị khác (ưu tiên cùng nhóm, tối đa 4) → dải tư vấn chọn thiết bị (hotline từ Cài đặt).
 export default async function EquipmentDetail({ params }: Props) {
   const t = await getT();
@@ -49,12 +50,12 @@ export default async function EquipmentDetail({ params }: Props) {
   const relatedDark = relatedFrame.tone === "dark";
   // Ảnh trượt thêm của phần đầu trang (CMS: Bố cục khối › Ảnh trượt thêm).
   const heroExtraImages = (await loadBlockImages(item.pageLayout?.hero?.extraMediaIds ?? [])).map(media => ({ url: media.url, alt: media.altText ?? item.name, width: media.width, height: media.height }));
-  return <><SiteHeader />{site ? <ContentJsonLd seo={item.seo} title={item.name} description={item.seoDescription || item.summary} path={`/equipment/${item.slug}`} faq={faqItemsOfBlocks(item.blocks ?? [])} defaults={[productJsonLd(site, { name: item.name, description: item.seoDescription || item.summary, path: `/equipment/${item.slug}`, imagePath: item.coverUrl ?? null, sku: item.modelCode, brand: item.brand }), breadcrumbJsonLd(site, [{ name: t("crumb.home"), path: "/" }, { name: t("equipment.title"), path: "/equipment" }, { name: item.name, path: `/equipment/${item.slug}` }])]} /> : null}
+  return <><SiteHeader />{site ? <ContentJsonLd seo={item.seo} title={item.name} description={item.seoDescription || item.summary} path={`/equipment/${item.slug}`} faq={faqItemsOfBlocks(item.blocks ?? [])} defaults={[productJsonLd(site, { name: item.name, description: item.seoDescription || item.summary, path: `/equipment/${item.slug}`, imagePath: item.coverUrl ?? null, sku: item.modelCode, priceVnd: item.priceVnd, availability: item.availability, brand: item.brand }), breadcrumbJsonLd(site, [{ name: t("crumb.home"), path: "/" }, { name: t("equipment.title"), path: "/equipment" }, { name: item.name, path: `/equipment/${item.slug}` }])]} /> : null}
     <main id="noi-dung">
       <BuilderAnchor active={inBuilder} index={-1}>
       <DetailHero extraImages={heroExtraImages} background={item.pageLayout?.hero?.background} height={item.pageLayout?.hero?.height} layout={item.pageLayout?.hero?.layout} appearance={item.pageLayout?.hero?.appearance} back={{ href: "/equipment", label: t("equipment.all") }} image={item.coverUrl ? { url: item.coverUrl, alt: item.coverAlt ?? item.name } : null} imageStyle="product" label={item.groupName} primaryNode={<EquipmentInquiry equipment={inquiry} field="primaryAction" hotline={profile?.hotline ?? null} />} secondary={{ label: t("equipment.viewOthers"), href: "/equipment" }} summary={item.summary} title={item.name}>
         <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <p className="m-0 text-3xl font-bold tracking-tight text-brand-700">{t("equipment.priceContact")}</p>
+          <p className="m-0 text-3xl font-bold tracking-tight text-brand-700" data-builder-field="priceVnd">{equipmentPriceText(item.priceVnd, t)}</p>
         </div>
         <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
           {item.modelCode ? <li className="flex items-center gap-2" data-builder-field="modelCode"><BadgeCheck aria-hidden="true" className="text-brand-600" size={18} />{t("equipment.modelCode")} <strong className="font-semibold text-ink">{item.modelCode}</strong></li> : null}

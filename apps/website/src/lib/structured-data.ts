@@ -127,8 +127,8 @@ export function articleJsonLd(siteUrl: string, input: { title: string; descripti
 }
 
 // Thiết bị bán kèm là Product; phần mềm/giải pháp/dịch vụ là Service vì không có giá cố định công khai.
-// Trang thiết bị hiện không hiện giá nên không truyền `priceVnd`: không có `offers`. Dữ liệu cấu trúc phải khớp nội dung khách thấy,
-// khai giá ẩn là vi phạm quy định của Google. Hiện lại giá trên trang thì truyền lại `priceVnd` và `availability`.
+// Trang thiết bị hiện giá nên khai `offers` theo đúng giá đó; thiết bị chưa nhập giá (0, trang ghi "Giá liên hệ") thì không có `offers`.
+// Luôn truyền kèm `availability`, thiếu thì mặc định khai "còn hàng".
 export function productJsonLd(siteUrl: string, input: { name: string; description: string | null; path: string; imagePath: string | null; sku?: string | null; priceVnd?: number | null; brand?: string | null; availability?: EquipmentAvailability | null }) {
   const url = absolute(siteUrl, input.path);
   return {

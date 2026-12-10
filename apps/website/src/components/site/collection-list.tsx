@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { equipmentPriceText } from "../../lib/equipment-price";
 import { BookOpen, Check, Inbox } from "lucide-react";
 import type { PublicPostSummary } from "@iorder/shared/server/posts/posts.contract";
 import { SiteLink as Link } from "@/components/site/site-link";
@@ -94,7 +95,7 @@ export async function EquipmentCard({ item, Heading = "h3" }: { item: EquipmentI
       <Heading className="equipment-tile__name mb-0 line-clamp-2">{item.name}</Heading>
       {item.summary ? <p className="equipment-tile__meta m-0 line-clamp-2">{item.summary}</p> : null}
       <div className="mt-auto flex flex-col items-center gap-1 pt-3">
-        <p className="equipment-tile__price mb-0">{t("equipment.priceContact")}</p>
+        <p className="equipment-tile__price mb-0">{equipmentPriceText(item.priceVnd, t)}</p>
         <span className="equipment-tile__meta">{t("common.warranty", { months: item.warrantyMonths })}</span>
         <span className="text-small font-semibold text-brand-700 group-hover:underline">{t("common.viewDetail")}</span>
       </div>
@@ -138,7 +139,7 @@ async function renderItems(data: CollectionListData, Card: "h2" | "h3", dark: bo
       // Ảnh thiết bị cùng khung 4:3 nền nhạt sát mép thẻ, ảnh nằm gọn bên trong (ảnh nền trong suốt vẫn đều nhau); 4 cột trên màn rộng.
       // Lưới chọn thiết bị: bấm thẻ mở chi tiết ngay dưới hàng. Hiện tất cả (trang Thiết bị) thì chia theo nhóm.
       const grouped = !data.limit && new Set(equipment.map(item => item.groupName)).size > 1;
-      return equipment.length ? <EquipmentExplorer dark={dark} grouped={grouped} Heading={Card} items={equipment.map(item => ({ id: item.id, slug: item.slug, name: item.name, modelCode: item.modelCode ?? null, warrantyMonths: item.warrantyMonths, summary: item.summary ?? null, groupName: item.groupName, coverUrl: item.coverUrl, coverAlt: item.coverAlt ?? null, specificationGroups: item.specificationGroups }))} /> : null;
+      return equipment.length ? <EquipmentExplorer dark={dark} grouped={grouped} Heading={Card} items={equipment.map(item => ({ id: item.id, slug: item.slug, name: item.name, modelCode: item.modelCode ?? null, priceVnd: item.priceVnd, warrantyMonths: item.warrantyMonths, summary: item.summary ?? null, groupName: item.groupName, coverUrl: item.coverUrl, coverAlt: item.coverAlt ?? null, specificationGroups: item.specificationGroups }))} /> : null;
     }
     case "software":
     case "solution": {

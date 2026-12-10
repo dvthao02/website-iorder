@@ -12,7 +12,7 @@ import { PhoneInput } from "./phone-input";
 
 const focusable = 'a[href], button:not([disabled]), input:not([disabled]):not([tabindex="-1"]), select:not([disabled]), textarea:not([disabled])';
 
-/** Thiết bị khách đang xem. Chỉ mã (slug) được gửi lên: Backend tự tra lại tên, giá, tình trạng hàng và lưu theo thời điểm gửi. Website không hiện giá và tình trạng hàng nên không nhận hai thứ này ở đây. */
+/** Thiết bị khách đang xem. Chỉ mã (slug) được gửi lên: Backend tự tra lại tên, giá, tình trạng hàng và lưu theo thời điểm gửi. Hộp hỏi mua không hiện giá và tình trạng hàng nên không nhận hai thứ này ở đây. */
 export type InquiryEquipment = { slug: string; name: string; modelCode: string | null };
 
 // Nút "Liên hệ mua hàng" của thiết bị: mở ngay biểu mẫu tư vấn ở trang đang xem (không chuyển sang trang Liên hệ chung) và gắn thiết bị

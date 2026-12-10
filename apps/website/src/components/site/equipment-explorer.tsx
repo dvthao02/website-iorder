@@ -8,9 +8,10 @@ import { EquipmentImagePlaceholder } from "./equipment-image-placeholder";
 import { EquipmentInquiry } from "./equipment-inquiry";
 import { SiteLink as Link } from "./site-link";
 import { useT } from "./messages-provider";
+import { equipmentPriceText } from "../../lib/equipment-price";
 
 export type ExplorerEquipment = {
-  id: string; slug: string; name: string; modelCode: string | null; warrantyMonths: number; summary: string | null;
+  id: string; slug: string; name: string; modelCode: string | null; priceVnd: number; warrantyMonths: number; summary: string | null;
   groupName: string; coverUrl: string | null; coverAlt: string | null;
   specificationGroups: Array<{ title: string; items: Array<{ label: string; value: string }> }>;
 };
@@ -28,7 +29,7 @@ const columnsNow = () => columnQueries.find(([query]) => window.matchMedia(query
 const freeText = (label: string) => /^Thông tin \d+$/.test(label);
 
 /**
- * Danh sách thiết bị dạng lưới theo nhóm; bấm một thẻ thì khung chi tiết (ảnh, bảo hành, thông số) mở ngay dưới
+ * Danh sách thiết bị dạng lưới theo nhóm; bấm một thẻ thì khung chi tiết (ảnh, giá, bảo hành, thông số) mở ngay dưới
  * hàng chứa thẻ đó, có mũi nhọn chỉ lên thẻ. Thẻ vẫn là liên kết tới trang chi tiết: Ctrl/chuột giữa mở trang riêng,
  * trình duyệt không chạy JavaScript và công cụ tìm kiếm vẫn theo liên kết như thường. Esc hoặc ✕ đóng và trả focus về thẻ.
  */
@@ -81,7 +82,7 @@ export function EquipmentExplorer({ items, grouped, dark = false, Heading = "h3"
               <span className="equipment-tile__media">{item.coverUrl ? <Image alt={item.coverAlt ?? item.name} className="equipment-tile__image" height={360} sizes="(min-width: 1280px) 260px, (min-width: 640px) 30vw, 45vw" src={item.coverUrl} width={480} /> : <EquipmentImagePlaceholder label={t("common.noImage")} />}</span>
               <span className="equipment-tile__body">
                 <span className="equipment-tile__name">{item.name}</span>
-                <span className="equipment-tile__price">{t("equipment.priceContact")}</span>
+                <span className="equipment-tile__price">{equipmentPriceText(item.priceVnd, t)}</span>
                 <span className="equipment-tile__meta">{t("common.warranty", { months: item.warrantyMonths })}</span>
               </span>
             </Link>
@@ -93,7 +94,7 @@ export function EquipmentExplorer({ items, grouped, dark = false, Heading = "h3"
               <div className="equipment-panel__body">
                 <p className="mb-1 text-small font-semibold text-brand-700">{active.groupName}</p>
                 <PanelHeading className="mb-0 text-[1.375rem] leading-tight font-bold tracking-tight text-ink sm:text-[1.625rem]">{active.name}</PanelHeading>
-                <p className="mt-1.5 mb-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[1.25rem] font-bold text-brand-600 sm:text-[1.375rem]">{t("equipment.priceContact")}</p>
+                <p className="mt-1.5 mb-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[1.25rem] font-bold text-brand-600 sm:text-[1.375rem]">{equipmentPriceText(active.priceVnd, t)}</p>
                 <ul className="mt-3 mb-0 flex list-none flex-wrap gap-x-6 gap-y-2 p-0 text-small text-muted">
                   {active.modelCode ? <li className="flex items-center gap-2"><BadgeCheck aria-hidden="true" className="text-brand-600" size={18} />{t("equipment.modelCode")} <strong className="font-semibold text-ink">{active.modelCode}</strong></li> : null}
                   <li className="flex items-center gap-2"><ShieldCheck aria-hidden="true" className="text-accent-green" size={18} />{t("common.warrantyLabel")} <strong className="font-semibold text-ink">{t("common.months", { months: active.warrantyMonths })}</strong></li>

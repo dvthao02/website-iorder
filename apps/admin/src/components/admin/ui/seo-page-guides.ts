@@ -47,10 +47,10 @@ export const seoPageGuides: Record<SeoPageKind, SeoPageGuide> = {
   },
   equipment: {
     title: "Trang thiết bị",
-    auto: [...commonAuto, "Dữ liệu cấu trúc “Sản phẩm” (Product) gồm tên, ảnh, mã sản phẩm và thương hiệu. Website không hiện giá nên không khai giá và tình trạng hàng."],
+    auto: [...commonAuto, "Dữ liệu cấu trúc “Sản phẩm” (Product) kèm giá và tình trạng hàng nếu có giá."],
     todo: [
       "Tiêu đề có tên và mã thiết bị, ví dụ “Máy POS cảm ứng iOrder P2”.",
-      "Điền mã sản phẩm (SKU) và thương hiệu để Google nhận đúng thiết bị. Google không hiện giá/còn hàng vì website không công bố hai thông tin này.",
+      "Điền giá, mã sản phẩm (SKU), thương hiệu và tình trạng hàng để Google hiển thị giá/còn hàng.",
       "Ảnh sản phẩm rõ nét, mô tả ảnh nêu tên thiết bị và góc chụp.",
       "Mô tả nêu thông số chính và nơi dùng (quầy thu ngân, bếp…).",
     ],
