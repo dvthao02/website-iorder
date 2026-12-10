@@ -75,7 +75,7 @@ export function AuditLogTable({ canManage = false, entries, emptyMessage = "Chư
     { id: "action", label: "Thao tác", defaultWidth: 200, minWidth: 150, sortKey: "action", cell: (entry) => <span className="text-sm" title={entry.action}>{auditActionLabel(entry.action)}</span> },
     { id: "entity", label: "Đối tượng", defaultWidth: 170, minWidth: 130, sortKey: "entityType", cell: (entry) => {
       const changes = changeSummary(entry);
-      return <span className="text-sm">{auditEntityLabel(entry.entityType)}{changes ? <span className="block text-[length:var(--cms-text-xs)] text-[var(--cms-muted)]">{changes}</span> : null}</span>;
+      return <span className="text-sm">{auditEntityLabel(entry.entityType)}{changes ? <span className="block truncate text-[length:var(--cms-text-xs)] text-[var(--cms-muted)]" title={changes}>{changes}</span> : null}</span>;
     } },
     { id: "ip", label: "IP", defaultWidth: 120, minWidth: 100, sortKey: "ipAddress", cell: (entry) => <span className="whitespace-nowrap text-sm text-[var(--cms-muted)]">{displayIp(entry.ipAddress) ?? "—"}</span> },
     { id: "device", label: "Thiết bị", defaultWidth: 190, minWidth: 140, cell: (entry) => <span className="text-sm text-[var(--cms-muted)]" title={entry.userAgent ?? undefined}>{entry.userAgent ? summarizeUserAgent(entry.userAgent).label : "—"}</span> },

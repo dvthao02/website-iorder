@@ -61,10 +61,13 @@ const fieldLabels: Record<string, string> = {
   showCompanyInfo: "Hiện thông tin doanh nghiệp", showDescription: "Hiện mô tả", showContact: "Hiện liên hệ", showSocials: "Hiện mạng xã hội", showNavigation: "Hiện menu", showAddresses: "Hiện địa chỉ", showAppDownloads: "Hiện nút tải ứng dụng", showCopyright: "Hiện bản quyền", copyrightName: "Tên chủ sở hữu bản quyền", developerName: "Đơn vị phát triển", developerUrl: "Liên kết đơn vị phát triển", showDmca: "Hiện bảo vệ bản quyền", dmcaLabel: "Tên chứng nhận bản quyền", dmcaUrl: "Liên kết chứng nhận bản quyền",
   allowSearchIndexing: "Cho phép tìm kiếm", defaultOgMediaId: "Ảnh chia sẻ mặc định", originalName: "Tên tệp", caption: "Chú thích", mimeType: "Loại tệp",
   stamp: "Bản sao lưu", databaseBytes: "Dung lượng", fromStamp: "Phục hồi từ bản", preBackupStamp: "Bản sao lưu an toàn",
+  showBankAccounts: "Hiện tài khoản ngân hàng", profileOrder: "Thứ tự khối giới thiệu", subOrder: "Thứ tự dải thông tin", layout: "Bố cục", seo: "SEO",
+  actionLabel: "Chữ trên nút", actionUrl: "Liên kết của nút", enabled: "Bật / tắt", hidden: "Ẩn", delaySeconds: "Số giây chờ trước khi hiện", repeatDays: "Số ngày hiện lại", scrollPercent: "Cuộn tới mức nào thì hiện",
+  cc: "Địa chỉ nhận bản sao", locale: "Ngôn ngữ", locales: "Danh sách ngôn ngữ", created: "Số mục thêm mới", updated: "Số mục cập nhật", fileSize: "Dung lượng",
   scope: "Phạm vi xóa", deleted: "Số dòng đã xóa", cleared: "Số dòng đã xóa", retained: "Giữ lại vì còn được dùng", bytes: "Dung lượng giải phóng", keepDays: "Giữ lại (ngày)", cutoff: "Xóa các dòng trước", filter: "Bộ lọc", selectedCount: "Số dòng đã chọn",
 };
 // Trường kỹ thuật thay đổi ở mọi lần lưu, không giúp người đọc nhật ký.
-const technicalFields = new Set(["version", "updatedAt", "updatedBy", "createdAt", "id", "draftVersion"]);
+const technicalFields = new Set(["version", "updatedAt", "updatedBy", "createdAt", "id", "draftVersion", "storageKey"]);
 export function auditFieldLabels(fields: readonly string[]) {
   return fields.filter(field => !technicalFields.has(field)).map(field => Object.hasOwn(fieldLabels, field) ? fieldLabels[field] : field);
 }
