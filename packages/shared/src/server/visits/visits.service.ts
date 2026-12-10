@@ -37,7 +37,7 @@ export async function recordPublicVisit(input: unknown, source: VisitSource, own
   const userAgent = source.userAgent?.trim().slice(0, 400) || null;
   if (!source.ipAddress || !userAgent || automatedClient.test(userAgent) || isInternalPath(beacon.path)) return false;
   const now = deps.now();
-  await deps.record({ ipAddress: source.ipAddress, userAgent, country: countryCode(source.country), referrerHost: referrerHost(beacon.referrer, ownHost), path: beacon.path }, now);
+  await deps.record({ ipAddress: source.ipAddress, userAgent, deviceModel: beacon.model ?? null, osVersion: beacon.osVersion ?? null, country: countryCode(source.country), referrerHost: referrerHost(beacon.referrer, ownHost), path: beacon.path }, now);
   // Dọn lượt quá hạn thỉnh thoảng (khoảng 1/100 lần ghi) thay vì cần tác vụ định kỳ riêng; lỗi dọn không làm hỏng lượt đang ghi.
   if (deps.random() < 0.01) await deps.prune(now).catch(() => undefined);
   return true;

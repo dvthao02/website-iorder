@@ -1,27 +1,30 @@
-import { and, asc, count, countDistinct, desc, eq, gt, gte, ilike, isNull, lt, max, min, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, countDistinct, desc, eq, gt, gte, ilike, inArray, isNull, lt, max, min, or, sql, type SQL } from "drizzle-orm";
 
 import { getDb } from "@iorder/shared/db/client";
 import { visitorVisits } from "@iorder/shared/db/schema";
 import { dayStart } from "../analytics/analytics-query";
+import { describeVisitDevice, modelCodesByName } from "./device-name";
 import { visitExportLimit, visitGapMinutes, visitListLimit, visitRetentionDays, type VisitLogPage, type VisitLogQuery, type VisitorVisitsOverview } from "./visits.contract";
 
-export type VisitRecord = { ipAddress: string; userAgent: string | null; country: string | null; referrerHost: string | null; path: string };
+export type VisitRecord = { ipAddress: string; userAgent: string | null; deviceModel: string | null; osVersion: string | null; country: string | null; referrerHost: string | null; path: string };
 
 const minute = 60_000;
 const day = 86_400_000;
+
+const withDevice = (row: typeof visitorVisits.$inferSelect) => ({ ...row, device: describeVisitDevice(row.userAgent, row.deviceModel, row.osVersion) });
 
 /** Ghi một trang xem: cùng IP và thiết bị còn trong lượt đang mở (trang trước cách chưa tới 30 phút) thì cộng vào lượt đó, không thì mở lượt mới. */
 export function recordVisit(record: VisitRecord, now = new Date(), database = getDb()) {
   return database.transaction(async (tx) => {
     const since = new Date(now.getTime() - visitGapMinutes * minute);
     const [open] = await tx.select({ id: visitorVisits.id }).from(visitorVisits)
-      .where(and(eq(visitorVisits.ipAddress, record.ipAddress), record.userAgent === null ? isNull(visitorVisits.userAgent) : eq(visitorVisits.userAgent, record.userAgent), gt(visitorVisits.lastSeenAt, since)))
+      .where(and(eq(visitorVisits.ipAddress, record.ipAddress), record.userAgent === null ? isNull(visitorVisits.userAgent) : eq(visitorVisits.userAgent, record.userAgent), record.deviceModel === null ? isNull(visitorVisits.deviceModel) : eq(visitorVisits.deviceModel, record.deviceModel), gt(visitorVisits.lastSeenAt, since)))
       .orderBy(desc(visitorVisits.lastSeenAt)).limit(1);
     if (open) {
       await tx.update(visitorVisits).set({ lastPath: record.path, pageViews: sql`${visitorVisits.pageViews} + 1`, lastSeenAt: now }).where(eq(visitorVisits.id, open.id));
       return;
     }
-    await tx.insert(visitorVisits).values({ ipAddress: record.ipAddress, userAgent: record.userAgent, country: record.country, referrerHost: record.referrerHost, entryPath: record.path, lastPath: record.path, startedAt: now, lastSeenAt: now });
+    await tx.insert(visitorVisits).values({ ipAddress: record.ipAddress, userAgent: record.userAgent, deviceModel: record.deviceModel, osVersion: record.osVersion, country: record.country, referrerHost: record.referrerHost, entryPath: record.path, lastPath: record.path, startedAt: now, lastSeenAt: now });
   });
 }
 
@@ -37,7 +40,7 @@ export async function getVisitorVisitsOverview(database = getDb()): Promise<Visi
     database.select().from(visitorVisits).orderBy(desc(visitorVisits.lastSeenAt)).limit(visitListLimit),
     database.select({ total: count(), unique: countDistinct(visitorVisits.ipAddress) }).from(visitorVisits),
   ]);
-  return { retentionDays: visitRetentionDays, totalVisits: totals?.total ?? 0, uniqueIps: totals?.unique ?? 0, visits };
+  return { retentionDays: visitRetentionDays, totalVisits: totals?.total ?? 0, uniqueIps: totals?.unique ?? 0, visits: visits.map(withDevice) };
 }
 
 const dayMilliseconds = 86_400_000;
@@ -47,7 +50,8 @@ function logConditions(query: Pick<VisitLogQuery, "search" | "country" | "from" 
   const conditions: SQL[] = [];
   if (query.search) {
     const pattern = `%${escapeLike(query.search)}%`;
-    const match = or(ilike(visitorVisits.ipAddress, pattern), ilike(visitorVisits.entryPath, pattern), ilike(visitorVisits.lastPath, pattern), ilike(visitorVisits.referrerHost, pattern), ilike(visitorVisits.userAgent, pattern));
+    const codes = modelCodesByName(query.search);
+    const match = or(ilike(visitorVisits.deviceModel, pattern), codes.length ? inArray(sql`upper(${visitorVisits.deviceModel})`, codes) : undefined, ilike(visitorVisits.ipAddress, pattern), ilike(visitorVisits.entryPath, pattern), ilike(visitorVisits.lastPath, pattern), ilike(visitorVisits.referrerHost, pattern), ilike(visitorVisits.userAgent, pattern));
     if (match) conditions.push(match);
   }
   if (query.country) conditions.push(eq(visitorVisits.country, query.country));
@@ -68,11 +72,12 @@ export async function searchVisitorVisits(query: VisitLogQuery, database = getDb
     database.select({ total: count(), unique: countDistinct(visitorVisits.ipAddress) }).from(visitorVisits).where(where),
     database.select({ first: min(visitorVisits.startedAt), last: max(visitorVisits.lastSeenAt) }).from(visitorVisits),
   ]);
-  return { rows, total: totals?.total ?? 0, uniqueIps: totals?.unique ?? 0, page: query.page, pageSize: query.pageSize, retentionDays: visitRetentionDays, firstSeen: bounds?.first ? new Date(bounds.first).toISOString() : null, lastSeen: bounds?.last ? new Date(bounds.last).toISOString() : null };
+  return { rows: rows.map(withDevice), total: totals?.total ?? 0, uniqueIps: totals?.unique ?? 0, page: query.page, pageSize: query.pageSize, retentionDays: visitRetentionDays, firstSeen: bounds?.first ? new Date(bounds.first).toISOString() : null, lastSeen: bounds?.last ? new Date(bounds.last).toISOString() : null };
 }
 
 /** Các dòng khớp bộ lọc để xuất CSV (tối đa `visitExportLimit`, cùng thứ tự sắp xếp với bảng). */
-export function exportVisitorVisits(query: VisitLogQuery, database = getDb()) {
+export async function exportVisitorVisits(query: VisitLogQuery, database = getDb()) {
   const column = sortColumns[query.sort];
-  return database.select().from(visitorVisits).where(logConditions(query)).orderBy(query.dir === "asc" ? asc(column) : desc(column), desc(visitorVisits.id)).limit(visitExportLimit);
+  const rows = await database.select().from(visitorVisits).where(logConditions(query)).orderBy(query.dir === "asc" ? asc(column) : desc(column), desc(visitorVisits.id)).limit(visitExportLimit);
+  return rows.map(withDevice);
 }

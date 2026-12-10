@@ -8,6 +8,9 @@ export const visitBeaconSchema = z.object({
   referrer: z.string().trim().max(500).optional(),
   /** Tên miền khách đang xem (location.hostname): chỉ để lọc theo ANALYTICS_HOSTNAME, không dùng làm nguồn tin cậy. */
   host: z.string().trim().max(200).optional(),
+  /** Mã máy ("SM-S928B") và phiên bản hệ điều hành thật, chỉ trình duyệt Chromium có. Sai dạng thì bỏ, vẫn ghi lượt. */
+  model: z.string().trim().regex(/^[\w .,+()/-]{1,60}$/).optional().catch(undefined),
+  osVersion: z.string().trim().max(20).regex(/^\d+(\.\d+)*$/).optional().catch(undefined),
 });
 export type VisitBeacon = z.infer<typeof visitBeaconSchema>;
 
@@ -22,6 +25,10 @@ export type VisitorVisitItem = {
   id: string;
   ipAddress: string;
   userAgent: string | null;
+  deviceModel: string | null;
+  osVersion: string | null;
+  /** Tên thiết bị để hiển thị, máy chủ tính từ ba trường trên (device-name.ts). */
+  device: string;
   country: string | null;
   referrerHost: string | null;
   entryPath: string;

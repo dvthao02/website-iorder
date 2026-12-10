@@ -167,6 +167,9 @@ export const visitorVisits = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     ipAddress: varchar("ip_address", { length: 64 }).notNull(),
     userAgent: varchar("user_agent", { length: 400 }),
+    // Mã máy và phiên bản hệ điều hành do trình duyệt Chromium cung cấp (client hints); user agent mới không còn chứa hai thông tin này.
+    deviceModel: varchar("device_model", { length: 60 }),
+    osVersion: varchar("os_version", { length: 20 }),
     // Mã quốc gia hai chữ do Cloudflare ghi vào header khi có; không có thì để trống.
     country: varchar("country", { length: 2 }),
     referrerHost: varchar("referrer_host", { length: 200 }),

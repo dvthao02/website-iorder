@@ -3,7 +3,6 @@
 import { Download } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { summarizeUserAgent } from "@iorder/shared/server/shared/user-agent";
 import { visitSortKeys, type VisitLogPage, type VisitorVisitItem } from "@iorder/shared/server/visits/visits.contract";
 
 import { requestAdmin } from "@/lib/admin-api";
@@ -22,7 +21,7 @@ const columns: AdminDataTableColumn<VisitorVisitItem>[] = [
   { id: "ip", label: "Địa chỉ IP", defaultWidth: 150, sortKey: "ip", cell: (visit) => <code>{visit.ipAddress}</code> },
   { id: "time", label: "Lần cuối", defaultWidth: 140, sortKey: "last", sortFirst: "desc", cell: (visit) => visitTime(visit.lastSeenAt) },
   { id: "country", label: "Quốc gia", defaultWidth: 120, sortKey: "country", cell: (visit) => visit.country ? countryLabel(visit.country) : "—" },
-  { id: "device", label: "Thiết bị", defaultWidth: 220, cell: (visit) => <span title={visit.userAgent ?? undefined}>{summarizeUserAgent(visit.userAgent).label}</span> },
+  { id: "device", label: "Thiết bị", defaultWidth: 280, cell: (visit) => <span title={[visit.device, visit.deviceModel ? `Mã máy: ${visit.deviceModel}` : null, visit.userAgent].filter(Boolean).join("\n")}>{visit.device}</span> },
   { id: "entry", label: "Trang vào", defaultWidth: 180, cell: (visit) => visit.entryPath },
   { id: "last", label: "Trang cuối", defaultWidth: 180, cell: (visit) => visit.lastPath, defaultHidden: true },
   { id: "referrer", label: "Nguồn", defaultWidth: 140, cell: (visit) => visit.referrerHost ? referrerLabel(visit.referrerHost) : "Trực tiếp" },
@@ -110,7 +109,7 @@ function IpHistory({ ip }: { ip: string }) {
             <div><dt>Lần đầu</dt><dd>{formatDateTime(visits[visits.length - 1].startedAt)}</dd></div>
             <div><dt>Lần cuối</dt><dd>{formatDateTime(visits[0].lastSeenAt)}</dd></div>
             <div><dt>Quốc gia</dt><dd>{countries.length ? countries.map(countryLabel).join(", ") : "—"}</dd></div>
-            <div><dt>Thiết bị gần nhất</dt><dd>{summarizeUserAgent(visits[0].userAgent).label}</dd></div>
+            <div><dt>Thiết bị gần nhất</dt><dd>{visits[0].device}</dd></div>
           </dl>
           <h3 className="admin-analytics-subtitle">Các lần vào</h3>
           <ol className="admin-journey">{visits.map((visit) => <li className="admin-journey__step" key={visit.id}>
