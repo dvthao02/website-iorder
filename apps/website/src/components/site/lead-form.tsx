@@ -63,7 +63,7 @@ export function LeadForm({ title, description, submitLabel, needOptions, trialTi
         <a className={`button ${dark ? "button--outline-light" : "button--secondary"}`} href={trialUrl} rel="noopener noreferrer" target="_blank">{trialLabel || t("lead.trialLabelDefault")}<ArrowRight aria-hidden="true" size={18} /></a>
       </div> : null}
     </div>
-    <form aria-label={t("lead.formLabel")} data-testid="lead-form" className="grid gap-5 rounded-card border border-line bg-white p-6 shadow-raised sm:grid-cols-2 sm:p-8" onSubmit={submit}>
+    <form aria-label={t("lead.formLabel")} data-testid="lead-form" data-lead-form className="grid gap-5 rounded-card border border-line bg-white p-6 shadow-raised sm:grid-cols-2 sm:p-8" onSubmit={submit}>
       <div className="sm:col-span-2">
         <p className="mb-1 text-h3 font-bold text-ink">{t("lead.inviteTitle")}</p>
         <p className="mb-0 text-small text-muted">{t("lead.inviteHint")}</p>

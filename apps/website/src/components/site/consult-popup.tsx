@@ -47,7 +47,10 @@ export function ConsultPopup({ popup, image, hotline }: Props) {
       if (done || !scrolled || document.hidden) return;
       const page = document.documentElement;
       const progress = consultPopupScrollProgress({ scrollY: window.scrollY, innerHeight: window.innerHeight, scrollHeight: page.scrollHeight });
-      const candidate = available.find((item) => progress >= item.scrollPercent && Date.now() >= startedAt + item.delaySeconds * 1000);
+      // Khách đã cuộn tới biểu mẫu có sẵn trên trang thì không bật hộp tư vấn đè lên nó (quảng cáo vẫn hiện như đã cài).
+      const inlineForm = document.querySelector("[data-lead-form]");
+      const reachedForm = inlineForm !== null && inlineForm.getBoundingClientRect().top < window.innerHeight;
+      const candidate = available.find((item) => !(reachedForm && item.kind === "form") && progress >= item.scrollPercent && Date.now() >= startedAt + item.delaySeconds * 1000);
       if (!candidate) {
         const waits = available.filter((item) => progress >= item.scrollPercent).map((item) => startedAt + item.delaySeconds * 1000 - Date.now()).filter((wait) => wait > 0);
         if (waits.length) { window.clearTimeout(timer); timer = window.setTimeout(check, Math.min(...waits) + 30); }

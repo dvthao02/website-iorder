@@ -34,7 +34,7 @@ export async function StoreGallery({ items, first = false }: { items: GalleryIte
         const content = <>
           <span className="store-gallery__media">
             {photos.length
-              ? <HeroImages builderItem={null} imageClassName="object-cover transition duration-500 group-hover:scale-[1.03]" images={photos.map(photo => ({ url: photo.url, alt: photo.altText ?? item.title }))} preload={eager && index < 3} sizes="(min-width: 1024px) 34vw, (min-width: 640px) 50vw, 100vw" variant="cover" />
+              ? <HeroImages builderItem={null} imageClassName="object-cover transition duration-500 group-hover:scale-[1.03]" images={photos.map(photo => ({ url: photo.url, alt: photo.altText ?? item.title }))} preload={eager && index < 3} sizes="(min-width: 1024px) 34vw, 50vw" variant="cover" />
               : <span aria-hidden="true" className="store-gallery__empty"><BlockIcon name="store" size={40} strokeWidth={1.4} /></span>}
           </span>
           <figcaption className="store-gallery__caption">

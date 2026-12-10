@@ -103,6 +103,12 @@ html { font-size: clamp(16px, calc(16px + (100vw - 1440px) * 0.0033), 24px); }
  * (cột đầu sát lề trái, cột cuối sát lề phải) nên cân đối dù số dòng mô tả mỗi mục khác nhau; hẹp hơn thì xếp một cột, mỗi mục đủ chỗ cho chữ.
  */
 .hero-highlights-box { container-type: inline-size; margin-top: 2rem; }
+/* Điện thoại: nút hành động đứng ngay dưới mô tả, khách thấy mà không phải cuộn qua các điểm nổi bật. */
+@media (max-width: 639px) {
+  .hero-text { display: flex; flex-direction: column; align-items: flex-start; }
+  .hero-text.text-center { align-items: center; }
+  .hero-text > .hero-highlights-box { order: 1; align-self: stretch; }
+}
 .hero-highlights strong { text-wrap: balance; }
 .hero-highlights span.block { text-wrap: pretty; }
 .hero-highlights { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin: 0; padding: 0; list-style: none; }
@@ -1076,6 +1082,15 @@ section[data-section-align="bottom"] { justify-content: flex-end; }
 .store-gallery__caption span { font-size: .8125rem; line-height: 1.4; opacity: .85; }
 .store-gallery .hero-images__dots { display: none; }
 @media (min-width: 640px) { .store-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Điện thoại: hai ảnh một hàng (ảnh lẻ cuối trải hết hàng) để khách xem hết các cửa hàng mà không phải cuộn qua từng ảnh lớn. */
+@media (max-width: 639px) {
+  .store-gallery { gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .store-gallery__tile { aspect-ratio: 1; }
+  .store-gallery > .store-gallery__tile:last-child:nth-child(odd) { grid-column: 1 / -1; aspect-ratio: 2; }
+  .store-gallery__caption { padding: 28px 10px 8px; }
+  .store-gallery__caption strong { font-size: .875rem; }
+  .store-gallery__caption span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: .75rem; }
+}
 /*
  * Lưới ảnh thích ứng số ảnh (StoreGallery đặt data-count = số ảnh trong lưới, tối đa 9): hàng nào cũng kín, không có ô lẻ hay khoảng trống.
  * Máy tính bảng: hai cột, ảnh lẻ cuối trải hết hàng. Máy tính: lưới 12 cột, ảnh đầu to hai hàng, các ảnh còn lại lấp đầy phần còn lại
@@ -1187,7 +1202,7 @@ section[data-section-align="bottom"] { justify-content: flex-end; }
 /* Điện thoại và máy tính bảng: ô ảnh sản phẩm xếp dọc (ảnh trên, chữ dưới) để chữ không đè lên ảnh; từ 640px lưới hai cột. */
 @media (max-width: 1023px) {
   .mosaic__tile[data-kind="cutout"] { flex-direction: column; align-items: stretch; }
-  /* Chừa chỗ phía trên cho số thứ tự và mũi tên (nằm ở mép trên ô: cách mép 20px, cao khoảng 20px) để ảnh không đè lên chúng. */
+  /* Chừa chỗ phía trên cho mũi tên (nằm ở mép trên ô: cách mép 20px, cao khoảng 20px) để ảnh không đè lên nó. */
   .mosaic__media--cutout { position: relative; inset: auto; width: auto; height: clamp(10rem, 34vw, 14rem); margin: 56px 12px 0; }
   .mosaic__tile[data-kind="cutout"] .mosaic__body { padding-top: 10px; }
   .mosaic__tile[data-kind="photo"] { min-height: 15rem; }
@@ -1219,19 +1234,19 @@ section[data-section-align="bottom"] { justify-content: flex-end; }
   .mosaic__reveal { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .4s ease, opacity .3s ease; }
   .mosaic__tile:hover .mosaic__reveal, .mosaic__tile:focus-visible .mosaic__reveal, .mosaic__tile:focus-within .mosaic__reveal { grid-template-rows: 1fr; opacity: 1; }
 }
-/* Ô ảnh sản phẩm ("cutout") dùng chung kiểu phẳng với ô chữ: viền mảnh, số thứ tự + mũi tên ở trên; mô tả vẫn trượt lên khi rê chuột. */
+/* Ô ảnh sản phẩm ("cutout") dùng chung kiểu phẳng với ô chữ: viền mảnh, mũi tên ở trên; mô tả luôn hiện để khách biết bên trong có gì mà không phải rê chuột. */
+.mosaic__tile[data-kind="cutout"] .mosaic__reveal { grid-template-rows: 1fr; opacity: 1; }
 .mosaic__tile[data-kind="cutout"] { border: 1px solid #d3dbe7; border-radius: 6px; box-shadow: none; transition: border-color .25s ease; }
 .mosaic__tile[data-kind="cutout"]:hover { transform: none; border-color: var(--color-brand-600); box-shadow: none; }
 .mosaic__tile[data-kind="cutout"] .mosaic__head { position: absolute; top: 20px; right: 24px; left: 24px; z-index: 2; }
-.mosaic__tile[data-kind="cutout"]:hover .mosaic__num, .mosaic__tile[data-kind="cutout"]:hover .mosaic__arrow { color: var(--color-brand-700); }
+.mosaic__tile[data-kind="cutout"]:hover .mosaic__arrow { color: var(--color-brand-700); }
 .mosaic__tile[data-kind="cutout"]:hover .mosaic__arrow { transform: translateX(4px); }
-/* Ô không ảnh ("text"): phẳng, kẻ viền, chữ là chính; số thứ tự, tiêu đề lớn, mô tả luôn hiện; rê chuột tô xanh thương hiệu. */
+/* Ô không ảnh ("text"): phẳng, kẻ viền, chữ là chính; tiêu đề lớn, mô tả luôn hiện; rê chuột tô xanh thương hiệu. */
 .mosaic__tile[data-kind="text"] { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 28px; min-height: 13rem; padding: 22px 24px 26px; border: 1px solid #d3dbe7; border-radius: 6px; background: #fff; box-shadow: none; color: var(--color-ink); transition: background-color .25s ease, border-color .25s ease, color .25s ease; }
 .mosaic__tile[data-kind="text"]:hover { transform: none; border-color: var(--color-brand-700); background: var(--color-brand-700); box-shadow: none; color: #fff; }
-.mosaic__head { display: flex; align-items: center; justify-content: space-between; }
-.mosaic__num { font-size: .8125rem; font-weight: 700; letter-spacing: .1em; color: var(--color-brand-600); transition: color .25s ease; }
+.mosaic__head { display: flex; align-items: center; justify-content: flex-end; }
 .mosaic__arrow { color: var(--color-faint); transition: color .25s ease, transform .25s ease; }
-.mosaic__tile[data-kind="text"]:hover .mosaic__num, .mosaic__tile[data-kind="text"]:hover .mosaic__arrow { color: #fff; }
+.mosaic__tile[data-kind="text"]:hover .mosaic__arrow { color: #fff; }
 .mosaic__tile[data-kind="text"]:hover .mosaic__arrow { transform: translateX(4px); }
 .mosaic__tile[data-kind="text"] .mosaic__body { padding: 0; flex: 1; align-content: start; }
 .mosaic__tile[data-kind="text"] .mosaic__reveal { grid-template-rows: 1fr; opacity: 1; }
@@ -1240,6 +1255,14 @@ section[data-section-align="bottom"] { justify-content: flex-end; }
 .mosaic__tile[data-kind="text"] .mosaic__list li::before { background: var(--color-brand-600); opacity: 1; transition: background-color .25s ease; }
 .mosaic__tile[data-kind="text"]:hover .mosaic__list li::before { background: #fff; }
 .mosaic[data-text-only] .mosaic__row { height: auto !important; }
+/* Điện thoại: ô ảnh sản phẩm nằm ngang (chữ trái, ảnh phải) để cả nhóm không kéo trang dài thêm vài màn hình; cả ô bấm được nên bỏ mũi tên. */
+@media (max-width: 639px) {
+  .mosaic__tile[data-kind="cutout"] { flex-direction: row-reverse; align-items: center; min-height: 0; }
+  .mosaic__tile[data-kind="cutout"] .mosaic__media--cutout { flex: 0 0 34%; height: 7.5rem; margin: 0 12px 0 0; }
+  .mosaic__tile[data-kind="cutout"] .mosaic__body { flex: 1 1 0; width: auto; min-width: 0; padding: 18px 10px 18px 18px; }
+  .mosaic__tile[data-kind="cutout"] .mosaic__title { font-size: 1.125rem; }
+  .mosaic__tile[data-kind="cutout"] .mosaic__head { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .mosaic__tile, .mosaic__scrim, .mosaic__reveal { transition: none; } .mosaic__tile:hover { transform: none; } }
 /* Danh sách bài viết dạng thẻ (khối "Danh sách nội dung"): nổi bật + danh sách, danh sách ngang; thẻ trắng có viền nên đọc rõ trên mọi nền. */
 .post-media { position: relative; display: block; overflow: hidden; background: var(--color-subtle); }

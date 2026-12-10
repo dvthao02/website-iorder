@@ -12,10 +12,10 @@ import { getT } from "@/lib/messages";
 type MosaicItem = Extract<PageBlock, { type: "features" | "industries" | "ecosystem" | "process" }>["data"]["items"][number];
 
 // "Ảnh ghép": các ô xếp hai hàng (nửa trên ít ô nên rộng hơn). Có ba kiểu ô, chọn theo ảnh của thẻ:
-// - Không có ảnh ("text"): ô phẳng kẻ viền, số thứ tự, tiêu đề lớn, mô tả (mỗi dòng một ý) luôn hiện; rê chuột thì tô xanh thương hiệu.
+// - Không có ảnh ("text"): ô phẳng kẻ viền, tiêu đề lớn, mô tả (mỗi dòng một ý) luôn hiện; rê chuột thì tô xanh thương hiệu.
 //   Đây là kiểu mặc định, không cần ảnh dựng sẵn.
 // - Ảnh chụp thật (JPG): ảnh phủ kín ô, lớp tối cho chữ đọc rõ; rê chuột/bàn phím thì mô tả trượt lên.
-// - Ảnh sản phẩm nền trong suốt (PNG/WebP): đặt to ở góc ô cùng kiểu ô phẳng; rê chuột/bàn phím thì mô tả trượt lên (thẻ có màu riêng trong CMS thì dùng màu đó).
+// - Ảnh sản phẩm nền trong suốt (PNG/WebP): đặt to ở góc ô cùng kiểu ô phẳng, mô tả luôn hiện (thẻ có màu riêng trong CMS thì dùng màu đó).
 export async function EcosystemMosaic({ items, first = false }: { items: MosaicItem[]; first?: boolean }) {
   const t = await getT();
   const galleries = await Promise.all(items.map(item => loadBlockImages([item.mediaId, ...(item.extraMediaIds ?? [])])));
@@ -44,7 +44,7 @@ export async function EcosystemMosaic({ items, first = false }: { items: MosaicI
               <HeroImages builderItem={null} imageClassName={kind === "photo" ? "object-cover transition duration-700 group-hover:scale-[1.05]" : "object-contain object-center transition duration-500 group-hover:scale-[1.04]"} images={images.map(photo => ({ url: photo.url, alt: photo.altText ?? item.title }))} preload={eager && index < 3} sizes="(min-width: 1024px) 40vw, (min-width: 640px) 50vw, 100vw" variant="cover" />
             </div>}
             {kind === "photo" ? <span aria-hidden="true" className="mosaic__scrim" /> : null}
-            {kind === "text" || kind === "cutout" ? <div aria-hidden="true" className="mosaic__head"><span className="mosaic__num">{String(index + 1).padStart(2, "0")}</span>{item.href ? <ArrowRight className="mosaic__arrow" size={20} strokeWidth={1.8} /> : null}</div> : null}
+            {kind === "text" || kind === "cutout" ? <div aria-hidden="true" className="mosaic__head">{item.href ? <ArrowRight className="mosaic__arrow" size={20} strokeWidth={1.8} /> : null}</div> : null}
             <div className="mosaic__body">
               <strong className="mosaic__title" data-builder-field="title">{item.title}</strong>
               {lines.length || (item.href && kind !== "text") ? <div className="mosaic__reveal"><div className="mosaic__reveal-inner" data-builder-field="description">{text}</div></div> : null}

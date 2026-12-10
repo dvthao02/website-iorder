@@ -55,7 +55,7 @@ function SkinLayers({ skin, tone }: { skin: HeroSkin; tone: HeroTone }) {
 // `headingAs`: khối nội dung trượt thứ 2 trở đi dùng thẻ p (trang chỉ có một h1 là tiêu đề chính).
 function HeroText({ data, first, dark = false, center = false, headingAs, itemId = "hero.primary" }: { data: HeroData; first: boolean; dark?: boolean; center?: boolean; headingAs?: "h1" | "h2" | "p"; itemId?: string }) {
   const Heading = headingAs ?? (first ? "h1" : "h2");
-  return <div className={center ? "mx-auto max-w-3xl text-center" : ""} data-builder-item={itemId}>
+  return <div className={`hero-text ${center ? "mx-auto max-w-3xl text-center" : ""}`} data-builder-item={itemId}>
     {data.eyebrow ? <Eyebrow dark={dark}>{data.eyebrow}</Eyebrow> : null}
     <Heading data-builder-field="title" className={`mb-0 text-4xl leading-[1.12] font-bold tracking-tight text-balance sm:text-5xl lg:text-[clamp(2.25rem,5.4svh,5rem)] ${dark ? "text-white" : "text-ink"}`}>{data.title}</Heading>
     {data.description ? <p data-builder-field="description" className={`mt-6 text-lg leading-8 sm:text-xl ${dark ? "text-white/90" : "text-muted"}`}>{data.description}</p> : null}

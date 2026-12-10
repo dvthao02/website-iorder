@@ -7,7 +7,8 @@ export async function StaticPageNavigation({ crumbs, sections }: { crumbs: Crumb
   return <div className="static-page-navigation" data-testid="static-page-navigation">
     <Container>
       <BreadcrumbTrail crumbs={crumbs} />
-      {sections.length ? <nav aria-label={t("common.contentTocTitle")} data-testid="static-section-nav"><ul>
+      {/* Trang chỉ có một phần thì không có gì để nhảy tới. */}
+      {sections.length > 1 ? <nav aria-label={t("common.contentTocTitle")} data-testid="static-section-nav"><ul>
         {sections.map(section => <li key={section.id}><a data-testid="static-section-link" href={`#${section.id}`}>{section.label}</a></li>)}
       </ul></nav> : null}
     </Container>
