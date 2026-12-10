@@ -42,7 +42,7 @@ export function HeroExtraImages({ ids, onChange, disabled, onUploadingChange }: 
  * Bố cục phần đầu trang chi tiết (sản phẩm, dịch vụ, thiết bị): vị trí ảnh, chiều cao, rồi nền với cùng một bộ lựa chọn như mọi phần khác
  * (xám nhạt / trắng / xanh nhạt / tối / màu tự chọn, ảnh nền phủ lớp màu). Thiếu giá trị thì dùng mặc định.
  */
-export function DetailHeroLayoutFields({ name, value, onChange, disabled, onUploadingChange }: { name: string; value: Partial<DetailHeroLayout> | null | undefined; onChange: (next: DetailHeroLayout) => void; disabled?: boolean; onUploadingChange?: (pending: boolean) => void }) {
+export function DetailHeroLayoutFields({ name, value, onChange, disabled, onUploadingChange, extraImages = true }: { /** false: ảnh trượt đã nhập ở chỗ khác của form. */ extraImages?: boolean; name: string; value: Partial<DetailHeroLayout> | null | undefined; onChange: (next: DetailHeroLayout) => void; disabled?: boolean; onUploadingChange?: (pending: boolean) => void }) {
   const layout = detailHeroLayoutSchema.parse(value ?? {});
   const set = (patch: Partial<DetailHeroLayout>) => onChange({ ...layout, ...patch });
   // Dữ liệu cũ chọn nền trong ô riêng (background): hiện đúng lựa chọn đó, và chuyển hẳn sang ô nền chung khi người vận hành đổi.
@@ -50,7 +50,7 @@ export function DetailHeroLayoutFields({ name, value, onChange, disabled, onUplo
   const shown = appearance.tone === "auto" && layout.background !== "default" ? { ...appearance, tone: layout.background } : appearance;
   return <>
     <LayoutPicker label="Vị trí ảnh" name={name} onChange={next => set({ layout: next })} options={layoutOptions} value={layout.layout} />
-    <HeroExtraImages disabled={disabled} ids={layout.extraMediaIds} onChange={extraMediaIds => set({ extraMediaIds })} onUploadingChange={onUploadingChange} />
+    {extraImages ? <HeroExtraImages disabled={disabled} ids={layout.extraMediaIds} onChange={extraMediaIds => set({ extraMediaIds })} onUploadingChange={onUploadingChange} /> : null}
     <div className="admin-form-grid">
       <label className="admin-field">Chiều cao<AdminSelect disabled={disabled} onChange={event => set({ height: event.target.value as DetailHeroLayout["height"] })} value={layout.height}><option value="screen">Cả màn hình</option><option value="three_quarter">3/4 màn hình</option><option value="half">Một nửa màn hình</option><option value="auto">Theo nội dung</option><option value="custom">Tùy chỉnh (px, vh, tỉ lệ)</option></AdminSelect></label>
     </div>

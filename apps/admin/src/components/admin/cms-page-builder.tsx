@@ -7,7 +7,7 @@ import { PageBlocksEditor, type PageBlocksEditorProps } from "./page-blocks-edit
 import { BuilderLivePreview } from "./builder-live-preview";
 
 /** Một builder cho pages và offerings; form nghiệp vụ và nguồn dữ liệu không phụ thuộc slug. */
-export function CmsPageBuilder({ document, documentId, ...props }: Omit<PageBlocksEditorProps, "layout" | "preview" | "canvasWide" | "selectionRequest"> & { document: unknown; documentId: string | null }) {
+export function CmsPageBuilder({ document, documentId, onPick, ...props }: Omit<PageBlocksEditorProps, "layout" | "preview" | "canvasWide" | "selectionRequest"> & { document: unknown; documentId: string | null; /** Báo thêm mỗi lần bấm trên trang xem trước, cho form muốn đưa người dùng tới ô nhập nằm ngoài trình dựng. */ onPick?: (index: number, item?: string, field?: string) => void }) {
   const [internal, setInternal] = useState<number | null>(props.leads?.length ? -1 : props.blocks.length ? 0 : null);
   // Canvas rộng: ẩn hai thanh bên để xem trang lớn; bấm chọn một phần thì tự thu lại để sửa.
   const [wide, setWide] = useState(false);
@@ -46,6 +46,7 @@ export function CmsPageBuilder({ document, documentId, ...props }: Omit<PageBloc
     select(index);
     // Luôn ghi nhận lần bấm (kể cả khi không có mã mục/trường) để đặt lại mục con đang chọn về thiết lập của cả khối.
     setSelectionRequest(previous => ({ index, item, field, seq: (previous?.seq ?? 0) + 1 }));
+    onPick?.(index, item, field);
   };
   return <PageBlocksEditor {...props} onChange={commit} canvasWide={wide} layout="builder" openIndex={selected} onOpenIndexChange={select} selectionRequest={selectionRequest} preview={<BuilderLivePreview document={document} documentId={documentId} onSelect={pick} canRedo={canRedo} canUndo={canUndo} onRedo={redo} onUndo={undo} onToggleWide={() => setWide(value => !value)} selectedIndex={selected} wide={wide} />} />;
 }

@@ -66,7 +66,7 @@ const fieldMessages: Record<string, string> = {
   seoDescription: "Mô tả Google tối đa 180 ký tự (mục Google & chia sẻ mạng xã hội).",
   seo: "Kiểm tra lại mục Google & chia sẻ mạng xã hội.",
   canonicalUrl: "Địa chỉ chính thức phải là một địa chỉ web đầy đủ, bắt đầu bằng https://.",
-  pageLayout: "Giao diện của một phần chưa hợp lệ. Kiểm tra mục Bố cục khối ở tab Bố cục trang.",
+  pageLayout: "Giao diện của một phần chưa hợp lệ. Kiểm tra ở tab Bố cục trang.",
 };
 
 /**

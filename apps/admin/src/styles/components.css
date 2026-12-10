@@ -1403,6 +1403,7 @@
     .admin-post-editor.admin-equipment-editor > .admin-equipment-preview { position: sticky; top: 0; grid-column: 2; grid-row: 2 / span 3; align-self: start; height: calc(100dvh - 190px); }
   }
   .admin-equipment-preview { order: 2; }
+  .admin-equipment-content-link { display: flex; margin-bottom: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-radius: var(--cms-radius-component); background: var(--cms-primary-soft); padding: 8px 10px; }
   .admin-blocks--split .admin-blocks__list { gap: 6px; overflow: visible; border: 0; }
   .admin-blocks--split .admin-block { min-width: 0; border: 1px solid var(--cms-border); border-radius: 6px; background: var(--cms-card); }
   .admin-blocks--split .admin-block--open { border-color: var(--cms-border-strong); background: var(--cms-hover); }
