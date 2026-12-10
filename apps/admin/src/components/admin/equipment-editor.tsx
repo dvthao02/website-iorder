@@ -28,6 +28,7 @@ import { AdminButton } from "./ui/admin-button";
 import { AdminEditorActions } from "./ui/admin-editor-actions";
 import { AdminHintedField } from "./ui/admin-help-tip";
 import { AdminEditorSection } from "./ui/admin-editor-section";
+import { AdminEditorViewTabs, useEditorViews } from "./ui/admin-editor-views";
 import { useEditPathRequest } from "./ui/admin-detail-panel";
 import { AdminNotice, AdminStatusBadge } from "./ui/admin-feedback";
 import { AdminInlineCreate } from "./ui/admin-inline-create";
@@ -46,6 +47,9 @@ export type EquipmentItem = EquipmentInput & { id: string; groupName: string; co
 const blankGroup: EquipmentGroupInput = { name: "", slug: "", description: null, coverMediaId: null, sortOrder: 0, isEnabled: true };
 const priceFormatter = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 });
 const noun = "thiết bị";
+const editorTabs = [["content", "Thông tin thiết bị"], ["layout", "Bố cục trang"], ["publish", "Xuất bản & SEO"]] as const;
+// Ô nằm ở tab Xuất bản & SEO, để báo lỗi thì mở đúng tab.
+const publishFields = new Set(["scheduledAt", "sortOrder", "seoTitle", "seoDescription", "seo", "canonicalUrl"]);
 
 function blankItem(groupId: string): EquipmentInput {
   return { groupId, name: "", slug: "", modelCode: null, brand: null, coverMediaId: null, priceVnd: 0, warrantyMonths: 12, summary: null, specificationGroups: [], status: "draft", scheduledAt: null, sortOrder: 0, isFeatured: false, availability: "in_stock", seoTitle: null, seoDescription: null, canonicalUrl: null, seo: {}, blocks: [], pageLayout: null };
@@ -76,9 +80,9 @@ export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved 
   const { isDirty, markSaved } = useUnsavedChanges(form);
   useEffect(() => onDirtyChange?.(isDirty), [isDirty, onDirtyChange]);
   const [editingSlug, setEditingSlug] = useState(false);
-  // Mặc định là form nhập liệu, bên phải là trang xem trước; trình dựng (ẩn/hiện, giao diện từng phần, thêm thành phần) mở ở tab riêng.
-  const [view, setView] = useState<"form" | "layout">("form");
-  useEditPathRequest(() => { setView("form"); setEditingSlug(true); });
+  // Mặc định là form nhập liệu, bên phải là trang xem trước; trình dựng (ẩn/hiện, giao diện từng phần, thêm thành phần) và đăng bài mở ở tab riêng.
+  const { view, setView } = useEditorViews();
+  useEditPathRequest(() => { setView("content"); setEditingSlug(true); });
   const [slugTouched, setSlugTouched] = useState(Boolean(item));
   const [historyOpen, setHistoryOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -123,8 +127,8 @@ export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved 
       onError(problem.message);
       if (problem.field) {
         const field = specFieldInForm(form.specificationGroups, problem.field);
-        setView("form");
-        requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(`[data-field="${field}"] :is(input, textarea, select)`)?.focus());
+        flushSync(() => setView(publishFields.has(field) ? "publish" : field === "pageLayout" ? "layout" : "content"));
+        formRef.current?.querySelector<HTMLElement>(`[data-field="${field}"] :is(input, textarea, select)`)?.focus();
       }
       return;
     }
@@ -154,13 +158,13 @@ export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved 
   const publicPath = `/equipment/${form.slug || "duong-dan"}`;
   // Nội dung chỉ nhập ở một chỗ là tab Thông tin thiết bị; tab Bố cục trang chỉ chỉnh giao diện.
   function openContent(anchorId: string) {
-    flushSync(() => setView("form"));
+    flushSync(() => setView("content"));
     document.getElementById(anchorId)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   // Đang ở trình dựng mà bấm đúng vào chữ, giá, ảnh hay dòng thông số trên trang xem trước thì sang ô nhập tương ứng.
   function pickInBuilder(index: number, item?: string, field?: string) {
     if (!field || (index !== -1 && index !== -2)) return;
-    flushSync(() => setView("form"));
+    flushSync(() => setView("content"));
     pickInPreview(index, item, field);
   }
   // Bấm trên trang xem trước thì tới đúng ô trên form. Thành phần thêm và hai dải cuối trang chỉ sửa được trong trình dựng.
@@ -231,12 +235,12 @@ export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved 
   const specsDetail = <EquipmentSpecsEditor onChange={specificationGroups => update("specificationGroups", specificationGroups)} value={form.specificationGroups} />;
 
   return (
-    <form className={view === "form" ? "admin-post-editor admin-equipment-editor" : "admin-post-editor"} onSubmit={submit} ref={formRef}>
+    <form className={view === "content" ? "admin-post-editor admin-post-editor--split" : "admin-post-editor"} data-view={view} onSubmit={submit} ref={formRef}>
       {!canEdit ? <div className="col-span-full"><AdminNotice tone="info">Bạn chỉ có quyền xem nội dung này. Nội dung đang hiển thị cần thêm quyền xuất bản để sửa.</AdminNotice></div> : null}
       <fieldset disabled={processing} className="contents">
-      <div aria-label="Cách sửa trang thiết bị" className="admin-block-tabs admin-equipment-views" role="tablist">{([["form", "Thông tin thiết bị"], ["layout", "Bố cục trang"]] as const).map(([key, label]) => <button aria-selected={view === key} className="admin-block-tabs__tab" key={key} onClick={() => setView(key)} role="tab" type="button">{label}</button>)}</div>
-      <div className="admin-post-editor__main" onFocusCapture={view === "form" ? event => setSection((event.target as HTMLElement).closest("#equipment-specs") ? -2 : -1) : undefined}>
-        {view === "form" ? <>
+      <AdminEditorViewTabs onChange={setView} tabs={editorTabs} view={view} />
+      <div className="admin-post-editor__main" onFocusCapture={view === "content" ? event => setSection((event.target as HTMLElement).closest("#equipment-specs") ? -2 : -1) : undefined}>
+        {view === "content" ? <>
         <AdminEditorSection id="equipment-content" step={1} title="Thông tin cơ bản">
           {lockable(heroLocked, <>{identityFields}{summaryField}{slugField}</>)}
         </AdminEditorSection>
@@ -249,11 +253,12 @@ export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved 
         <AdminEditorSection description="Chia theo nhóm, ví dụ Kết nối, Nguồn điện. Website hiện thành bảng theo từng nhóm." id="equipment-specs" step={4} title="Thông số kỹ thuật">
           {lockable(Boolean(form.pageLayout?.specs?.locked), specsDetail)}
         </AdminEditorSection>
-        </> : <section className="admin-content-section">
+        </> : null}
+        {view === "layout" ? <section className="admin-content-section">
           <p className="admin-help">Chỉnh cách trang hiển thị: ẩn/hiện từng phần, màu nền, khoảng cách, thêm thành phần. Tên, giá, ảnh và thông số sửa ở tab Thông tin thiết bị.</p>
           <CmsPageBuilder onPick={pickInBuilder} openIndex={section ?? -1} onOpenIndexChange={setSection} leads={[{ label: "Phần đầu trang", detail: <>{contentLink("equipment-content", "Tên, giá, mô tả và ảnh")}{heroLayoutDetail}</>, locked: form.pageLayout?.hero?.appearance?.locked, onToggleLocked: toggleHeroLock }, { label: "Thông số kỹ thuật", detail: <>{contentLink("equipment-specs", "Các thông số")}{specsLayoutDetail}</>, hidden: form.pageLayout?.specs?.hidden, onToggleHidden: () => toggleSection("specs"), locked: form.pageLayout?.specs?.locked, onToggleLocked: () => toggleSection("specs", "locked") }]} tails={[{ label: "Thiết bị khác", detail: relatedDetail, hidden: form.pageLayout?.related?.hidden, onToggleHidden: () => toggleSection("related"), locked: form.pageLayout?.related?.locked, onToggleLocked: () => toggleSection("related", "locked") }, { label: "Dải tư vấn", detail: consultDetail, hidden: form.pageLayout?.consult?.hidden, onToggleHidden: () => toggleSection("consult"), locked: form.pageLayout?.consult?.locked, onToggleLocked: () => toggleSection("consult", "locked") }]} readOnly={!canEdit} documentId={id} document={{ kind: "equipment", values: equipmentPreviewValues(form) }} blocks={form.blocks ?? []} onChange={blocks => update("blocks", blocks)} disabled={processing} onUploadingChange={handleUploadingChange} showGroupPicker />
-        </section>}
-        {view === "form" ? <>
+        </section> : null}
+        {view === "publish" ? <>
         <details className="admin-post-editor__panel">
           <summary><span><strong>Google &amp; chia sẻ mạng xã hội</strong><small>Mặc định lấy từ tên và mô tả ngắn — chỉ mở khi muốn đặt riêng.</small></span><AdminStatusBadge tone={seoPassed === checks.length ? "success" : "warning"}>SEO {seoPassed}/{checks.length} đạt</AdminStatusBadge></summary>
           <div className="admin-post-editor__panel-body">
@@ -269,24 +274,24 @@ export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved 
         </> : null}
       </div>
 
-      {view === "form" ? <aside aria-label="Thiết lập thiết bị" className="admin-post-editor__side">
+      {view === "publish" ? <aside aria-label="Thiết lập thiết bị" className="admin-post-editor__side">
         <section className="admin-content-section">
           <header className="admin-post-editor__card-head"><h3>Xuất bản</h3>{item ? <PublishedPreviewLink kind="equipment" slug={item.slug} status={savedStatus} /> : null}</header>
           {savedStatus ? <p className="admin-post-editor__state"><AdminStatusBadge tone={contentStatusBadge[savedStatus].tone}>{contentStatusBadge[savedStatus].label}</AdminStatusBadge></p> : <p className="admin-help">Thiết bị mới — chưa lưu.</p>}
           <ContentStatusChoice canPublish={canPublish} noun={noun} onChange={(status) => update("status", status)} savedStatus={savedStatus} value={form.status} />
-          {form.status === "scheduled" ? <label className="admin-field">Thời điểm đăng<AdminInput onChange={event => update("scheduledAt", event.target.value ? new Date(event.target.value) : null)} required type="datetime-local" value={formatLocalDateTime(form.scheduledAt)} /></label> : null}
-          {goingLive ? <PrepublishHints missing={missing} /> : null}
+          {form.status === "scheduled" ? <label className="admin-field" data-field="scheduledAt">Thời điểm đăng<AdminInput onChange={event => update("scheduledAt", event.target.value ? new Date(event.target.value) : null)} required type="datetime-local" value={formatLocalDateTime(form.scheduledAt)} /></label> : null}
+          {goingLive ? <PrepublishHints missing={missing} onJump={target => { if (target.startsWith("equipment-")) openContent(target); }} /> : null}
         </section>
         <section className="admin-content-section">
           <header><h3>Hiển thị trên website</h3></header>
           <AdminCheckbox checked={form.isFeatured} onChange={event => update("isFeatured", event.target.checked)}>Đánh dấu nổi bật</AdminCheckbox>
-          <AdminHintedField hint="Số nhỏ hiện trước." label="Thứ tự trong danh sách"><label className="admin-field">Thứ tự trong danh sách<input className="admin-input" max={10_000} min={0} onChange={event => update("sortOrder", Math.max(0, Number(event.target.value) || 0))} type="number" value={form.sortOrder} /></label></AdminHintedField>
+          <AdminHintedField hint="Số nhỏ hiện trước." label="Thứ tự trong danh sách"><label className="admin-field" data-field="sortOrder">Thứ tự trong danh sách<input className="admin-input" max={10_000} min={0} onChange={event => update("sortOrder", Math.max(0, Number(event.target.value) || 0))} type="number" value={form.sortOrder} /></label></AdminHintedField>
         </section>
       </aside> : null}
 
       <AdminEditorActions><p className={isDirty ? "admin-help admin-text-warning" : "admin-help"} role="status">{isDirty ? "Có thay đổi chưa lưu." : savedStatus ? `Đã lưu · ${contentStatusBadge[savedStatus].label}` : "Thiết bị mới chưa lưu."}</p><AdminButton disabled={processing} permission={id ? "equipment.update" : "equipment.create"} title="Phím tắt: Ctrl+S" type="submit">{isUploading ? "Đang tải ảnh…" : isSaving ? "Đang lưu..." : contentSubmitLabel(form.status, savedStatus, noun)}</AdminButton></AdminEditorActions>
       </fieldset>
-      {view === "form" ? <div className="admin-post-editor__preview admin-equipment-preview"><BuilderLivePreview document={{ kind: "equipment", values: equipmentPreviewValues(form) }} documentId={id} onSelect={pickInPreview} selectedIndex={section} /></div> : null}
+      {view === "content" ? <div className="admin-post-editor__preview"><BuilderLivePreview document={{ kind: "equipment", values: equipmentPreviewValues(form) }} documentId={id} onSelect={pickInPreview} selectedIndex={section} /></div> : null}
     </form>
   );
 }

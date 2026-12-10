@@ -15,6 +15,7 @@ import { RevisionHistory } from "./revision-history";
 import { PublishedPreviewLink } from "./published-preview-link";
 import { AdminEditorActions } from "./ui/admin-editor-actions";
 import { AdminEditorSection } from "./ui/admin-editor-section";
+import { AdminEditorViewTabs, useEditorViews } from "./ui/admin-editor-views";
 import { AdminHintedField } from "./ui/admin-help-tip";
 import { useEditPathRequest } from "./ui/admin-detail-panel";
 import { useUnsavedChanges } from "./ui/use-unsaved-changes";
@@ -40,6 +41,7 @@ const statusBadge = contentStatusBadge;
 
 const inputClassName = "admin-input";
 const labelClassName = "admin-field";
+const editorTabs = [["content", "Nội dung bài viết"], ["publish", "Xuất bản & SEO"]] as const;
 
 function EditorSection({ children, description, title }: { children: ReactNode; description?: string; title: string }) {
   return <AdminEditorSection description={description} title={title}>{children}</AdminEditorSection>;
@@ -213,7 +215,8 @@ export function PostEditor({ post, taxonomy, onSaved, onError, contentType, onDi
   const processing = isSaving || isUploading || restore.restoring;
   useNavigationGuard(processing && !restore.completing, () => onError("Đang xử lý bài viết. Vui lòng chờ trước khi rời màn hình."));
   const [editingSlug, setEditingSlug] = useState(false);
-  useEditPathRequest(() => setEditingSlug(true));
+  const { view, setView, reveal, revealElement, onInvalid } = useEditorViews();
+  useEditPathRequest(() => { setView("content"); setEditingSlug(true); });
   const formRef = useRef<HTMLFormElement>(null);
   // Ctrl+S / ⌘+S lưu ngay, không phải cuộn xuống thanh lưu.
   useEffect(() => {
@@ -301,23 +304,29 @@ export function PostEditor({ post, taxonomy, onSaved, onError, contentType, onDi
     seoIssues.length ? { id: "seo-assistant", label: `SEO trên Google (còn ${seoIssues.length} việc)` } : null,
   ].filter((item): item is { id: string; label: string } => item !== null);
 
-  // Bố cục 2 cột: trái để viết (tiêu đề → nội dung → tóm tắt → SEO), phải là thiết lập luôn nhìn thấy.
+  // Tab nội dung: viết bài, tóm tắt, ảnh bìa (kèm khung xem trực tiếp bên phải nếu bật). Tab còn lại: đăng bài, phân loại, SEO.
   return (
-    <form className={livePreview ? "admin-post-editor admin-post-editor--preview" : "admin-post-editor"} onSubmit={submit} ref={formRef}>
+    <form className={livePreview && view === "content" ? "admin-post-editor admin-post-editor--split" : "admin-post-editor"} data-view={view} onInvalidCapture={onInvalid} onSubmit={submit} ref={formRef}>
       {post ? <PostLockBar canLock={canLock} dirty={isDirty} lockedAt={post.lockedAt} lockedByName={post.lockedByName} postId={post.id} /> : null}
       {!canEdit && !locked ? <div className="col-span-full"><AdminNotice tone="info">Bạn chỉ có quyền xem nội dung này. Nội dung đang hiển thị cần thêm quyền xuất bản để sửa.</AdminNotice></div> : null}
+      {/* Hàng tab nằm ngoài vùng khóa để người chỉ được xem vẫn chuyển tab được. */}
+      <AdminEditorViewTabs onChange={setView} tabs={editorTabs} view={view} />
       {/* Bài đã khóa: inert tắt hẳn focus, bấm chuột và Tab vào mọi ô (kể cả vùng soạn và liên kết trong nội dung); thanh khóa ở trên nằm ngoài vùng này nên vẫn mở khóa được. */}
       <fieldset disabled={processing || !canEdit} className="contents" inert={locked}>
       <div className="admin-post-editor__main">
-        <div className="admin-post-editor__toolbar">
+        <div className="admin-post-editor__toolbar" data-editor-view="content">
           <AdminButton aria-pressed={livePreview} leadingIcon={<Eye aria-hidden="true" size={15} />} onClick={() => setLivePreview((value) => !value)} size="sm" title="Hiện khung website bên cạnh để xem bài trông thế nào khi đăng" variant="secondary">{livePreview ? "Ẩn xem trực tiếp" : "Xem trực tiếp"}</AdminButton>
         </div>
-        <section className="admin-content-section admin-post-editor__writing" id="post-content">
+        <section className="admin-content-section admin-post-editor__writing" data-editor-view="content" id="post-content">
           <label className="admin-post-editor__title-field"><span className="sr-only">Tiêu đề</span><input className="admin-post-editor__title" onChange={(event) => changeTitle(event.target.value)} placeholder="Nhập tiêu đề bài viết…" required value={form.title} /></label>
           <AdminSlugField currentStatus={form.status} editing={editingSlug} fieldClassName={labelClassName} id="post-slug" inputClassName={inputClassName} onEditingChange={setEditingSlug} onValueChange={(slug) => { setSlugTouched(true); update("slug", slug); }} publicPath={publicPath} publishedLead="Bài đã xuất bản" savedStatus={savedStatus} sourceNoun="tiêu đề" sourceText={form.title} touched={slugTouched} value={form.slug} />
           <RichTextEditor disabled={processing || !canEdit} onChange={(richDoc) => update("content", { version: 2, doc: richDoc })} onImportTitle={(title) => { if (!form.title.trim()) changeTitle(title); }} placeholder="Viết nội dung bài… Dùng Tiêu đề H2/H3 để chia mục, website tự tạo mục lục." value={form.content.version === 2 ? form.content.doc : postContentToRichDocument(form.content)} />
         </section>
+        <div className="contents" data-editor-view="content">
         <EditorSection description="1–2 câu giới thiệu. Hiện ở danh sách tin, khi chia sẻ Facebook/Zalo và làm đoạn mô tả trên Google." title="Tóm tắt"><div className="admin-seo__label"><span className={form.excerpt.trim().length > 200 ? "admin-seo__count admin-seo__count--over" : "admin-seo__count"}>{form.excerpt.trim().length}/200 ký tự</span>{firstParagraph ? <button className="admin-post-editor__link" onClick={() => update("excerpt", truncateAtWord(firstParagraph, 200))} type="button">Lấy từ đoạn đầu bài</button> : null}</div><label className={labelClassName}><span className="sr-only">Tóm tắt</span><textarea className={inputClassName} id="post-excerpt" onChange={(event) => update("excerpt", event.target.value)} placeholder="Ví dụ: Danh mục sản phẩm, bảng giá và tài khoản nhân viên là những phần nên chuẩn bị trước khi triển khai." rows={3} value={form.excerpt} /></label></EditorSection>
+        <section className="admin-content-section" id="post-cover">
+          <MediaPicker preview social hint="Hiện ở đầu bài, thẻ tin và khi chia sẻ Facebook/Zalo. Nên dùng ảnh ngang 1200×630." label="Ảnh bìa" onChange={value => update("coverMediaId", value)} onUploadingChange={handleUploadingChange} value={form.coverMediaId} />
+        </section>
         <EditorSection description="Không bắt buộc. Có tên người viết thật giúp bài đáng tin hơn với người đọc và Google; để trống thì website không ghi tác giả riêng (tác giả là iOrder)." title="Tác giả">
           <AdminHintedField hint="Chọn từ danh sách tác giả. Tác giả có trang riêng (bật ở mục Tác giả) thì tên trên bài là liên kết tới trang liệt kê các bài của họ." label="Tác giả">
             <label className={labelClassName}>Tác giả<select className={inputClassName} id="post-author" onChange={(event) => update("authorProfileId", event.target.value || null)} value={form.authorProfileId ?? ""}>
@@ -356,7 +365,8 @@ export function PostEditor({ post, taxonomy, onSaved, onError, contentType, onDi
             </div>
           </fieldset> : null}
         </EditorSection>
-        <details className="admin-post-editor__panel">
+        </div>
+        <details className="admin-post-editor__panel" data-editor-view="publish">
           <summary><span><strong>Google &amp; chia sẻ mạng xã hội</strong><small>Mặc định lấy từ tiêu đề và tóm tắt — chỉ mở khi muốn đặt riêng.</small></span><AdminStatusBadge tone={seoPassed === checks.length ? "success" : "warning"}>SEO {seoPassed}/{checks.length} đạt</AdminStatusBadge></summary>
           <div className="admin-post-editor__panel-body">
             <SeoAssistant guideKind="post" content={form.content} excerpt={form.excerpt} focusKeyword={form.seo?.focusKeyword ?? ""} hasCover={Boolean(form.coverMediaId)} onFocusKeywordChange={focusKeyword => update("seo", { ...form.seo, focusKeyword: focusKeyword || undefined })} searchConsolePath={savedStatus === "published" && post ? `${post.type === "guide" ? "/support/guides" : "/news"}/${post.slug}` : undefined} relatedKeywords={form.seo?.relatedKeywords ?? []} onRelatedKeywordsChange={relatedKeywords => update("seo", { ...form.seo, relatedKeywords: relatedKeywords.length ? relatedKeywords : undefined })} onChange={(field, value) => update(field, value)} path={publicPath} seoDescription={form.seoDescription} seoTitle={form.seoTitle} slug={form.slug} title={form.title} />
@@ -364,13 +374,13 @@ export function PostEditor({ post, taxonomy, onSaved, onError, contentType, onDi
             <label className={labelClassName}>Địa chỉ chính thức của nội dung (nâng cao)<input className={inputClassName} onChange={(event) => update("canonicalUrl", event.target.value)} placeholder="Chỉ điền khi nội dung này được sao chép từ một địa chỉ khác" type="url" value={form.canonicalUrl} /></label>
           </div>
         </details>
-        {post ? <details className="admin-post-editor__panel" onToggle={(event) => setHistoryOpen(event.currentTarget.open)}>
+        {post ? <details className="admin-post-editor__panel" data-editor-view="publish" onToggle={(event) => setHistoryOpen(event.currentTarget.open)}>
           <summary><span><strong>Lịch sử phiên bản</strong><small>Xem lại hoặc khôi phục bản đã lưu</small></span></summary>
           {historyOpen ? <div className="admin-post-editor__panel-body"><RevisionHistory target="posts" id={post.id} expectedVersion={savedVersion} disabled={isDirty || processing || locked} onRestorePendingChange={restore.onPendingChange} onRestored={restore.onRestored} /></div> : null}
         </details> : null}
       </div>
 
-      <aside aria-label="Thiết lập bài viết" className="admin-post-editor__side">
+      <aside aria-label="Thiết lập bài viết" className="admin-post-editor__side" data-editor-view="publish">
         <section className="admin-content-section">
           <header className="admin-post-editor__card-head"><h3>Xuất bản</h3>{post ? <PublishedPreviewLink contentType={post.type} id={post.id} kind="post" slug={post.slug} status={post.status} /> : null}</header>
           {post && isDirty ? <p className="admin-help">Xem trước hiển thị bản đã lưu — lưu trước để thấy thay đổi mới.</p> : null}
@@ -379,10 +389,7 @@ export function PostEditor({ post, taxonomy, onSaved, onError, contentType, onDi
           {post ? <a className="admin-link admin-post-editor__word admin-file-tone--word" download href={`/api/v1/admin/posts/${post.id}/word`}><FileText aria-hidden="true" size={14} />Tải bản Word (.docx){isDirty ? " — bản đã lưu" : ""}</a> : null}
           <ContentStatusChoice canPublish={canPublish} noun={postNoun} onChange={(status) => update("status", status)} savedStatus={savedStatus} value={form.status} />
           {form.status === "scheduled" ? <label className={labelClassName}>Thời điểm đăng<AdminInput onChange={(event) => update("scheduledAt", event.target.value)} required type="datetime-local" value={form.scheduledAt} /></label> : null}
-          {goingLive ? <PrepublishHints missing={missing} /> : null}
-        </section>
-        <section className="admin-content-section" id="post-cover">
-          <MediaPicker preview social hint="Hiện ở đầu bài, thẻ tin và khi chia sẻ Facebook/Zalo. Nên dùng ảnh ngang 1200×630." label="Ảnh bìa" onChange={value => update("coverMediaId", value)} onUploadingChange={handleUploadingChange} value={form.coverMediaId} />
+          {goingLive ? <PrepublishHints missing={missing} onJump={reveal} /> : null}
         </section>
         <section className="admin-content-section">
           <header><h3>Phân loại</h3></header>
@@ -394,7 +401,12 @@ export function PostEditor({ post, taxonomy, onSaved, onError, contentType, onDi
 
       <AdminEditorActions><p className={isDirty ? "admin-help admin-text-warning" : "admin-help"} role="status">{isDirty ? "Có thay đổi chưa lưu." : post ? `Đã lưu · ${statusBadge[post.status].label}` : "Bài mới chưa lưu."}</p><AdminButton disabled={isSaving || !canEdit} permission={post ? "posts.update" : "posts.create"} title="Phím tắt: Ctrl+S" type="submit">{isSaving ? "Đang lưu..." : contentSubmitLabel(form.status, savedStatus, postNoun)}</AdminButton></AdminEditorActions>
       </fieldset>
-      {livePreview ? <div className="admin-post-editor__preview"><BuilderLivePreview document={previewDocument} documentId={post?.id ?? null} onSelect={focusPostField} selectedIndex={null} /></div> : null}
+      {livePreview ? <div className="admin-post-editor__preview" data-editor-view="content"><BuilderLivePreview document={previewDocument} documentId={post?.id ?? null} onSelect={(index, item, field) => {
+        // Chuyên mục, thẻ nằm ở tab Xuất bản & SEO: mở tab đó trước khi cuộn tới.
+        const selector = field ? previewFieldTargets[field] : undefined;
+        if (selector) revealElement(document.querySelector(selector));
+        focusPostField(index, item, field);
+      }} selectedIndex={null} /></div> : null}
     </form>
   );
 }

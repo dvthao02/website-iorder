@@ -799,14 +799,6 @@
   /* Màn hẹp: khung xem trực tiếp nằm dưới form với chiều cao cố định (canvas cần chiều cao để dựng). */
   .admin-post-editor__preview { display: flex; min-width: 0; height: 72dvh; min-height: 420px; flex-direction: column; }
   .admin-post-editor__preview > .admin-builder-preview { flex: 1; min-height: 0; }
-  /* Xem trực tiếp (màn rộng): form bên trái, khung website bám theo bên phải; thiết lập (xuất bản, ảnh bìa, chuyên mục) xếp dưới phần viết. */
-  @media (min-width: 1280px) {
-    .admin-post-editor--preview { grid-template-columns: minmax(0, 1fr) minmax(400px, 46%); }
-    .admin-post-editor--preview > fieldset > .admin-post-editor__main { grid-column: 1; grid-row: 1; }
-    .admin-post-editor--preview > fieldset > .admin-post-editor__side { grid-column: 1; grid-row: 2; position: static; max-height: none; overflow: visible; }
-    .admin-post-editor--preview > .admin-post-editor__preview { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 0; height: calc(100dvh - 190px); }
-    .admin-post-editor--preview > .admin-post-editor__preview > .admin-builder-preview { height: 100%; }
-  }
   .admin-post-editor__main,
   .admin-post-editor__side { display: grid; min-width: 0; align-content: start; gap: var(--cms-block-gap); }
   /* Cột phải bám theo khi cuộn form dài (Xuất bản, Bố cục trang luôn trong tầm mắt). */
@@ -1393,21 +1385,21 @@
   .admin-post-editor > fieldset > .admin-post-editor__side { display: contents; }
   .admin-post-editor > fieldset > .admin-post-editor__side > :first-child { order: -1; grid-column: 1; }
   .admin-post-editor > fieldset > .admin-post-editor__side > :not(:first-child) { order: 1; grid-column: 1; }
-  /* Thiết bị: hàng tab trên cùng. Tab thông tin trên màn rộng chia hai cột, trái là form, phải là trang xem trước đứng yên khi cuộn; màn hẹp xem trước nằm cuối. */
-  .admin-post-editor > fieldset > .admin-equipment-views, .admin-post-editor > fieldset > .admin-editor-views { order: -2; grid-column: 1 / -1; margin: 0; }
+  /* Hàng tab luôn trên cùng. */
+  .admin-post-editor > .admin-editor-views, .admin-post-editor > fieldset > .admin-editor-views { order: -2; grid-column: 1 / -1; margin: 0; }
+  /* Tab Xuất bản & SEO: các thẻ thiết lập đi liền thẻ Xuất bản, SEO và lịch sử phiên bản xuống cuối. */
+  .admin-post-editor[data-view="publish"] > fieldset > .admin-post-editor__side > * { order: -1; }
   .admin-editor-views__help { display: inline-flex; margin-left: auto; align-self: center; }
   .admin-page-editor .admin-post-editor__card-head { justify-content: flex-start; align-items: center; gap: 4px 10px; }
   .admin-page-editor .admin-post-editor__card-head > :nth-child(3) { margin-left: auto; }
-  /* Trang có trình dựng: tab đang chọn quyết định phần nào hiện (xem useEditorViews). */
+  /* Tab đang chọn quyết định phần nào hiện (xem useEditorViews). */
   .admin-post-editor[data-view="content"] [data-editor-view="publish"], .admin-post-editor[data-view="publish"] [data-editor-view="content"] { display: none !important; }
+  /* Tab có xem trước, màn rộng: hai cột, trái là form, phải là trang xem trước đứng yên khi cuộn; màn hẹp xem trước nằm cuối. */
+  .admin-post-editor--split > .admin-post-editor__preview { order: 2; }
   @media (min-width: 1100px) {
-    .admin-post-editor.admin-equipment-editor { grid-template-columns: minmax(0, 1fr) minmax(420px, 48%); }
-    .admin-post-editor.admin-equipment-editor > fieldset > .admin-equipment-views { grid-row: 1; }
-    .admin-post-editor.admin-equipment-editor > .col-span-full { grid-column: 1; }
-    /* Ba hàng bên trái: Xuất bản, form, Hiển thị trên website. */
-    .admin-post-editor.admin-equipment-editor > .admin-equipment-preview { position: sticky; top: 0; grid-column: 2; grid-row: 2 / span 3; align-self: start; height: calc(100dvh - 190px); }
+    .admin-post-editor.admin-post-editor--split { grid-template-columns: minmax(0, 1fr) minmax(420px, 48%); }
+    .admin-post-editor.admin-post-editor--split > .admin-post-editor__preview { position: sticky; top: 0; order: 0; grid-column: 2; align-self: start; height: calc(100dvh - 190px); }
   }
-  .admin-equipment-preview { order: 2; }
   .admin-equipment-content-link { display: flex; margin-bottom: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-radius: var(--cms-radius-component); background: var(--cms-primary-soft); padding: 8px 10px; }
   .admin-blocks--split .admin-blocks__list { gap: 6px; overflow: visible; border: 0; }
   .admin-blocks--split .admin-block { min-width: 0; border: 1px solid var(--cms-border); border-radius: 6px; background: var(--cms-card); }
