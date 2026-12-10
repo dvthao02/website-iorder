@@ -1,6 +1,7 @@
 "use client";
 
 import React, { type ReactNode } from "react";
+import { Check } from "lucide-react";
 
 import { AdminHelpTip } from "./admin-help-tip";
 
@@ -14,6 +15,7 @@ export function LayoutPicker<Value extends string>({ label, name, note, options,
     <div className="admin-layout-picker__grid">{options.map((option) => <label className={option.value === value ? "admin-layout-picker__option admin-layout-picker__option--active" : "admin-layout-picker__option"} key={option.value} title={option.hint}>
       <input checked={option.value === value} className="sr-only" name={name} onChange={() => onChange(option.value)} type="radio" value={option.value} />
       <span aria-hidden="true" className="admin-layout-picker__preview">{option.preview}</span>
+      {option.value === value ? <span aria-hidden="true" className="admin-layout-picker__check"><Check size={12} strokeWidth={3} /></span> : null}
       <span className="admin-layout-picker__label">{option.label}</span>
     </label>)}</div>
     <AdminHelpTip className="admin-help-tip--corner" label={`Giải thích: ${label}`}>{options.find((option) => option.value === value)?.hint}{note ? <><br />{note}</> : null}</AdminHelpTip>

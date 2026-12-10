@@ -21,7 +21,7 @@ export function itemAlignSupported(block: PageBlock, path: string) {
 export function blockBodyMode(block: PageBlock, itemSelection: BuilderItemSelection | null | undefined) {
   const commonLayout = itemSelection?.path === "hero.layout";
   const commonSettings = itemSelection?.path === "component.settings";
-  // Mục con (thẻ, số liệu…) có tab "Bố cục" riêng với căn chữ của chính mục đó; "Bố cục khối" chỉ dành cho thành phần cha.
+  // Mục con (thẻ, số liệu…) có tab "Căn chỉnh" riêng cho chính mục đó; "Bố cục" và "Giao diện" chỉ dành cho thành phần cha.
   const editingItem = Boolean(itemSelection) && !commonLayout && !commonSettings;
   const alignable = editingItem && itemAlignSupported(block, itemSelection!.path);
   return { commonLayout, commonSettings, editingItem, alignable };
@@ -31,16 +31,27 @@ export type BlockBodyMode = ReturnType<typeof blockBodyMode>;
 
 /** Tab đang hiện: bố cục chung và thiết lập chung ép theo chế độ; mục con theo tab riêng đã chọn; còn lại theo lựa chọn của người dùng. */
 export function currentBlockTab(mode: BlockBodyMode, activeTab: BlockTab, itemTab: "content" | "itemLayout", itemSelection: BuilderItemSelection | null | undefined): BlockTab {
-  if (mode.commonLayout) return "media";
+  if (mode.commonLayout) return activeTab === "appearance" ? "appearance" : "media";
   if (mode.commonSettings) return activeTab;
   if (mode.alignable && itemTab === "itemLayout") return "itemLayout";
   return itemSelection?.tab ?? activeTab;
 }
 
-/** Các tab hiện trên đầu bảng: bố cục chung chỉ có "Bố cục khối"; mục con có "Nội dung" (và "Bố cục mục" nếu có); khối thường có "Nội dung" + "Bố cục khối". */
+// Khối có nhiều kiểu bố cục để chọn; khớp với những gì BlockLayoutFields hiện.
+export function hasBlockLayout(block: PageBlock) {
+  switch (block.type) {
+    case "hero": case "media_text": case "features": case "industries": case "ecosystem": return true;
+    case "collection_list": return block.data.source === "posts";
+    default: return false;
+  }
+}
+
+/**
+ * Các tab hiện trên đầu bảng, mỗi tab một việc: "Nội dung" để nhập, "Bố cục" để chọn kiểu trình bày (chỉ khối có nhiều kiểu),
+ * "Giao diện" để chỉnh nền và khoảng cách. Phần đầu trang đang chọn cả khối thì nội dung nằm trong từng mục ở danh sách bên trái.
+ */
 export function blockBodyTabs(mode: BlockBodyMode, block: PageBlock, itemSelection: BuilderItemSelection | null | undefined): Array<[BlockTab, string]> {
-  if (mode.commonLayout) return [["media", "Bố cục khối"]];
-  if (itemSelection && !mode.commonSettings) return mode.alignable ? [["content", "Nội dung"], ["itemLayout", "Bố cục mục"]] : [["content", "Nội dung"]];
-  if (block.type === "hero") return [["content", "Nội dung"], ["media", "Bố cục khối"]];
-  return [["content", mode.commonSettings ? "Thông tin chung" : "Nội dung"], ["appearance", "Bố cục khối"]];
+  if (mode.commonLayout) return [["media", "Bố cục"], ["appearance", "Giao diện"]];
+  if (itemSelection && !mode.commonSettings) return mode.alignable ? [["content", "Nội dung"], ["itemLayout", "Căn chỉnh"]] : [["content", "Nội dung"]];
+  return [["content", "Nội dung"], ...(hasBlockLayout(block) ? [["media", "Bố cục"] as [BlockTab, string]] : []), ["appearance", "Giao diện"]];
 }

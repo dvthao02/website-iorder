@@ -67,6 +67,6 @@ export function focusEditorField(id: string) {
 }
 
 // Gợi ý (không chặn) trước khi đăng; bấm để tới đúng chỗ.
-export function PrepublishHints({ missing }: { missing: Array<{ id: string; label: string }> }) {
-  return missing.length ? <div className="admin-post-editor__prepublish" role="note"><strong>Nên có trước khi đăng</strong><ul>{missing.map((item) => <li key={item.id}><button className="admin-post-editor__link" onClick={() => focusEditorField(item.id)} type="button">{item.label}</button></li>)}</ul></div> : <p className="admin-post-editor__ready">Đã đủ thông tin để đăng.</p>;
+export function PrepublishHints({ missing, onJump }: { missing: Array<{ id: string; label: string }>; /** Chạy trước khi cuộn tới ô, ví dụ để mở tab đang chứa ô đó. */ onJump?: (id: string) => void }) {
+  return missing.length ? <div className="admin-post-editor__prepublish" role="note"><strong>Nên có trước khi đăng</strong><ul>{missing.map((item) => <li key={item.id}><button className="admin-post-editor__link" onClick={() => { onJump?.(item.id); focusEditorField(item.id); }} type="button">{item.label}</button></li>)}</ul></div> : <p className="admin-post-editor__ready">Đã đủ thông tin để đăng.</p>;
 }

@@ -8,7 +8,7 @@ import { builderItemCollections, builderItemLabel, replaceBuilderItems, type Bui
 import { RichTextEditor } from "./rich-text/rich-text-editor";
 import { plainTextToRichDocument, richPlainText } from "@iorder/shared/server/shared/rich-text";
 
-import { AlignCenter, AlignLeft, AlignRight, ChevronRight, CopyPlus, Eye, EyeOff, GripVertical, Lock, LockOpen, PanelLeft, PanelTop, Trash2 } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, ChevronRight, CopyPlus, Eye, EyeOff, GripVertical, LayoutTemplate, Lock, LockOpen, Palette, PanelLeft, PanelTop, PencilLine, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { collectionPostTypes, collectionSources, heroToneOf, type CollectionListLayout, type CollectionPostType, type CollectionSource, type ColumnItem, type ItemAlign, type HeroTone, type PageBlock } from "@iorder/shared/server/pages/pages.contract";
@@ -211,7 +211,7 @@ const cardStyleOptions: ReadonlyArray<LayoutOption<CardStyle>> = [
   { value: "slider", label: "Dải ảnh trượt tự động", hint: "Một hàng ảnh (3 ảnh trên máy tính, 2 trên máy tính bảng, 1 trên điện thoại) tự trượt sang ảnh kế tiếp rồi quay về đầu. Rê chuột hoặc Tab vào ảnh thì dải dừng và hiện tên, mô tả (nội dung chỉ hiện khi rê chuột; cảm ứng luôn hiện). Mỗi thẻ dùng ảnh đầu tiên; thẻ có đường dẫn thì bấm được cả ảnh. Có nút tạm dừng, trước/sau và chấm chuyển ảnh. Hợp để thay phần đánh giá bằng ảnh cửa hàng thực tế, từ 4 thẻ trở lên.", preview: cardStylePreviews.slider },
   { value: "mosaic", label: "Ảnh ghép", hint: "Các ô ảnh lớn xếp hai hàng (hàng trên ít ô hơn nên rộng hơn: 5 thẻ = 2 + 3), tiêu đề đè lên ảnh. Rê chuột vào ô thì hiện mô tả và “Xem thêm”; mô tả nhiều dòng thành danh sách các ý (mỗi dòng một ý, hợp để liệt kê sản phẩm con). Ảnh JPG phủ kín ô; ảnh PNG/WebP nền trong suốt (ảnh sản phẩm) được đặt to ở góc ô trên nền xanh thương hiệu đặc, hoặc màu riêng của thẻ. Hợp 2–8 thẻ cho phần Hệ sinh thái.", preview: cardStylePreviews.mosaic },
   { value: "document", label: "Giấy tờ & chứng nhận", hint: "Thẻ trắng có ảnh bản chụp giấy tờ trong khung nhạt, tiêu đề kèm mũi tên và một dòng mô tả ngắn (ví dụ “Xem giấy chứng nhận”). Bấm thẻ thì ảnh lớn mở ngay trên trang (có nút xem ảnh gốc, chuyển giữa các giấy tờ); thẻ có đường dẫn (ví dụ tệp PDF) thì dẫn tới đường dẫn đó. Mỗi thẻ dùng ảnh đầu tiên, nên chọn ảnh đứng, rộng từ 1200px. Hợp giấy chứng nhận, giấy phép, công văn hợp tác.", preview: cardStylePreviews.document },
-  { value: "document_slider", label: "Giấy tờ trượt (ảnh lớn)", hint: "Mỗi giấy tờ là một tấm giấy lớn tỉ lệ đứng, tiêu đề đậm trong thanh trắng ngay bên dưới (mô tả ngắn nếu có). Hiện 3 tờ cùng lúc trên máy tính, 2 trên máy tính bảng, 1 trên điện thoại; tự trượt sang tờ kế, có mũi tên, vuốt được. Bấm tờ giấy thì ảnh đầy đủ mở ngay trên trang (toàn màn hình, chuyển giữa các giấy tờ). Hợp khi có ít giấy tờ quan trọng cần khách đọc rõ, đặt trên ảnh nền cho đẹp: chọn ảnh nền ở “Bố cục khối”. Mỗi thẻ dùng ảnh đầu tiên, nên chọn ảnh đứng, rộng từ 1200px.", preview: cardStylePreviews.document_slider },
+  { value: "document_slider", label: "Giấy tờ trượt (ảnh lớn)", hint: "Mỗi giấy tờ là một tấm giấy lớn tỉ lệ đứng, tiêu đề đậm trong thanh trắng ngay bên dưới (mô tả ngắn nếu có). Hiện 3 tờ cùng lúc trên máy tính, 2 trên máy tính bảng, 1 trên điện thoại; tự trượt sang tờ kế, có mũi tên, vuốt được. Bấm tờ giấy thì ảnh đầy đủ mở ngay trên trang (toàn màn hình, chuyển giữa các giấy tờ). Hợp khi có ít giấy tờ quan trọng cần khách đọc rõ, đặt trên ảnh nền cho đẹp: chọn ảnh nền ở “Giao diện”. Mỗi thẻ dùng ảnh đầu tiên, nên chọn ảnh đứng, rộng từ 1200px.", preview: cardStylePreviews.document_slider },
   { value: "orbit", label: "Hệ sinh thái quỹ đạo", hint: "Vòng tròn thương hiệu (logo trong Cài đặt) ở giữa, các thẻ xếp quanh: biểu tượng, tên, mô tả, “Xem thêm” và ảnh sản phẩm. Dùng ảnh PNG/WebP nền trong suốt cho đẹp. Hợp 3–6 thẻ; số thẻ lẻ thì thẻ đầu nằm trên cùng.", preview: cardStylePreviews.orbit },
   { value: "network", label: "Sơ đồ kết nối", hint: "Nút trung tâm iOrder nối xuống từng thẻ, các thẻ nối với nhau bằng đường kẻ có chấm sáng chạy — thể hiện các phần liên thông và truyền dữ liệu cho nhau. Hợp với phần Hệ sinh thái; cần từ 2 thẻ.", preview: cardStylePreviews.network },
   { value: "bento", label: "Thẻ lớn nổi bật", hint: "Thẻ 1 to bên trái (ảnh lớn phía trên, tiêu đề to), 4 thẻ nhỏ xếp hai cột bên phải. Cần đúng 5 thẻ; hợp với phần giới thiệu các mảng sản phẩm.", preview: cardStylePreviews.bento },
@@ -364,7 +364,7 @@ function HeroFields({ block, onChange, disabled, onUploadingChange, part }: { bl
   const slider = data.layout === "slider";
   const layoutName = `hero-layout-${useId()}`;
   if (part === "media") return <>
-    <LayoutPicker label="Kiểu bố cục" name={layoutName} note="Bố cục này áp dụng chung cho các mục trượt. Chữ, ảnh và điểm nổi bật được sửa trong từng mục ở cây bên phải." onChange={layout => set({ layout })} options={heroLayoutOptions} value={data.layout} />
+    <LayoutPicker label="Kiểu bố cục" name={layoutName} note="Áp dụng chung cho mọi mục trượt. Chữ, ảnh và điểm nổi bật: bấm vào từng mục ở danh sách bên trái." onChange={layout => set({ layout })} options={heroLayoutOptions} value={data.layout} />
     {slider ? <Field field="title" label="Tiêu đề (cho Google; trên website chỉ hiện chữ của từng ảnh)" value={data.title} onChange={title => set({ title })} /> : null}
   </>;
   if (slider) return <>
@@ -645,7 +645,7 @@ function ImageFields({ block, onChange, disabled, onUploadingChange }: { block: 
 function CollectionListFields({ block, onChange }: { block: Extract<PageBlock, { type: "collection_list" }>; onChange: (block: PageBlock) => void }) {
   return <>
     <label className="admin-field" data-field="source">Nguồn nội dung<select value={block.data.source} onChange={event => onChange({ ...block, data: { ...block.data, source: event.target.value as CollectionSource } })}>{collectionSources.map(source => <option key={source.value} value={source.value}>{source.label}</option>)}</select></label>
-    {block.data.source === "posts" ? <AdminHintedField hint="Chỉ hiện một loại bài, ví dụ riêng Khuyến mãi hoặc Câu chuyện khách hàng cho một phần trên trang chủ. Bài hướng dẫn có nguồn riêng. Kiểu hiển thị (lưới, nổi bật…) chọn ở tab “Bố cục khối”." label="Loại bài"><label className="admin-field" data-field="postType">Loại bài<select value={block.data.postType ?? "all"} onChange={event => onChange({ ...block, data: { ...block.data, postType: event.target.value as CollectionPostType } })}>{collectionPostTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label></AdminHintedField> : null}
+    {block.data.source === "posts" ? <AdminHintedField hint="Chỉ hiện một loại bài, ví dụ riêng Khuyến mãi hoặc Câu chuyện khách hàng cho một phần trên trang chủ. Bài hướng dẫn có nguồn riêng. Kiểu hiển thị (lưới, nổi bật…) chọn ở tab “Giao diện”." label="Loại bài"><label className="admin-field" data-field="postType">Loại bài<select value={block.data.postType ?? "all"} onChange={event => onChange({ ...block, data: { ...block.data, postType: event.target.value as CollectionPostType } })}>{collectionPostTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label></AdminHintedField> : null}
     <NullableField field="eyebrow" label="Dòng giới thiệu" value={block.data.eyebrow} onChange={eyebrow => onChange({ ...block, data: { ...block.data, eyebrow } })} />
     <NullableField field="title" label="Tiêu đề (để trống khi danh sách nằm ngay dưới phần đầu trang)" value={block.data.title} onChange={title => onChange({ ...block, data: { ...block.data, title } })} />
     <NullableField field="description" label="Mô tả" multiline value={block.data.description} onChange={description => onChange({ ...block, data: { ...block.data, description } })} />
@@ -730,7 +730,7 @@ const collectionLayoutOptions: ReadonlyArray<LayoutOption<CollectionListLayout>>
  */
 function BlockLayoutFields({ block, disabled, onChange, onUploadingChange }: { block: PageBlock; disabled?: boolean; onChange: (block: PageBlock) => void; onUploadingChange: (pending: boolean) => void }) {
   const id = useId();
-  if (block.type === "hero") return <><HeroFields block={block} disabled={disabled} onChange={onChange} onUploadingChange={onUploadingChange} part="media" /><HeroToneField block={block} disabled={disabled} onChange={onChange} /></>;
+  if (block.type === "hero") return <HeroFields block={block} disabled={disabled} onChange={onChange} onUploadingChange={onUploadingChange} part="media" />;
   if (block.type === "media_text") return <>
     <LayoutPicker label="Kiểu bố cục" name={id} options={mediaTextLayoutOptions} value={block.data.layout} onChange={layout => onChange({ ...block, data: { ...block.data, layout } })} />
     <AdminCheckbox checked={block.data.imagePlaceholder === true} disabled={disabled} onChange={event => onChange({ ...block, data: { ...block.data, imagePlaceholder: event.target.checked ? true : undefined } })}>Giữ chỗ cho ảnh (thêm ảnh sau)</AdminCheckbox>
@@ -752,7 +752,7 @@ function itemIconPositionSupported(block: PageBlock, path: string) {
 const iconPositionChoices = [{ value: "top", label: "Biểu tượng phía trên chữ", Icon: PanelTop }, { value: "left", label: "Biểu tượng bên trái chữ", Icon: PanelLeft }] as const;
 const itemAlignChoices = [{ value: "left", label: "Căn trái", Icon: AlignLeft }, { value: "center", label: "Căn giữa", Icon: AlignCenter }, { value: "right", label: "Căn phải", Icon: AlignRight }] as const;
 
-/** Tab "Bố cục mục" của một mục con: chọn căn trái, giữa hoặc phải cho chữ (và biểu tượng) của riêng mục đó. */
+/** Tab "Căn chỉnh" của một mục con: chọn căn trái, giữa hoặc phải cho chữ (và biểu tượng) của riêng mục đó. */
 function ItemLayoutFields({ block, selection, onChange, disabled }: { block: PageBlock; selection: BuilderItemSelection; onChange: (block: PageBlock) => void; disabled?: boolean }) {
   const collection = builderItemCollections(block).find(entry => entry.path === selection.path);
   const item = collection?.items[selection.index];
@@ -774,15 +774,22 @@ function ItemLayoutFields({ block, selection, onChange, disabled }: { block: Pag
     <div aria-label="Căn chữ trong mục này" className="admin-canvas-segment" role="radiogroup">
       {itemAlignChoices.map(({ value, label, Icon }) => <button aria-checked={current === value} aria-label={label} className="admin-canvas-tool" disabled={disabled} key={value} onClick={() => set(value)} role="radio" title={label} type="button"><Icon aria-hidden="true" size={16} /></button>)}
     </div>
-    <AdminHelpTip className="admin-help-tip--corner" label="Giải thích căn chữ trong mục">Chỉ áp dụng cho mục đang chọn. Nền, độ rộng, khoảng cách và chiều cao của cả khối chỉnh ở tab “Bố cục khối” của thành phần cha.</AdminHelpTip>
+    <AdminHelpTip className="admin-help-tip--corner" label="Giải thích căn chữ trong mục">Chỉ áp dụng cho mục đang chọn. Nền, độ rộng, khoảng cách và chiều cao của cả khối chỉnh ở tab “Giao diện” của thành phần cha.</AdminHelpTip>
     </div>
   </>;
+}
+
+// Biểu tượng của tab để nhận ra ngay đang nhập nội dung, chọn bố cục hay chỉnh giao diện.
+const tabIcons = { content: PencilLine, media: LayoutTemplate, appearance: Palette, itemLayout: AlignLeft } as const;
+function TabIcon({ tab }: { tab: BlockTab }) {
+  const Icon = tabIcons[tab];
+  return <Icon aria-hidden="true" size={15} />;
 }
 
 function BlockBody({ block, disabled, onChange, onUploadingChange, itemSelection }: { itemSelection?: BuilderItemSelection | null; block: PageBlock; disabled?: boolean; onChange: (block: PageBlock) => void; onUploadingChange: (key: string, pending: boolean) => void }) {
   const [activeTab, setTab] = useState<BlockTab>("content");
   const mode = blockBodyMode(block, itemSelection);
-  const { commonLayout, commonSettings, editingItem, alignable } = mode;
+  const { commonSettings, editingItem, alignable } = mode;
   const itemKey = itemSelection ? `${itemSelection.path}:${itemSelection.parentIndex ?? ""}:${itemSelection.index}` : "";
   const [itemTabState, setItemTabState] = useState<{ key: string; tab: "content" | "itemLayout" }>({ key: "", tab: "content" });
   const itemTab = itemTabState.key === itemKey ? itemTabState.tab : "content";
@@ -794,20 +801,21 @@ function BlockBody({ block, disabled, onChange, onUploadingChange, itemSelection
   const tabs = blockBodyTabs(mode, block, itemSelection);
   const track = (key: string) => (pending: boolean) => { setUploading((count) => Math.max(0, count + (pending ? 1 : -1))); onUploadingChange(key, pending); };
   return <div className="admin-block__body" ref={bodyRef}>
-    <div aria-label="Nhóm thiết lập của thành phần" className="admin-block-tabs" role="tablist">{tabs.map(([key, label]) => <button aria-controls={`${id}-panel`} aria-selected={tab === key} className="admin-block-tabs__tab" disabled={Boolean(uploading || (editingItem && !alignable)) && tab !== key} id={`${id}-${key}`} key={key} onClick={() => { if (editingItem) setItemTabState({ key: itemKey, tab: key === "itemLayout" ? "itemLayout" : "content" }); else setTab(key); }} role="tab" title={uploading && tab !== key ? "Đang tải ảnh, đợi xong rồi chuyển tab" : undefined} type="button">{label}</button>)}</div>
+    <div aria-label="Nhóm thiết lập của thành phần" className="admin-block-tabs" role="tablist">{tabs.map(([key, label]) => <button aria-controls={`${id}-panel`} aria-selected={tab === key} className="admin-block-tabs__tab" disabled={Boolean(uploading || (editingItem && !alignable)) && tab !== key} id={`${id}-${key}`} key={key} onClick={() => { if (editingItem) setItemTabState({ key: itemKey, tab: key === "itemLayout" ? "itemLayout" : "content" }); else setTab(key); }} role="tab" title={uploading && tab !== key ? "Đang tải ảnh, đợi xong rồi chuyển tab" : undefined} type="button"><TabIcon tab={key} />{label}</button>)}</div>
     <fieldset disabled={disabled} aria-labelledby={`${id}-${tab}`} className="admin-block-tabs__panel" id={`${id}-panel`} role="tabpanel">
-      {!editingItem && (tab === "content" || (commonLayout && tab === "media")) ? <label className="admin-field">Tên thành phần trong CMS<input maxLength={120} onChange={event => onChange({ ...block, appearance: { ...defaultAppearance, ...block.appearance, adminLabel: event.target.value } })} placeholder={blockLabel(block.type)} value={block.appearance?.adminLabel ?? ""} /><span className="admin-help">Chỉ dùng để nhận diện trong CMS; để trống để dùng tên mặc định.</span></label> : null}
       {tab === "content" ? <BlockFields block={block} disabled={disabled} onUploadingChange={track("content")} onChange={onChange} /> : null}
       {tab === "itemLayout" && itemSelection ? <ItemLayoutFields block={block} disabled={disabled} onChange={onChange} selection={itemSelection} /> : null}
-      {tab === "media" || tab === "appearance" ? <>
-        <BlockLayoutFields block={block} disabled={disabled} onChange={onChange} onUploadingChange={track("appearance")} />
+      {tab === "media" ? <BlockLayoutFields block={block} disabled={disabled} onChange={onChange} onUploadingChange={track("appearance")} /> : null}
+      {tab === "appearance" ? <>
+        {block.type === "hero" ? <HeroToneField block={block} disabled={disabled} onChange={onChange} /> : null}
         <BlockAppearanceFields block={block} disabled={disabled} onChange={onChange} onUploadingChange={track("appearance")} />
+        <label className="admin-field">Tên thành phần trong CMS<input maxLength={120} onChange={event => onChange({ ...block, appearance: { ...defaultAppearance, ...block.appearance, adminLabel: event.target.value } })} placeholder={blockLabel(block.type)} value={block.appearance?.adminLabel ?? ""} /><span className="admin-help">Chỉ dùng để nhận diện trong CMS; để trống để dùng tên mặc định.</span></label>
       </> : null}
     </fieldset>
   </div>;
 }
 
-/** Mục cố định ngoài danh sách khối: `detail` là tab "Thông tin chung"; có `layoutDetail` thì thêm tab "Bố cục khối" như các thành phần khác. */
+/** Mục cố định ngoài danh sách khối: `detail` là tab "Nội dung"; có `layoutDetail` thì thêm tab "Bố cục & giao diện". */
 /**
  * `onToggleHidden`: có thì phần cố định "xóa" được (gỡ khỏi trang, nội dung và giao diện vẫn giữ để khôi phục); không có (phần đầu trang) thì bắt buộc.
  * `onToggleLocked`: khóa chỉnh sửa, form của phần bị khóa không sửa được cho tới khi mở khóa.
@@ -868,9 +876,9 @@ function FixedSectionBody({ section }: { section: FixedSection }) {
   const [tab, setTab] = useState<"info" | "layout">("info");
   const id = useId();
   if (!section.layoutDetail) return <div className="admin-blocks__lead"><fieldset className="admin-fieldset-lock" disabled={Boolean(section.locked)}>{section.detail}</fieldset></div>;
-  const tabs: ReadonlyArray<readonly ["info" | "layout", string]> = [["info", "Thông tin chung"], ["layout", "Bố cục khối"]];
+  const tabs: ReadonlyArray<readonly ["info" | "layout", string]> = [["info", "Nội dung"], ["layout", "Bố cục & giao diện"]];
   return <div className="admin-block__body">
-    <div aria-label="Nhóm thiết lập của thành phần" className="admin-block-tabs" role="tablist">{tabs.map(([key, label]) => <button aria-controls={`${id}-panel`} aria-selected={tab === key} className="admin-block-tabs__tab" id={`${id}-${key}`} key={key} onClick={() => setTab(key)} role="tab" type="button">{label}</button>)}</div>
+    <div aria-label="Nhóm thiết lập của thành phần" className="admin-block-tabs" role="tablist">{tabs.map(([key, label]) => <button aria-controls={`${id}-panel`} aria-selected={tab === key} className="admin-block-tabs__tab" id={`${id}-${key}`} key={key} onClick={() => setTab(key)} role="tab" type="button"><TabIcon tab={key === "info" ? "content" : "media"} />{label}</button>)}</div>
     <div aria-labelledby={`${id}-${tab}`} className="admin-blocks__lead" id={`${id}-panel`} role="tabpanel"><fieldset className="admin-fieldset-lock" disabled={Boolean(section.locked)}>{tab === "info" ? section.detail : section.layoutDetail}</fieldset></div>
   </div>;
 }
@@ -1039,10 +1047,10 @@ export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange
     </div>
     {preview}
     {layout !== "accordion" ? <section aria-label="Chỉnh sửa thành phần" className="admin-blocks__detail" ref={detailPanel}>{fixedAt(openIndex) ? <>
-      <header><h3>{fixedAt(openIndex)?.label}</h3>{!readOnly ? <FixedSectionActions disabled={locked} onRemove={() => void removeFixed(fixedAt(openIndex)!)} section={fixedAt(openIndex)!} /> : null}</header>
+      <header><div className="admin-blocks__editing"><small>Đang sửa</small><h3>{fixedAt(openIndex)?.label}</h3></div>{!readOnly ? <FixedSectionActions disabled={locked} onRemove={() => void removeFixed(fixedAt(openIndex)!)} section={fixedAt(openIndex)!} /> : null}</header>
       <FixedSectionBody key={openIndex} section={fixedAt(openIndex)!} />
     </> : selectedBlock && openIndex !== null ? <>
-      <header><h3>{childLabel ? <><button className="admin-link" onClick={() => setItemSelection(null)} title="Quay lại thiết lập của cả khối" type="button">{blockDisplayName(selectedBlock)}</button> › <span>{childLabel}</span></> : blockDisplayName(selectedBlock)}</h3>{renderActions(selectedBlock, openIndex)}</header>
+      <header><div className="admin-blocks__editing"><small>Đang sửa</small><h3>{childLabel ? <><button className="admin-link" onClick={() => setItemSelection(null)} title="Quay lại thiết lập của cả khối" type="button">{blockDisplayName(selectedBlock)}</button> › <span>{childLabel}</span></> : blockDisplayName(selectedBlock)}</h3></div>{renderActions(selectedBlock, openIndex)}</header>
       <BlockBody itemSelection={itemSelection?.section === openIndex ? itemSelection.item : selectedBlock.type === "hero" ? heroLayoutSelection : componentSettingsSelection} key={`${selectedBlock.type}-${openIndex}`} block={selectedBlock} disabled={locked || Boolean(selectedBlock.appearance?.locked)} onChange={next => update(openIndex, next)} onUploadingChange={(key, pending) => reportUploading(`${openIndex}:${key}`, pending)} />
     </> : <p className="admin-help">Thêm thành phần để bắt đầu nhập nội dung.</p>}</section> : null}
   </section>;

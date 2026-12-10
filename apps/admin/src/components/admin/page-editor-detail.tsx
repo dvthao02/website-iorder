@@ -7,7 +7,7 @@ import { formatLocalDateTime } from "@/lib/local-date-time";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { pageValidationMessage } from "@iorder/shared/server/pages/page-validation";
 import { getFixedWebsitePage, pageInputSchema, isListingPageSlug, pagePermissionCodes, type AdminPage, type PageBlock } from "@iorder/shared/server/pages/pages.contract";
@@ -18,7 +18,7 @@ import { PublishedPreviewLink } from "./published-preview-link";
 import { RevisionHistory } from "./revision-history";
 import { AdminEditorActions } from "./ui/admin-editor-actions";
 import { AdminInput } from "./ui/admin-input";
-import { AdminEditorSection } from "./ui/admin-editor-section";
+import { AdminEditorViewTabs, useEditorViews } from "./ui/admin-editor-views";
 import { AdminHelpTip } from "./ui/admin-help-tip";
 import { useUnsavedChanges } from "./ui/use-unsaved-changes";
 import { AdminDetailPanel, useEditPathRequest } from "./ui/admin-detail-panel";
@@ -83,7 +83,8 @@ export function PageEditorDetail({ page }: { page?: AdminPage }) {
   const canPublish = canAny(pagePermissionCodes(page?.slug, "publish"));
   const canEdit = (page ? canAny(pagePermissionCodes(page.slug, "update")) : can("pages.create")) && (canPublish || !["published", "scheduled"].includes(page?.status ?? "draft"));
   const [editingSlug, setEditingSlug] = useState(false);
-  useEditPathRequest(() => setEditingSlug(true));
+  const { view, setView, onInvalid } = useEditorViews();
+  useEditPathRequest(() => { setView("content"); setEditingSlug(true); });
   const [historyOpen, setHistoryOpen] = useState(false);
   // Trang mới: slug tự theo tiêu đề cho tới khi người dùng tự sửa. Trang đã có giữ slug (đổi slug làm hỏng liên kết).
   const [slugTouched, setSlugTouched] = useState(Boolean(page));
@@ -130,6 +131,7 @@ export function PageEditorDetail({ page }: { page?: AdminPage }) {
       if (!validated.success) {
         const blockIssue = validated.error.issues.find(issue => issue.path[0] === "blocks" && typeof issue.path[1] === "number");
         if (blockIssue) setOpenBlock(blockIssue.path[1] as number);
+        setView(["seoTitle", "seoDescription", "canonicalUrl", "seo", "status", "scheduledAt"].includes(String(validated.error.issues[0]?.path[0])) ? "publish" : "content");
         throw new Error(pageValidationMessage(validated.error.issues));
       }
       const response = await fetch("/api/v1/admin/pages", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: page?.id ?? null, expectedVersion: savedVersion, values: validated.data }) });
@@ -152,10 +154,11 @@ export function PageEditorDetail({ page }: { page?: AdminPage }) {
   }
 
   return <AdminDetailPanel backHref={backHref} canEditPath={!fixedPage} description={`Địa chỉ trên website: ${publicPath}`} eyebrow={page?.slug === "home" ? "Trang chủ" : "Trang website"} hasUnsavedChanges={isDirty} notice={saveError ? <AdminNotice tone="error">{saveError}</AdminNotice> : undefined} title={page?.title ?? "Tạo trang mới"}>
-    <form id="page-editor" className="admin-post-editor admin-page-editor" onSubmit={submit} ref={formRef}>
+    <form id="page-editor" className="admin-post-editor admin-page-editor" data-view={view} onInvalidCapture={onInvalid} onSubmit={submit} ref={formRef}>
       {!canEdit ? <div className="col-span-full"><AdminNotice tone="info">Bạn chỉ có quyền xem nội dung này. Nội dung đang hiển thị cần thêm quyền xuất bản để sửa.</AdminNotice></div> : null}
       <fieldset className="contents" disabled={processing}>
-      <details className="admin-post-editor__panel admin-page-editor__settings" open><summary><strong>Xuất bản và thông tin trang</strong></summary><div className="admin-post-editor__panel-body">
+      <AdminEditorViewTabs help={listingSlug ? "Phần đầu trang luôn ở trên cùng. Danh sách bài viết, sản phẩm hoặc thiết bị được cập nhật tự động từ mục quản lý tương ứng." : canComposePage ? "Chọn nhóm thành phần để xây trang theo từng phần, rồi kéo thả để sắp xếp thứ tự hiển thị." : staticPageHints[staticPageProfile(page?.slug ?? "", form.template)]} onChange={setView} view={view} />
+      <aside aria-label="Thiết lập trang" className="admin-post-editor__side" data-editor-view="publish">
         <section className="admin-content-section">
           <header className="admin-post-editor__card-head"><h3>Xuất bản</h3>{page ? <AdminStatusBadge tone={contentStatusBadge[page.status].tone}>{contentStatusBadge[page.status].label}</AdminStatusBadge> : <span className="admin-help">Trang mới — chưa lưu.</span>}{page ? <PublishedPreviewLink id={page.id} kind="page" slug={page.slug} status={page.status} /> : null}</header>
           {page && isDirty ? <p className="admin-help">Xem trước hiển thị bản đã lưu — lưu trước để thấy thay đổi mới.</p> : null}
@@ -165,16 +168,18 @@ export function PageEditorDetail({ page }: { page?: AdminPage }) {
         <section className="admin-content-section">
           <header className="admin-post-editor__card-head"><div className="admin-label-row"><h3>Loại trang</h3><AdminHelpTip label="Giải thích: Loại trang">{listingSlug ? "Danh sách trên trang được cập nhật tự động. Bạn chỉ cần sửa phần giới thiệu, bố cục và thông tin Google." : fixedPage ? "Trang có sẵn của website; địa chỉ không thể thay đổi." : "Trang do bạn tạo. Sau khi xuất bản, hãy thêm trang vào Menu để khách truy cập."}</AdminHelpTip></div><AdminStatusBadge tone="neutral">{pageType}</AdminStatusBadge></header>
         </section>
-      </div></details>
+      </aside>
       <div className="admin-post-editor__main">
         {/* Trang hệ thống: tên và đường dẫn cố định, header đã hiển thị nên không lặp lại card này. */}
-        {fixedPage ? null : <section className="admin-content-section admin-post-editor__writing">
+        {fixedPage ? null : <section className="admin-content-section admin-post-editor__writing" data-editor-view="content">
           <label className="admin-post-editor__title-field"><span className="sr-only">Tên trang</span><input className="admin-post-editor__title" maxLength={220} onChange={event => changeTitle(event.target.value)} placeholder="Nhập tên trang…" required value={form.title} /></label>
           <AdminSlugField currentStatus={form.status} editing={editingSlug} id="page-slug" onEditingChange={setEditingSlug} onValueChange={(slug) => { setSlugTouched(true); set("slug", slug); }} pathHint="Phần địa chỉ không dấu, ví dụ: " placeholder="gioi-thieu-san-pham" publicPath={publicPath} publishedLead="Trang đang hiển thị" savedStatus={page?.status} sourceNoun="tên" sourceText={form.title} touched={slugTouched} value={form.slug} />
         </section>}
-        <EditorCard title={canComposePage ? "Nhóm thành phần và bố cục" : "Nội dung và bố cục"} description={listingSlug ? "Phần đầu trang luôn ở trên cùng. Danh sách bài viết, sản phẩm hoặc thiết bị được cập nhật tự động từ mục quản lý tương ứng." : canComposePage ? "Chọn nhóm thành phần để xây trang theo từng phần, rồi kéo thả để sắp xếp thứ tự hiển thị." : staticPageHints[staticPageProfile(page?.slug ?? "", form.template)]}><CmsPageBuilder readOnly={!canEdit} documentId={page?.id ?? null} document={{ kind: "page", values: { ...form, blocks: withoutEmptyGroupedListItems(withoutEmptyHeroSlides(form.blocks as PageBlock[])), seoTitle: form.seoTitle || null, seoDescription: form.seoDescription || null, canonicalUrl: form.canonicalUrl || null, scheduledAt: form.scheduledAt || null } }} blocks={form.blocks as PageBlock[]} disabled={processing} listing={Boolean(listingSlug)} onChange={blocks => set("blocks", blocks)} onOpenIndexChange={setOpenBlock} onUploadingChange={handleUploadingChange} openIndex={openBlock} showGroupPicker={canComposePage} /></EditorCard>
-        {listingSlug && listingChildPages[listingSlug].length ? <EditorCard title="Trang con" description="Các trang chi tiết không sửa ở đây: mỗi trang lấy nội dung từ mục quản lý tương ứng."><div className="admin-check-list">{listingChildPages[listingSlug].map((child) => <Link href={child.href} key={child.path}><span aria-hidden="true" /><span><strong>{child.label} <code>{child.path}</code></strong><small>{child.source}</small></span><span className="admin-link">Mở</span></Link>)}</div></EditorCard> : null}
-        <details className="admin-post-editor__panel">
+        <section className="admin-content-section" data-editor-view="content">
+          <CmsPageBuilder readOnly={!canEdit} documentId={page?.id ?? null} document={{ kind: "page", values: { ...form, blocks: withoutEmptyGroupedListItems(withoutEmptyHeroSlides(form.blocks as PageBlock[])), seoTitle: form.seoTitle || null, seoDescription: form.seoDescription || null, canonicalUrl: form.canonicalUrl || null, scheduledAt: form.scheduledAt || null } }} blocks={form.blocks as PageBlock[]} disabled={processing} listing={Boolean(listingSlug)} onChange={blocks => set("blocks", blocks)} onOpenIndexChange={setOpenBlock} onUploadingChange={handleUploadingChange} openIndex={openBlock} showGroupPicker={canComposePage} />
+        </section>
+        {listingSlug && listingChildPages[listingSlug].length ? <section className="admin-content-section" data-editor-view="content"><header><h3>Trang con</h3></header><p className="admin-help">Các trang chi tiết không sửa ở đây: mỗi trang lấy nội dung từ mục quản lý tương ứng.</p><div className="admin-check-list">{listingChildPages[listingSlug].map((child) => <Link href={child.href} key={child.path}><span aria-hidden="true" /><span><strong>{child.label} <code>{child.path}</code></strong><small>{child.source}</small></span><span className="admin-link">Mở</span></Link>)}</div></section> : null}
+        <details className="admin-post-editor__panel" data-editor-view="publish">
           <summary><span><strong>Google &amp; chia sẻ mạng xã hội</strong><small>Tiêu đề và mô tả khi trang hiện trên Google, Facebook, Zalo.</small></span><AdminStatusBadge tone={seoPassed === seoResults.length ? "success" : "warning"}>SEO {seoPassed}/{seoResults.length} đạt</AdminStatusBadge></summary>
           <div className="admin-post-editor__panel-body">
             <SeoAssistant guideKind="page" checkIds={seoCheckIds} excerpt={autoDescription} focusKeyword={form.seo.focusKeyword ?? ""} hasCover={false} suggestKeyword={!fixedPage} onFocusKeywordChange={focusKeyword => set("seo", { ...form.seo, focusKeyword: focusKeyword || undefined })} onChange={(field, value) => set(field, value)} path={publicPath} seoDescription={form.seoDescription} seoTitle={form.seoTitle} slug={form.slug} title={form.title} />
@@ -182,7 +187,7 @@ export function PageEditorDetail({ page }: { page?: AdminPage }) {
             <label className="admin-field">Địa chỉ chính thức của nội dung (nâng cao)<input className="admin-input" onChange={event => set("canonicalUrl", event.target.value)} placeholder="Chỉ điền khi nội dung này được sao chép từ một địa chỉ khác" type="url" value={form.canonicalUrl} /></label>
           </div>
         </details>
-        {page && can("pages.view") ? <details className="admin-post-editor__panel" onToggle={event => setHistoryOpen(event.currentTarget.open)}>
+        {page && can("pages.view") ? <details className="admin-post-editor__panel" data-editor-view="publish" onToggle={event => setHistoryOpen(event.currentTarget.open)}>
           <summary><span><strong>Lịch sử phiên bản</strong><small>Xem lại hoặc khôi phục bản đã lưu</small></span></summary>
           {historyOpen ? <div className="admin-post-editor__panel-body"><RevisionHistory target="pages" id={page.id} expectedVersion={savedVersion} disabled={processing || isDirty} onRestorePendingChange={handleRestorePendingChange} onRestored={() => router.refresh()} /></div> : null}
         </details> : null}
@@ -199,4 +204,3 @@ export function PageEditorDetail({ page }: { page?: AdminPage }) {
   </AdminDetailPanel>;
 }
 
-function EditorCard({ title, description, children }: { title: string; description: string; children: ReactNode }) { return <AdminEditorSection description={description} title={title}>{children}</AdminEditorSection>; }

@@ -15,7 +15,7 @@ export const isOfferingHeroBlock = (block: PageBlock | undefined): block is Extr
 
 // Phần đầu trang của sản phẩm/giải pháp/dịch vụ dưới dạng thành phần "Phần đầu trang" (cùng loại với trang chủ: kiểu bố cục, nhiều ảnh, nút bấm…).
 // Dựng từ các trường cố định trước đây: tên → tiêu đề, tóm tắt → mô tả, ảnh bìa + ảnh trượt thêm → ảnh, nhãn nhóm → dòng nhỏ phía trên,
-// "Phù hợp với"/"Giá trị nổi bật" → hai ý nổi bật, nút Nhận tư vấn (và Xem bảng giá nếu có bảng giá). Bố cục và nền giữ như đã chọn ở Bố cục khối.
+// "Phù hợp với"/"Giá trị nổi bật" → hai ý nổi bật, nút Nhận tư vấn (và Xem bảng giá nếu có bảng giá). Bố cục và nền giữ như đã chọn ở tab Bố cục.
 export function offeringHeroBlock(source: HeroSource): Extract<PageBlock, { type: "hero" }> {
   const { content } = source;
   const layout = content.appearance?.hero;

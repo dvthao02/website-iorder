@@ -12,7 +12,8 @@ import { RevisionHistory } from "./revision-history";
 import { PublishedPreviewLink, offeringCatalogPaths } from "./published-preview-link";
 import { AdminButton } from "./ui/admin-button";
 import { AdminInput } from "./ui/admin-input";
-import { AdminEditorOutline, AdminEditorSection } from "./ui/admin-editor-section";
+import { AdminEditorOutline } from "./ui/admin-editor-section";
+import { AdminEditorViewTabs, useEditorViews } from "./ui/admin-editor-views";
 import { AdminHintedField } from "./ui/admin-help-tip";
 import { useEditPathRequest } from "./ui/admin-detail-panel";
 import { AdminEditorActions } from "./ui/admin-editor-actions";
@@ -134,7 +135,8 @@ export function OfferingEditor({ offering, offeringType, offeringTypeLabel, onSa
   const processing = isSaving || isUploading || restore.restoring;
   useNavigationGuard(processing && !restore.completing, () => onError("Đang xử lý nội dung. Vui lòng chờ trước khi rời màn hình."));
   const [editingSlug, setEditingSlug] = useState(false);
-  useEditPathRequest(() => setEditingSlug(true));
+  const { view, setView, reveal, onInvalid } = useEditorViews();
+  useEditPathRequest(() => { setView("content"); setEditingSlug(true); });
   const [historyOpen, setHistoryOpen] = useState(false);
   // Nội dung mới: slug tự theo tiêu đề cho tới khi người dùng tự sửa. Nội dung đã có giữ slug (đổi slug làm hỏng liên kết).
   const [slugTouched, setSlugTouched] = useState(Boolean(offering));
@@ -168,7 +170,7 @@ export function OfferingEditor({ offering, offeringType, offeringTypeLabel, onSa
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canEdit || saving.current || uploading.current || restore.pending.current) return;
-    if (!form.title.trim()) { setOpenBlock(-1); onError(`Nhập tên ${noun} ở phần đầu trang.`); return; }
+    if (!form.title.trim()) { setView("content"); setOpenBlock(-1); onError(`Nhập tên ${noun} ở phần đầu trang.`); return; }
     saving.current = true;
     setIsSaving(true);
 
@@ -235,7 +237,7 @@ export function OfferingEditor({ offering, offeringType, offeringTypeLabel, onSa
   // Xóa/hiện lại (hidden) và khóa chỉnh sửa (locked) phần cố định; giữ nguyên nội dung và giao diện đã chọn.
   const toggleSection = (key: "related" | "consult", field: "hidden" | "locked" = "hidden") => update("appearance", { ...form.appearance, [key]: { ...defaultAppearance, ...form.appearance[key], [field]: form.appearance[key]?.[field] ? undefined : true } });
   const toggleHeroLock = () => { const hero = detailHeroLayoutSchema.parse(form.appearance.hero ?? {}); update("appearance", { ...form.appearance, hero: { ...hero, appearance: { ...defaultAppearance, ...hero.appearance, locked: hero.appearance?.locked ? undefined : true } } }); };
-  const consultDetail = <p className="admin-help">Dải tư vấn cuối trang: nút nhận tư vấn và số hotline lấy từ Cài đặt › Thông tin website. Chỉnh giao diện ở tab Bố cục khối.</p>;
+  const consultDetail = <p className="admin-help">Dải tư vấn cuối trang: nút nhận tư vấn và số hotline lấy từ Cài đặt › Thông tin website. Chỉnh giao diện ở tab Bố cục & giao diện.</p>;
   // Liên kết cuối trang: mục cố định cuối danh sách thành phần, hiện thành phần "Nội dung liên quan" phía dưới cùng.
   const relatedDetail = <>
     <p className="admin-help">Ví dụ: tài liệu, bảng giá, trang liên hệ. Để trống đường dẫn nếu chỉ muốn hiện chữ. Hiện ở cuối trang, sau các thành phần.</p>
@@ -244,20 +246,21 @@ export function OfferingEditor({ offering, offeringType, offeringTypeLabel, onSa
 
   // Bản đồ nội dung đi theo đúng thứ tự các phần khách hàng đọc trên trang chi tiết.
   return (
-    <form className="admin-post-editor admin-post-editor--with-outline" onSubmit={submit} ref={formRef}>
+    <form className="admin-post-editor admin-post-editor--with-outline" data-view={view} onInvalidCapture={onInvalid} onSubmit={submit} ref={formRef}>
       {!canEdit ? <div className="col-span-full"><AdminNotice tone="info">Bạn chỉ có quyền xem nội dung này. Nội dung đang hiển thị cần thêm quyền xuất bản để sửa.</AdminNotice></div> : null}
       {processing ? <div className="col-span-full"><AdminNotice tone="info">{isSaving ? "Đang lưu nội dung. Các ô nhập tạm khóa cho tới khi lưu xong." : restore.restoring ? "Đang khôi phục phiên bản. Các ô nhập tạm khóa cho tới khi tải lại." : "Đang tải tệp lên. Các ô nhập tạm khóa cho tới khi tải xong."}</AdminNotice></div> : null}
       <fieldset disabled={processing} className="contents">
+      <AdminEditorViewTabs help="Chọn từng phần ở danh sách bên trái hoặc bấm trực tiếp trên trang xem trước để sửa." onChange={setView} view={view} />
       <AdminEditorOutline key={offeringType ?? form.type} label="Bố cục trang" onSelect={(index) => jumpToBlock(index - 1)} items={[
         { step: 1, label: heroAsBlock ? "Thông tin chung" : "Phần đầu trang", description: "Tên, tóm tắt, ảnh bìa", href: "#page-block--1" },
         ...form.blocks.map((block, index) => ({ step: index + 2, label: blockLabel(block.type), description: blockSummary(block), href: `#page-block-${index}` })),
       ]} />
       <div className="admin-post-editor__main">
-        <AdminEditorSection description="Từ phần đầu trang đến các phần còn lại: chọn từng phần ở danh sách bên trái hoặc bấm trực tiếp trên trang xem trước để sửa. Xuất bản và thứ tự nằm ở phần thiết lập phía trên, đường dẫn sửa ngay trong phần đầu trang; SEO ở mục bên dưới." id="offering-content" step={1} title="Nội dung trang">
+        <section className="admin-content-section" data-editor-view="content" id="offering-content">
           {needsBlocksMigration ? <p className="admin-help">Nội dung hiện tại sẽ được lưu thành các thành phần trang ở lần lưu tiếp theo. Ảnh bìa sẽ dùng cho phần Tổng quan; bạn có thể chọn ảnh khác ngay trong thành phần đó.</p> : null}
           <CmsPageBuilder readOnly={!canEdit} documentId={offering?.id ?? null} document={(() => { try { return { kind: "offering", values: offeringFormToInput(form) }; } catch { return null; } })()} allowedTypes={offeringBlockTypes} blocks={form.blocks} disabled={processing} leads={[heroAsBlock ? { label: "Thông tin chung", detail: heroDetail } : { label: "Phần đầu trang", detail: heroDetail, layoutDetail: heroLayoutDetail, locked: form.appearance.hero?.appearance?.locked, onToggleLocked: toggleHeroLock }]} tails={[{ label: "Nội dung liên quan", detail: relatedDetail, layoutDetail: relatedLayoutDetail, hidden: form.appearance.related?.hidden, onToggleHidden: () => toggleSection("related"), locked: form.appearance.related?.locked, onToggleLocked: () => toggleSection("related", "locked") }, { label: "Dải tư vấn", detail: consultDetail, layoutDetail: consultLayoutDetail, hidden: form.appearance.consult?.hidden, onToggleHidden: () => toggleSection("consult"), locked: form.appearance.consult?.locked, onToggleLocked: () => toggleSection("consult", "locked") }]} onChange={(blocks) => update("blocks", blocks)} onOpenIndexChange={setOpenBlock} onUploadingChange={handleUploadingChange} openIndex={openBlock} showGroupPicker />
-        </AdminEditorSection>
-        <details className="admin-post-editor__panel" id="offering-seo">
+        </section>
+        <details className="admin-post-editor__panel" data-editor-view="publish" id="offering-seo">
           <summary><span><strong>Google &amp; chia sẻ mạng xã hội</strong><small>Mặc định lấy từ tên và tóm tắt — chỉ mở khi muốn đặt riêng.</small></span><AdminStatusBadge tone={seoPassed === checks.length ? "success" : "warning"}>SEO {seoPassed}/{checks.length} đạt</AdminStatusBadge></summary>
           <div className="admin-post-editor__panel-body">
             <SeoAssistant guideKind={form.type} content={seoContent} excerpt={form.summary} focusKeyword={form.seo?.focusKeyword ?? ""} hasCover={Boolean(form.coverMediaId)} onFocusKeywordChange={focusKeyword => update("seo", { ...form.seo, focusKeyword: focusKeyword || undefined })} searchConsolePath={savedStatus === "published" && offering ? `${offeringCatalogPaths[offering.type] ?? ""}/${offering.slug}` : undefined} relatedKeywords={form.seo?.relatedKeywords ?? []} onRelatedKeywordsChange={relatedKeywords => update("seo", { ...form.seo, relatedKeywords: relatedKeywords.length ? relatedKeywords : undefined })} onChange={(field, value) => update(field, value)} path={publicPath} seoDescription={form.seoDescription} seoTitle={form.seoTitle} slug={form.slug} title={form.title} />
@@ -265,20 +268,20 @@ export function OfferingEditor({ offering, offeringType, offeringTypeLabel, onSa
             <label className={labelClassName}>Địa chỉ chính thức của nội dung (nâng cao)<input className={inputClassName} onChange={(event) => update("canonicalUrl", event.target.value)} placeholder="Chỉ điền khi nội dung này được sao chép từ một địa chỉ khác" type="url" value={form.canonicalUrl} /></label>
           </div>
         </details>
-        {offering ? <details className="admin-post-editor__panel" onToggle={(event) => setHistoryOpen(event.currentTarget.open)}>
+        {offering ? <details className="admin-post-editor__panel" data-editor-view="publish" onToggle={(event) => setHistoryOpen(event.currentTarget.open)}>
           <summary><span><strong>Lịch sử phiên bản</strong><small>Xem lại hoặc khôi phục bản đã lưu</small></span></summary>
           {historyOpen ? <div className="admin-post-editor__panel-body"><RevisionHistory target="offerings" id={offering.id} expectedVersion={savedVersion} disabled={hasUnsavedChanges || processing} onRestorePendingChange={restore.onPendingChange} onRestored={restore.onRestored} /></div> : null}
         </details> : null}
       </div>
 
-      <aside aria-label={`Thiết lập ${noun}`} className="admin-post-editor__side">
+      <aside aria-label={`Thiết lập ${noun}`} className="admin-post-editor__side" data-editor-view="publish">
         <section className="admin-content-section">
           <header className="admin-post-editor__card-head"><h3>Xuất bản</h3>{offering ? <PublishedPreviewLink contentType={offering.type} id={offering.id} kind="offering" slug={offering.slug} status={offering.status} /> : null}</header>
           {offering && hasUnsavedChanges ? <p className="admin-help">Xem trước hiển thị bản đã lưu — lưu trước để thấy thay đổi mới.</p> : null}
           {offering ? <p className="admin-post-editor__state"><AdminStatusBadge tone={contentStatusBadge[offering.status].tone}>{contentStatusBadge[offering.status].label}</AdminStatusBadge>{offering.publishedAt ? <small className="admin-help">Đăng lúc {formatDisplayDateTime(offering.publishedAt)}</small> : null}</p> : <p className="admin-help">{offeringTypeLabel} mới — chưa lưu.</p>}
           <ContentStatusChoice canPublish={canPublish} noun={noun} onChange={(status) => update("status", status)} savedStatus={savedStatus} value={form.status} />
           {form.status === "scheduled" ? <label className={labelClassName}>Thời điểm đăng<AdminInput onChange={(event) => update("scheduledAt", event.target.value)} required type="datetime-local" value={form.scheduledAt} /></label> : null}
-          {goingLive ? <PrepublishHints missing={missing} /> : null}
+          {goingLive ? <PrepublishHints missing={missing} onJump={reveal} /> : null}
         </section>
         <section className="admin-content-section">
           <header><h3>Hiển thị</h3></header>

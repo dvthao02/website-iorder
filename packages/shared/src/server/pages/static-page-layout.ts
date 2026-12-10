@@ -11,11 +11,11 @@ export function staticPageProfile(slug: string, template?: string): StaticPagePr
   return profiles[slug] ?? (template === "contact" ? "contact" : "general");
 }
 export const staticPageHints: Record<StaticPageProfile, string> = {
-  about: "Giới thiệu: ảnh và chữ, số liệu, đối tác và lời mời liên hệ. Nền, độ rộng, khoảng cách chỉnh ở “Bố cục khối”.",
+  about: "Giới thiệu: ảnh và chữ, số liệu, đối tác và lời mời liên hệ. Nền, độ rộng, khoảng cách chỉnh ở tab “Giao diện”.",
   contact: "Liên hệ: tiêu đề gọn, thông tin doanh nghiệp và biểu mẫu, câu hỏi thường gặp. Thông tin liên hệ lấy từ Thông tin doanh nghiệp.",
   document: "Chính sách và điều khoản: phần đầu gọn, nội dung ở cột trái (dễ đọc), mục lục bên phải. Dùng tiêu đề H2/H3 để có mục lục.",
   support: "Hỗ trợ: phần đầu rõ mục đích, nội dung theo nhóm/câu hỏi hoặc các bước. Giữ liên kết và thứ tự của từng mục.",
-  general: "Chọn từng phần để sửa. “Bố cục khối” chỉnh nền, độ rộng, khoảng cách của cả khối; từng mục con có “Bố cục mục” để căn chữ.",
+  general: "Chọn một phần ở bên trái, rồi sửa ở bên phải: Nội dung để nhập chữ và ảnh, Bố cục để chọn kiểu trình bày, Giao diện để chỉnh nền và khoảng cách.",
 };
 /** Tên mục dự phòng bằng tiếng Việt (CMS); website đổi sang ngôn ngữ khách chọn qua khóa section.* (lib/static-section-labels.ts, có test giữ khớp). */
 export const staticPageSectionLabels: Record<string, string> = {
