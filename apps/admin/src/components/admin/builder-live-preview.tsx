@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, Clock, ExternalLink, Eye, LoaderCircle, Maximize2, Minimize2, Monitor, Redo2, RefreshCw, Smartphone, Tablet, TriangleAlert, Undo2 } from "lucide-react";
+import { CircleCheck, Clock, ExternalLink, Eye, EyeOff, LoaderCircle, Maximize2, Minimize2, Monitor, Redo2, RefreshCw, Smartphone, Tablet, TriangleAlert, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { z } from "zod";
@@ -34,6 +34,8 @@ export function BuilderLivePreview({ document: rawDocument, documentId, selected
   // Thu phóng canvas: "fit" = vừa khung (không quá 100%); số cố định thì khung xem trước cuộn khi lớn hơn.
   const [zoom, setZoom] = useState<"fit" | 0.5 | 0.75 | 1>("fit");
   const [isOpen, setIsOpen] = useState(false);
+  // Chỉ có tác dụng trên điện thoại (CSS): bản xem trước chiếm cả màn đầu nên mặc định thu gọn.
+  const [shownOnPhone, setShownOnPhone] = useState(false);
   const [popupOpen, setPopupOpen] = useState(false);
   const clientReady = useAdminClientReady();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -152,7 +154,8 @@ export function BuilderLivePreview({ document: rawDocument, documentId, selected
   const busy = validDocument && !message && pending;
   const StatusIcon = !validDocument || message ? TriangleAlert : busy ? LoaderCircle : outdated ? Clock : CircleCheck;
   const devices = [{ value: "desktop", label: "Máy tính", Icon: Monitor }, { value: "tablet", label: "Máy tính bảng", Icon: Tablet }, { value: "mobile", label: "Điện thoại", Icon: Smartphone }] as const;
-  return <section aria-label="Xem trước trực tiếp" className="admin-builder-preview" ref={root}>
+  return <section aria-label="Xem trước trực tiếp" className={`admin-builder-preview${shownOnPhone ? "" : " admin-builder-preview--collapsed"}`} ref={root}>
+    <button aria-expanded={shownOnPhone} className="admin-builder-preview__toggle" onClick={() => setShownOnPhone(value => !value)} type="button">{shownOnPhone ? <EyeOff aria-hidden="true" size={16} /> : <Eye aria-hidden="true" size={16} />}{shownOnPhone ? "Ẩn bản xem trước" : "Hiện bản xem trước"}</button>
     <div className="admin-builder-canvas__toolbar">
       <div aria-label="Thiết bị xem trước" className="admin-canvas-segment" role="radiogroup">
         {devices.map(({ value, label, Icon }) => <button aria-checked={device === value} aria-label={label} className="admin-canvas-tool" key={value} onClick={() => setDevice(value)} role="radio" title={label} type="button"><Icon aria-hidden="true" size={16} /></button>)}

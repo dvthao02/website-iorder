@@ -104,12 +104,13 @@ const nextStatus = {
 export function LeadDetailFooter({ lead, position, canUpdate, canDelete, busy, onPrevious, onNext, onStatus, onDelete }: LeadDetailFooterProps) {
   const next = nextStatus[lead.status];
   return <>
-    {position ? <span aria-label="Chuyển liên hệ" className="mr-auto inline-flex items-center gap-1" role="group">
+    {/* Xóa nằm góc trái, cách xa nút đổi trạng thái để không bấm nhầm trên điện thoại. */}
+    {canDelete ? <AdminButton className="mr-auto" disabled={busy} leadingIcon={<Trash2 aria-hidden="true" size={14} />} onClick={onDelete} size="sm" title="Xóa liên hệ rác (xóa cả thông tin khách)" type="button" variant="danger">Xóa</AdminButton> : <span className="mr-auto" />}
+    {position ? <span aria-label="Chuyển liên hệ" className="inline-flex items-center gap-1" role="group">
       <AdminButton aria-label="Liên hệ trước" disabled={position.index <= 0} leadingIcon={<ChevronLeft aria-hidden="true" size={15} />} onClick={onPrevious} size="sm" title="Liên hệ trước (↑ hoặc K)" type="button" variant="ghost">Trước</AdminButton>
       <small aria-live="polite" className="admin-text-muted">{position.index + 1}/{position.total}</small>
       <AdminButton aria-label="Liên hệ sau" disabled={position.index >= position.total - 1} leadingIcon={<ChevronRight aria-hidden="true" size={15} />} onClick={onNext} size="sm" title="Liên hệ sau (↓ hoặc J)" type="button" variant="ghost">Sau</AdminButton>
-    </span> : <span className="mr-auto" />}
-    {canDelete ? <AdminButton disabled={busy} leadingIcon={<Trash2 aria-hidden="true" size={14} />} onClick={onDelete} size="sm" title="Xóa liên hệ rác (xóa cả thông tin khách)" type="button" variant="danger">Xóa</AdminButton> : null}
+    </span> : null}
     <AdminButton disabled={!canUpdate || busy} leadingIcon={next.icon} onClick={() => onStatus(next.status)} size="sm" title={canUpdate ? `Chuyển sang “${statusLabel[next.status]}”` : deniedUpdate} type="button" variant={next.variant}>{busy ? "Đang lưu…" : next.label}</AdminButton>
   </>;
 }

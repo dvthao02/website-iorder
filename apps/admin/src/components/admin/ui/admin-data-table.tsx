@@ -71,7 +71,7 @@ function nextSort(current: AdminTableSort, key: string, first: SortDirection): A
 }
 
 function SelectAllCheckbox({ checked, indeterminate, onChange }: { checked: boolean; indeterminate: boolean; onChange: (checked: boolean) => void }) {
-  return <input aria-label="Chọn tất cả dòng trên trang" checked={checked} onChange={(event) => onChange(event.target.checked)} ref={(element) => { if (element) element.indeterminate = indeterminate; }} type="checkbox" />;
+  return <label className="admin-data-table__check"><input aria-label="Chọn tất cả dòng trên trang" checked={checked} onChange={(event) => onChange(event.target.checked)} ref={(element) => { if (element) element.indeterminate = indeterminate; }} type="checkbox" /></label>;
 }
 
 function createDefaultSettings<Row>(columns: AdminDataTableColumn<Row>[]): TableSettings {
@@ -278,8 +278,7 @@ export function AdminDataTable<Row>({ tableId, columns, rows, getRowId, getRowLa
 
   return <>
     <div className={["admin-data-table", maxHeight ? "admin-data-table--scrollable" : "", showSettingsButton ? "admin-data-table--settings" : ""].filter(Boolean).join(" ")}>
-      <p className="admin-data-table__scroll-hint">Vuốt ngang để xem thêm cột</p>
-      <div aria-label="Bảng dữ liệu. Cuộn ngang để xem thêm cột." className="admin-data-table__scroll" role="region" style={maxHeight ? { maxHeight } : undefined} tabIndex={0}>
+      <div aria-label="Bảng dữ liệu" className="admin-data-table__scroll" role="region" style={maxHeight ? { maxHeight } : undefined} tabIndex={0}>
         <table style={{ minWidth: minTableWidth }}>
           <colgroup>{selectable ? <col style={{ width: selectColumnWidth }} /> : null}{columnLayout.map(({ column, width }) => <col key={column.id} style={{ width }} />)}</colgroup>
           <thead><tr>{selectable ? <th className="admin-data-table__select-cell admin-data-table__pinned-cell" style={{ left: 0, position: "sticky", zIndex: 4 }}><SelectAllCheckbox checked={selectableRowIds.length > 0 && selectedOnPage === selectableRowIds.length} indeterminate={selectedOnPage > 0 && selectedOnPage < selectableRowIds.length} onChange={togglePage} /></th> : null}{columnLayout.map(({ column, pinned, left }, index) => {
@@ -306,11 +305,12 @@ export function AdminDataTable<Row>({ tableId, columns, rows, getRowId, getRowLa
             if (!onRowClick || event.target !== event.currentTarget || event.key !== "Enter" && event.key !== " ") return;
             event.preventDefault();
             onRowClick(row);
-          }} tabIndex={onRowClick ? 0 : undefined}>{selectable ? <td className="admin-data-table__select-cell admin-data-table__pinned-cell" style={{ left: 0, position: "sticky", zIndex: 1 }}>{rowSelectable ? <input aria-label={`Chọn ${getRowLabel(row)}`} checked={selected.has(rowId)} onChange={(event) => toggleRow(rowId, event.target.checked)} type="checkbox" /> : null}</td> : null}{columnLayout.map(({ column, pinned, left }) => {
+          }} tabIndex={onRowClick ? 0 : undefined}>{selectable ? <td className="admin-data-table__select-cell admin-data-table__pinned-cell" style={{ left: 0, position: "sticky", zIndex: 1 }}>{rowSelectable ? <label className="admin-data-table__check"><input aria-label={`Chọn ${getRowLabel(row)}`} checked={selected.has(rowId)} onChange={(event) => toggleRow(rowId, event.target.checked)} type="checkbox" /></label> : null}</td> : null}{columnLayout.map(({ column, pinned, left }, index) => {
             const isActionsColumn = column.id === "actions";
             const style: CSSProperties = isActionsColumn ? { right: 0, position: "sticky", width: widthOf(column), zIndex: 2 } : pinned ? { left, position: "sticky", width: widthOf(column), zIndex: 1 } : { width: widthOf(column) };
-            const className = [column.align === "right" && !isActionsColumn ? "admin-data-table__cell--right" : "", pinned ? "admin-data-table__pinned-cell" : "", isActionsColumn ? "admin-data-table__actions-cell" : ""].filter(Boolean).join(" ");
-            return <td className={className || undefined} key={column.id} style={style}>{column.cell(row)}</td>;
+            const className = [column.align === "right" && !isActionsColumn ? "admin-data-table__cell--right" : "", pinned ? "admin-data-table__pinned-cell" : "", isActionsColumn ? "admin-data-table__actions-cell" : "", index === 0 ? "admin-data-table__primary-cell" : ""].filter(Boolean).join(" ");
+            // data-label: trên điện thoại mỗi dòng thành một thẻ, tên cột đứng trước giá trị.
+            return <td className={className || undefined} data-label={isActionsColumn ? undefined : settings.labels[column.id] ?? column.label} key={column.id} style={style}>{column.cell(row)}</td>;
           })}</tr>; })}</tbody>
         </table>
       </div>

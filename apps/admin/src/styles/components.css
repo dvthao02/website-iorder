@@ -485,7 +485,6 @@
   /* Bảng */
   .admin-data-table { min-width: 0; }
   /* Bảng đứng riêng có viền bo; bảng nằm trong card danh sách thì sát mép card, chỉ còn viền trên. */
-  .admin-data-table__scroll-hint { display: none; }
   .admin-data-table__scroll { overflow: auto; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); }
   /* Bảng đặt maxHeight: cuộn dọc trong khung (danh sách dài như 200 lượt IP), hàng tiêu đề dính trên cùng khi cuộn. */
   .admin-data-table.admin-data-table--scrollable th { position: sticky; top: 0; z-index: 2; }
@@ -560,9 +559,39 @@
   .admin-data-table > .admin-data-table__empty { border: 1px solid var(--cms-border); border-top: 0; border-radius: 0 0 var(--cms-radius-component) var(--cms-radius-component); padding: 28px 16px; color: var(--cms-muted); text-align: center; }
   .admin-data-table__scroll:has(+ .admin-data-table__empty) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
   :is(.admin-list-page > .admin-card, .admin-list-manager__card, .admin-card--flush, .admin-dashboard__recent) > .admin-data-table > .admin-data-table__empty { border-width: 0; border-radius: 0; }
+  .admin-data-table__check { display: contents; }
+  /* Điện thoại: bảng đổi thành danh sách, mỗi dòng một thẻ (cột đầu làm tiêu đề, các cột khác kèm tên cột), không phải vuốt ngang.
+     Hàng tiêu đề chỉ còn ô chọn tất cả, các nút sắp xếp và nút chọn cột. */
   @media (max-width: 680px) {
-    .admin-data-table__scroll-hint { display: block; margin: 0; border-top: 1px solid var(--cms-border); padding: 7px 12px; color: var(--cms-muted); font-size: var(--cms-text-xs); }
-    .admin-data-table__scroll { overscroll-behavior-x: contain; }
+    .admin-data-table__scroll { overflow-x: hidden; }
+    .admin-data-table table { display: block; min-width: 0 !important; }
+    .admin-data-table colgroup { display: none; }
+    .admin-data-table :is(thead, tbody) { display: block; }
+    .admin-data-table thead:not(:has(input, .admin-data-table__sort, .admin-data-table__settings-button)) { display: none; }
+    .admin-data-table thead tr { position: relative; display: flex; min-height: 44px; flex-wrap: wrap; align-items: center; gap: 0 14px; border-bottom: 1px solid var(--cms-border); background: var(--cms-subtle); padding: 2px 12px; }
+    .admin-data-table thead tr:has(.admin-data-table__settings-button) { padding-right: 56px; }
+    .admin-data-table thead tr:has(.admin-data-table__sort)::before { content: "Sắp xếp:"; order: -1; color: var(--cms-muted); font-size: var(--cms-text-xs); }
+    .admin-data-table.admin-data-table th { display: none; position: static !important; width: auto !important; height: 40px; align-items: center; border: 0; background: transparent; padding: 0 !important; box-shadow: none; }
+    .admin-data-table.admin-data-table th:is(.admin-data-table__select-cell, :has(.admin-data-table__sort), :has(.admin-data-table__settings-button)) { display: flex; }
+    .admin-data-table.admin-data-table th.admin-data-table__select-cell { order: -2; width: 32px !important; height: 44px; justify-content: center; }
+    /* Nút chọn cột ghim ở góc phải, không rớt xuống dòng riêng khi có nhiều nút sắp xếp. */
+    .admin-data-table th:has(> .admin-data-table__settings-button):not(:has(.admin-data-table__sort)) { position: absolute !important; top: 2px; right: 8px; }
+    .admin-data-table th:has(> .admin-data-table__settings-button):not(:has(.admin-data-table__sort)) > .admin-data-table__head { display: none; }
+    .admin-data-table.admin-data-table th:has(> .admin-data-table__settings-button) > .admin-data-table__head { padding-right: 0; }
+    .admin-data-table :is(.admin-data-table__pin-toggle, .admin-data-table__resize-handle) { display: none; }
+    .admin-data-table .admin-data-table__settings-button { position: static; width: 40px; height: 40px; flex: 0 0 auto; transform: none; }
+    .admin-data-table tbody tr { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; border-bottom: 1px solid var(--cms-border); background: var(--cms-card); padding: 10px 12px; }
+    .admin-data-table tbody tr:last-child { border-bottom: 0; }
+    .admin-data-table tbody tr.admin-data-table__row--selected { background: var(--cms-primary-soft); }
+    .admin-data-table.admin-data-table tbody tr td { display: flex; position: static !important; width: auto !important; height: auto; min-width: 0; max-width: 100%; align-items: center; gap: 5px; border: 0; background: transparent; padding: 0 !important; box-shadow: none; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+    .admin-data-table.admin-data-table tbody tr td:empty { display: none; }
+    .admin-data-table tbody td[data-label]:not(.admin-data-table__primary-cell)::before { content: attr(data-label) ":"; flex: 0 0 auto; color: var(--cms-muted); font-size: var(--cms-text-xs); }
+    .admin-data-table.admin-data-table tbody tr td.admin-data-table__primary-cell { flex: 1 0 100%; font-weight: 600; }
+    .admin-data-table.admin-data-table tbody tr td.admin-data-table__actions-cell { flex: 1 0 100%; justify-content: flex-end; }
+    .admin-data-table tbody tr:has(> .admin-data-table__select-cell) { padding-left: 48px; }
+    .admin-data-table.admin-data-table tbody tr td.admin-data-table__select-cell { position: absolute !important; top: 0; left: 0; width: 44px !important; justify-content: center; }
+    .admin-data-table__check { display: grid; width: 44px; height: 44px; place-items: center; cursor: pointer; }
+    .admin-data-table .admin-select--compact { width: auto; }
   }
 
   /* Hộp cấu hình cột */
@@ -1379,6 +1408,12 @@
   .admin-builder-editing-item .admin-list-editor__controls { display: none; }
   .admin-builder-preview { display: flex; min-width: 0; flex-direction: column; gap: 8px; }
   .admin-builder-preview > p { margin: 0; }
+  .admin-builder-preview__toggle { display: none; }
+  @media (max-width: 760px) {
+    .admin-blocks--builder .admin-builder-preview__toggle { display: inline-flex; min-height: 44px; flex: 0 0 auto; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--cms-border-strong); border-radius: var(--cms-radius-component); background: var(--cms-card); color: var(--cms-text); font-size: var(--cms-text-sm); font-weight: 500; }
+    .admin-blocks--builder.admin-blocks--builder > .admin-builder-preview--collapsed { height: auto; min-height: 0; }
+    .admin-blocks--builder > .admin-builder-preview--collapsed > :not(.admin-builder-preview__toggle) { display: none; }
+  }
   .admin-builder-canvas__toolbar { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px; }
   .admin-canvas-segment { display: inline-flex; gap: 2px; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); padding: 2px; }
   .admin-canvas-actions { display: inline-flex; gap: 2px; margin-left: auto; }
@@ -2064,5 +2099,14 @@
   @media (max-width: 520px) {
     .admin-consult-popup__statusbar { display: grid; }
     .admin-consult-popup__statusbar > .admin-consult-popup__switch { width: 100%; justify-content: space-between; border-top: 1px solid var(--cms-border); padding-top: 9px; }
+  }
+
+  /* Màn cảm ứng: nút, tab và ô chọn cao tối thiểu 40px để bấm bằng ngón tay không trượt. Máy tính dùng chuột giữ cỡ gọn.
+     Dùng min-height/min-width nên thắng mọi height/width khai báo ở nơi khác. */
+  @media (pointer: coarse) {
+    html :is(.admin-button, .admin-filter-bar__more-button, .admin-bulk-menu > summary, .admin-bulk-menu__item, .admin-transfer-menu > summary, .admin-transfer-menu__item, .admin-view-tabs__tab, .admin-block-tabs__tab, .admin-builder-item__select, .admin-data-table__sort, .admin-call-list__name a, select.admin-select--compact, select.admin-pagination__select) { min-height: 40px; }
+    html :is(.admin-button--sm, .admin-content-actions__button, .lead-quick-actions > *, .admin-canvas-tool, .admin-mobile-navigation-toggle, .admin-topbar__view-site, .admin-notifications > summary, .admin-detail-panel__close, .admin-side-panel__close) { min-width: 40px; min-height: 40px; }
+    html :is(.lead-quick-actions > a, .admin-call-list__name a, a.admin-range-filter__item) { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; }
+    html .admin-pagination .admin-button { min-width: 40px; }
   }
 }
