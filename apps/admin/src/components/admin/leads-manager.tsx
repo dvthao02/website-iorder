@@ -53,6 +53,8 @@ export function LeadsManager({ initialPage, initialQuery, initialOpen = null }: 
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [merging, setMerging] = useState(false);
   const [openId, setOpenId] = useState<string | null>(initialOpen?.id ?? null);
+  // Ghi chú đang gõ theo từng liên hệ. `base` là ghi chú đã lưu lúc gõ: dữ liệu mới về (đã lưu xong) thì bản nháp tự hết hiệu lực.
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, { base: string; value: string; sent?: boolean }>>({});
   const { selectedIds, setSelectedIds, clear } = useRowSelection(JSON.stringify(initialQuery));
   const { busy: bulkBusy, run } = useBulkAction();
   const canUpdate = can("leads.update");
@@ -61,6 +63,18 @@ export function LeadsManager({ initialPage, initialQuery, initialOpen = null }: 
   const openLead = leads.find((lead) => lead.id === openId) ?? (initialOpen && initialOpen.id === openId ? initialOpen : null);
   const myName = assignees.find((person) => person.id === userId)?.name ?? null;
   const openIndex = leads.findIndex((lead) => lead.id === openId);
+  const draftOf = (lead: Lead) => {
+    const draft = noteDrafts[lead.id];
+    return draft && draft.base === (lead.internalNote ?? "") ? draft.value : undefined;
+  };
+  const unsavedNote = (lead: Lead) => {
+    if (noteDrafts[lead.id]?.sent) return undefined;
+    const note = draftOf(lead)?.trim();
+    return note !== undefined && note !== (lead.internalNote ?? "") ? note : undefined;
+  };
+  // Đã gửi lên máy chủ thì không gửi lại, nhưng vẫn giữ chữ trong ô tới khi dữ liệu mới về.
+  const markNoteSent = (id: string) => setNoteDrafts((drafts) => drafts[id] ? { ...drafts, [id]: { ...drafts[id], sent: true } } : drafts);
+  useNavigationGuard(openLead !== null && unsavedNote(openLead) !== undefined && !loading && busy.size === 0);
 
   // Phím tắt khi khung chi tiết đang mở: ↓ hoặc J sang liên hệ sau, ↑ hoặc K về liên hệ trước. Không áp dụng khi đang gõ vào ô nhập,
   // giữ phím bổ trợ hoặc focus nằm ngoài khung (ví dụ hộp xác nhận đang mở).
@@ -102,7 +116,9 @@ export function LeadsManager({ initialPage, initialQuery, initialOpen = null }: 
 
   /** Cập nhật một liên hệ (trạng thái, ghi chú, người phụ trách, thông tin khách); trả về true khi lưu được. */
   async function update(id: string, patch: LeadPatch): Promise<boolean> {
-    if (loading || pending.current.has(id)) return false;
+    // Lưu riêng ghi chú vẫn được khi danh sách đang tải lại: nếu chặn, ghi chú tự lưu lúc rời khung sẽ bị bỏ qua.
+    const noteOnly = Object.keys(patch).every((field) => field === "internalNote");
+    if ((loading && !noteOnly) || pending.current.has(id)) return false;
     const current = leads.find(lead => lead.id === id) ?? (initialOpen?.id === id ? initialOpen : undefined);
     const only = (key: keyof LeadPatch) => Object.keys(patch).every((field) => field === key);
     if (only("status") && current?.status === patch.status) return false;
@@ -144,7 +160,10 @@ export function LeadsManager({ initialPage, initialQuery, initialOpen = null }: 
    */
   async function updateOpen(lead: Lead, patch: LeadPatch) {
     const index = leads.findIndex((item) => item.id === lead.id);
-    const saved = await update(lead.id, patch);
+    // Đổi trạng thái hay sửa gì khác thì lưu luôn ghi chú đang gõ.
+    const note = unsavedNote(lead);
+    const saved = await update(lead.id, note !== undefined && patch.internalNote === undefined ? { ...patch, internalNote: note } : patch);
+    if (saved && (note !== undefined || patch.internalNote !== undefined)) markNoteSent(lead.id);
     if (saved && index >= 0 && patch.status !== undefined && filter !== "all" && patch.status !== filter) {
       const neighbour = leads[index + 1] ?? leads[index - 1];
       if (neighbour) setOpenId(neighbour.id); else closePanel();
@@ -156,6 +175,22 @@ export function LeadsManager({ initialPage, initialQuery, initialOpen = null }: 
     const neighbour = leads[openIndex + offset];
     if (neighbour) setOpenId(neighbour.id);
   }
+
+  // Đóng khung hoặc chuyển sang khách khác (nút, phím J/K, bấm dòng khác) khi còn ghi chú chưa lưu thì tự lưu.
+  const saveNoteOnLeave = useRef<(id: string) => void>(() => {});
+  useEffect(() => {
+    saveNoteOnLeave.current = (id) => {
+      const lead = leads.find((item) => item.id === id) ?? (initialOpen?.id === id ? initialOpen : undefined);
+      const note = lead ? unsavedNote(lead) : undefined;
+      if (note !== undefined) void update(id, { internalNote: note }).then((saved) => { if (saved) markNoteSent(id); });
+    };
+  });
+  const previousOpenId = useRef(openId);
+  useEffect(() => {
+    const left = previousOpenId.current;
+    previousOpenId.current = openId;
+    if (left && left !== openId) saveNoteOnLeave.current(left);
+  }, [openId]);
 
   // Xem mọi liên hệ cùng số điện thoại: tìm theo số (tìm kiếm khớp mọi cách viết) và bỏ lọc trạng thái, nguồn, người phụ trách.
   function showSamePhone(lead: Lead) {
@@ -174,6 +209,7 @@ export function LeadsManager({ initialPage, initialQuery, initialOpen = null }: 
       const response = await fetch(`/api/v1/admin/leads/${lead.id}`, { method: "DELETE" });
       if (!response.ok) throw adminApiError(await readAdminJson(response), "Không thể xóa liên hệ.", response.status);
       showToast("Đã xóa liên hệ.", "success");
+      setNoteDrafts((drafts) => Object.fromEntries(Object.entries(drafts).filter(([id]) => id !== lead.id)));
       closePanel();
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Không kết nối được máy chủ.", "error");
@@ -319,6 +355,7 @@ export function LeadsManager({ initialPage, initialQuery, initialOpen = null }: 
     >
       {openLead ? <LeadDetailPanel
         assignees={assignees} busy={busy.has(openLead.id)} canUpdate={canUpdate} key={openLead.id} lead={openLead} myName={myName}
+        noteDraft={draftOf(openLead)} onNoteDraft={(value) => setNoteDrafts((drafts) => ({ ...drafts, [openLead.id]: { base: openLead.internalNote ?? "", value } }))}
         onShowSamePhone={() => showSamePhone(openLead)} onUpdate={(patch) => updateOpen(openLead, patch)} userId={userId}
       /> : null}
     </AdminSidePanel>

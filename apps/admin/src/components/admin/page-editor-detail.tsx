@@ -28,7 +28,7 @@ import { useAdminConfirm } from "./ui/admin-confirm-dialog";
 import { AdminButton } from "./ui/admin-button";
 import { useAdminPermissions } from "./ui/admin-permissions";
 import { createTransientDraftStore } from "./ui/transient-draft-store";
-import { ContentStatusChoice, contentStatusBadge, contentSubmitLabel } from "./ui/content-status-choice";
+import { ContentStatusChoice, contentSavedMessage, contentStatusBadge, contentSubmitLabel } from "./ui/content-status-choice";
 import { SeoAssistant } from "./ui/seo-assistant";
 import { seoChecks, suggestPageSeoDescription } from "@iorder/shared/server/shared/seo";
 import { toSlug } from "@/lib/slug";
@@ -97,7 +97,9 @@ export function PageEditorDetail({ page }: { page?: AdminPage }) {
   const seoResults = seoChecks({ title: form.title, seoTitle: form.seoTitle, seoDescription: form.seoDescription, excerpt: autoDescription, slug: form.slug, hasCover: false, focusKeyword: form.seo.focusKeyword }).filter(check => seoCheckIds.includes(check.id));
   const seoPassed = seoResults.filter(check => check.ok).length;
   // Giữ trạng thái thì nút là "Lưu thay đổi"; đổi trạng thái thì nút nói rõ hành động (Xuất bản, Gửi duyệt…).
-  const submitText = page && form.status === page.status ? "Lưu thay đổi" : contentSubmitLabel(form.status, page?.status, "trang");
+  // Trang đang đăng thì luôn nói "Cập nhật trang đã đăng", để không ai tưởng bấm lưu chỉ là lưu nháp.
+  const keepsHiddenStatus = Boolean(page && form.status === page.status && form.status !== "published");
+  const submitText = keepsHiddenStatus ? "Lưu thay đổi" : contentSubmitLabel(form.status, page?.status, "trang");
   const formRef = useRef<HTMLFormElement>(null);
   // Ctrl+S / ⌘+S lưu ngay, không phải cuộn xuống thanh lưu.
   useEffect(() => {
@@ -145,8 +147,9 @@ export function PageEditorDetail({ page }: { page?: AdminPage }) {
       if (!Number.isSafeInteger(nextVersion) || nextVersion !== (savedVersion ?? 0) + 1) throw new Error("Phiên bản phản hồi lưu trang không hợp lệ. Kiểm tra danh sách trước khi thử lại.");
       setSavedVersion(nextVersion);
       markSaved();
-      setMessage("Đã lưu thay đổi và tạo phiên bản mới.");
-      showToast("Đã lưu thay đổi và tạo phiên bản mới.", "success");
+      const savedNotice = keepsHiddenStatus && form.status !== "draft" ? "Đã lưu thay đổi." : contentSavedMessage(form.status, page?.status, "trang");
+      setMessage(savedNotice);
+      showToast(savedNotice, "success");
       if (!page) router.replace(`/admin/pages/${savedId}`);
       router.refresh();
     } catch (error) { const notice = error instanceof Error ? error.message : "Không thể lưu trang lúc này."; setSaveError(notice); showToast(notice, "error"); }

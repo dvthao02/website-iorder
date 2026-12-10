@@ -119,6 +119,34 @@ export const adminOfferingInputSchema = z
     }
   });
 
+const offeringFieldProblems: Record<string, string> = {
+  title: "Nhập tên ở phần đầu trang (tối đa 220 ký tự).",
+  slug: "Đường dẫn chỉ gồm chữ thường không dấu, số và dấu gạch nối.",
+  summary: "Tóm tắt tối đa 10.000 ký tự.",
+  description: "Mô tả tối đa 20.000 ký tự.",
+  category: "Nhãn nhóm tối đa 180 ký tự.",
+  bestFor: "Ô “Phù hợp với” tối đa 500 ký tự.",
+  keyValue: "Ô “Giá trị nổi bật” tối đa 500 ký tự.",
+  metrics: "Mỗi điểm nổi bật tối đa 500 ký tự, tối đa 50 mục.",
+  tags: "Mỗi thẻ tối đa 500 ký tự, tối đa 50 thẻ.",
+  items: "Nội dung liên quan: tên tối đa 500 ký tự, đường dẫn bắt đầu bằng / hoặc https://.",
+  blocks: "Một thành phần trong trang còn thiếu hoặc sai thông tin.",
+  pricing: "Bảng giá còn thiếu hoặc sai thông tin.",
+  scheduledAt: "Chọn thời điểm đăng.",
+  seoTitle: "Tiêu đề trên Google tối đa 70 ký tự.",
+  seoDescription: "Mô tả trên Google tối đa 180 ký tự.",
+  canonicalUrl: "Địa chỉ chính thức phải là liên kết đầy đủ, bắt đầu bằng https://.",
+};
+
+/** Lỗi đầu tiên của dữ liệu sản phẩm/giải pháp, gọi đúng tên ô người vận hành thấy trong CMS. `path` để CMS mở đúng chỗ. */
+export function offeringInputProblem(issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; code?: string; message: string }>) {
+  const issue = issues[0];
+  const path = (issue?.path ?? []).map(String);
+  const field = (path[0] === "content" ? path[1] : path[0]) ?? "";
+  if (field === "description" && issue?.code === "custom") return { path, message: "Trang chưa có nội dung. Thêm ít nhất một thành phần rồi lưu lại." };
+  return { path, message: offeringFieldProblems[field] ?? "Kiểm tra lại thông tin đã nhập." };
+}
+
 export const adminOfferingSchema = adminOfferingInputSchema
   .safeExtend({
     id: z.string().uuid(),

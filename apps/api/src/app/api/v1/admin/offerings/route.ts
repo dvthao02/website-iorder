@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { getRequestAdministrator } from "@iorder/shared/server/auth/request-administrator";
 import { hasDatabaseErrorCode } from "@iorder/shared/server/shared/database-error";
-import { publicOfferingTypeSchema } from "@iorder/shared/server/offerings/offering-content.contract";
+import { offeringInputProblem, publicOfferingTypeSchema } from "@iorder/shared/server/offerings/offering-content.contract";
 import { createAdminOffering, getAdminOfferingsPage, getAdminOfferingSummariesPage } from "@iorder/shared/server/offerings/offerings.service";
 import { adminListQuerySchema, listSortParams } from "@iorder/shared/server/shared/admin-list.contract";
 import { denyPublishUnless, requestedStatusOf } from "@/lib/admin-access";
@@ -78,15 +78,15 @@ async function handlePOST(request: Request) {
     return NextResponse.json({ offering }, { status: 201 });
   } catch (error: unknown) {
     if (error instanceof z.ZodError) {
-      return phanHoiLoi("INVALID_INPUT", "Vui lòng kiểm tra lại các trường bắt buộc của Offering.", 400);
+      return phanHoiLoi("INVALID_INPUT", offeringInputProblem(error.issues).message, 400);
     }
 
     if (hasDatabaseErrorCode(error, "23505")) {
-      return phanHoiLoi("DUPLICATE_SLUG", "Slug đã tồn tại trong nhóm nội dung này.", 409);
+      return phanHoiLoi("DUPLICATE_SLUG", "Đường dẫn này đã được dùng. Hãy đổi đường dẫn khác.", 409);
     }
 
     logger.error("Tạo Offering trong CMS thất bại.", { request, error });
-    return phanHoiLoi("INTERNAL_ERROR", "Không thể tạo Offering lúc này. Vui lòng thử lại.", 500);
+    return phanHoiLoi("INTERNAL_ERROR", "Không thể tạo nội dung lúc này. Vui lòng thử lại.", 500);
   }
 }
 

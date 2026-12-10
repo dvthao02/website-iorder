@@ -21,6 +21,9 @@ type LeadDetailPanelProps = {
   busy: boolean;
   /** Gửi phần sửa; trả về true khi lưu được. */
   onUpdate: (patch: LeadPatch) => Promise<boolean>;
+  /** Ghi chú đang gõ chưa lưu (undefined = chưa sửa gì) và nơi cha giữ nó. */
+  noteDraft: string | undefined;
+  onNoteDraft: (note: string) => void;
   onShowSamePhone: () => void;
 };
 
@@ -28,7 +31,7 @@ const deniedUpdate = "Cần quyền cập nhật liên hệ.";
 
 // Khung chi tiết một liên hệ: thông tin khách (sửa được), thiết bị hỏi mua, trạng thái, người phụ trách, ghi chú nội bộ, xóa.
 // Cha đặt `key` theo mã liên hệ nên mở liên hệ khác thì biểu mẫu sửa tự đóng.
-export function LeadDetailPanel({ lead, assignees, userId, myName, canUpdate, busy, onUpdate, onShowSamePhone }: LeadDetailPanelProps) {
+export function LeadDetailPanel({ lead, assignees, userId, myName, canUpdate, busy, onUpdate, onShowSamePhone, noteDraft, onNoteDraft }: LeadDetailPanelProps) {
   const [editing, setEditing] = useState(false);
   const phone = phoneLinks(lead.phone);
   return <>
@@ -68,7 +71,7 @@ export function LeadDetailPanel({ lead, assignees, userId, myName, canUpdate, bu
             {lead.assignedAt ? <small className="admin-text-muted">Giao lúc {dateTimeFormatter.format(new Date(lead.assignedAt))}</small> : <small className="admin-text-muted">Chưa giao cho ai.</small>}
           </span>
         </dd></div>
-        <div><dt>Ghi chú nội bộ</dt><dd className="font-normal"><LeadNoteEditor canUpdate={canUpdate} key={`${lead.id}:${lead.internalNote ?? ""}`} lead={lead} onSave={(note) => void onUpdate({ internalNote: note })} saving={busy} /></dd></div>
+        <div><dt>Ghi chú nội bộ</dt><dd className="font-normal"><LeadNoteEditor canUpdate={canUpdate} draft={noteDraft} lead={lead} onDraftChange={onNoteDraft} onSave={(note) => void onUpdate({ internalNote: note })} saving={busy} /></dd></div>
       </dl>
     </div>
   </>;

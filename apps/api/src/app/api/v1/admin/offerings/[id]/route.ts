@@ -6,7 +6,7 @@ import { z } from "zod";
 import { getRequestAdministrator } from "@iorder/shared/server/auth/request-administrator";
 import { hasDatabaseErrorCode } from "@iorder/shared/server/shared/database-error";
 import { contentDeleteRequestSchema, contentStateRequestSchema, contentUpdateRequestSchema, ContentVersionConflictError } from "@iorder/shared/server/shared/content-version";
-import { publicOfferingTypeSchema } from "@iorder/shared/server/offerings/offering-content.contract";
+import { offeringInputProblem, publicOfferingTypeSchema } from "@iorder/shared/server/offerings/offering-content.contract";
 import { changeAdminOfferingState, deleteArchivedAdminOffering, getAdminOfferingById, updateAdminOffering } from "@iorder/shared/server/offerings/offerings.service";
 import { denyPublishUnless, requestedStatusOf } from "@/lib/admin-access";
 import { logger } from "@iorder/shared/server/shared/logger";
@@ -53,7 +53,7 @@ async function handlePATCH(request: Request, { params }: OfferingRouteProps) {
 
   const { id } = await params;
   if (!z.string().uuid().safeParse(id).success) {
-    return phanHoiLoi("INVALID_INPUT", "Offering cần cập nhật không hợp lệ.", 400);
+    return phanHoiLoi("INVALID_INPUT", "Nội dung cần cập nhật không hợp lệ.", 400);
   }
 
   let body: unknown;
@@ -86,7 +86,7 @@ async function handlePATCH(request: Request, { params }: OfferingRouteProps) {
     if (denied) return denied;
     const offering = await updateAdminOffering(id, values, administrator.userId, undefined, expectedVersion);
     if (!offering) {
-      return phanHoiLoi("NOT_FOUND", "Không tìm thấy Offering cần cập nhật.", 404);
+      return phanHoiLoi("NOT_FOUND", "Không tìm thấy nội dung cần cập nhật.", 404);
     }
 
     lamMoiNoiDungCatalog(offering.type, offering.slug);
@@ -94,15 +94,15 @@ async function handlePATCH(request: Request, { params }: OfferingRouteProps) {
   } catch (error: unknown) {
     if (error instanceof ContentVersionConflictError) return phanHoiLoi("VERSION_CONFLICT", error.message, 409);
     if (error instanceof z.ZodError) {
-      return phanHoiLoi("INVALID_INPUT", "Vui lòng kiểm tra lại các trường bắt buộc của Offering.", 400);
+      return phanHoiLoi("INVALID_INPUT", offeringInputProblem(error.issues).message, 400);
     }
 
     if (hasDatabaseErrorCode(error, "23505")) {
-      return phanHoiLoi("DUPLICATE_SLUG", "Slug đã tồn tại trong nhóm nội dung này.", 409);
+      return phanHoiLoi("DUPLICATE_SLUG", "Đường dẫn này đã được dùng. Hãy đổi đường dẫn khác.", 409);
     }
 
     logger.error("Cập nhật Offering trong CMS thất bại.", { request, error });
-    return phanHoiLoi("INTERNAL_ERROR", "Không thể cập nhật Offering lúc này. Vui lòng thử lại.", 500);
+    return phanHoiLoi("INTERNAL_ERROR", "Không thể cập nhật nội dung lúc này. Vui lòng thử lại.", 500);
   }
 }
 
@@ -114,7 +114,7 @@ async function handleDELETE(request: Request, { params }: OfferingRouteProps) {
 
   const { id } = await params;
   if (!z.string().uuid().safeParse(id).success) {
-    return phanHoiLoi("INVALID_INPUT", "Offering cần xóa không hợp lệ.", 400);
+    return phanHoiLoi("INVALID_INPUT", "Nội dung cần xóa không hợp lệ.", 400);
   }
 
   let body: unknown;

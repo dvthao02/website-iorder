@@ -26,7 +26,7 @@ import { useNavigationGuard } from "./ui/use-navigation-guard";
 import { useRevisionRestore } from "./ui/use-revision-restore";
 
 import { seoChecks, seoPrepublishIssues, truncateAtWord } from "@iorder/shared/server/shared/seo";
-import type { AdminOffering, AdminOfferingInput, PublicOfferingType } from "@iorder/shared/server/offerings/offering-content.contract";
+import { adminOfferingInputSchema, offeringInputProblem, type AdminOffering, type AdminOfferingInput, type PublicOfferingType } from "@iorder/shared/server/offerings/offering-content.contract";
 import { AppearanceEditor, defaultAppearance } from "./block-appearance-fields";
 import { detailHeroLayoutSchema } from "@iorder/shared/server/shared/appearance";
 import { DetailHeroLayoutFields } from "./ui/detail-hero-layout-fields";
@@ -167,10 +167,21 @@ export function OfferingEditor({ offering, offeringType, offeringTypeLabel, onSa
     requestAnimationFrame(() => document.getElementById(`page-block-${index}`)?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }));
   }
 
+  function showField([root, field, index]: string[]) {
+    if (["scheduledAt", "seoTitle", "seoDescription", "canonicalUrl", "seo"].includes(root)) { setView("publish"); return; }
+    setView("content");
+    if (root === "content" && field === "blocks" && index !== undefined) jumpToBlock(Number(index));
+    else if (!(root === "content" && ["description", "items", "pricing"].includes(field))) setOpenBlock(-1);
+    if (root === "slug") setEditingSlug(true);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canEdit || saving.current || uploading.current || restore.pending.current) return;
     if (!form.title.trim()) { setView("content"); setOpenBlock(-1); onError(`Nhập tên ${noun} ở phần đầu trang.`); return; }
+    // Kiểm tra trước khi gửi để chỉ đúng ô sai và mở chỗ đó, thay vì chờ máy chủ báo chung chung.
+    const checked = adminOfferingInputSchema.safeParse(offeringFormToInput(form));
+    if (!checked.success) { const problem = offeringInputProblem(checked.error.issues); showField(problem.path); onError(problem.message); return; }
     saving.current = true;
     setIsSaving(true);
 

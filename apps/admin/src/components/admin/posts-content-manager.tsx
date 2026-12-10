@@ -255,7 +255,17 @@ export function PostEditor({ post, taxonomy, onSaved, onError, contentType, onDi
   const [createdTaxonomy, setCreatedTaxonomy] = useState<PostTaxonomy>({ categories: [], tags: [] });
   const categories = [...taxonomy.categories, ...createdTaxonomy.categories.filter((item) => !taxonomy.categories.some((existing) => existing.id === item.id))];
   const tags = [...taxonomy.tags, ...createdTaxonomy.tags.filter((item) => !taxonomy.tags.some((existing) => existing.id === item.id))];
-  const authors = taxonomy.authors ?? [];
+  const [createdAuthors, setCreatedAuthors] = useState<NonNullable<PostTaxonomy["authors"]>>([]);
+  const authors = [...(taxonomy.authors ?? []), ...createdAuthors.filter((item) => !taxonomy.authors?.some((existing) => existing.id === item.id))];
+  // Tạo tác giả ngay trong màn soạn (chưa bật trang riêng) để không phải rời bài đang viết.
+  async function createAuthor(name: string, slug: string) {
+    const values = { name, slug, jobTitle: null, bio: null, avatarMediaId: null, profileUrl: null, isEnabled: false };
+    const payload = await requestAdminJson("/api/v1/admin/authors", "POST", { id: null, values }, "Không thể tạo tác giả.");
+    const id = payload && typeof payload === "object" && "id" in payload && typeof payload.id === "string" ? payload.id : null;
+    if (!id) throw new Error("Phản hồi tạo tác giả không hợp lệ.");
+    setCreatedAuthors((current) => [...current, { id, name, jobTitle: null, isEnabled: false }]);
+    setForm((current) => ({ ...current, authorProfileId: id }));
+  }
   async function createTaxonomy(kind: "categories" | "tags", name: string, slug: string) {
     const values = kind === "categories" ? { parentId: null, name, slug, description: null, sortOrder: 0 } : { name, slug };
     const payload = await requestAdminJson("/api/v1/admin/taxonomy", "POST", { kind, id: null, values }, kind === "categories" ? "Không thể tạo chuyên mục." : "Không thể tạo thẻ.");
@@ -335,7 +345,7 @@ export function PostEditor({ post, taxonomy, onSaved, onError, contentType, onDi
               {authors.map((author) => <option key={author.id} value={author.id}>{author.name}{author.jobTitle ? ` — ${author.jobTitle}` : ""}</option>)}
             </select></label>
           </AdminHintedField>
-          <p className="admin-help">{authors.length ? "Chưa có người cần chọn?" : "Chưa có tác giả nào."} <a href="/admin/authors" rel="noreferrer" target="_blank">Thêm tác giả (mở tab mới)</a>, rồi tải lại trang này để chọn.</p>
+          <AdminInlineCreate disabled={processing || !canEdit} hint="Chức danh, ảnh và trang riêng bổ sung sau ở mục Tác giả." label="tác giả" onCreate={createAuthor} permission="posts.create" />
           <details className="admin-post-editor__panel" open={Boolean(!form.authorProfileId && (form.authorName || form.authorTitle || form.authorUrl))}>
             <summary><strong>Hoặc ghi tác giả khách (không có trang riêng)</strong></summary>
             <div className="admin-post-editor__panel-body">

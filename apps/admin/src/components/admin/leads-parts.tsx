@@ -114,16 +114,16 @@ export function LeadAge({ lead }: { lead: Lead }) {
   </span>;
 }
 
-/** Ghi chú nội bộ: soạn nháp tại chỗ, chỉ lưu khi bấm Lưu. Cha đặt `key` theo ghi chú đã lưu nên sau khi lưu xong ô tự khớp bản mới. */
-export function LeadNoteEditor({ lead, canUpdate, saving, onSave }: { lead: Lead; canUpdate: boolean; saving: boolean; onSave: (note: string) => void }) {
+/** Ghi chú nội bộ. Cha giữ bản đang gõ và tự lưu khi đóng khung, chuyển khách hoặc đổi trạng thái, nên chữ đã gõ không bị mất. */
+export function LeadNoteEditor({ lead, draft, canUpdate, saving, onDraftChange, onSave }: { lead: Lead; draft: string | undefined; canUpdate: boolean; saving: boolean; onDraftChange: (note: string) => void; onSave: (note: string) => void }) {
   const saved = lead.internalNote ?? "";
-  const [draft, setDraft] = useState(saved);
-  const dirty = draft.trim() !== saved;
+  const value = draft ?? saved;
+  const dirty = value.trim() !== saved;
   return <div className="grid gap-2">
-    <textarea aria-label="Ghi chú nội bộ" className="admin-input" disabled={!canUpdate} maxLength={leadInternalNoteMaxLength} onChange={(event) => setDraft(event.target.value)} placeholder="Kết quả cuộc gọi, hẹn gọi lại, báo giá đã gửi…" rows={4} value={draft} />
+    <textarea aria-label="Ghi chú nội bộ" className="admin-input" disabled={!canUpdate || saving} maxLength={leadInternalNoteMaxLength} onChange={(event) => onDraftChange(event.target.value)} placeholder="Kết quả cuộc gọi, hẹn gọi lại, báo giá đã gửi…" rows={4} value={value} />
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <small className="admin-text-muted">Chỉ nhân viên CMS thấy · {draft.length}/{leadInternalNoteMaxLength}</small>
-      <AdminButton disabled={!canUpdate || !dirty || saving} onClick={() => onSave(draft)} size="sm" type="button" variant="secondary">{saving ? "Đang lưu…" : "Lưu ghi chú"}</AdminButton>
+      <small className="admin-text-muted" role="status">{dirty ? "Chưa lưu · tự lưu khi bạn đóng hoặc chuyển khách" : "Chỉ nhân viên CMS thấy"} · {value.length}/{leadInternalNoteMaxLength}</small>
+      <AdminButton disabled={!canUpdate || !dirty || saving} onClick={() => onSave(value)} size="sm" type="button" variant="secondary">{saving ? "Đang lưu…" : "Lưu ghi chú"}</AdminButton>
     </div>
   </div>;
 }
