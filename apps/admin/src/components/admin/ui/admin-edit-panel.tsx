@@ -4,46 +4,10 @@ import { Pencil } from "lucide-react";
 import React, { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { AdminButton } from "./admin-button";
-import { AdminCard, AdminCardTitle } from "./admin-card";
+import { AdminCard } from "./admin-card";
 import { useAdminConfirm } from "./admin-confirm-dialog";
 import { AdminPageBarActions } from "./admin-page-bar";
 import { AdminSidePanel } from "./admin-side-panel";
-
-export type AdminSummaryItem = { label: string; value: ReactNode; wide?: boolean };
-
-/**
- * Thẻ xem thông tin ở màn Cài đặt: chỉ đọc, nút bút chì "Chỉnh sửa" mở khung trượt nửa màn hình để nhập.
- * Người vận hành không nhập thẳng trên trang nên không lỡ tay sửa; chỉ khi bấm Lưu trong khung mới đăng lên website.
- */
-export function AdminSummaryCard({ canEdit = true, children, description, editLabel = "Chỉnh sửa", id, items, onEdit, status, title }: {
-  canEdit?: boolean;
-  /** Nội dung thêm bên dưới danh sách (ví dụ hình xem trước). */
-  children?: ReactNode;
-  /** Lời giải thích cố định, hiện trong chú thích ⓘ cạnh tiêu đề. */
-  description?: ReactNode;
-  editLabel?: string;
-  id: string;
-  items?: AdminSummaryItem[];
-  onEdit: () => void;
-  /** Nhãn trạng thái cạnh nút (ví dụ “Có thay đổi chưa lưu”). */
-  status?: ReactNode;
-  title: string;
-}) {
-  return <AdminCard aria-labelledby={`${id}-title`} data-testid={`${id}-summary`}>
-    <header>
-      <div><AdminCardTitle hint={description} id={`${id}-title`}>{title}</AdminCardTitle></div>
-      <span className="inline-flex flex-wrap items-center gap-2">{status}
-        <AdminButton aria-label={`${editLabel}: ${title}`} data-testid={`${id}-edit`} disabled={!canEdit} leadingIcon={<Pencil aria-hidden="true" size={16} />} onClick={onEdit} variant="secondary">{editLabel}</AdminButton></span>
-    </header>
-    {items?.length ? <dl className="admin-description-list admin-summary-list">
-      {items.map((item) => <div className={item.wide ? "admin-summary-list__wide" : undefined} key={item.label}>
-        <dt>{item.label}</dt>
-        <dd>{item.value === null || item.value === undefined || item.value === "" ? <span className="admin-text-muted">Chưa nhập</span> : item.value}</dd>
-      </div>)}
-    </dl> : null}
-    {children}
-  </AdminCard>;
-}
 
 export type AdminSettingsRow = {
   label: string;
@@ -53,7 +17,7 @@ export type AdminSettingsRow = {
   /** Chữ hiện khi chưa nhập (nói luôn website đang thế nào nếu để trống). */
   empty?: string;
 };
-export type AdminSettingsGroup = { title: string; description: string; rows: AdminSettingsRow[] };
+export type AdminSettingsGroup = { title: string; description: ReactNode; rows: AdminSettingsRow[] };
 
 /**
  * Bảng cài đặt chỉ đọc: mỗi nhóm một hàng (tên nhóm và nơi hiện trên website bên trái, các giá trị bên phải).

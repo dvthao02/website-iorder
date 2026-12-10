@@ -70,7 +70,7 @@ function ErrorCard({ message, href }: { message: string; href?: string }) {
 function SetupCard() {
   return <AdminCard>
     <header><div><h2>Kết nối Umami</h2><p>Số liệu đo bằng Umami tự host, không dùng cookie, tính theo giờ Việt Nam.</p></div></header>
-    <ol className="m-0 grid gap-1.5 pl-5 text-[13px]">
+    <ol className="m-0 grid list-decimal gap-1.5 pl-5 text-[13px]">
       <li>Chạy dịch vụ <code>umami</code> (Compose production đã có; local: <code>docker compose --profile analytics up -d</code>).</li>
       <li>Đăng nhập giao diện Umami, đổi mật khẩu mặc định, thêm website và tạo API key.</li>
       <li>Điền <code>UMAMI_WEBSITE_ID</code>, <code>UMAMI_API_KEY</code> vào cấu hình môi trường rồi khởi động lại Backend và website.</li>

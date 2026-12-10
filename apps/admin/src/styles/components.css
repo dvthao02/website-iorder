@@ -131,12 +131,7 @@
   .admin-description-list dt { color: var(--cms-muted); font-size: var(--cms-text-xs); }
   .admin-description-list dd { margin: 2px 0 0; font-weight: 500; }
   /* Tối đa 3 cột: màn rộng không chia 6–8 cột hẹp làm tiêu đề, URL bị bó và xuống dòng sớm. */
-  .admin-summary-list { grid-template-columns: repeat(auto-fit, minmax(max(240px, calc((100% - 32px) / 3)), 1fr)); }
-  .admin-summary-list > div { min-width: 0; }
-  .admin-summary-list dd { overflow-wrap: anywhere; white-space: pre-line; }
   /* Liên kết dài (URL) phải xuống dòng trong ô, không tràn sang cột bên cạnh. */
-  .admin-summary-list dd .admin-link { display: inline; white-space: normal; overflow-wrap: anywhere; word-break: break-all; }
-  .admin-summary-list__wide { grid-column: 1 / -1; }
   /* Ô ảnh đã chọn: hình thu nhỏ trên nền caro nhạt (logo nền trong suốt vẫn thấy rõ) kèm nhãn chữ. */
   .admin-media-summary { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
   .admin-media-summary__thumb { display: inline-flex; max-width: 100%; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); background: var(--cms-subtle); padding: 4px; }
@@ -153,6 +148,7 @@
   .admin-sheet dl > div + div { border-top: 1px solid var(--cms-border); }
   .admin-sheet dt { color: var(--cms-muted); font-size: var(--cms-text-sm); }
   .admin-sheet dd { min-width: 0; margin: 0; overflow-wrap: anywhere; white-space: pre-line; font-weight: 500; }
+  .admin-sheet__intro .admin-link { display: inline; white-space: normal; }
   .admin-sheet dd .admin-link { position: relative; z-index: 1; display: inline; white-space: normal; overflow-wrap: anywhere; }
   .admin-sheet__empty { color: var(--cms-muted); font-weight: 400; }
   .admin-sheet dd.admin-sheet__edit { display: flex; justify-content: flex-end; }
@@ -175,7 +171,7 @@
     .admin-card.admin-sheet { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
     .admin-sheet > section { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; }
     .admin-sheet > section + section { border-top: 0; border-left: 1px solid var(--cms-border); }
-    .admin-sheet__intro { min-height: 3.5rem; }
+    .admin-sheet__intro { min-height: 4.75rem; }
     .admin-sheet dl { margin: 0 -8px; }
     .admin-sheet dl > div { grid-template-columns: minmax(0, 1fr) 32px; }
     .admin-sheet dt, .admin-sheet dd { grid-column: 1; }

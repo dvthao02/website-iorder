@@ -1,6 +1,6 @@
 "use client";
 
-import { AlignLeft, Building2, ChevronDown, ChevronUp, Eye, GripVertical, Landmark, Link2, MapPin, Menu, Phone, Share2, Smartphone, X, type LucideIcon } from "lucide-react";
+import { AlignLeft, Building2, ChevronDown, ChevronUp, GripVertical, Landmark, MapPin, Menu, Phone, Share2, Smartphone, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { z } from "zod";
@@ -12,10 +12,9 @@ import { footerConfigSchema, type FooterConfig, type FooterProfileBlock, type Fo
 import type { ProfileInput } from "@iorder/shared/server/settings/profile.contract";
 import { expectedVersionSchema } from "@iorder/shared/server/shared/content-version";
 import { SettingsDetailPage } from "./settings-detail-page";
-import { AdminButton } from "./ui/admin-button";
-import { AdminCardTitle } from "./ui/admin-card";
-import { AdminEditPanel, AdminSummaryCard, useAdminEditPanel } from "./ui/admin-edit-panel";
-import { useAdminToast } from "./ui/admin-feedback";
+import { AdminCard, AdminCardTitle } from "./ui/admin-card";
+import { AdminEditPanel, AdminSettingsSheet, useAdminEditPanel, type AdminSettingsGroup } from "./ui/admin-edit-panel";
+import { AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
 import { AdminFormField } from "./ui/admin-form-field";
 import { AdminInput } from "./ui/admin-input";
 import { useAdminPermissions } from "./ui/admin-permissions";
@@ -35,7 +34,6 @@ const fields = {
   dmcaUrl: { label: "Liên kết chứng nhận bảo vệ", message: "Nhập URL đầy đủ hợp lệ hoặc để trống." },
 } as const;
 
-const areaLabels: Array<[keyof FooterConfig, string]> = [["showCompanyInfo", "Thông tin doanh nghiệp"], ["showDescription", "Mô tả ngắn"], ["showContact", "Thông tin liên hệ"], ["showSocials", "Mạng xã hội"], ["showNavigation", "Menu chân trang"], ["showAddresses", "Địa chỉ văn phòng"], ["showAppDownloads", "Nút tải ứng dụng"], ["showBankAccounts", "Tài khoản ngân hàng"], ["showCopyright", "Dòng bản quyền"], ["showDmca", "Chứng nhận bảo vệ bản quyền"]];
 
 function descendants(items: NavigationItems, key: string) {
   const result: NavigationItems = [];
@@ -60,7 +58,6 @@ function declaredCounts(profile: ProfileInput | null, links: ExternalLinks | nul
     banks: (profile?.bankAccounts ?? []).filter((account) => account.bankName.trim() && account.accountNumber.trim()).length,
   };
 }
-const areaCounts: Partial<Record<keyof FooterConfig, [keyof DeclaredCounts, string]>> = { showContact: ["contacts", "thông tin"], showSocials: ["socials", "liên kết"], showNavigation: ["menuGroups", "cột menu"], showAddresses: ["offices", "văn phòng"], showAppDownloads: ["apps", "ứng dụng"], showBankAccounts: ["banks", "tài khoản"] };
 const declared = (count: number, unit: string) => count > 0 ? `Đã khai báo ${count} ${unit}.` : "Chưa khai báo: nhóm này sẽ không hiện trên website.";
 
 type BlockMeta = { label: string; icon: LucideIcon; show: "showCompanyInfo" | "showDescription" | "showContact" | "showSocials" | "showAddresses" | "showAppDownloads" | "showBankAccounts"; count?: keyof DeclaredCounts; unit?: string };
@@ -105,16 +102,16 @@ function FooterBlockOrder<Key extends string>({ ariaLabel, order, meta, config, 
           <button aria-label={`Đưa ${item.label} lên trước`} data-move="up" disabled={disabled || index === 0} onClick={() => move(index, -1)} title="Đưa lên trước" type="button"><ChevronUp aria-hidden="true" size={15} /></button>
           <button aria-label={`Đưa ${item.label} ra sau`} data-move="down" disabled={disabled || index === order.length - 1} onClick={() => move(index, 1)} title="Đưa ra sau" type="button"><ChevronDown aria-hidden="true" size={15} /></button>
         </span>
-        <FooterBlockSwitch checked={on} disabled={disabled} label={item.label} onChange={(value) => onToggle(item.show, value)} />
+        <FooterBlockSwitch checked={on} disabled={disabled} id={`footer-block-${key}`} label={item.label} onChange={(value) => onToggle(item.show, value)} />
       </li>;
     })}
   </ol>;
 }
 
 /** Công tắc gọn trên hàng sắp xếp (cùng kiểu AdminSwitch, không có tên và mô tả riêng vì hàng đã ghi). */
-function FooterBlockSwitch({ checked, disabled, label, onChange }: { checked: boolean; disabled: boolean; label: string; onChange: (value: boolean) => void }) {
+function FooterBlockSwitch({ checked, disabled, id, label, onChange }: { checked: boolean; disabled: boolean; id: string; label: string; onChange: (value: boolean) => void }) {
   return <label className="admin-switch">
-    <input aria-label={`Hiện ${label}`} checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} role="switch" type="checkbox" />
+    <input aria-label={`Hiện ${label}`} checked={checked} disabled={disabled} id={id} onChange={(event) => onChange(event.target.checked)} role="switch" type="checkbox" />
     <span aria-hidden="true" className="admin-switch__track"><span /></span>
     <span aria-hidden="true">{checked ? "Bật" : "Tắt"}</span>
   </label>;
@@ -159,14 +156,19 @@ function FooterPreview({ config, profile, links, navigation, seoDescription }: {
         {config.showDmca ? <span>Bản quyền được bảo vệ bởi {config.dmcaLabel}</span> : null}
       </div> : null}
     </div>
-    <figcaption>Xem trước cập nhật ngay theo nội dung đang nhập. Màu sắc và khoảng cách trên website vẫn theo giao diện chung.</figcaption>
   </figure>;
+}
+
+/** Trạng thái một khối trên chân trang: đang hiện (kèm số mục), đang ẩn, hay bật rồi mà chưa có gì để hiện. */
+function footerState(on: boolean, count: number | null, unit?: string) {
+  if (!on) return <AdminStatusBadge tone="neutral">Đang ẩn</AdminStatusBadge>;
+  if (count === 0) return <AdminStatusBadge tone="warning">Chưa có dữ liệu nên chưa hiện</AdminStatusBadge>;
+  return <span className="admin-footer-state"><AdminStatusBadge tone="success">Đang hiện</AdminStatusBadge>{count === null ? null : <small>{count} {unit}</small>}</span>;
 }
 
 export function FooterSettingsManager({ initial, initialVersion, profile, links, navigation, seoDescription }: { initial: FooterConfig; initialVersion: number; profile: ProfileInput | null; links: ExternalLinks | null; navigation: NavigationItems; seoDescription: string | null }) {
   const version = useRef(initialVersion);
   const saving = useRef(false);
-  const previewDialog = useRef<HTMLDialogElement>(null);
   const { can } = useAdminPermissions();
   const canUpdate = can("settings.update");
   const [config, setConfig] = useState(initial);
@@ -210,26 +212,45 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
 
   const saved = getSavedValue();
   const counts = declaredCounts(profile, links, navigation);
+  const blockRow = (key: string, item: BlockMeta) => ({ label: item.label, field: `footer-block-${key}`, value: footerState(saved[item.show], item.count ? counts[item.count] : null, item.unit) });
+  const hidden = <AdminStatusBadge tone="neutral">Đang ẩn</AdminStatusBadge>;
+  // Ba nhóm theo đúng ba vùng của chân trang, mỗi dòng xếp đúng thứ tự đang hiện trên website.
+  const groups: AdminSettingsGroup[] = [
+    {
+      title: "Cột giới thiệu",
+      description: <>Bên trái menu, từ trên xuống. Nội dung lấy từ <Link className="admin-link" href="/admin/company-profile">Thông tin doanh nghiệp</Link> và <Link className="admin-link" href="/admin/external-links">Liên kết &amp; Mạng xã hội</Link>.</>,
+      rows: saved.profileOrder.map((key) => key === "description" ? {
+        label: profileMeta.description.label,
+        field: validation.props("description").id,
+        value: <>{footerState(saved.showDescription, saved.description || seoDescription ? null : 0)}<span className="admin-footer-state__note">{saved.description || "Dùng mô tả mặc định ở Tên miền & SEO"}</span></>,
+      } : blockRow(key, profileMeta[key])),
+    },
+    {
+      title: "Menu và dải thông tin",
+      description: <>Menu ở giữa, bên dưới là dải thông tin. Cột menu sửa ở <Link className="admin-link" href="/admin/menu?location=footer">Menu chân trang</Link>.</>,
+      rows: [
+        { label: "Menu chân trang", field: "footer-block-navigation", value: footerState(saved.showNavigation, counts.menuGroups, "cột menu") },
+        ...saved.subOrder.map((key) => blockRow(key, subGroupMeta[key])),
+      ],
+    },
+    {
+      title: "Dòng cuối trang",
+      description: "Bản quyền và chứng nhận ở dưới cùng. Năm tự cập nhật.",
+      rows: [
+        { label: "Dòng bản quyền", field: validation.props("copyrightName").id, value: saved.showCopyright ? `© ${new Date().getFullYear()} ${saved.copyrightName}` : hidden },
+        { label: "Đơn vị phát triển", field: validation.props("developerName").id, value: saved.developerName, empty: "Chưa nhập, website không ghi" },
+        { label: "Chứng nhận bảo vệ", field: validation.props("dmcaLabel").id, value: saved.showDmca ? saved.dmcaLabel : hidden },
+      ],
+    },
+  ];
+
   return <SettingsDetailPage bare className="admin-footer-settings" description="Quản lý tập trung nội dung và các vùng hiển thị ở cuối website. Thay đổi chỉ áp dụng sau khi bấm Lưu." title="Chân trang website">
     <div className="admin-footer-settings__layout">
-      <AdminSummaryCard canEdit={canUpdate} id="footer" items={[
-        ...areaLabels.map(([key, label]) => {
-          const area = areaCounts[key];
-          const count = area ? counts[area[0]] : null;
-          return { label, value: <span className={saved[key] ? "" : "admin-text-muted"}>{saved[key] ? "Hiện" : "Ẩn"}{area && count !== null ? <span className="admin-text-muted"> · {count > 0 ? `${count} ${area[1]}` : "chưa khai báo"}</span> : null}</span> };
-        }),
-        { label: "Thứ tự cột giới thiệu (trên xuống)", value: saved.profileOrder.map((key) => profileMeta[key].label).join(" → "), wide: true },
-        { label: "Thứ tự dải thông tin (trái sang phải)", value: saved.subOrder.map((key) => subGroupMeta[key].label).join(" → "), wide: true },
-        { label: "Nội dung mô tả riêng", value: saved.description, wide: true },
-        { label: "Chủ sở hữu bản quyền", value: saved.copyrightName }, { label: "Đơn vị phát triển", value: saved.developerName },
-        { label: "Tên chứng nhận bảo vệ", value: saved.dmcaLabel },
-      ]} onEdit={panel.open} status={<AdminButton data-testid="open-footer-preview" leadingIcon={<Eye aria-hidden="true" size={16} />} onClick={() => previewDialog.current?.showModal()} variant="secondary">Xem trước chân trang</AdminButton>} title="Nội dung và cách hiển thị">
-        <ul className="admin-footer-settings__sources" aria-label="Dữ liệu dùng trong chân trang">
-          <li><AdminButton href="/admin/company-profile" leadingIcon={<Building2 aria-hidden="true" size={15} />} size="sm" variant="secondary">Thông tin doanh nghiệp</AdminButton><span>{counts.offices} văn phòng · {counts.banks} tài khoản ngân hàng · {counts.contacts} thông tin liên hệ</span></li>
-          <li><AdminButton href="/admin/menu?location=footer" leadingIcon={<Menu aria-hidden="true" size={15} />} size="sm" variant="secondary">Menu chân trang</AdminButton><span>{counts.menuGroups} cột menu</span></li>
-          <li><AdminButton href="/admin/external-links" leadingIcon={<Link2 aria-hidden="true" size={15} />} size="sm" variant="secondary">Liên kết & Mạng xã hội</AdminButton><span>{counts.socials} mạng xã hội · {counts.apps} ứng dụng</span></li>
-        </ul>
-      </AdminSummaryCard>
+      <AdminSettingsSheet canEdit={canUpdate} groups={groups} id="footer" onEdit={panel.open} />
+      <AdminCard aria-labelledby="footer-preview-title" data-testid="footer-preview-card">
+        <header><div><h2 id="footer-preview-title">Xem trước chân trang</h2><p>Theo nội dung đã lưu. Màu sắc và khoảng cách trên website theo giao diện chung.</p></div></header>
+        <FooterPreview config={saved} links={links} navigation={navigation} profile={profile} seoDescription={seoDescription} />
+      </AdminCard>
       <AdminEditPanel busy={busy} canUpdate={canUpdate} dirty={isDirty} id="footer-editor" isOpen={panel.isOpen} note="Giữ bố cục, màu và kiểu chữ theo giao diện website. Chưa đăng cho tới khi bấm “Lưu chân trang”." onCancel={() => void panel.cancel()} onSubmit={save} saveLabel="Lưu chân trang" size="md" title="Chân trang website">
         {validation.summary}
         <fieldset className="grid gap-4" disabled={locked}>
@@ -246,7 +267,7 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
         <section className="admin-footer-settings__group" aria-labelledby="footer-menu-title">
           <header><Menu aria-hidden="true" size={17} /><div><h3 id="footer-menu-title">Menu chân trang</h3><p>Các nhóm menu nằm cạnh cột giới thiệu, thứ tự và nội dung chỉnh ở <Link href="/admin/menu?location=footer">Menu &amp; Điều hướng › Menu chân trang</Link>. {declared(counts.menuGroups, "cột")}</p></div></header>
           <div className="admin-footer-settings__switches">
-            <AdminSwitch checked={config.showNavigation} description="Hiện các cột Menu chân trang giữa chân trang." disabled={locked} label="Menu chân trang" onChange={(value) => update("showNavigation", value)} />
+            <AdminSwitch checked={config.showNavigation} description="Hiện các cột Menu chân trang giữa chân trang." disabled={locked} id="footer-block-navigation" label="Menu chân trang" onChange={(value) => update("showNavigation", value)} />
           </div>
         </section>
 
@@ -272,13 +293,6 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
           </fieldset>
         </section>
       </AdminEditPanel>
-
-      <dialog aria-labelledby="footer-preview-title" className="admin-footer-preview-dialog" data-testid="footer-preview-dialog" onMouseDown={(event) => { if (event.target === event.currentTarget) previewDialog.current?.close(); }} ref={previewDialog}>
-        <header><div><h2 id="footer-preview-title">Xem trước chân trang</h2><p>Dữ liệu doanh nghiệp, menu và mạng xã hội được lấy từ các màn quản lý hiện có.</p></div><AdminButton leadingIcon={<X aria-hidden="true" size={16} />} onClick={() => previewDialog.current?.close()} variant="secondary">Đóng xem trước</AdminButton></header>
-        <div className="admin-footer-preview-dialog__body">
-          <FooterPreview config={config} links={links} navigation={navigation} profile={profile} seoDescription={seoDescription} />
-        </div>
-      </dialog>
     </div>
   </SettingsDetailPage>;
 }

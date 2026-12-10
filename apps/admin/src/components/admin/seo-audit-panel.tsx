@@ -62,7 +62,7 @@ export function SeoAuditPanel({ audit }: { audit: SeoAuditResult }) {
           <strong>{row.label} <em>{kindLabel(row)} · {row.path}</em> <ScoreBadge score={row.score} /></strong>
           <ul>{row.issues.map((issue) => <li key={issue.code}><b>{issueLabels[issue.code]}:</b> {issue.message}</li>)}</ul>
         </span>
-        <AdminStatusBadge tone="warning">Sửa SEO</AdminStatusBadge>
+        <span className="admin-check-list__action">Sửa SEO</span>
       </Link>)}</div>
     </> : <p className="admin-help">Không phát hiện vấn đề: mọi trang đang hiển thị đều có tiêu đề và mô tả riêng, độ dài hợp lý.</p>}
     {audit.healthy.length ? <details className="admin-seo-audit__healthy">

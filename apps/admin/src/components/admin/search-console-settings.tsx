@@ -67,24 +67,24 @@ export function SearchConsoleSettingsView({ diagnosis, checking = false, onCheck
           <AdminButton disabled={checking} leadingIcon={<RefreshCw aria-hidden="true" />} onClick={onCheck} variant="secondary">{checking ? "Đang kiểm tra…" : "Kiểm tra kết nối"}</AdminButton></span>
       </header>
 
-      {!configured ? <div className="mb-3"><AdminNotice tone="info">Chưa nối. Làm theo các bước bên dưới; xong bấm “Kiểm tra kết nối”. Khóa là bí mật: Super Admin nhập ở <IntegrationsLink canOpen={canOpenPath("/admin/integrations")} /> (mã hóa, cần nhập lại mật khẩu) hoặc người quản trị máy chủ đặt bằng biến môi trường.</AdminNotice></div> : null}
+      {!configured ? <AdminNotice tone="info">Chưa nối. Làm 5 bước bên dưới rồi bấm “Kiểm tra kết nối”. Khóa là bí mật, Super Admin nhập ở <IntegrationsLink canOpen={canOpenPath("/admin/integrations")} />.</AdminNotice> : null}
       {configured?.problem ? <div className="mb-3"><AdminNotice tone="error">{configured.problem}</AdminNotice></div> : null}
       {connected && configured ? <div className="mb-3"><AdminNotice tone="success">{configured.sampleQueries
         ? <>Đã nối được: Google trả về {configured.sampleQueries} cụm tìm kiếm mẫu{configured.period ? ` (${dateFormat(configured.period.startDate)} – ${dateFormat(configured.period.endDate)})` : ""}. Xem số liệu ở thẻ “Cơ hội trên Google” trong <Link className="admin-link" href="/admin">Bảng điều khiển</Link>.</>
         : <>Đã nối được, nhưng Google chưa có cụm tìm kiếm nào trong khoảng ngày này. Website mới thường cần vài ngày đến vài tuần.</>}</AdminNotice></div> : null}
 
-      <dl className="admin-description-list">
+      {configured ? <dl className="admin-description-list">
         <div><dt>Tài khoản dịch vụ</dt><dd>{emailBlock ?? "—"}</dd></div>
-        <div><dt>Website khai trong CMS</dt><dd>{configured ? (configured.websiteUrl ?? "Chưa đặt") : "—"}<span className="block"><Link className="admin-link" href="/admin/seo">Sửa ở Tên miền &amp; SEO</Link></span></dd></div>
-        <div><dt>Thuộc tính đang dùng</dt><dd>{configured?.property ?? "—"}{configured?.propertyFromSetting ? <small className="admin-text-muted block">Đặt cố định bằng SEARCH_CONSOLE_PROPERTY</small> : null}</dd></div>
-        <div><dt>Khóa được đặt bằng</dt><dd>{configured ? (configured.source === "file" ? "Tệp trên máy chủ (GOOGLE_SERVICE_ACCOUNT_FILE)" : configured.source === "cms" ? "CMS (đã mã hóa, nhập ở Kết nối & khóa API)" : "Biến GOOGLE_SERVICE_ACCOUNT_JSON") : "Chưa đặt"}</dd></div>
-        <div><dt>Website tài khoản này thấy</dt><dd>{configured ? <Sites sites={configured.sites} /> : "—"}</dd></div>
-      </dl>
+        <div><dt>Website khai trong CMS</dt><dd>{configured.websiteUrl ?? "Chưa đặt"}<span className="block"><Link className="admin-link" href="/admin/seo">Sửa ở Tên miền &amp; SEO</Link></span></dd></div>
+        <div><dt>Thuộc tính đang dùng</dt><dd>{configured.property ?? "—"}{configured.propertyFromSetting ? <small className="admin-text-muted block">Đặt cố định bằng SEARCH_CONSOLE_PROPERTY</small> : null}</dd></div>
+        <div><dt>Khóa được đặt bằng</dt><dd>{configured.source === "file" ? "Tệp trên máy chủ (GOOGLE_SERVICE_ACCOUNT_FILE)" : configured.source === "cms" ? "CMS (đã mã hóa, nhập ở Kết nối & khóa API)" : "Biến GOOGLE_SERVICE_ACCOUNT_JSON"}</dd></div>
+        <div><dt>Website tài khoản này thấy</dt><dd><Sites sites={configured.sites} /></dd></div>
+      </dl> : null}
     </AdminCard>
 
     <AdminCard>
-      <header><div><h2>Cách nối (làm một lần)</h2><p>Bước 1–3 làm trên Google; bước 4 do người quản trị máy chủ làm.</p></div></header>
-      <ol className="m-0 grid gap-2 pl-5 text-[13px]">
+      <header><div><h2>Cách nối (làm một lần)</h2><p>Bước 1–3 làm trên Google; bước 4 nhờ Super Admin hoặc người quản trị máy chủ.</p></div></header>
+      <ol className="m-0 grid max-w-[90ch] list-decimal gap-2.5 pl-5 text-[13px]">
         <li><strong>Thêm website vào Search Console.</strong> Vào Google Search Console, thêm website, chọn loại “Tên miền” và xác minh bằng bản ghi TXT trong DNS (đừng xóa bản ghi sau đó). Gửi sơ đồ <code>sitemap.xml</code>.</li>
         <li><strong>Tạo tài khoản dịch vụ.</strong> Vào Google Cloud Console, tạo project, bật “Google Search Console API”, tạo Service Account rồi tạo khóa dạng JSON và tải về.</li>
         <li><strong>Cho tài khoản đó xem dữ liệu.</strong> Trong Search Console: Cài đặt → Người dùng và quyền → Thêm người dùng. Dán email của tài khoản dịch vụ {emailBlock ?? <>(dạng <code>…@….iam.gserviceaccount.com</code>)</>}, chọn quyền <strong>Hạn chế</strong>. Nếu sau này báo lỗi 403 mới nâng lên Đầy đủ.</li>
