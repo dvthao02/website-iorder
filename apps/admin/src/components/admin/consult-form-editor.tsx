@@ -38,7 +38,7 @@ const formId = "consult-form-editor-form";
 
 export function ConsultFormEditor({ initial, initialVersion, promotionEnabled }: { initial: ConsultFormSettings | null; initialVersion: number; promotionEnabled: boolean }) {
   const prepare = (value: ConsultFormSettings) => ({ ...value, needOptions: value.needOptions.map((option) => option.trim()).filter(Boolean) });
-  const { value: form, saved, update, timingMode, setTimingMode, busy, locked, canUpdate, isDirty, save, discard, validation } = usePopupSettingEditor<ConsultFormSettings>({
+  const { value: form, saved, update, busy, locked, canUpdate, isDirty, save, discard, validation } = usePopupSettingEditor<ConsultFormSettings>({
     endpoint: "/api/v1/admin/consult-form",
     responseKey: "form",
     schema: consultFormSchema,
@@ -96,7 +96,7 @@ export function ConsultFormEditor({ initial, initialVersion, promotionEnabled }:
               </div>
             </div>
             <div className="admin-consult-form__panel" hidden={tab !== "display"} role="tabpanel">
-              <PopupDisplayFields name="consult-form" onChange={update} setTimingMode={setTimingMode} timingMode={timingMode} validation={validation} value={form} />
+              <PopupDisplayFields name="consult-form" onChange={update} validation={validation} value={form} />
               <PopupSiblingNote siblingEnabled={promotionEnabled} siblingHref="/admin/promotion-popup" siblingLabel="Quảng cáo" thisEnabled={saved.enabled} />
             </div>
             <div className="admin-consult-form__panel" hidden={tab !== "after"} role="tabpanel">

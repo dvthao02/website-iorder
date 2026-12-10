@@ -12,20 +12,6 @@ import { useNavigationGuard } from "./ui/use-navigation-guard";
 import { useUnsavedChanges } from "./ui/use-unsaved-changes";
 
 export type PopupDisplay = { scrollPercent: number; delaySeconds: number; repeatDays: number; scope: "all" | "home" };
-export type TimingPreset = "balanced" | "late" | "custom";
-
-export const timingPresets: Record<Exclude<TimingPreset, "custom">, Pick<PopupDisplay, "scrollPercent" | "delaySeconds" | "repeatDays">> = {
-  balanced: { scrollPercent: 60, delaySeconds: 5, repeatDays: 7 },
-  late: { scrollPercent: 85, delaySeconds: 8, repeatDays: 3 },
-};
-
-export function getTimingPreset(value: PopupDisplay): TimingPreset {
-  for (const [preset, settings] of Object.entries(timingPresets)) {
-    if (value.scrollPercent === settings.scrollPercent && value.delaySeconds === settings.delaySeconds && value.repeatDays === settings.repeatDays) return preset as TimingPreset;
-  }
-  return "custom";
-}
-
 type FieldDefinitions<Value> = Record<Extract<keyof Value, string>, { label: string; message: string }>;
 
 type Options<Value extends PopupDisplay> = {
@@ -58,7 +44,6 @@ export function usePopupSettingEditor<Value extends PopupDisplay>({ endpoint, re
   const { can } = useAdminPermissions();
   const canUpdate = can("settings.update");
   const [value, setValue] = useState<Value>(initial ?? fallback);
-  const [timingMode, setTimingMode] = useState<TimingPreset>(() => getTimingPreset(initial ?? fallback));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const { isDirty, markSaved, getSavedValue } = useUnsavedChanges(value);
@@ -84,7 +69,7 @@ export function usePopupSettingEditor<Value extends PopupDisplay>({ endpoint, re
       const savedValue = schema.safeParse(record[responseKey]);
       const savedVersion = expectedVersionSchema.safeParse(record.version);
       if (!savedValue.success || !savedVersion.success) throw new Error(`Phản hồi lưu ${subject} không hợp lệ. Hãy tải lại trước khi lưu tiếp.`);
-      version.current = savedVersion.data; setValue(savedValue.data); setTimingMode(getTimingPreset(savedValue.data)); markSaved(savedValue.data);
+      version.current = savedVersion.data; setValue(savedValue.data); markSaved(savedValue.data);
       showToast(`Đã cập nhật ${subject} trên website.`, "success");
       return true;
     } catch (error) {
@@ -95,8 +80,8 @@ export function usePopupSettingEditor<Value extends PopupDisplay>({ endpoint, re
 
   function discard() {
     const saved = getSavedValue();
-    setValue(saved); setTimingMode(getTimingPreset(saved)); setMessage(""); validation.reset();
+    setValue(saved); setMessage(""); validation.reset();
   }
 
-  return { value, saved: getSavedValue(), update, timingMode, setTimingMode, busy, locked, canUpdate, message, isDirty, save, discard, validation };
+  return { value, saved: getSavedValue(), update, busy, locked, canUpdate, message, isDirty, save, discard, validation };
 }

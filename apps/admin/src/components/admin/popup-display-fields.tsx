@@ -1,18 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
-import { AdminFormField } from "./ui/admin-form-field";
-import { timingPresets, type PopupDisplay, type TimingPreset } from "./use-popup-setting-editor";
+import type { PopupDisplay } from "./use-popup-setting-editor";
 
 type NumberField = "scrollPercent" | "delaySeconds" | "repeatDays";
 export type DisplayField = keyof PopupDisplay;
-
-export function timingSummary(value: PopupDisplay) {
-  const repeat = value.repeatDays === 0 ? "chỉ ghi nhớ trong phiên hiện tại" : `không hiện lại trong ${value.repeatDays} ngày`;
-  return `Sau khi khách lướt ${value.scrollPercent}% trang và ở lại ít nhất ${value.delaySeconds} giây; ${repeat}.`;
-}
 
 function Choice({ checked, description, label, name, onChange, value }: { checked: boolean; description: string; label: string; name: string; onChange: () => void; value: string }) {
   return <label className={checked ? "admin-consult-popup__choice admin-consult-popup__choice--active" : "admin-consult-popup__choice"}>
@@ -52,32 +46,57 @@ type DisplayValidation = {
   message: (field: DisplayField) => ReactNode;
 };
 
-const timingOptions: Array<{ preset: Exclude<TimingPreset, "custom">; label: string; detail: string }> = [
-  { preset: "late", label: "Gần cuối trang", detail: "85% trang · chờ 8 giây · nhắc lại sau 3 ngày" },
-  { preset: "balanced", label: "Cân bằng", detail: "60% trang · chờ 5 giây · nhắc lại sau 7 ngày" },
+type TimingQuestion = { key: NumberField; question: string; unit: string; min: number; max: number; sliderMax: number; startLabel: string; endLabel: string };
+
+// `sliderMax` là mức hay dùng nhất trên thanh kéo; ô số bên cạnh vẫn nhận tới `max`.
+const timingQuestions: TimingQuestion[] = [
+  { key: "scrollPercent", question: "Khách cuộn tới đâu thì hiện?", unit: "% trang", min: 30, max: 100, sliderMax: 100, startLabel: "30%", endLabel: "Cuối trang" },
+  { key: "delaySeconds", question: "Chờ bao lâu sau khi mở trang?", unit: "giây", min: 0, max: 300, sliderMax: 60, startLabel: "Không chờ", endLabel: "60 giây" },
+  { key: "repeatDays", question: "Khách đóng rồi, khi nào hiện lại?", unit: "ngày", min: 0, max: 365, sliderMax: 30, startLabel: "Lần vào sau", endLabel: "30 ngày" },
 ];
 
-const numberFields: Array<{ key: NumberField; label: string; hint: string; min: number; max: number }> = [
-  { key: "scrollPercent", label: "Lướt đến (% trang)", hint: "Tính theo quãng đường cuộn thực tế.", min: 30, max: 100 },
-  { key: "delaySeconds", label: "Chờ ít nhất (giây)", hint: "Tính từ lúc mở trang.", min: 0, max: 300 },
-  { key: "repeatDays", label: "Không hiện lại (ngày)", hint: "Nhập 0 để chỉ nhớ trong phiên hiện tại.", min: 0, max: 365 },
-];
+/** Hình trang web thu nhỏ với vạch đánh dấu chỗ hộp hiện ra, kèm một câu nói lại toàn bộ lịch hiện. */
+function TimingDemo({ value: { scrollPercent, delaySeconds, repeatDays } }: { value: PopupDisplay }) {
+  const complete = [scrollPercent, delaySeconds, repeatDays].every(Number.isFinite);
+  return <div className="admin-popup-demo">
+    <div aria-hidden="true" className="admin-popup-demo__page">
+      {Array.from({ length: 9 }, (_, index) => <i key={index} />)}
+      {Number.isFinite(scrollPercent) ? <span className="admin-popup-demo__line" style={{ top: `${Math.min(100, Math.max(0, scrollPercent))}%` }} /> : null}
+    </div>
+    <p aria-live="polite" className="admin-popup-demo__text">
+      {complete
+        ? <>Hộp hiện ra khi khách cuộn tới <strong>{scrollPercent}% trang</strong>{delaySeconds > 0 ? <> và đã ở lại <strong>{delaySeconds} giây</strong></> : null}. Khách đóng đi thì <strong>{repeatDays > 0 ? `sau ${repeatDays} ngày` : "đến lần vào website sau"}</strong> mới hiện lại.</>
+        : "Điền đủ ba mục dưới đây để xem hộp sẽ hiện thế nào."}
+    </p>
+  </div>;
+}
+
+/** Một câu hỏi: kéo thanh để chọn nhanh, hoặc gõ số chính xác vào ô bên cạnh. */
+function TimingSlider({ field, onChange, validation, value }: { field: TimingQuestion; onChange: (value: number) => void; validation: DisplayValidation; value: number }) {
+  const inputProps = validation.props(field.key);
+  const position = Number.isFinite(value) ? Math.min(field.sliderMax, Math.max(field.min, value)) : field.min;
+  const filled = `${((position - field.min) / (field.sliderMax - field.min)) * 100}%`;
+  return <div className="admin-popup-slider">
+    <div className="admin-popup-slider__head">
+      <label className="admin-consult-popup__field-label" htmlFor={inputProps.id}>{field.question}</label>
+      <span className="admin-popup-slider__exact">
+        <input {...inputProps} max={field.max} min={field.min} onChange={(event) => onChange(event.currentTarget.valueAsNumber)} type="number" value={Number.isFinite(value) ? value : ""} />
+        <span>{field.unit}</span>
+      </span>
+    </div>
+    <input aria-label={`Kéo để chọn: ${field.question}`} aria-valuetext={`${Number.isFinite(value) ? value : position} ${field.unit}`} className="admin-popup-slider__range" max={field.sliderMax} min={field.min} onChange={(event) => onChange(event.currentTarget.valueAsNumber)} style={{ "--filled": filled } as CSSProperties} type="range" value={position} />
+    <div aria-hidden="true" className="admin-popup-slider__ends"><span>{field.startLabel}</span><span>{field.endLabel}</span></div>
+    {validation.message(field.key)}
+  </div>;
+}
 
 /** Trang hiển thị + thời điểm/tần suất: phần cấu hình lịch hiện giống hệt nhau ở cả hai hộp. */
-export function PopupDisplayFields({ name, onChange, setTimingMode, timingMode, validation, value }: {
+export function PopupDisplayFields({ name, onChange, validation, value }: {
   name: string;
   onChange: (key: DisplayField, value: PopupDisplay[DisplayField]) => void;
-  setTimingMode: (mode: TimingPreset) => void;
-  timingMode: TimingPreset;
   validation: DisplayValidation;
   value: PopupDisplay;
 }) {
-  const applyTiming = (preset: Exclude<TimingPreset, "custom">) => {
-    setTimingMode(preset);
-    for (const key of Object.keys(timingPresets[preset]) as NumberField[]) onChange(key, timingPresets[preset][key]);
-  };
-  const optionClass = (active: boolean) => active ? "admin-consult-popup__timing-option admin-consult-popup__timing-option--active" : "admin-consult-popup__timing-option";
-
   return <>
     <fieldset {...validation.props("scope")} className="admin-consult-popup__choice-field">
       <legend>Trang hiển thị</legend>
@@ -87,24 +106,7 @@ export function PopupDisplayFields({ name, onChange, setTimingMode, timingMode, 
       </div>
       {validation.message("scope")}
     </fieldset>
-    <fieldset className="admin-consult-popup__choice-field">
-      <legend>Thời điểm và tần suất</legend>
-      <div className="admin-consult-popup__timing">
-        {timingOptions.map((option) => <label className={optionClass(timingMode === option.preset)} key={option.preset}>
-          <input checked={timingMode === option.preset} name={`${name}-timing`} onChange={() => applyTiming(option.preset)} type="radio" />
-          <span><strong>{option.label}</strong><small>{option.detail}</small></span>
-        </label>)}
-        <label className={optionClass(timingMode === "custom")}>
-          <input checked={timingMode === "custom"} name={`${name}-timing`} onChange={() => setTimingMode("custom")} type="radio" />
-          <span><strong>Tùy chỉnh</strong><small>Tự đặt ba thông số bên dưới</small></span>
-        </label>
-      </div>
-    </fieldset>
-    {timingMode === "custom" ? <div className="admin-consult-popup__custom-timing">
-      {numberFields.map((field) => <AdminFormField error={validation.message(field.key)} hint={field.hint} id={validation.props(field.key).id} key={field.key} label={field.label}>
-        <input {...validation.props(field.key)} className="block w-full" max={field.max} min={field.min} onChange={(event) => { setTimingMode("custom"); onChange(field.key, event.currentTarget.valueAsNumber); }} type="number" value={Number.isFinite(value[field.key]) ? value[field.key] : ""} />
-      </AdminFormField>)}
-    </div> : null}
-    <p className="admin-consult-popup__summary"><strong>Cách hoạt động:</strong> {timingSummary(value)}</p>
+    <TimingDemo value={value} />
+    {timingQuestions.map((field) => <TimingSlider field={field} key={field.key} onChange={(next) => onChange(field.key, next)} validation={validation} value={value[field.key]} />)}
   </>;
 }

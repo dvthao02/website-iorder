@@ -65,7 +65,7 @@ function PromoLayoutChoice({ badge, checked, detail, label, layout, onChange }: 
 
 export function PromotionPopupEditor({ initial, initialVersion, formEnabled }: { initial: PromotionPopupSettings | null; initialVersion: number; formEnabled: boolean }) {
   const [uploading, setUploading] = useState(false);
-  const { value: form, saved, update, timingMode, setTimingMode, busy, locked, canUpdate, isDirty, save, discard, validation } = usePopupSettingEditor<PromotionPopupSettings>({
+  const { value: form, saved, update, busy, locked, canUpdate, isDirty, save, discard, validation } = usePopupSettingEditor<PromotionPopupSettings>({
     endpoint: "/api/v1/admin/promotion-popup",
     responseKey: "promotion",
     schema: promotionPopupSchema,
@@ -132,7 +132,7 @@ export function PromotionPopupEditor({ initial, initialVersion, formEnabled }: {
               <AdminFormField error={validation.message("actionUrl")} hint="Dùng /contact cho trang trong website hoặc dán liên kết https:// của Zalo, Facebook…" id={validation.props("actionUrl").id} label="Mở liên kết" wide><input {...validation.props("actionUrl")} className="block w-full" maxLength={1000} onChange={(event) => update("actionUrl", event.target.value || null)} placeholder="/contact hoặc https://…" value={form.actionUrl ?? ""} /></AdminFormField>
             </div>
             <div className="admin-consult-form__panel" hidden={tab !== "display"} role="tabpanel">
-              <PopupDisplayFields name="promotion" onChange={update} setTimingMode={setTimingMode} timingMode={timingMode} validation={validation} value={form} />
+              <PopupDisplayFields name="promotion" onChange={update} validation={validation} value={form} />
               <PopupSiblingNote siblingEnabled={formEnabled} siblingHref="/admin/consult-popup" siblingLabel="Biểu mẫu tư vấn" thisEnabled={saved.enabled} />
             </div>
           </fieldset>
