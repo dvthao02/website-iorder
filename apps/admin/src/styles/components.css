@@ -32,10 +32,15 @@
   @media (max-width: 1100px) { .admin-panel-header { top: var(--cms-topbar-height); } }
   @media (max-width: 680px) {
     .admin-page-bar { flex-wrap: wrap; }
+    /* Số liệu phụ xuống dòng dưới tên trang thì bỏ dấu chấm ngăn, khỏi đứng mồ côi đầu dòng. */
+    .admin-page-bar__meta:not(:empty, :has(> .admin-help-tip:only-child)) { flex-basis: 100%; }
+    .admin-page-bar__meta:not(:empty)::before { content: none; }
     /* Nút hành động luôn thấy được; hàng liên kết ngữ cảnh xuống dòng riêng và cuộn ngang nếu dài. */
     .admin-page-bar__actions { width: 100%; flex-wrap: wrap; gap: 8px; overflow: visible; }
     .admin-page-bar__actions > .admin-page-link { order: 2; flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; }
     .admin-page-bar__crumbs > span:not([aria-current]) { display: none; }
+    /* Tên trang dài cạnh hai nút ở màn 360px phải xuống dòng, không chui xuống dưới nút. */
+    .admin-page-bar__crumbs { white-space: normal; }
     .admin-page-link > svg { display: none; }
     /* Từ hai nút trở lên: hàng nút trải hết bề ngang, mỗi nút một nửa (cơ sở theo %, vì flex-basis 0 vẫn cộng padding nên hai nút lệch nhau) thay vì dồn sang phải; một nút lẻ giữ nguyên. */
     .admin-page-bar__actions > :is(.admin-button, .admin-create-menu):has(~ :is(.admin-button, .admin-create-menu)),
@@ -143,12 +148,12 @@
   .admin-sheet > section + section { border-top: 1px solid var(--cms-border); }
   .admin-sheet__intro { align-self: start; }
   .admin-sheet__intro p { margin-top: 4px; color: var(--cms-muted); font-size: var(--cms-text-sm); }
+  .admin-sheet__intro .admin-link { display: inline; white-space: normal; }
   .admin-sheet dl { display: grid; align-content: start; margin: -8px 0; }
   .admin-sheet dl > div { position: relative; display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr) 32px; align-items: center; gap: 2px 16px; min-height: 44px; padding: 6px 8px; }
   .admin-sheet dl > div + div { border-top: 1px solid var(--cms-border); }
   .admin-sheet dt { color: var(--cms-muted); font-size: var(--cms-text-sm); }
   .admin-sheet dd { min-width: 0; margin: 0; overflow-wrap: anywhere; white-space: pre-line; font-weight: 500; }
-  .admin-sheet__intro .admin-link { display: inline; white-space: normal; }
   .admin-sheet dd .admin-link { position: relative; z-index: 1; display: inline; white-space: normal; overflow-wrap: anywhere; }
   .admin-sheet__empty { color: var(--cms-muted); font-weight: 400; }
   .admin-sheet dd.admin-sheet__edit { display: flex; justify-content: flex-end; }
@@ -638,7 +643,12 @@
     .admin-data-table.admin-data-table tbody tr td:empty { display: none; }
     .admin-data-table tbody td[data-label]:not(.admin-data-table__primary-cell)::before { content: attr(data-label) ":"; flex: 0 0 auto; color: var(--cms-muted); font-size: var(--cms-text-xs); }
     .admin-data-table.admin-data-table tbody tr td.admin-data-table__primary-cell { flex: 1 0 100%; font-weight: 600; }
-    .admin-data-table.admin-data-table tbody tr td.admin-data-table__actions-cell { flex: 0 0 auto; justify-content: flex-end; margin-left: auto; }
+    .admin-data-table.admin-data-table tbody tr td.admin-data-table__actions-cell { order: 3; flex: 0 0 auto; justify-content: flex-end; margin-left: auto; }
+    /* Hàng cuối của thẻ nào cũng như nhau: thông tin cuối bên trái, các nút thao tác bên phải.
+       ::after là chỗ ngắt dòng đứng trước hai ô đó. Thẻ chỉ có tên và nút thì nút đứng cạnh tên. */
+    .admin-data-table tbody tr:has(> td:not(.admin-data-table__primary-cell, .admin-data-table__select-cell) + .admin-data-table__actions-cell)::after { content: ""; order: 1; flex: 0 0 100%; margin-top: -4px; }
+    .admin-data-table.admin-data-table tbody tr td:not(.admin-data-table__primary-cell, .admin-data-table__select-cell):has(+ .admin-data-table__actions-cell) { order: 2; }
+    .admin-data-table.admin-data-table tbody tr td.admin-data-table__primary-cell:has(+ .admin-data-table__actions-cell) { flex: 1 1 0; }
     .admin-data-table tbody tr:has(> .admin-data-table__select-cell) { padding-left: 48px; }
     .admin-data-table.admin-data-table tbody tr td.admin-data-table__select-cell { position: absolute !important; top: 0; left: 0; width: 44px !important; justify-content: center; }
     .admin-data-table__check { display: grid; width: 44px; height: 44px; place-items: center; cursor: pointer; }
@@ -1234,6 +1244,11 @@
     .admin-editor-actions--fixed { left: 0; height: auto; min-height: 52px; flex-wrap: wrap; padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); }
     .admin-editor-actions--fixed > [role="status"],
     .admin-editor-actions--fixed > p:first-child { min-width: 0; flex: 1 1 140px; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+  /* Điện thoại, từ hai nút trở lên: dòng trạng thái đứng riêng, các nút chia nhau đúng một hàng. */
+  @media (max-width: 680px) {
+    .admin-editor-actions--fixed:has(> .admin-button ~ .admin-button) > :is([role="status"], p:first-child) { flex: 1 0 100%; }
+    .admin-editor-actions--fixed:has(> .admin-button ~ .admin-button) > .admin-button { min-width: 0; flex: 1 1 auto; justify-content: center; }
   }
 
   .admin-card-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--cms-border); padding: 10px var(--cms-card-padding); }
