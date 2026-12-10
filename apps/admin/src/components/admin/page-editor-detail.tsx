@@ -154,7 +154,7 @@ export function PageEditorDetail({ page }: { page?: AdminPage }) {
     finally { saving.current = false; setBusy(false); }
   }
 
-  return <AdminDetailPanel backHref={backHref} canEditPath={!fixedPage} description={`Địa chỉ trên website: ${publicPath}`} eyebrow={page?.slug === "home" ? "Trang chủ" : "Trang website"} hasUnsavedChanges={isDirty} notice={saveError ? <AdminNotice tone="error">{saveError}</AdminNotice> : undefined} title={page?.title ?? "Tạo trang mới"}>
+  return <AdminDetailPanel backHref={backHref} canEditPath={Boolean(page) && !fixedPage} description={page ? `Địa chỉ trên website: ${publicPath}` : undefined} eyebrow={page?.slug === "home" ? "Trang chủ" : "Trang website"} hasUnsavedChanges={isDirty} notice={saveError ? <AdminNotice tone="error">{saveError}</AdminNotice> : undefined} title={page?.title ?? "Tạo trang mới"}>
     <form id="page-editor" className="admin-post-editor admin-page-editor" data-view={view} onInvalidCapture={onInvalid} onSubmit={submit} ref={formRef}>
       {!canEdit ? <div className="col-span-full"><AdminNotice tone="info">Bạn chỉ có quyền xem nội dung này. Nội dung đang hiển thị cần thêm quyền xuất bản để sửa.</AdminNotice></div> : null}
       <fieldset className="contents" disabled={processing}>
