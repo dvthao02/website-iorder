@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, Clock, ExternalLink, Eye, EyeOff, LoaderCircle, Maximize2, Minimize2, Monitor, Redo2, RefreshCw, Smartphone, Tablet, TriangleAlert, Undo2 } from "lucide-react";
+import { CircleCheck, ExternalLink, Eye, EyeOff, LoaderCircle, Maximize2, Monitor, Redo2, Smartphone, Tablet, TriangleAlert, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { z } from "zod";
@@ -14,6 +14,8 @@ import { incompleteBlockNumber, previewReadyDocument } from "./ui/preview-docume
 import { canvasSize } from "./builder-canvas-size";
 
 const readySchema = z.object({ type: z.literal("iorder:preview-ready") }).strict();
+// Trang xem trước phải báo "sẵn sàng" trong khoảng này, quá thì coi như website không trả về được.
+const frameTimeoutMs = 20_000;
 
 // getRandomValues dùng được cả trên CMS HTTP trong mạng nội bộ; randomUUID chỉ có ở secure context.
 function createPreviewId() {
@@ -24,7 +26,7 @@ function createPreviewId() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-export function BuilderLivePreview({ document: rawDocument, documentId, selectedIndex, onSelect, wide = false, onToggleWide, onUndo, onRedo, canUndo = false, canRedo = false }: { document: unknown; documentId: string | null; selectedIndex: number | null; onSelect: (index: number, item?: string, field?: string) => void; wide?: boolean; onToggleWide?: () => void; onUndo?: () => void; onRedo?: () => void; canUndo?: boolean; canRedo?: boolean }) {
+export function BuilderLivePreview({ document: rawDocument, documentId, selectedIndex, onSelect, onUndo, onRedo, canUndo = false, canRedo = false }: { document: unknown; documentId: string | null; selectedIndex: number | null; onSelect: (index: number, item?: string, field?: string) => void; onUndo?: () => void; onRedo?: () => void; canUndo?: boolean; canRedo?: boolean }) {
   const [preview, setPreview] = useState<{ token: string; sequence: number; document: string } | null>(null);
   const token = preview?.token ?? "";
   const [message, setMessage] = useState("");
@@ -120,12 +122,25 @@ export function BuilderLivePreview({ document: rawDocument, documentId, selected
   }, [popupOpen]);
   useEffect(() => () => { popup.current?.close(); }, []);
 
+  // Website tắt, bản xem trước hết hạn hay trang lỗi đều không gửi lời "sẵn sàng": phải nói ra, không để khung trắng mà vẫn báo đã cập nhật.
+  const frameTimer = useRef<number | undefined>(undefined);
+  const [failedUrl, setFailedUrl] = useState("");
+  const frameShown = Boolean(previewUrl) && box.width > 0;
+  useEffect(() => {
+    if (!frameShown) return;
+    frameTimer.current = window.setTimeout(() => setFailedUrl(previewUrl), frameTimeoutMs);
+    return () => window.clearTimeout(frameTimer.current);
+  }, [previewUrl, frameShown]);
+  const frameFailed = failedUrl !== "" && failedUrl === previewUrl;
+
   useEffect(() => {
     function receive(event: MessageEvent) {
       if (event.origin !== origin || (event.source !== frame.current?.contentWindow && event.source !== canvasFrame.current?.contentWindow && event.source !== popup.current)) return;
       const selection = builderSelectionMessageSchema.safeParse(event.data);
       if (selection.success) callbacks.current.onSelect(selection.data.index, selection.data.item, selection.data.field);
-      if (readySchema.safeParse(event.data).success && callbacks.current.selectedIndex !== null) (event.source as Window).postMessage({ type: "iorder:highlight-block", index: callbacks.current.selectedIndex }, origin);
+      if (!readySchema.safeParse(event.data).success) return;
+      if (event.source === canvasFrame.current?.contentWindow) { window.clearTimeout(frameTimer.current); setFailedUrl(""); }
+      if (callbacks.current.selectedIndex !== null) (event.source as Window).postMessage({ type: "iorder:highlight-block", index: callbacks.current.selectedIndex }, origin);
     }
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
@@ -152,7 +167,9 @@ export function BuilderLivePreview({ document: rawDocument, documentId, selected
   // được giới hạn riêng trong trang xem trước (builder-preview-bridge) nên không bị kéo giãn theo khung.
   const virtualHeight = box.height ? Math.max(480, Math.round(box.height / scale)) : 720;
   const busy = validDocument && !message && pending;
-  const StatusIcon = !validDocument || message ? TriangleAlert : busy ? LoaderCircle : outdated ? Clock : CircleCheck;
+  const warn = !validDocument || Boolean(message) || frameFailed;
+  const StatusIcon = warn ? TriangleAlert : busy || outdated ? LoaderCircle : CircleCheck;
+  const statusText = !validDocument ? "Thiếu thông tin" : message || frameFailed ? "Chưa xem được" : busy || outdated ? "Đang cập nhật…" : "Đã cập nhật";
   const devices = [{ value: "desktop", label: "Máy tính", Icon: Monitor }, { value: "tablet", label: "Máy tính bảng", Icon: Tablet }, { value: "mobile", label: "Điện thoại", Icon: Smartphone }] as const;
   return <section aria-label="Xem trước trực tiếp" className={`admin-builder-preview${shownOnPhone ? "" : " admin-builder-preview--collapsed"}`} ref={root}>
     <button aria-expanded={shownOnPhone} className="admin-builder-preview__toggle" onClick={() => setShownOnPhone(value => !value)} type="button">{shownOnPhone ? <EyeOff aria-hidden="true" size={16} /> : <Eye aria-hidden="true" size={16} />}{shownOnPhone ? "Ẩn bản xem trước" : "Hiện bản xem trước"}</button>
@@ -167,15 +184,13 @@ export function BuilderLivePreview({ document: rawDocument, documentId, selected
         <button aria-label="Hoàn tác" className="admin-canvas-tool" disabled={!canUndo} onClick={onUndo} title="Hoàn tác (Ctrl+Z)" type="button"><Undo2 aria-hidden="true" size={16} /></button>
         <button aria-label="Làm lại" className="admin-canvas-tool" disabled={!canRedo} onClick={onRedo} title="Làm lại (Ctrl+Shift+Z)" type="button"><Redo2 aria-hidden="true" size={16} /></button>
       </div> : null}
-      <span aria-live="polite" className={`admin-canvas-status${!validDocument || message ? " admin-canvas-status--warn" : ""}`} role="status" title={`${canvasStatus} Bấm vào một phần trên canvas để chọn và sửa.`}><StatusIcon aria-hidden="true" className={busy ? "admin-canvas-spin" : undefined} size={16} /><span className="sr-only">{canvasStatus}</span></span>
+      <span aria-live="polite" className={`admin-canvas-status${warn ? " admin-canvas-status--warn" : ""}`} role="status" title={`${canvasStatus} Bấm vào một phần trên bản xem trước để sửa phần đó.`}><StatusIcon aria-hidden="true" className={!warn && (busy || outdated) ? "admin-canvas-spin" : undefined} size={16} />{statusText}</span>
       <div className="admin-canvas-actions">
-        {onToggleWide ? <button aria-label={wide ? "Thu lại" : "Mở rộng canvas"} aria-pressed={wide} className="admin-canvas-tool" onClick={onToggleWide} title={wide ? "Thu lại (hiện danh sách và thuộc tính)" : "Mở rộng canvas: ẩn danh sách và thuộc tính. Bấm một phần trên canvas sẽ tự thu lại"} type="button">{wide ? <Minimize2 aria-hidden="true" size={16} /> : <Maximize2 aria-hidden="true" size={16} />}</button> : null}
-        <button aria-label="Cập nhật xem trước" className="admin-canvas-tool admin-canvas-update" data-outdated={outdated ? "true" : undefined} disabled={!validDocument || pending} onClick={refresh} title={outdated ? "Có thay đổi chưa hiện trên xem trước. Bấm để cập nhật" : "Cập nhật xem trước với nội dung đang nhập"} type="button"><RefreshCw aria-hidden="true" className={busy ? "admin-canvas-spin" : undefined} size={16} /></button>
-        <button aria-label="Xem trước trang" className="admin-canvas-tool" disabled={!clientReady} onClick={() => { if (outdated) refresh(); dialog.current?.showModal(); setIsOpen(true); }} title="Xem trước trang toàn màn hình" type="button"><Eye aria-hidden="true" size={16} /></button>
-        <button aria-label="Cửa sổ riêng ↗" className="admin-canvas-tool" disabled={!clientReady || !validDocument} onClick={openPopup} title="Mở trong cửa sổ riêng" type="button"><ExternalLink aria-hidden="true" size={16} /></button>
+        <button className="admin-canvas-tool admin-canvas-tool--text" disabled={!clientReady} onClick={() => { if (outdated) refresh(); dialog.current?.showModal(); setIsOpen(true); }} type="button"><Maximize2 aria-hidden="true" size={16} />Toàn màn hình</button>
+        <button aria-label="Mở trong cửa sổ riêng" className="admin-canvas-tool" disabled={!clientReady || !validDocument} onClick={openPopup} title="Mở trong cửa sổ riêng" type="button"><ExternalLink aria-hidden="true" size={16} /></button>
       </div>
     </div>
-    {message ? <div className="grid gap-2"><AdminNotice tone="warning">{message}</AdminNotice><AdminButton onClick={() => setAttempt(value => value + 1)} size="sm" variant="secondary">Thử cập nhật xem trước</AdminButton></div> : null}
+    {message || frameFailed ? <div className="grid gap-2"><AdminNotice tone="warning">{message || "Website chưa trả về bản xem trước. Nội dung bạn nhập vẫn được giữ."}</AdminNotice><AdminButton onClick={refresh} size="sm" variant="secondary">Thử cập nhật xem trước</AdminButton></div> : null}
     <div className="admin-builder-canvas__viewport" ref={viewport}>
       {token && box.width > 0 ? <div className="admin-builder-canvas__stage" style={{ width: Math.round(virtualWidth * scale), height: Math.round(virtualHeight * scale) }}><iframe ref={canvasFrame} title="Canvas xem trước website" sandbox="allow-scripts allow-same-origin" referrerPolicy="no-referrer" src={previewUrl} style={{ width: virtualWidth, height: virtualHeight, transform: `scale(${scale})` }} /></div> : <p className="admin-help">{validDocument ? "Đang tải bản xem trước…" : "Bản xem trước sẽ xuất hiện khi nội dung hợp lệ."}</p>}
     </div>

@@ -61,8 +61,8 @@ export function PageEditorDetail({ page }: { page?: AdminPage }) {
   const processing = busy || isUploading || isRestoring;
   const [message, setMessage] = useState("");
   const [saveError, setSaveError] = useState("");
-  // Thành phần đang mở: giữ ở đây để thẻ "Bố cục trang" (cột phải) mở và nhảy tới đúng thành phần.
-  const [openBlock, setOpenBlock] = useState<number | null>(() => (form.blocks as PageBlock[]).length ? 0 : null);
+  // Thành phần đang mở (null = đang xem danh sách): giữ ở đây để lỗi khi lưu mở đúng thành phần.
+  const [openBlock, setOpenBlock] = useState<number | null>(null);
   const { isDirty, markSaved, getSavedValue } = useUnsavedChanges(form, serverForm);
   useEffect(() => {
     if (isDirty) pageDrafts.write(draftKey, serverBaseline, form);

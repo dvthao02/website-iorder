@@ -45,11 +45,12 @@ function ItemCollection({ collection, block, active, disabled, readOnly, onChang
 export function BuilderItemsTree({ block, active, disabled, readOnly, onChange, onSelect }: { block: PageBlock; active: BuilderItemSelection | null; disabled?: boolean; readOnly?: boolean; onChange: (block: PageBlock) => void; onSelect: (selection: BuilderItemSelection | null) => void }) {
   const collections = builderItemCollections(block);
   const renderCollection = (collection: BuilderItemCollection): ReactNode => <ItemCollection key={collection.path} collection={collection.path.includes(".") ? { ...collection, label: collection.path.endsWith(".highlights") ? "Điểm nổi bật" : collection.path.endsWith(".items") ? "Các mục" : collection.label } : collection} block={block} active={active} disabled={disabled} readOnly={readOnly} onChange={onChange} onSelect={onSelect} bare={block.type === "hero" && collection.path === "panels"} renderChildren={collection.path === "panels" || collection.path === "groups" || collection.path === "plans" ? index => collections.filter(child => child.path.startsWith(`${collection.path}.${index}.`)).map(renderCollection) : undefined} />;
+  const settings = <button aria-current={!active || active.path === "component.settings" ? "true" : undefined} className="admin-builder-item__select" disabled={disabled} onClick={() => onSelect({ path: "component.settings", index: 0, heading: "", tab: "content" })} type="button">Cả thành phần</button>;
   if (block.type === "hero" && block.data.layout !== "slider") {
     const points = collections.find(collection => collection.path === "highlights");
     const panels = collections.find(collection => collection.path === "panels");
     return <div className="admin-builder-items-tree">
-      <button aria-current={active?.path === "hero.layout" || !active ? "true" : undefined} className="admin-builder-item__select" disabled={disabled} onClick={() => onSelect({ path: "hero.layout", index: 0, heading: "", tab: "media" })} type="button">Bố cục & giao diện</button>
+      {settings}
       <div className="admin-builder-slide" data-builder-slide="primary">
         <button aria-label="Mục trượt 1" aria-current={active?.path === "hero.primary" ? "true" : undefined} className="admin-builder-item__select" disabled={disabled} onClick={() => onSelect({ path: "hero.primary", index: 0, heading: "Mục trượt 1", tab: "content" })} type="button"><span><strong className="admin-builder-slide-label">Mục trượt 1</strong>{block.data.title}</span></button>
         <div className="admin-builder-item__children">{points ? renderCollection(points) : null}</div>
@@ -57,5 +58,5 @@ export function BuilderItemsTree({ block, active, disabled, readOnly, onChange, 
       {panels ? renderCollection(panels) : null}
     </div>;
   }
-  return <div className="admin-builder-items-tree"><button aria-current={!active || active.path === "component.settings" ? "true" : undefined} className="admin-builder-item__select" disabled={disabled} onClick={() => onSelect({ path: "component.settings", index: 0, heading: "", tab: "content" })} type="button">Thiết lập chung</button>{collections.filter(collection => !collection.path.includes(".")).map(renderCollection)}</div>;
+  return <div className="admin-builder-items-tree">{settings}{collections.filter(collection => !collection.path.includes(".")).map(renderCollection)}</div>;
 }

@@ -4,7 +4,7 @@ import type { PageBlock } from "@iorder/shared/server/pages/pages.contract";
 
 import { selectionFromItemId, type BuilderItemSelection } from "./builder-item-model";
 
-// Phần "trình dựng ba vùng" của PageBlocksEditor tách khỏi component: chọn mục con theo lần bấm trên canvas, đưa con trỏ vào đúng trường,
+// Phần "trình dựng" của PageBlocksEditor tách khỏi component: chọn mục con theo lần bấm trên canvas, đưa con trỏ vào đúng trường,
 // và lọc bảng thuộc tính về đúng mục con đang sửa. Chỉ làm việc với DOM của bảng thuộc tính nên không đổi dữ liệu trang.
 
 export type BuilderSelectionRequest = { index: number; item?: string; field?: string; seq: number };
@@ -20,7 +20,7 @@ function scrollParentOf(node: HTMLElement | null): HTMLElement | null {
 }
 
 /**
- * Đưa ô vừa chọn vào giữa bảng thuộc tính. Ba cột của trình dựng dán cố định (sticky) với chiều cao riêng nên cuộn vùng nội dung
+ * Đưa ô vừa chọn vào giữa bảng thuộc tính. Hai cột của trình dựng dán cố định (sticky) với chiều cao riêng nên cuộn vùng nội dung
  * không dời được ô trong bảng; vì vậy trước hết kéo cả trình dựng về đúng khung nhìn (không để tiêu đề tab bị cắt), rồi mới
  * căn giữa ô trong bảng. Màn hẹp (bảng không dán cố định) thì căn giữa ô trong khung nhìn của trang.
  * Không dùng scrollIntoView vì căn "start" đẩy ô sát mép trên và kéo cả trang đi quá xa.
@@ -63,7 +63,7 @@ function findFieldById(panel: HTMLElement, field: string): HTMLElement | null {
 }
 
 /**
- * Mục con đang chọn trong trình dựng và phần đang thu gọn. `selectionRequest` là lần bấm trên canvas (theo mã do website gắn): chọn đúng
+ * Mục con đang chọn trong trình dựng. `selectionRequest` là lần bấm trên canvas (theo mã do website gắn): chọn đúng
  * mục con rồi đưa con trỏ vào đúng trường sau khi bảng thuộc tính vẽ xong.
  */
 export function useBuilderCanvasSelection({ layout, blocks, selectionRequest, detailPanel }: { layout: string; blocks: PageBlock[]; selectionRequest: BuilderSelectionRequest | null | undefined; detailPanel: RefObject<HTMLElement | null> }) {
@@ -71,11 +71,8 @@ export function useBuilderCanvasSelection({ layout, blocks, selectionRequest, de
   // Bấm trên canvas: chọn mục con theo mã do website gắn (điều chỉnh state ngay khi nhận lần bấm mới), rồi đưa con trỏ vào
   // đúng trường theo mã sau khi bảng thuộc tính vẽ xong. Không đoán theo chữ hiển thị.
   const [handledRequest, setHandledRequest] = useState(0);
-  // Trình dựng ba vùng: bấm lại phần đang mở thì thu gọn danh sách mục con của phần đó (bảng thuộc tính vẫn giữ phần được chọn).
-  const [collapsedIndex, setCollapsedIndex] = useState<number | null>(null);
   if (layout === "builder" && selectionRequest && selectionRequest.seq !== handledRequest) {
     setHandledRequest(selectionRequest.seq);
-    if (collapsedIndex !== null) setCollapsedIndex(null);
     const block = selectionRequest.index >= 0 ? blocks[selectionRequest.index] : undefined;
     const found = block ? selectionFromItemId(block, selectionRequest.item, selectionRequest.field) : null;
     // Có trường cần focus thì để hàm tìm trường làm; chỉ có mục thì để bảng tự đưa con trỏ vào ô đầu của mục.
@@ -109,7 +106,7 @@ export function useBuilderCanvasSelection({ layout, blocks, selectionRequest, de
     // Chỉ chạy khi có lần bấm mới (seq); không chạy lại mỗi lần gõ làm đổi nội dung.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectionRequest?.seq]);
-  return { itemSelection, setItemSelection, collapsedIndex, setCollapsedIndex };
+  return { itemSelection, setItemSelection };
 }
 
 /**

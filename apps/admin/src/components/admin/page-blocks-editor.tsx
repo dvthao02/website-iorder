@@ -8,7 +8,7 @@ import { builderItemCollections, builderItemLabel, replaceBuilderItems, type Bui
 import { RichTextEditor } from "./rich-text/rich-text-editor";
 import { plainTextToRichDocument, richPlainText } from "@iorder/shared/server/shared/rich-text";
 
-import { AlignCenter, AlignLeft, AlignRight, ChevronRight, CopyPlus, Eye, EyeOff, GripVertical, LayoutTemplate, Lock, LockOpen, Palette, PanelLeft, PanelTop, PencilLine, Trash2 } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, ChevronLeft, ChevronRight, CopyPlus, Eye, EyeOff, GripVertical, LayoutTemplate, Lock, LockOpen, Palette, PanelLeft, PanelTop, PencilLine, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { collectionPostTypes, collectionSources, heroToneOf, type CollectionListLayout, type CollectionPostType, type CollectionSource, type ColumnItem, type ItemAlign, type HeroTone, type PageBlock } from "@iorder/shared/server/pages/pages.contract";
@@ -121,20 +121,6 @@ export function blockSummary(block: PageBlock) {
     case "ecosystem": return joinParts(cardStyleOptions.find(option => option.value === (block.data.cardStyle ?? "compact"))?.label, block.data.title);
     default: return "title" in block.data ? block.data.title ?? "" : "";
   }
-}
-
-// Nhãn nhỏ trên dòng khối đang gập: những gì đã chỉnh ở Giao diện khối (để "Tự động" thì không hiện gì).
-const toneTags: Partial<Record<string, string>> = { white: "Nền trắng", tinted: "Nền xám nhạt", dark: "Nền tối" };
-function appearanceTags(block: PageBlock) {
-  const appearance = block.appearance;
-  const tags: { label: string; color?: string }[] = [];
-  if (appearance?.tone === "custom" && appearance.backgroundColor) tags.push({ label: "Màu riêng", color: appearance.backgroundColor });
-  else if (appearance?.tone && toneTags[appearance.tone] && block.type !== "hero") tags.push({ label: toneTags[appearance.tone]! });
-  if (appearance?.backgroundMediaId) tags.push({ label: "Ảnh nền" });
-  if (appearance?.width) tags.push({ label: `Rộng ${appearance.width}%` });
-  const anchor = blockAnchor(block);
-  if (anchor) tags.push({ label: `#${anchor}` });
-  return tags;
 }
 
 /** Bản sao danh sách với một mục được vá vài trường — thay cho map lặp lại ở mọi danh sách con. */
@@ -702,8 +688,6 @@ export type PageBlocksEditorProps = {
   allowedTypes?: readonly BlockType[];
   layout?: "accordion" | "split" | "builder";
   preview?: ReactNode;
-  /** Trình dựng ba vùng: chỉ hiện canvas (ẩn danh sách lớp và bảng thuộc tính). */
-  canvasWide?: boolean;
   /**
    * Các phần nằm ngoài danh sách khối (ví dụ trang sản phẩm: phần đầu trang; trang thiết bị: phần đầu trang và thông số) nhưng vẫn là
    * những mục đầu tiên của trình dựng: cố định đầu danh sách, mục thứ i được chọn bằng chỉ số -(i + 1) (cả trên canvas), bảng thuộc tính hiện `detail`.
@@ -743,7 +727,6 @@ function BlockLayoutFields({ block, disabled, onChange, onUploadingChange }: { b
 }
 
 const componentSettingsSelection: BuilderItemSelection = { path: "component.settings", index: 0, heading: "", tab: "content" };
-const heroLayoutSelection: BuilderItemSelection = { path: "hero.layout", index: 0, heading: "", tab: "media" };
 // Thẻ của lưới thẻ còn chọn được vị trí biểu tượng (trên hoặc bên trái chữ).
 function itemIconPositionSupported(block: PageBlock, path: string) {
   return path === "items" && (block.type === "features" || block.type === "industries" || block.type === "ecosystem" || block.type === "process");
@@ -830,17 +813,24 @@ function activeChildLabel(block: PageBlock | undefined, item: BuilderItemSelecti
   return entry ? builderItemLabel(entry, item.index) : null;
 }
 
-// Nội dung nút bật/tắt của một dòng khối: số thứ tự, tên, tóm tắt, nhãn giao diện, khóa và trạng thái ẩn.
-function BlockToggleContent({ block, number, pinned }: { block: PageBlock; number: number; pinned: boolean }) {
+// Tiêu đề thật của thành phần như khách thấy trên website, để phân biệt các phần cùng loại (ví dụ ba "Lưới thẻ").
+export function blockTitle(block: PageBlock) {
+  const data = block.data as { title?: string | null; heading?: string | null; alt?: string | null; caption?: string | null };
+  const title = (data.title || data.heading || data.alt || data.caption || "").trim();
+  if (title || block.type !== "collection_list") return title;
+  return collectionSources.find((source) => source.value === block.data.source)?.label ?? "";
+}
+
+// Một dòng trong danh sách thành phần: số thứ tự, tiêu đề (hoặc tên đặt trong CMS), loại, khóa và trạng thái ẩn.
+function BlockToggleContent({ block, number }: { block: PageBlock; number: number }) {
+  const type = blockLabel(block.type);
+  const heading = block.appearance?.adminLabel?.trim() || blockTitle(block) || type;
   return <>
-    <ChevronRight aria-hidden="true" className="admin-block__chevron" size={16} />
     <span className="admin-block__index">{number}</span>
-    <strong title={blockDisplayName(block)}>{blockDisplayName(block)}</strong>
-    <span className="admin-block__summary">{blockSummary(block)}</span>
-    {appearanceTags(block).map((tag) => <span className="admin-block__tag" key={tag.label}>{tag.color ? <i aria-hidden="true" style={{ background: tag.color }} /> : null}{tag.label}</span>)}
-    {pinned ? <small>Cố định đầu trang</small> : null}
+    <span className="admin-block__text"><strong title={heading}>{heading}</strong>{heading === type ? null : <small>{type}</small>}</span>
     {block.appearance?.locked ? <Lock aria-label="Đang khóa chỉnh sửa" className="admin-block__locked" size={13} /> : null}
     {!block.isEnabled ? <AdminStatusBadge>Đang ẩn</AdminStatusBadge> : null}
+    <ChevronRight aria-hidden="true" className="admin-block__go" size={16} />
   </>;
 }
 
@@ -850,11 +840,10 @@ function FixedSectionRow({ section, id, active, number, caption, readOnly, disab
     <div className="admin-block__head">
       <span className="admin-drag-handle admin-drag-handle--disabled" />
       <button aria-current={active ? "true" : undefined} className="admin-block__toggle" onClick={onSelect} type="button">
-        <ChevronRight aria-hidden="true" className="admin-block__chevron" size={16} />
         <span className="admin-block__index">{number}</span>
-        <strong>{section.label}</strong>
-        <small>{caption}</small>
+        <span className="admin-block__text"><strong>{section.label}</strong><small>{caption}</small></span>
         {section.locked ? <Lock aria-label="Đang khóa chỉnh sửa" className="admin-block__locked" size={13} /> : null}
+        <ChevronRight aria-hidden="true" className="admin-block__go" size={16} />
       </button>
       {!readOnly ? <FixedSectionActions disabled={disabled} onRemove={onRemove} row section={section} /> : null}
     </div>
@@ -883,18 +872,20 @@ function FixedSectionBody({ section }: { section: FixedSection }) {
   </div>;
 }
 
-export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange, listing = false, showGroupPicker = false, readOnly = false, allowedTypes, layout = "accordion", preview, canvasWide = false, leads, tails, selectionRequest, openIndex: openIndexProp, onOpenIndexChange }: PageBlocksEditorProps) {
+export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange, listing = false, showGroupPicker = false, readOnly = false, allowedTypes, layout = "accordion", preview, leads, tails, selectionRequest, openIndex: openIndexProp, onOpenIndexChange }: PageBlocksEditorProps) {
   const locked = disabled || readOnly;
   const uploads = useRef(new Set<string>());
   const blockList = useRef<HTMLOListElement>(null);
   const detailPanel = useRef<HTMLElement>(null);
-  const { itemSelection, setItemSelection, collapsedIndex, setCollapsedIndex } = useBuilderCanvasSelection({ layout, blocks, selectionRequest, detailPanel });
+  const { itemSelection, setItemSelection } = useBuilderCanvasSelection({ layout, blocks, selectionRequest, detailPanel });
+  const backButton = useRef<HTMLButtonElement>(null);
   const { confirm } = useAdminConfirm();
   const [internalOpen, setInternalOpen] = useState<number | null>(blocks.length ? 0 : null);
   const controlled = openIndexProp !== undefined;
   const requestedIndex = controlled ? openIndexProp : internalOpen;
-  const openIndex = layout !== "accordion" && blocks.length ? Math.min(requestedIndex ?? 0, blocks.length - 1) : requestedIndex;
-  // Trình dựng ba vùng: chọn phần mới (từ danh sách hoặc bấm trên canvas) thì bảng thuộc tính về đầu và danh sách lớp cuộn tới phần đó.
+  // Trình dựng: không chọn gì (null) thì cột trái là danh sách; chọn một thành phần thì cột đó thành ô sửa của nó.
+  const openIndex = requestedIndex !== null && requestedIndex >= 0 ? (blocks.length ? Math.min(requestedIndex, blocks.length - 1) : null) : requestedIndex;
+  // Chọn phần mới (từ danh sách hoặc bấm trên bản xem trước) thì ô sửa cuộn về đầu và danh sách cuộn tới phần đó.
   useEffect(() => {
     if (layout !== "builder") return;
     detailPanel.current?.scrollTo({ top: 0 });
@@ -909,8 +900,14 @@ export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange
   const setOpenIndex = (next: number | null | ((current: number | null) => number | null)) => {
     setItemSelection(null);
     const value = typeof next === "function" ? next(openIndex) : next;
-    if (value !== openIndex) setCollapsedIndex(null);
     if (controlled) onOpenIndexChange?.(value); else setInternalOpen(value);
+  };
+  // Mở từ danh sách thì đưa con trỏ tới nút quay lại; quay lại thì trả con trỏ về đúng dòng vừa sửa.
+  const openFromList = (index: number) => { setOpenIndex(index); requestAnimationFrame(() => backButton.current?.focus()); };
+  const backToList = () => {
+    const from = openIndex;
+    setOpenIndex(null);
+    requestAnimationFrame(() => document.getElementById(`page-block-${from}`)?.querySelector<HTMLElement>(".admin-block__toggle")?.focus());
   };
   // Phần đầu trang luôn ở đầu: trang danh sách, và trang chi tiết cho phép thêm thành phần này (sản phẩm, giải pháp, dịch vụ).
   const pinnedHero = (listing || Boolean(allowedTypes?.includes("hero"))) && blocks[0]?.type === "hero";
@@ -1011,7 +1008,9 @@ export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange
   // Tên mục con đang chọn (thẻ, câu hỏi, gói…) để tiêu đề bảng thuộc tính nói rõ đang sửa cấp nào.
   const activeItem = itemSelection?.section === openIndex ? itemSelection.item : null;
   const childLabel = activeChildLabel(selectedBlock, activeItem);
-  return <section className={layout === "builder" ? `admin-blocks admin-blocks--split admin-blocks--builder${canvasWide ? " admin-blocks--wide" : ""}` : layout === "split" ? "admin-blocks admin-blocks--split" : "admin-blocks"}>
+  const editing = Boolean(fixedAt(openIndex) || selectedBlock);
+  const backLink = layout === "builder" ? <button className="admin-blocks__back" onClick={backToList} ref={backButton} type="button"><ChevronLeft aria-hidden="true" size={16} />Tất cả thành phần</button> : null;
+  return <section className={layout === "builder" ? `admin-blocks admin-blocks--split admin-blocks--builder${editing ? " admin-blocks--editing" : ""}` : layout === "split" ? "admin-blocks admin-blocks--split" : "admin-blocks"}>
     <div className="admin-blocks__navigation">
     {layout !== "accordion" ? <h3>Thành phần ({sectionCount})</h3> : null}
     {showGroupPicker && layout !== "builder" && blocks.length === 0 ? <section aria-label="Mẫu bố cục nhanh" className="admin-page-presets">
@@ -1019,39 +1018,37 @@ export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange
       <div className="admin-page-presets__grid">{presets.map((preset) => <button disabled={locked} key={preset.id} onClick={() => addPreset(preset)} type="button"><strong>{preset.label}</strong><small>{preset.description}</small><span>{preset.types.filter((type) => canAddType(type) && (type !== "hero" || !hasHero)).length} thành phần</span></button>)}</div>
     </section> : null}
     <ol className="admin-blocks__list" ref={blockList}>
-      {leads?.map((lead, leadIndex) => lead.hidden ? null : <FixedSectionRow active={openIndex === -leadIndex - 1} caption="Cố định đầu trang" disabled={locked} id={`page-block--${leadIndex + 1}`} key={`lead-${leadIndex}`} number={visibleBefore(leads, leadIndex) + 1} onRemove={() => void removeFixed(lead)} onSelect={() => setOpenIndex(-leadIndex - 1)} readOnly={readOnly} section={lead} />)}
+      {leads?.map((lead, leadIndex) => lead.hidden ? null : <FixedSectionRow active={openIndex === -leadIndex - 1} caption="Cố định đầu trang" disabled={locked} id={`page-block--${leadIndex + 1}`} key={`lead-${leadIndex}`} number={visibleBefore(leads, leadIndex) + 1} onRemove={() => void removeFixed(lead)} onSelect={() => openFromList(-leadIndex - 1)} readOnly={readOnly} section={lead} />)}
       {blocks.map((block, index) => {
         const pinned = pinnedHero && index === 0;
-        const current = openIndex === index;
-        const collapsed = layout === "builder" && current && collapsedIndex === index;
-        const open = current && !collapsed;
-        return <li className={collapsed ? "admin-block admin-block--open admin-block--collapsed" : current ? "admin-block admin-block--open" : "admin-block"} id={`page-block-${index}`} key={`${block.type}-${index}`} {...drag.itemProps(index)}>
+        const open = openIndex === index;
+        return <li className={open ? "admin-block admin-block--open" : "admin-block"} id={`page-block-${index}`} key={`${block.type}-${index}`} {...drag.itemProps(index)}>
           <div className="admin-block__head">
             {pinned ? <span className="admin-drag-handle admin-drag-handle--disabled" /> : <button aria-label={`Sắp xếp ${blockLabel(block.type)} ${index + 1}`} className="admin-drag-handle" disabled={locked || Boolean(block.appearance?.locked)} {...drag.handleProps(index)} onKeyDown={event => { if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) { event.preventDefault(); move(index, event.key === "ArrowUp" ? -1 : 1); } }} title="Kéo để sắp xếp; bàn phím dùng Alt + phím lên/xuống" type="button"><GripVertical aria-hidden="true" size={15} /></button>}
-            <button aria-current={layout !== "accordion" && current ? "true" : undefined} aria-expanded={layout === "accordion" || layout === "builder" ? open : undefined} className="admin-block__toggle" onClick={() => {
-              if (layout === "builder" && current) { setItemSelection(null); setCollapsedIndex(collapsed ? null : index); return; }
-              setOpenIndex(layout !== "accordion" ? index : open ? null : index);
-            }} type="button">
-              <BlockToggleContent block={block} number={index + visibleLeadCount + 1} pinned={pinned} />
+            <button aria-current={layout !== "accordion" && open ? "true" : undefined} aria-expanded={layout === "accordion" ? open : undefined} className="admin-block__toggle" onClick={() => layout === "builder" ? openFromList(index) : setOpenIndex(layout !== "accordion" ? index : open ? null : index)} type="button">
+              <BlockToggleContent block={block} number={index + visibleLeadCount + 1} />
             </button>
             {layout === "accordion" ? renderActions(block, index) : !readOnly ? renderActions(block, index, true) : null}
           </div>
-          {open && layout === "builder" ? <BuilderItemsTree block={block} active={itemSelection?.section === index ? itemSelection.item : null} disabled={disabled} readOnly={readOnly} onChange={next => update(index, next)} onSelect={item => setItemSelection(item ? { section: index, item } : null)} /> : null}
           {open && layout === "accordion" ? <BlockBody block={block} disabled={locked || Boolean(block.appearance?.locked)} onChange={next => update(index, next)} onUploadingChange={(key, pending) => reportUploading(`${index}:${key}`, pending)} /> : null}
         </li>;
       })}
-      {tails?.map((tail, tailIndex) => tail.hidden ? null : <FixedSectionRow active={openIndex === -tailIndex - 11} caption="Cố định cuối trang" disabled={locked} id={`page-block--${tailIndex + 11}`} key={`tail-${tailIndex}`} number={visibleLeadCount + blocks.length + visibleBefore(tails, tailIndex) + 1} onRemove={() => void removeFixed(tail)} onSelect={() => setOpenIndex(-tailIndex - 11)} readOnly={readOnly} section={tail} />)}
+      {tails?.map((tail, tailIndex) => tail.hidden ? null : <FixedSectionRow active={openIndex === -tailIndex - 11} caption="Cố định cuối trang" disabled={locked} id={`page-block--${tailIndex + 11}`} key={`tail-${tailIndex}`} number={visibleLeadCount + blocks.length + visibleBefore(tails, tailIndex) + 1} onRemove={() => void removeFixed(tail)} onSelect={() => openFromList(-tailIndex - 11)} readOnly={readOnly} section={tail} />)}
     </ol>
     {sectionCount === 0 ? <p className="admin-help">Trang chưa có thành phần nào.</p> : null}
     <BlockLibrary disabled={locked} groups={removedItems.length ? [...blockGroups, "Phần đã xóa"] : blockGroups} items={libraryItems} onPick={addLibraryItem} showGroupPicker={showGroupPicker && layout !== "builder"} />
     </div>
     {preview}
     {layout !== "accordion" ? <section aria-label="Chỉnh sửa thành phần" className="admin-blocks__detail" ref={detailPanel}>{fixedAt(openIndex) ? <>
-      <header><div className="admin-blocks__editing"><small>Đang sửa</small><h3>{fixedAt(openIndex)?.label}</h3></div>{!readOnly ? <FixedSectionActions disabled={locked} onRemove={() => void removeFixed(fixedAt(openIndex)!)} section={fixedAt(openIndex)!} /> : null}</header>
+      <header>{backLink}<div className="admin-blocks__editing"><h3>{fixedAt(openIndex)?.label}</h3></div>{!readOnly ? <FixedSectionActions disabled={locked} onRemove={() => void removeFixed(fixedAt(openIndex)!)} section={fixedAt(openIndex)!} /> : null}</header>
       <FixedSectionBody key={openIndex} section={fixedAt(openIndex)!} />
     </> : selectedBlock && openIndex !== null ? <>
-      <header><div className="admin-blocks__editing"><small>Đang sửa</small><h3>{childLabel ? <><button className="admin-link" onClick={() => setItemSelection(null)} title="Quay lại thiết lập của cả khối" type="button">{blockDisplayName(selectedBlock)}</button> › <span>{childLabel}</span></> : blockDisplayName(selectedBlock)}</h3></div>{renderActions(selectedBlock, openIndex)}</header>
-      <BlockBody itemSelection={itemSelection?.section === openIndex ? itemSelection.item : selectedBlock.type === "hero" ? heroLayoutSelection : componentSettingsSelection} key={`${selectedBlock.type}-${openIndex}`} block={selectedBlock} disabled={locked || Boolean(selectedBlock.appearance?.locked)} onChange={next => update(openIndex, next)} onUploadingChange={(key, pending) => reportUploading(`${openIndex}:${key}`, pending)} />
+      <header>{backLink}<div className="admin-blocks__editing"><h3>{childLabel ? <><button className="admin-link" onClick={() => setItemSelection(null)} title="Quay lại thiết lập của cả khối" type="button">{blockDisplayName(selectedBlock)}</button> › <span>{childLabel}</span></> : blockDisplayName(selectedBlock)}</h3></div>{renderActions(selectedBlock, openIndex)}</header>
+      {builderItemCollections(selectedBlock).length ? <details className="admin-blocks__outline" key={`outline-${openIndex}`}>
+        <summary>Sắp xếp, ẩn hoặc nhân bản từng mục</summary>
+        <BuilderItemsTree block={selectedBlock} active={activeItem} disabled={disabled} readOnly={readOnly} onChange={next => update(openIndex, next)} onSelect={item => setItemSelection(item ? { section: openIndex, item } : null)} />
+      </details> : null}
+      <BlockBody itemSelection={activeItem ?? componentSettingsSelection} key={`${selectedBlock.type}-${openIndex}`} block={selectedBlock} disabled={locked || Boolean(selectedBlock.appearance?.locked)} onChange={next => update(openIndex, next)} onUploadingChange={(key, pending) => reportUploading(`${openIndex}:${key}`, pending)} />
     </> : <p className="admin-help">Thêm thành phần để bắt đầu nhập nội dung.</p>}</section> : null}
   </section>;
 }
