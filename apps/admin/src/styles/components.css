@@ -112,7 +112,7 @@
   @media (pointer: coarse), (max-width: 1100px) {
     .admin-link,
     .admin-card > header > a,
-    .admin-stack-list a { display: inline-flex; min-height: 32px; align-items: center; }
+    .admin-stack-list a:not(.admin-stack-row) { display: inline-flex; min-height: 32px; align-items: center; }
   }
 
   /* Trường nhập liệu */
