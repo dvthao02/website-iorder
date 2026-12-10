@@ -907,11 +907,27 @@
   .admin-list-editor__controls .admin-icon-button:hover:not(:disabled) { background: var(--cms-hover); color: var(--cms-text); }
   .admin-list-editor__controls .admin-icon-button:disabled { cursor: not-allowed; opacity: .35; }
   .admin-list-editor__remove:hover { color: var(--cms-status-error-text); }
-  .admin-spec-group { display: grid; min-width: 0; gap: 8px; margin: 0; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); background: var(--cms-subtle); padding: 10px 12px; }
-  .admin-spec-group__head { display: flex; align-items: center; gap: 6px; }
-  .admin-spec-group .admin-spec-group__title { flex: 1 1 auto; min-width: 0; font-weight: 600; }
-  .admin-spec-group__pair { display: grid; min-width: 0; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 6px; }
-  @media (max-width: 680px) { .admin-spec-group__pair { grid-template-columns: minmax(0, 1fr); } }
+  /* Thông số thiết bị: mỗi nhóm một khung, bên trong là bảng hai cột Tên / Giá trị; khung hẹp thì hai ô xếp chồng. */
+  .admin-specs { container-type: inline-size; display: grid; min-width: 0; gap: 12px; }
+  .admin-spec-group { min-width: 0; margin: 0; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); background: var(--cms-card); padding: 0; }
+  .admin-spec-group__head { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--cms-border); border-radius: var(--cms-radius-component) var(--cms-radius-component) 0 0; background: var(--cms-subtle); padding: 6px 10px; }
+  .admin-spec-group .admin-spec-group__title { flex: 1 1 auto; min-width: 0; border-color: transparent; background: transparent; padding-inline: 6px; font-weight: 600; }
+  .admin-spec-group .admin-spec-group__title:hover { border-color: var(--cms-border-strong); }
+  .admin-spec-group .admin-spec-group__title:focus { border-color: var(--cms-primary); background: var(--cms-input-background); }
+  .admin-spec-group__body { display: grid; gap: 6px; padding: 8px 10px 10px; }
+  .admin-spec-columns, .admin-list-editor__row.admin-spec-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) calc(var(--cms-control-height-sm) * 2 + 2px); align-items: center; gap: 6px; }
+  .admin-spec-columns { color: var(--cms-muted); font-size: var(--cms-text-xs); font-weight: 600; }
+  .admin-spec-group .admin-spec-add { width: 100%; justify-content: center; border: 1px dashed var(--cms-border-strong); color: var(--cms-primary); }
+  .admin-spec-new { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border: 1px dashed var(--cms-border-strong); border-radius: var(--cms-radius-component); padding: 10px 12px; }
+  .admin-spec-new__label { margin-right: 4px; color: var(--cms-muted); font-size: var(--cms-text-xs); font-weight: 600; }
+  .admin-spec-new .admin-spec-chip { border-radius: 999px; }
+  @container (max-width: 420px) {
+    .admin-spec-columns { display: none; }
+    .admin-list-editor__row.admin-spec-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .admin-spec-row > input { grid-column: 1; }
+    .admin-spec-row > .admin-list-editor__controls { grid-column: 2; grid-row: 1 / span 2; }
+    .admin-spec-row + .admin-spec-row { border-top: 1px solid var(--cms-border); padding-top: 8px; }
+  }
   /* Trang sửa thiết bị: các ô cùng một việc nằm chung hàng khi đủ rộng, hẹp thì tự xuống dòng. */
   .admin-equipment-row { align-items: start; }
   .admin-equipment-row { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }

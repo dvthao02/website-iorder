@@ -18,7 +18,8 @@ import { parseSavedEntityId, parseSavedEntityVersion } from "@/lib/admin-detail-
 import { formatLocalDateTime } from "@/lib/local-date-time";
 import { toSlug } from "@/lib/slug";
 
-import { dropBlankSpecifications, equipmentSaveProblem } from "./equipment-validation";
+import { EquipmentSpecsEditor } from "./equipment-specs-editor";
+import { equipmentPreviewValues, equipmentSaveProblem, specFieldInForm, specificationsForForm, specificationsForSave } from "./equipment-validation";
 import { MediaPicker } from "./media-picker";
 import { PublishedPreviewLink } from "./published-preview-link";
 import { RevisionHistory } from "./revision-history";
@@ -29,7 +30,6 @@ import { AdminEditorSection } from "./ui/admin-editor-section";
 import { useEditPathRequest } from "./ui/admin-detail-panel";
 import { AdminNotice, AdminStatusBadge } from "./ui/admin-feedback";
 import { AdminInlineCreate } from "./ui/admin-inline-create";
-import { AdminListRowControls, moveListItem } from "./ui/admin-list-editor";
 import { useAdminPermissions } from "./ui/admin-permissions";
 import { ContentStatusChoice, PrepublishHints, contentStatusBadge, contentSubmitLabel } from "./ui/content-status-choice";
 import { SeoAssistant } from "./ui/seo-assistant";
@@ -41,7 +41,6 @@ import { AdminSlugField } from "./ui/admin-slug-field";
 
 export type EquipmentGroup = EquipmentGroupInput & { id: string; version: number };
 export type EquipmentItem = EquipmentInput & { id: string; groupName: string; coverUrl: string | null; coverAlt: string | null; version: number; updatedAt: Date };
-type SpecificationGroup = EquipmentInput["specificationGroups"][number];
 
 const blankGroup: EquipmentGroupInput = { name: "", slug: "", description: null, coverMediaId: null, sortOrder: 0, isEnabled: true };
 const priceFormatter = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 });
@@ -52,31 +51,7 @@ function blankItem(groupId: string): EquipmentInput {
 }
 
 function itemToForm(item: EquipmentItem): EquipmentInput {
-  return { groupId: item.groupId, name: item.name, slug: item.slug, modelCode: item.modelCode, brand: item.brand ?? null, coverMediaId: item.coverMediaId, priceVnd: item.priceVnd, warrantyMonths: item.warrantyMonths, summary: item.summary, specificationGroups: item.specificationGroups, status: item.status, scheduledAt: item.scheduledAt, sortOrder: item.sortOrder, isFeatured: item.isFeatured, availability: item.availability ?? "in_stock", seoTitle: item.seoTitle, seoDescription: item.seoDescription, canonicalUrl: item.canonicalUrl, seo: item.seo ?? {}, blocks: item.blocks ?? [], pageLayout: item.pageLayout ?? null };
-}
-
-// Thông số theo nhóm (ví dụ "Kết nối" → "Cổng USB: 2 cổng"); website hiện thành bảng theo từng nhóm.
-function SpecificationGroupsEditor({ value, onChange }: { value: SpecificationGroup[]; onChange: (next: SpecificationGroup[]) => void }) {
-  function updateGroup(index: number, group: SpecificationGroup) { onChange(value.map((entry, entryIndex) => entryIndex === index ? group : entry)); }
-  return <div className="admin-list-editor">
-    {value.map((group, groupIndex) => <fieldset className="admin-spec-group" data-field={`specGroup:${groupIndex}`} key={groupIndex}>
-      <legend className="sr-only">Nhóm thông số {groupIndex + 1}</legend>
-      <div className="admin-spec-group__head">
-        <input aria-label={`Tên nhóm thông số ${groupIndex + 1}`} className="admin-input admin-spec-group__title" maxLength={180} onChange={event => updateGroup(groupIndex, { ...group, title: event.target.value })} placeholder="Tên nhóm, ví dụ: Kết nối" required value={group.title} />
-        <AdminListRowControls index={groupIndex} label={`nhóm thông số ${groupIndex + 1}`} length={value.length} onMove={direction => onChange(moveListItem(value, groupIndex, direction))} onRemove={() => onChange(value.filter((_, entryIndex) => entryIndex !== groupIndex))} />
-      </div>
-      {group.items.length ? <ol className="admin-list-editor__rows">{group.items.map((item, itemIndex) => <li className="admin-list-editor__row" data-field={`spec:${groupIndex}:${itemIndex}`} key={itemIndex}>
-        <span aria-hidden="true" className="admin-list-editor__index">{itemIndex + 1}</span>
-        <span className="admin-spec-group__pair">
-          <input aria-label={`Tên thông số ${itemIndex + 1} của nhóm ${groupIndex + 1}`} className="admin-input" maxLength={180} onChange={event => updateGroup(groupIndex, { ...group, items: group.items.map((entry, entryIndex) => entryIndex === itemIndex ? { ...entry, label: event.target.value } : entry) })} placeholder="Tên thông số" required value={item.label} />
-          <input aria-label={`Giá trị thông số ${itemIndex + 1} của nhóm ${groupIndex + 1}`} className="admin-input" maxLength={2000} onChange={event => updateGroup(groupIndex, { ...group, items: group.items.map((entry, entryIndex) => entryIndex === itemIndex ? { ...entry, value: event.target.value } : entry) })} placeholder="Giá trị" required value={item.value} />
-        </span>
-        <AdminListRowControls index={itemIndex} label={`thông số ${itemIndex + 1}`} length={group.items.length} onMove={direction => updateGroup(groupIndex, { ...group, items: moveListItem(group.items, itemIndex, direction) })} onRemove={() => updateGroup(groupIndex, { ...group, items: group.items.filter((_, entryIndex) => entryIndex !== itemIndex) })} />
-      </li>)}</ol> : <p className="admin-help">Nhóm chưa có thông số.</p>}
-      <AdminButton className="justify-self-start" disabled={group.items.length >= 100} leadingIcon={<Plus aria-hidden="true" size={15} />} onClick={() => updateGroup(groupIndex, { ...group, items: [...group.items, { label: "", value: "" }] })} size="sm" variant="ghost">Thêm thông số</AdminButton>
-    </fieldset>)}
-    <AdminButton className="justify-self-start" disabled={value.length >= 50} leadingIcon={<Plus aria-hidden="true" size={15} />} onClick={() => onChange([...value, { title: "", items: [{ label: "", value: "" }] }])} size="sm" variant="secondary">Thêm nhóm thông số</AdminButton>
-  </div>;
+  return { groupId: item.groupId, name: item.name, slug: item.slug, modelCode: item.modelCode, brand: item.brand ?? null, coverMediaId: item.coverMediaId, priceVnd: item.priceVnd, warrantyMonths: item.warrantyMonths, summary: item.summary, specificationGroups: specificationsForForm(item.specificationGroups), status: item.status, scheduledAt: item.scheduledAt, sortOrder: item.sortOrder, isFeatured: item.isFeatured, availability: item.availability ?? "in_stock", seoTitle: item.seoTitle, seoDescription: item.seoDescription, canonicalUrl: item.canonicalUrl, seo: item.seo ?? {}, blocks: item.blocks ?? [], pageLayout: item.pageLayout ?? null };
 }
 
 export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved }: { groups: EquipmentGroup[]; item?: EquipmentItem; onDirtyChange?: (dirty: boolean) => void; onError: (message: string) => void; onSaved: (savedId: string, created: boolean, status: EquipmentInput["status"]) => void }) {
@@ -140,14 +115,15 @@ export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canEdit || saving.current || uploading.current) return;
-    const values = { ...form, specificationGroups: dropBlankSpecifications(form.specificationGroups) };
+    const values = { ...form, specificationGroups: specificationsForSave(form.specificationGroups) };
     // Kiểm tra trước khi gửi: ở tab Bố cục các ô nhập không có trên màn hình nên trình duyệt không tự nhắc được.
     const problem = equipmentSaveProblem(values);
     if (problem) {
       onError(problem.message);
       if (problem.field) {
+        const field = specFieldInForm(form.specificationGroups, problem.field);
         setView("form");
-        requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(`[data-field="${problem.field}"] :is(input, textarea, select)`)?.focus());
+        requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(`[data-field="${field}"] :is(input, textarea, select)`)?.focus());
       }
       return;
     }
@@ -161,8 +137,9 @@ export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved 
       setVersion(parseSavedEntityVersion(payload, id ? (version ?? NaN) + 1 : 1));
       setId(savedId);
       setSavedStatus(values.status);
-      setForm(values);
-      markSaved(values);
+      const saved = { ...values, specificationGroups: specificationsForForm(values.specificationGroups) };
+      setForm(saved);
+      markSaved(saved);
       onSaved(savedId, !id, values.status);
     } catch (reason) {
       onError(reason instanceof Error ? reason.message : "Không kết nối được máy chủ.");
@@ -178,7 +155,7 @@ export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved 
   function pickInPreview(index: number, _item?: string, field?: string) {
     setSection(index);
     if (index >= 0 || index <= -11) { setView("layout"); return; }
-    const target = (field ? formRef.current?.querySelector<HTMLElement>(`[data-field="${CSS.escape(field)}"]`) : null) ?? document.getElementById(index === -2 ? "equipment-specs" : "equipment-content");
+    const target = (field ? formRef.current?.querySelector<HTMLElement>(`[data-field="${CSS.escape(specFieldInForm(form.specificationGroups, field))}"]`) : null) ?? document.getElementById(index === -2 ? "equipment-specs" : "equipment-content");
     if (!target) return;
     target.scrollIntoView({ behavior: "smooth", block: "center" });
     target.querySelector<HTMLElement>("input:not([type=checkbox]):not([type=file]), textarea, select, button:not([aria-label^='Giải thích'])")?.focus({ preventScroll: true });
@@ -201,7 +178,7 @@ export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved 
   const missing = [
     !form.coverMediaId ? { id: anchor("equipment-images"), label: "Ảnh bìa" } : null,
     !summary.trim() ? { id: anchor("equipment-content"), label: "Mô tả ngắn" } : null,
-    !form.specificationGroups.some((group) => group.items.length) ? { id: anchor("equipment-specs"), label: "Thông số kỹ thuật" } : null,
+    !specificationsForSave(form.specificationGroups).some((group) => group.items.length) ? { id: anchor("equipment-specs"), label: "Thông số kỹ thuật" } : null,
     form.priceVnd === 0 ? { id: anchor("equipment-sale"), label: "Giá bán (đang là 0 ₫)" } : null,
     seoIssues.length ? { id: "seo-assistant", label: `SEO trên Google (còn ${seoIssues.length} việc)` } : null,
   ].filter((entry): entry is { id: string; label: string } => entry !== null);
@@ -240,7 +217,7 @@ export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved 
   const consultLayoutDetail = <AppearanceEditor disabled={processing || !canEdit} onChange={patch => update("pageLayout", { ...form.pageLayout, consult: { ...defaultAppearance, ...form.pageLayout?.consult, ...patch } })} onUploadingChange={handleUploadingChange} options={{ darkAllowed: true, autoLabel: "Tối (mặc định)", height: true }} value={form.pageLayout?.consult} />;
   const relatedDetail = <p className="admin-help">Tự hiện tối đa 4 thiết bị khác, ưu tiên cùng nhóm với thiết bị này. Không có nội dung để nhập; chỉnh giao diện ở tab Bố cục khối.</p>;
   const consultDetail = <p className="admin-help">Dải tư vấn cuối trang: nút Liên hệ mua hàng mở biểu mẫu hỏi mua đúng thiết bị này (liên hệ lưu kèm tên, giá và tình trạng hàng lúc khách gửi, xem ở Khách hàng tiềm năng); số hotline lấy từ Cài đặt › Thông tin website. Chỉnh giao diện ở tab Bố cục khối.</p>;
-  const specsDetail = <SpecificationGroupsEditor onChange={specificationGroups => update("specificationGroups", specificationGroups)} value={form.specificationGroups} />;
+  const specsDetail = <EquipmentSpecsEditor onChange={specificationGroups => update("specificationGroups", specificationGroups)} value={form.specificationGroups} />;
 
   return (
     <form className={view === "form" ? "admin-post-editor admin-equipment-editor" : "admin-post-editor"} onSubmit={submit} ref={formRef}>
@@ -262,7 +239,7 @@ export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved 
           {lockable(Boolean(form.pageLayout?.specs?.locked), specsDetail)}
         </AdminEditorSection>
         </> : <AdminEditorSection description="Từ phần đầu trang, thông số kỹ thuật đến các phần còn lại: chọn từng phần ở danh sách bên trái hoặc bấm trực tiếp trên trang xem trước để sửa. Đường dẫn sửa ngay trong phần đầu trang; SEO ở mục bên dưới." id="equipment-content" title="Bố cục trang thiết bị">
-          <CmsPageBuilder openIndex={section ?? -1} onOpenIndexChange={setSection} leads={[{ label: "Phần đầu trang", detail: heroDetail, layoutDetail: heroLayoutDetail, locked: form.pageLayout?.hero?.appearance?.locked, onToggleLocked: toggleHeroLock }, { label: "Thông số kỹ thuật", detail: specsDetail, layoutDetail: specsLayoutDetail, hidden: form.pageLayout?.specs?.hidden, onToggleHidden: () => toggleSection("specs"), locked: form.pageLayout?.specs?.locked, onToggleLocked: () => toggleSection("specs", "locked") }]} tails={[{ label: "Thiết bị khác", detail: relatedDetail, layoutDetail: relatedLayoutDetail, hidden: form.pageLayout?.related?.hidden, onToggleHidden: () => toggleSection("related"), locked: form.pageLayout?.related?.locked, onToggleLocked: () => toggleSection("related", "locked") }, { label: "Dải tư vấn", detail: consultDetail, layoutDetail: consultLayoutDetail, hidden: form.pageLayout?.consult?.hidden, onToggleHidden: () => toggleSection("consult"), locked: form.pageLayout?.consult?.locked, onToggleLocked: () => toggleSection("consult", "locked") }]} readOnly={!canEdit} documentId={id} document={{ kind: "equipment", values: form }} blocks={form.blocks ?? []} onChange={blocks => update("blocks", blocks)} disabled={processing} onUploadingChange={handleUploadingChange} showGroupPicker />
+          <CmsPageBuilder openIndex={section ?? -1} onOpenIndexChange={setSection} leads={[{ label: "Phần đầu trang", detail: heroDetail, layoutDetail: heroLayoutDetail, locked: form.pageLayout?.hero?.appearance?.locked, onToggleLocked: toggleHeroLock }, { label: "Thông số kỹ thuật", detail: specsDetail, layoutDetail: specsLayoutDetail, hidden: form.pageLayout?.specs?.hidden, onToggleHidden: () => toggleSection("specs"), locked: form.pageLayout?.specs?.locked, onToggleLocked: () => toggleSection("specs", "locked") }]} tails={[{ label: "Thiết bị khác", detail: relatedDetail, layoutDetail: relatedLayoutDetail, hidden: form.pageLayout?.related?.hidden, onToggleHidden: () => toggleSection("related"), locked: form.pageLayout?.related?.locked, onToggleLocked: () => toggleSection("related", "locked") }, { label: "Dải tư vấn", detail: consultDetail, layoutDetail: consultLayoutDetail, hidden: form.pageLayout?.consult?.hidden, onToggleHidden: () => toggleSection("consult"), locked: form.pageLayout?.consult?.locked, onToggleLocked: () => toggleSection("consult", "locked") }]} readOnly={!canEdit} documentId={id} document={{ kind: "equipment", values: equipmentPreviewValues(form) }} blocks={form.blocks ?? []} onChange={blocks => update("blocks", blocks)} disabled={processing} onUploadingChange={handleUploadingChange} showGroupPicker />
         </AdminEditorSection>}
         <details className="admin-post-editor__panel">
           <summary><span><strong>Google &amp; chia sẻ mạng xã hội</strong><small>Mặc định lấy từ tên và mô tả ngắn — chỉ mở khi muốn đặt riêng.</small></span><AdminStatusBadge tone={seoPassed === checks.length ? "success" : "warning"}>SEO {seoPassed}/{checks.length} đạt</AdminStatusBadge></summary>
@@ -295,7 +272,7 @@ export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved 
 
       <AdminEditorActions><p className={isDirty ? "admin-help admin-text-warning" : "admin-help"} role="status">{isDirty ? "Có thay đổi chưa lưu." : savedStatus ? `Đã lưu · ${contentStatusBadge[savedStatus].label}` : "Thiết bị mới chưa lưu."}</p><AdminButton disabled={processing} permission={id ? "equipment.update" : "equipment.create"} title="Phím tắt: Ctrl+S" type="submit">{isUploading ? "Đang tải ảnh…" : isSaving ? "Đang lưu..." : contentSubmitLabel(form.status, savedStatus, noun)}</AdminButton></AdminEditorActions>
       </fieldset>
-      {view === "form" ? <div className="admin-post-editor__preview admin-equipment-preview"><BuilderLivePreview document={{ kind: "equipment", values: form }} documentId={id} onSelect={pickInPreview} selectedIndex={section} /></div> : null}
+      {view === "form" ? <div className="admin-post-editor__preview admin-equipment-preview"><BuilderLivePreview document={{ kind: "equipment", values: equipmentPreviewValues(form) }} documentId={id} onSelect={pickInPreview} selectedIndex={section} /></div> : null}
     </form>
   );
 }
