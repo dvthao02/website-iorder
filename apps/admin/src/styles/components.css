@@ -1652,55 +1652,63 @@
   .admin-import__changes del { color: var(--cms-muted); }
   .admin-import__changes ins { text-decoration: none; font-weight: 500; }
   .admin-import__errors { color: var(--cms-status-error-text); }
-  /* Màn Đa ngôn ngữ: mỗi ngôn ngữ một bảng gập (dòng tóm tắt có tên, tiến độ, số câu còn thiếu), mở ra có hai cột: bước 1 xuất file (phạm vi dòng, vùng, gợi ý) và bước 2 nhập lại file đã dịch. */
-  .admin-translation-top { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-  .admin-translation-top > .admin-notice { flex: 1 1 420px; }
+  /* Màn Đa ngôn ngữ: mỗi ngôn ngữ một bảng gập (dòng tóm tắt có tên, tiến độ, số câu còn thiếu, công tắc; các cột thẳng hàng giữa các ngôn ngữ),
+     mở ra thấy vùng còn thiếu rồi hai cột: bước 1 tải file về (phạm vi dòng, vùng, gợi ý) và bước 2 kéo thả file đã dịch lên. */
+  .admin-translation-top { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+  .admin-translation-top > p { flex: 1 1 360px; max-width: 78ch; margin: 0; color: var(--cms-muted); font-size: var(--cms-text-sm); }
   .admin-translation-add { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; gap: 8px; }
   .admin-translation-add > select { width: 280px; max-width: 100%; }
-  .admin-translation > summary { flex-wrap: wrap; }
-  .admin-translation__bar { flex: 0 0 140px; height: 8px; overflow: hidden; border-radius: 999px; background: var(--cms-subtle); }
+  .admin-translation > summary { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr) 190px 128px auto; grid-template-areas: "name progress status switch chevron"; align-items: center; gap: 8px 20px; }
+  .admin-translation > summary > .admin-translation__name { grid-area: name; }
+  .admin-translation__progress { display: grid; grid-area: progress; min-width: 0; max-width: 460px; gap: 4px; }
+  .admin-translation__bar { height: 8px; overflow: hidden; border-radius: 999px; background: var(--cms-subtle); }
   .admin-translation__bar > span { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: var(--cms-primary); transition: width 0.3s ease; }
-  .admin-translation__visibility { min-height: 32px; padding-block: 0; }
-  @media (max-width: 760px) {
-    /* Điện thoại, dòng tóm tắt mỗi ngôn ngữ: hàng 1 là tên + số câu (trái) và công tắc Bật/Tắt + mũi tên gập (phải); hàng 2 là thanh tiến độ + huy hiệu.
-       ::before là phần tử rỗng rộng 100% để buộc xuống dòng giữa hai hàng (order đặt các mục về đúng hàng). */
-    .admin-translation > summary { row-gap: 0; }
-    .admin-translation > summary::before { content: ""; order: 2; flex: 0 0 100%; height: 0; }
-    .admin-translation > summary > span:first-child { flex: 1 1 0; }
-    .admin-translation > summary > .admin-translation__visibility { order: 1; flex: 0 0 auto; }
-    .admin-translation > summary::after { order: 1; }
-    .admin-translation__bar { order: 3; flex: 1 1 0; min-width: 48px; margin-top: 10px; }
-    .admin-translation > summary > .admin-status-badge { order: 4; flex: 0 0 auto; margin-top: 10px; }
+  .admin-translation__progress > small { font-variant-numeric: tabular-nums; }
+  .admin-translation > summary > .admin-status-badge { grid-area: status; justify-self: end; }
+  .admin-translation > summary > .admin-translation__visibility { grid-area: switch; min-height: 32px; padding-block: 0; }
+  .admin-translation > summary::after { grid-area: chevron; }
+  @media (max-width: 860px) {
+    /* Màn hẹp: hàng 1 là tên + công tắc + mũi tên gập, hàng 2 là tiến độ, hàng 3 là số câu còn thiếu. */
+    .admin-translation > summary { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name switch chevron" "progress progress progress" "status status status"; column-gap: 12px; }
+    .admin-translation__progress { max-width: none; }
+    .admin-translation > summary > .admin-status-badge { justify-self: start; }
   }
   /* Chọn ngôn ngữ để thêm: ô chọn và nút "Thêm ngôn ngữ" chung một hàng, trải hết bề ngang (ô chọn lấy phần còn lại). */
   @media (max-width: 680px) {
-    /* Ba số liệu (giao diện, nội dung, chưa dịch) gom thành một hàng ba cột, nhãn nhỏ phía trên số. */
-    .admin-translation__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
-    .admin-translation__stats > div { flex-direction: column; align-items: flex-start; gap: 0; }
-    .admin-translation__stats dt { font-size: var(--cms-text-xs); }
     .admin-translation-add { flex: 1 1 100%; flex-wrap: nowrap; }
     /* width: 0 (không phải auto): ô chọn nằm trong hàng không xuống dòng nên độ rộng tối thiểu của hàng chính là câu dài nhất trong danh sách, làm cả trang tràn ngang. */
     .admin-translation-add > select { width: 0; min-width: 0; flex: 1 1 0; }
     .admin-translation-add > .admin-button { flex: 0 0 auto; }
   }
-  .admin-translation__facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: var(--cms-text-sm); }
+  .admin-translation__facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: var(--cms-text-sm); }
+  .admin-translation__facts > span { color: var(--cms-muted); }
   .admin-translation__facts > .admin-button { margin-left: auto; }
-  .admin-translation__stats { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
-  .admin-translation__stats > div { display: flex; align-items: baseline; gap: 6px; }
-  .admin-translation__stats dt { color: var(--cms-muted); }
-  .admin-translation__stats dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .admin-translation__columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; gap: 12px; }
-  .admin-translation__section { display: grid; min-width: 0; gap: 10px; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); padding: 12px; }
+  .admin-translation__missing { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .admin-translation__missing > li { display: flex; align-items: baseline; gap: 6px; border-radius: 999px; background: var(--cms-subtle); padding: 3px 10px; }
+  .admin-translation__missing strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .admin-translation__columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--cms-border); padding-top: 14px; }
+  .admin-translation__section { display: grid; min-width: 0; align-content: start; gap: 10px; padding-right: 24px; }
+  .admin-translation__section + .admin-translation__section { border-left: 1px solid var(--cms-border); padding-right: 0; padding-left: 24px; }
+  @media (max-width: 900px) {
+    .admin-translation__columns { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .admin-translation__section { padding-right: 0; }
+    .admin-translation__section + .admin-translation__section { border-top: 1px solid var(--cms-border); border-left: 0; padding-top: 16px; padding-left: 0; }
+  }
   .admin-translation__section h3 { margin: 0; font-size: var(--cms-text-sm); font-weight: 600; }
   .admin-translation__section fieldset:disabled { opacity: .7; }
-  .admin-translation__scopes { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; min-width: 0; margin: 0; border: 0; padding: 0; }
-  .admin-translation__scope { display: flex; align-items: center; gap: 8px; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); padding: 8px 10px; cursor: pointer; }
-  .admin-translation__scope:hover { background: var(--cms-subtle); }
-  .admin-translation__scope--active { border-color: var(--cms-primary); background: var(--cms-primary-soft); }
+  .admin-translation__scopes { display: flex; flex-wrap: wrap; justify-self: start; gap: 4px; min-width: 0; max-width: 100%; margin: 0; border: 0; border-radius: var(--cms-radius-component); background: var(--cms-subtle); padding: 4px; }
+  .admin-translation__scope { position: relative; display: flex; align-items: center; border-radius: calc(var(--cms-radius-component) - 2px); padding: 7px 14px; cursor: pointer; }
+  .admin-translation__scope--active { background: var(--cms-card); box-shadow: 0 1px 3px rgb(0 0 0 / .14); }
+  .admin-translation__scope:has(input:focus-visible) { outline: 2px solid var(--cms-primary); outline-offset: 1px; }
   .admin-translation__scope:has(input:disabled) { cursor: not-allowed; opacity: .55; }
-  .admin-translation__scope > input { margin: 0; accent-color: var(--cms-primary); }
+  .admin-translation__scope > input { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; opacity: 0; }
   .admin-translation__scope > span { font-size: var(--cms-text-sm); }
   .admin-translation__scope em { color: var(--cms-muted); font-style: normal; font-variant-numeric: tabular-nums; }
+  .admin-translation__drop { flex-direction: column; justify-content: center; gap: 6px; min-height: 132px; padding: 18px 16px; text-align: center; transition: border-color 120ms ease, background-color 120ms ease; }
+  .admin-translation__drop:hover, .admin-translation__drop--over { border-color: var(--cms-primary); background: var(--cms-primary-soft); }
+  .admin-translation__drop:has(input:focus-visible) { outline: 2px solid var(--cms-primary); outline-offset: 2px; }
+  .admin-translation__drop > strong { max-width: 100%; font-size: var(--cms-text-sm); font-weight: 600; overflow-wrap: anywhere; }
+  .admin-translation__drop > small { color: var(--cms-muted); font-size: var(--cms-text-xs); }
   .admin-translation__groups > summary { cursor: pointer; font-size: var(--cms-text-sm); font-weight: 500; }
   .admin-translation__groups > summary small { color: var(--cms-muted); font-weight: 400; }
   .admin-translation__group-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 10px; min-width: 0; margin: 8px 0 0; border: 0; padding: 0; }

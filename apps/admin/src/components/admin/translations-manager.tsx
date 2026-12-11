@@ -31,10 +31,11 @@ const countLabels: Array<{ key: keyof TranslationImportPlan["counts"]; label: st
 const statusLabels = { create: { label: "Thêm mới", tone: "success" }, update: { label: "Cập nhật", tone: "info" }, kept: { label: "Giữ bản đã có", tone: "neutral" } } as const;
 
 /**
- * Màn "Đa ngôn ngữ", dàn gọn: hàng đầu có lời nhắn ngắn và ô thêm ngôn ngữ từ danh mục (gỡ được ngôn ngữ chưa có bản dịch nào), dưới là mỗi ngôn ngữ một
+ * Màn "Đa ngôn ngữ": hàng đầu có lời nhắn ngắn và ô thêm ngôn ngữ từ danh mục (gỡ được ngôn ngữ chưa có bản dịch nào), dưới là mỗi ngôn ngữ một
  * bảng gập (chỉ một bảng mở một lúc; mặc định mở bảng đầu, ngôn ngữ vừa thêm thì mở luôn). Dòng tóm tắt của bảng gập đã đủ tên, tiến độ và số câu còn thiếu.
- * Mở ra có hai cột: xuất file để dịch (chọn xuất tất cả hay chỉ các câu chưa dịch, rồi Excel hoặc CSV; vùng cần dịch và gợi ý nằm gọn trong phần tùy chọn)
- * và nhập lại file đã dịch có xem trước. Nhập chỉ thêm các câu chưa có bản dịch; bản dịch đã có giữ nguyên trừ khi người dùng bật "cập nhật cả bản dịch đã có".
+ * Mở ra thấy ngay còn thiếu ở vùng nào, rồi hai bước: tải file về để dịch (chỉ câu chưa dịch hay tất cả, Excel hoặc CSV; vùng và gợi ý nằm trong phần tùy chọn)
+ * và tải file đã dịch lên (chọn hoặc kéo thả là kiểm tra luôn, xem trước rồi mới áp dụng). Nhập chỉ thêm các câu chưa có bản dịch; bản dịch đã có giữ nguyên
+ * trừ khi người dùng bật "cập nhật cả bản dịch đã có".
  */
 export function TranslationsManager({ overview }: { overview: TranslationOverview | null }) {
   const router = useRouter();
@@ -101,11 +102,11 @@ function TranslationsContent({ onRefresh, overview }: { onRefresh: () => void; o
   }
   return <div className="grid gap-3">
     <div className="admin-translation-top">
-      <AdminNotice tone="info">Đường dẫn và slug giữ nguyên; câu chưa dịch vẫn hiện tiếng Việt. Khách chọn ngôn ngữ bằng nút ở đầu website khi ngôn ngữ đó đã có bản dịch.</AdminNotice>
+      <p>Đường dẫn và slug giữ nguyên; câu chưa dịch vẫn hiện tiếng Việt. Nút chọn ngôn ngữ xuất hiện trên website khi ngôn ngữ đó đã có bản dịch.</p>
       <AddLocale available={overview.available} busy={saving} onAdd={addLocale} />
     </div>
     {overview.locales.length === 0 ? <AdminNotice tone="info">Chưa thêm ngôn ngữ nào. Chọn một ngôn ngữ ở ô phía trên để bắt đầu dịch.</AdminNotice> : null}
-    {overview.locales.map((locale) => <LocaleCard groups={overview.groups} key={locale.code} locale={locale} onRefresh={onRefresh} onRemove={() => void saveLocales(codes.filter((code) => code !== locale.code), `Đã gỡ ${inSentence(locale.label)}.`)} onToggle={(open) => toggle(locale.code, open)} onVisibleChange={(visible) => setVisible(locale, visible)} open={openNow === locale.code} removing={saving} total={overview.total} uiTotal={overview.uiTotal} />)}
+    {overview.locales.map((locale) => <LocaleCard groups={overview.groups} key={locale.code} locale={locale} onRefresh={onRefresh} onRemove={() => void saveLocales(codes.filter((code) => code !== locale.code), `Đã gỡ ${inSentence(locale.label)}.`)} onToggle={(open) => toggle(locale.code, open)} onVisibleChange={(visible) => setVisible(locale, visible)} open={openNow === locale.code} removing={saving} total={overview.total} />)}
   </div>;
 }
 
@@ -126,7 +127,7 @@ function AddLocale({ available, busy, onAdd }: { available: AvailableLocale[]; b
   </form>;
 }
 
-function LocaleCard({ groups, locale, onRefresh, onRemove, onToggle, onVisibleChange, open, removing, total, uiTotal }: { groups: TranslationOverview["groups"]; locale: Locale; onRefresh: () => void; onRemove: () => void; onToggle: (open: boolean) => void; onVisibleChange: (visible: boolean) => void; open: boolean; removing: boolean; total: number; uiTotal: number }) {
+function LocaleCard({ groups, locale, onRefresh, onRemove, onToggle, onVisibleChange, open, removing, total }: { groups: TranslationOverview["groups"]; locale: Locale; onRefresh: () => void; onRemove: () => void; onToggle: (open: boolean) => void; onVisibleChange: (visible: boolean) => void; open: boolean; removing: boolean; total: number }) {
   const { show } = useAdminToast();
   const { can } = useAdminPermissions();
   const canImport = can("settings.update");
@@ -139,6 +140,7 @@ function LocaleCard({ groups, locale, onRefresh, onRemove, onToggle, onVisibleCh
   const [overwrite, setOverwrite] = useState(false);
   const [plan, setPlan] = useState<TranslationImportPlan | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
   const endpoint = `/api/v1/admin/translations/${locale.code}`;
   const complete = locale.missing === 0;
@@ -147,8 +149,8 @@ function LocaleCard({ groups, locale, onRefresh, onRemove, onToggle, onVisibleCh
   // Dịch đủ rồi (kể cả sau khi nhập xong) thì không còn gì để chọn "chỉ câu chưa dịch": tự về "tất cả".
   const scope: TranslationExportScope = complete ? "all" : scopeChoice;
   const ratio = total ? locale.translated / total : 0;
-  const uiMissing = Math.max(0, uiTotal - locale.uiTranslated);
-  const contentMissing = Math.max(0, locale.missing - uiMissing);
+  // Vùng còn câu chưa dịch, nhiều nhất đứng trước: nhìn là biết đang thiếu ở đâu.
+  const missingGroups = groups.map((group) => ({ ...group, missing: locale.missingByGroup[group.id] ?? 0 })).filter((group) => group.missing > 0).sort((a, b) => b.missing - a.missing);
   const changes = plan ? plan.counts.create + plan.counts.update : 0;
   // Số câu của từng vùng theo phạm vi đang chọn (chưa dịch hoặc tất cả); vùng không còn câu nào để xuất thì khóa lại.
   const groupCount = (group: (typeof groups)[number]) => scope === "missing" ? locale.missingByGroup[group.id] ?? 0 : group.total;
@@ -179,12 +181,13 @@ function LocaleCard({ groups, locale, onRefresh, onRemove, onToggle, onVisibleCh
     }
   }
 
-  async function send(mode: "preview" | "apply") {
-    if (!file || busy) return;
+  // `target`/`replace` truyền thẳng khi vừa chọn file hoặc vừa đổi ô ghi đè (state chưa kịp cập nhật).
+  async function send(mode: "preview" | "apply", target = file, replace = overwrite) {
+    if (!target || busy) return;
     const body = new FormData();
-    body.set("file", file);
+    body.set("file", target);
     body.set("mode", mode);
-    body.set("overwrite", overwrite ? "true" : "false");
+    body.set("overwrite", replace ? "true" : "false");
     setBusy(true); setError("");
     try {
       const response = await fetch(endpoint, { method: "POST", body });
@@ -212,9 +215,14 @@ function LocaleCard({ groups, locale, onRefresh, onRemove, onToggle, onVisibleCh
     }
   }
 
+  // Chọn (hoặc kéo thả) file là kiểm tra luôn; chưa ghi gì cho tới khi bấm "Áp dụng". Xóa giá trị ô để chọn lại đúng file đó vẫn kiểm tra lại.
   function choose(event: FormEvent<HTMLInputElement>) {
-    setFile(event.currentTarget.files?.[0] ?? null);
-    setPlan(null); setError("");
+    const next = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    setDragging(false);
+    if (!next) return;
+    setFile(next); setPlan(null); setError("");
+    void send("preview", next);
   }
 
   const scopes: Array<{ value: TranslationExportScope; title: string; count: number; disabled?: boolean }> = [
@@ -223,9 +231,9 @@ function LocaleCard({ groups, locale, onRefresh, onRemove, onToggle, onVisibleCh
   ];
   // Một dòng nói rõ lựa chọn đang áp dụng (thay cho mô tả dài dưới từng lựa chọn).
   const scopeHint = complete
-    ? "Đã dịch đủ, không còn câu nào để xuất riêng; xuất tất cả để rà soát hoặc sửa bản dịch cũ."
+    ? "Đã dịch đủ, không còn câu nào để xuất riêng; tải tất cả để rà soát hoặc sửa bản dịch cũ."
     : scope === "missing"
-      ? `${numberFormatter.format(uiMissing)} chữ giao diện và ${numberFormatter.format(contentMissing)} câu nội dung. File gọn nhất để dịch tiếp phần còn thiếu.`
+      ? "File chỉ gồm những câu còn thiếu."
       : "Mọi câu đang dùng trên website, kèm bản dịch đã điền sẵn. Dùng để rà soát hoặc sửa bản dịch cũ.";
   const visibilityHint = locale.visible
     ? (locale.translated > 0 ? `Khách thấy nút chọn ${locale.name} ở đầu website.` : "Nút chọn ngôn ngữ chỉ hiện khi đã có ít nhất một bản dịch.")
@@ -234,34 +242,35 @@ function LocaleCard({ groups, locale, onRefresh, onRemove, onToggle, onVisibleCh
 
   return <details className="admin-post-editor__panel admin-translation" onToggle={(event) => onToggle(event.currentTarget.open)} open={open}>
     <summary>
-      <span>
-        <strong>{locale.name} <small>· {locale.label} (mã {locale.code})</small></strong>
+      <span className="admin-translation__name">
+        <strong>{locale.name}</strong>
+        <small>{locale.label}</small>
+      </span>
+      <span className="admin-translation__progress">
+        <span aria-label={`Tiến độ dịch ${locale.label}`} aria-valuemax={100} aria-valuemin={0} aria-valuenow={Math.round(ratio * 100)} className="admin-translation__bar" role="progressbar"><span style={{ width: `${ratio * 100}%` }} /></span>
         <small>{numberFormatter.format(locale.translated)}/{numberFormatter.format(total)} câu đã dịch ({percentFormatter.format(ratio * 100)}%)</small>
       </span>
-      <span aria-label={`Tiến độ dịch ${locale.label}`} aria-valuemax={100} aria-valuemin={0} aria-valuenow={Math.round(ratio * 100)} className="admin-translation__bar" role="progressbar"><span style={{ width: `${ratio * 100}%` }} /></span>
-      <AdminStatusBadge tone={complete ? "success" : "warning"}>{complete ? "Đã dịch đủ" : `Còn ${numberFormatter.format(locale.missing)} câu hiện tiếng Việt`}</AdminStatusBadge>
+      <AdminStatusBadge tone={complete ? "success" : "warning"}>{complete ? "Đã dịch đủ" : `Còn ${numberFormatter.format(locale.missing)} câu chưa dịch`}</AdminStatusBadge>
       <label className="admin-switch admin-translation__visibility" data-testid={`translation-visibility-${locale.code}`} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} title={visibilityHint}>
         <span className="sr-only" id={visibilityHintId}>{visibilityHint}</span>
         <input aria-describedby={visibilityHintId} aria-label="Hiện cho khách trên website" checked={locale.visible} disabled={!canImport || removing} onChange={(event) => onVisibleChange(event.target.checked)} role="switch" type="checkbox" />
         <span aria-hidden="true" className="admin-switch__track"><span /></span>
-        <span aria-hidden="true">{locale.visible ? "Bật" : "Tắt"}</span>
+        <span aria-hidden="true">{locale.visible ? "Đang hiện" : "Đang ẩn"}</span>
       </label>
     </summary>
     <div className="admin-post-editor__panel-body">
-      <div className="admin-translation__facts">
-        <dl className="admin-translation__stats">
-          <div><dt>Giao diện website</dt><dd>{numberFormatter.format(locale.uiTranslated)}/{numberFormatter.format(uiTotal)}</dd></div>
-          <div><dt>Nội dung CMS</dt><dd>{numberFormatter.format(locale.translated - locale.uiTranslated)}/{numberFormatter.format(total - uiTotal)}</dd></div>
-          <div><dt>Chưa dịch</dt><dd>{numberFormatter.format(locale.missing)}</dd></div>
-        </dl>
-        {locale.unused ? <small className="admin-text-muted">{numberFormatter.format(locale.unused)} bản dịch không còn câu gốc tương ứng (câu gốc đã sửa hoặc xóa).</small> : null}
+      {missingGroups.length || removable ? <div className="admin-translation__facts">
+        {missingGroups.length ? <>
+          <span>Còn thiếu ở</span>
+          <ul aria-label="Số câu chưa dịch theo vùng" className="admin-translation__missing">{missingGroups.map((group) => <li key={group.id}>{group.label} <strong>{numberFormatter.format(group.missing)}</strong></li>)}</ul>
+        </> : null}
         {removable ? <AdminButton disabled={removing} hideWithoutPermission onClick={onRemove} permission="settings.update" size="sm" variant="ghost">Gỡ ngôn ngữ</AdminButton> : null}
-      </div>
+      </div> : null}
 
       <div className="admin-translation__columns">
-        <section aria-label="Xuất file để dịch" className="admin-translation__section">
+        <section aria-label="Tải file về để dịch" className="admin-translation__section">
           <div className="admin-label-row">
-            <h3>1. Xuất file để dịch</h3>
+            <h3>1. Tải file về để dịch</h3>
             <AdminHelpTip label="Giải thích: file xuất">Mỗi file gồm cả nội dung CMS và chữ cố định của giao diện website (đứng đầu file); mỗi dòng có khóa, câu tiếng Việt, ô điền bản dịch và nơi dùng. Các cột Dùng ở, Số nơi dùng, Vùng và Ghi chú chỉ để tham khảo (lọc hoặc sắp xếp theo “Số nơi dùng” để dịch câu lặp nhiều nhất trước).</AdminHelpTip>
           </div>
           <fieldset className="admin-translation__scopes" disabled={Boolean(exporting)}>
@@ -272,6 +281,11 @@ function LocaleCard({ groups, locale, onRefresh, onRemove, onToggle, onVisibleCh
             </label>)}
           </fieldset>
           <small className="admin-text-muted">{scopeHint}</small>
+          <div className="flex flex-wrap gap-2">
+            <button className="admin-button admin-button--export admin-file-tone--excel" disabled={Boolean(exporting) || chosen.length === 0} onClick={() => void download("xlsx")} type="button"><AdminFileIcon action="export" kind="excel" size="sm" />{exporting === "xlsx" ? "Đang tạo file…" : "Tải Excel (.xlsx)"}</button>
+            <button className="admin-button admin-button--export admin-file-tone--csv" disabled={Boolean(exporting) || chosen.length === 0} onClick={() => void download("csv")} type="button"><AdminFileIcon action="export" kind="csv" size="sm" />{exporting === "csv" ? "Đang tạo file…" : "Tải CSV"}</button>
+          </div>
+          <small className="admin-text-muted">{chosen.length === 0 ? "Chọn ít nhất một vùng để tải file. " : ""}Điền bản dịch vào cột “{locale.code} · {locale.name}”; không sửa cột Khóa và cột tiếng Việt.</small>
           <details className="admin-translation__groups">
             <summary>Vùng cần dịch <small>({numberFormatter.format(chosen.length)}/{numberFormatter.format(available.length)} vùng đã chọn)</small></summary>
             <fieldset className="admin-translation__group-list" disabled={Boolean(exporting)}>
@@ -295,26 +309,23 @@ function LocaleCard({ groups, locale, onRefresh, onRemove, onToggle, onVisibleCh
             <label className="admin-import__toggle"><input checked={suggest} disabled={Boolean(exporting)} onChange={(event) => setSuggest(event.target.checked)} type="checkbox" />Điền sẵn gợi ý từ câu giống đã dịch ({numberFormatter.format(locale.suggestible)} câu)</label>
             <AdminHelpTip label="Giải thích: gợi ý dịch">Chỉ áp dụng cho câu chưa dịch có câu giống đã dịch: chỉ khác hoa/thường, dấu câu cuối hoặc trùng chữ giao diện. Kiểm tra cột Ghi chú trong file rồi mới nhập.</AdminHelpTip>
           </div> : null}
-          <div className="flex flex-wrap gap-2">
-            <button className="admin-button admin-button--export admin-file-tone--excel" disabled={Boolean(exporting) || chosen.length === 0} onClick={() => void download("xlsx")} type="button"><AdminFileIcon action="export" kind="excel" size="sm" />{exporting === "xlsx" ? "Đang tạo file…" : "Tải Excel (.xlsx)"}</button>
-            <button className="admin-button admin-button--export admin-file-tone--csv" disabled={Boolean(exporting) || chosen.length === 0} onClick={() => void download("csv")} type="button"><AdminFileIcon action="export" kind="csv" size="sm" />{exporting === "csv" ? "Đang tạo file…" : "Tải CSV"}</button>
-          </div>
-          <small className="admin-text-muted">{chosen.length === 0 ? "Chọn ít nhất một vùng để tải file. " : ""}Điền bản dịch vào cột “{locale.code} · {locale.name}”; không sửa cột Khóa và cột tiếng Việt.</small>
         </section>
 
-        <section aria-label="Nhập file đã dịch" className="admin-translation__section">
+        <section aria-label="Tải file đã dịch lên" className="admin-translation__section">
           <div className="admin-label-row">
-            <h3>2. Nhập file đã dịch</h3>
-            <AdminHelpTip label="Giải thích: nhập file">Xuất lại bất cứ lúc nào để thấy câu mới hoặc câu vừa sửa. Câu đã có bản dịch chỉ bị thay khi bật “Cập nhật cả bản dịch đã có”.</AdminHelpTip>
+            <h3>2. Tải file đã dịch lên</h3>
+            <AdminHelpTip label="Giải thích: nhập file">File đầy đủ hay file chỉ có câu chưa dịch đều nhập được. Xuất lại bất cứ lúc nào để thấy câu mới hoặc câu vừa sửa. Câu đã có bản dịch chỉ bị thay khi bật “Cập nhật cả bản dịch đã có”.</AdminHelpTip>
           </div>
           {canImport ? <>
-            <small className="admin-text-muted">File đầy đủ hay file chỉ có câu chưa dịch đều nhập được; chỉ thêm các câu chưa có bản dịch, câu đã dịch giữ nguyên.</small>
-            <label className="admin-import__file"><AdminFileIcon action="import" kind={file ? fileKindOf(file.name) : "excel"} /><span>{file ? file.name : "Chọn file .xlsx hoặc .csv"}</span><input accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy} onChange={choose} type="file" /></label>
-            <label className="admin-import__toggle"><input checked={overwrite} disabled={busy} onChange={(event) => { setOverwrite(event.target.checked); setPlan(null); }} type="checkbox" />Cập nhật cả bản dịch đã có (mặc định chỉ thêm câu còn thiếu)</label>
-            <div className="flex flex-wrap gap-2">
-              <AdminButton disabled={busy || !file} onClick={() => void send("preview")} variant="secondary">{busy && !plan ? "Đang kiểm tra…" : "Kiểm tra file"}</AdminButton>
-              {plan ? <AdminButton disabled={busy || changes === 0} onClick={() => void send("apply")}>{busy ? "Đang áp dụng…" : `Áp dụng ${numberFormatter.format(changes)} bản dịch`}</AdminButton> : null}
-            </div>
+            <label className={`admin-import__file admin-translation__drop${dragging ? " admin-translation__drop--over" : ""}`}>
+              <AdminFileIcon action="import" kind={file ? fileKindOf(file.name) : "excel"} />
+              <strong>{file ? file.name : "Kéo file vào đây hoặc bấm để chọn"}</strong>
+              <small aria-live="polite">{busy ? (plan ? "Đang áp dụng…" : "Đang kiểm tra file…") : file ? "Bấm hoặc kéo file khác vào để thay." : "Nhận .xlsx và .csv. Hệ thống kiểm tra trước, chưa lưu gì."}</small>
+              <input accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="Chọn file bản dịch" disabled={busy} onChange={choose} onDragEnter={() => setDragging(true)} onDragLeave={() => setDragging(false)} onDrop={() => setDragging(false)} type="file" />
+            </label>
+            <label className="admin-import__toggle"><input checked={overwrite} disabled={busy} onChange={(event) => { const next = event.target.checked; setOverwrite(next); setPlan(null); void send("preview", file, next); }} type="checkbox" />Cập nhật cả bản dịch đã có (mặc định chỉ thêm câu còn thiếu)</label>
+            {plan ? <div><AdminButton disabled={busy || changes === 0} onClick={() => void send("apply")}>{busy ? "Đang áp dụng…" : `Áp dụng ${numberFormatter.format(changes)} bản dịch`}</AdminButton></div>
+              : file && !busy ? <div><AdminButton onClick={() => void send("preview")} variant="secondary">Kiểm tra lại</AdminButton></div> : null}
           </> : <AdminNotice tone="info">Bạn chỉ xem và xuất được file; nhập bản dịch cần quyền sửa cài đặt website.</AdminNotice>}
         </section>
       </div>
@@ -334,6 +345,7 @@ function LocaleCard({ groups, locale, onRefresh, onRemove, onToggle, onVisibleCh
         </li>)}</ul> : null}
         {plan.samples.length && changes > plan.samples.length ? <small className="admin-text-muted">Hiện {plan.samples.length} dòng đầu; tổng {numberFormatter.format(changes)} bản dịch sẽ được lưu.</small> : null}
       </section> : null}
+      {locale.unused ? <small className="admin-text-muted">{numberFormatter.format(locale.unused)} bản dịch không còn câu gốc tương ứng (câu gốc đã sửa hoặc xóa), không ảnh hưởng website.</small> : null}
     </div>
   </details>;
 }
