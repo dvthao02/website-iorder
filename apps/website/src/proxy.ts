@@ -5,7 +5,6 @@ import { logger } from "@iorder/shared/server/shared/logger";
 import { builderPreviewHeader, fetchBuilderPreview } from "@/lib/builder-preview";
 import { localeCookieString } from "@/lib/locale-cookie";
 import { isSiteLocale } from "@iorder/shared/server/translations/locales";
-import { appLoginRedirect } from "@/lib/app-login-redirect";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -25,10 +24,6 @@ export async function proxy(request: NextRequest) {
       return response;
     } catch { return new NextResponse("Không tải được bản xem trước. Hãy thử lại trong CMS.", { status: 503, headers: { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } }); }
   }
-
-  // Trang đăng nhập của app nằm ở app.iorder.vn: /login và /dang-nhap chuyển 301 sang đó (không mang theo query).
-  const appLogin = appLoginRedirect(pathname);
-  if (appLogin) return NextResponse.redirect(appLogin, 301);
 
   // CMS has its own app and origin. Do not query public-site redirects for
   // administrative paths when someone opens the public development port.
