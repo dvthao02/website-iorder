@@ -46,7 +46,6 @@ export const fixedWebsitePages = [
   { slug: "supply-conditions", publicPath: "/supply-conditions", label: "Điều kiện cung cấp", template: "default", kind: "standard", ownerModule: null },
   { slug: "delivery-return-policy", publicPath: "/delivery-return-policy", label: "Giao hàng, đổi trả, hoàn tiền", template: "default", kind: "standard", ownerModule: null },
   { slug: "online-support", publicPath: "/online-support", label: "Hỗ trợ trực tuyến", template: "default", kind: "standard", ownerModule: null },
-  { slug: "login", publicPath: "/login", label: "Đăng nhập", template: "default", kind: "standard", ownerModule: null },
   { slug: "listing-news", publicPath: "/news", label: "Danh sách tin tức", template: "listing", kind: "listing", ownerModule: "posts" },
   { slug: "listing-equipment", publicPath: "/equipment", label: "Danh sách thiết bị", template: "listing", kind: "listing", ownerModule: "equipment" },
   { slug: "listing-support", publicPath: "/support/setup", label: "Hỗ trợ cài đặt", template: "listing", kind: "listing", ownerModule: "support_downloads" },

@@ -29,13 +29,6 @@
       "when": 1796924956744,
       "tag": "0003_visitor_device_model",
       "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1797078293253,
-      "tag": "0004_login_page",
-      "breakpoints": true
     }
   ]
 }

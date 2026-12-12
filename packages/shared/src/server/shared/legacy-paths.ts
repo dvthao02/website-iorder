@@ -22,7 +22,6 @@ export const legacyPaths: ReadonlyArray<readonly [legacy: string, current: strin
   ["/chinh-sach-bao-mat", "/privacy-policy"],
   ["/dieu-khoan", "/terms-of-use"],
   ["/terms", "/terms-of-use"],
-  ["/dang-nhap", "/login"],
   ["/trang", "/pages"],
   ["/phan-mem", "/software"],
   ["/giai-phap", "/solutions"],
