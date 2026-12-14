@@ -29,6 +29,8 @@ export function rateLimitFor(rawPathname: string, method: string): RouteRateLimi
     // Tải bản sao lưu lên theo từng mảnh 4 MB (tệp 1 GB là 256 request): nhóm riêng. Mở phiên (có mật khẩu) và hoàn tất vẫn là "sensitive" bên dưới.
     if (resource === "backup" && second === "upload" && verb === "PUT") return perMinute("backup-upload", 600);
     // Đổi mật khẩu/ảnh đại diện, khóa API, sao lưu & phục hồi, dọn nhật ký: hiếm khi dùng, thao tác nặng hoặc nhạy cảm.
+    // Tùy chỉnh thanh bên lưu ngay mỗi lần kéo thả/ẩn/ghim (đã gộp ở CMS): nhóm ghi thường, không phải nhóm nhạy cảm.
+    if (resource === "account" && second === "preferences") return write ? perMinute("admin-write", 120) : perMinute("admin-read", 600);
     if ((resource === "account" || resource === "secrets" || resource === "backup" || resource === "audit") && write) return perMinute("sensitive", 20);
     // Tác vụ tốn CPU/băng thông: tải tệp từ link ngoài, nhập Word, nhập/xuất bảng, kiểm tra SEO.
     if ((resource === "media" && second === "import-url") || (resource === "posts" && third === "word")

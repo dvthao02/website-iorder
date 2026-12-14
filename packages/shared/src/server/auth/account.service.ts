@@ -2,7 +2,8 @@ import { hasDatabaseErrorCode } from "../shared/database-error";
 import { logger } from "../shared/logger";
 import { avatarUploadOptions, deleteAdminMedia, uploadAdminMedia } from "../media/media.service";
 import { AccountUnavailableError, changeOwnPasswordSchema, CurrentPasswordMismatchError, ProfileEmailInUseError, updateOwnProfileSchema } from "./account.contract";
-import { findActivePasswordHash, replaceOwnAvatar, replaceOwnPassword, updateOwnProfile as saveOwnProfile } from "./auth.repository";
+import { cmsPreferencesSchema, isDefaultSidebarPreferences, type CmsPreferences, readSidebarPreferences, sidebarPreferencesSchema } from "./cms-preferences.contract";
+import { findActivePasswordHash, findOwnCmsPreferences, replaceOwnAvatar, saveOwnCmsPreferences, replaceOwnPassword, updateOwnProfile as saveOwnProfile } from "./auth.repository";
 import { clearAdministratorLoginAttempt, consumeAdministratorLoginAttempt } from "./login-throttle";
 import { hashPassword, verifyPassword } from "./password";
 
@@ -19,6 +20,26 @@ export async function updateOwnProfile(actor: Pick<AccountActor, "userId">, inpu
     if (hasDatabaseErrorCode(error, "23505")) throw new ProfileEmailInUseError();
     throw error;
   }
+}
+
+/** Tùy chỉnh thanh bên CMS của chính tài khoản (mặc định khi chưa từng chỉnh hoặc dữ liệu cũ không hợp lệ). */
+export async function getOwnSidebarPreferences(actor: Pick<AccountActor, "userId">) {
+  const row = await findOwnCmsPreferences(actor.userId);
+  if (!row) throw new AccountUnavailableError();
+  return readSidebarPreferences(row.cmsPreferences);
+}
+
+/** Lưu tùy chỉnh thanh bên (thay cả khối). Về mặc định thì bỏ hẳn khối sidebar; giữ nguyên các phần tùy chỉnh khác nếu sau này có. */
+export async function updateOwnSidebarPreferences(actor: Pick<AccountActor, "userId">, input: unknown) {
+  const sidebar = sidebarPreferencesSchema.parse(input);
+  const row = await findOwnCmsPreferences(actor.userId);
+  if (!row) throw new AccountUnavailableError();
+  const current = cmsPreferencesSchema.safeParse(row.cmsPreferences ?? {});
+  const next: CmsPreferences = current.success ? { ...current.data } : {};
+  if (isDefaultSidebarPreferences(sidebar)) delete next.sidebar;
+  else next.sidebar = sidebar;
+  if (!(await saveOwnCmsPreferences(actor.userId, Object.keys(next).length ? next : null))) throw new AccountUnavailableError();
+  return sidebar;
 }
 
 // Ảnh đại diện cũ đã thay hoặc bỏ thì chuyển vào hàng đợi xóa của thư viện media. Ảnh còn được nơi khác dùng (MediaInUseError)

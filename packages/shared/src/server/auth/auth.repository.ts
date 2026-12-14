@@ -125,6 +125,18 @@ export async function updateOwnProfile(userId: string, values: { fullName: strin
   });
 }
 
+// Tùy chỉnh giao diện CMS của chính mình (JSONB, service kiểm schema). Không ghi nhật ký hoạt động và không đổi updated_at:
+// đây là cách bày màn hình của một người, không phải sửa hồ sơ.
+export async function findOwnCmsPreferences(userId: string, database = getDb()) {
+  const [row] = await database.select({ cmsPreferences: users.cmsPreferences }).from(users).where(and(eq(users.id, userId), eq(users.status, "active"), isNull(users.deletedAt)));
+  return row;
+}
+
+export async function saveOwnCmsPreferences(userId: string, cmsPreferences: unknown, database = getDb()) {
+  const saved = await database.update(users).set({ cmsPreferences }).where(and(eq(users.id, userId), eq(users.status, "active"), isNull(users.deletedAt))).returning({ id: users.id });
+  return saved.length > 0;
+}
+
 // Đặt hoặc bỏ ảnh đại diện của chính mình; trả mã ảnh cũ để service dọn khỏi thư viện media.
 export async function replaceOwnAvatar(userId: string, avatarMediaId: string | null, database = getDb()) {
   return database.transaction(async (tx) => {

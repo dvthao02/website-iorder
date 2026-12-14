@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, pgTable, primaryKey, timestamp, uniqueIndex, uuid, varchar, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, primaryKey, timestamp, uniqueIndex, uuid, varchar, type AnyPgColumn } from "drizzle-orm/pg-core";
 
 import { userStatusEnum } from "./enums";
 import { mediaAssets } from "./media";
@@ -24,6 +24,8 @@ export const users = pgTable(
     // Tài khoản ẩn (tài khoản quản trị gốc): chỉ chính nó thấy mình; người khác không thấy trong danh sách tài khoản, ô chọn người phụ trách,
     // nhật ký (hiện là "Quản trị hệ thống") và không sửa, khóa, xóa được (xem server/users/hidden-users.ts). Đặt bằng scripts/seed-admin.ts.
     isHidden: boolean("is_hidden").default(false).notNull(),
+    // Tùy chỉnh giao diện CMS của chính tài khoản (thanh bên: ẩn, ghim, thứ tự). Schema: server/auth/cms-preferences.contract.ts.
+    cmsPreferences: jsonb("cms_preferences").$type<unknown>(),
     ...timestamps(),
   },
   (table) => [
