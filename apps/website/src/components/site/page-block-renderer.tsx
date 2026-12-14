@@ -1,4 +1,5 @@
 import { visibleBlockItems } from "@iorder/shared/server/pages/visible-block-items";
+import type { BranchSiteId } from "@iorder/shared/server/shared/branch-site-paths";
 import { ArrowRight, Quote } from "lucide-react";
 import Image from "next/image";
 import { Fragment, type CSSProperties } from "react";
@@ -44,7 +45,9 @@ import { getBuilderPreviewContext } from "@/lib/builder-preview";
 // Số liệu nổi bật: vạch nhấn nằm bên trái (căn trái), phía trên (căn giữa) hoặc bên phải (căn phải).
 const statAlignClass = { left: "border-l-2 border-brand-500 pl-5", center: "border-t-2 border-brand-500 pt-4 text-center", right: "border-r-2 border-brand-500 pr-5 text-right" } as const;
 
-export async function PageBlockRenderer({ blocks, previous = null, screens = false, sectionIds, staticPage }: { blocks: PageBlock[]; previous?: SectionSurface | null; screens?: boolean; sectionIds?: ReadonlyArray<string | undefined>; staticPage?: StaticPageProfile }) {
+// contact: hotline/email riêng của website nhánh (vd. iOrder EV) thay cho Thông tin doanh nghiệp ở biểu mẫu liên hệ; null là dùng thông tin chung.
+// site là mã nhánh (vd. "ev"): trang thuộc website nhánh (danh sách thiết bị chỉ lấy sản phẩm của nhánh).
+export async function PageBlockRenderer({ blocks, contact = null, previous = null, screens = false, sectionIds, site = "main", staticPage }: { blocks: PageBlock[]; contact?: BlockContact | null; site?: "main" | BranchSiteId; previous?: SectionSurface | null; screens?: boolean; sectionIds?: ReadonlyArray<string | undefined>; staticPage?: StaticPageProfile }) {
   const links = await getExternalLinks();
   const enabled = resolveSettingLinks(blocks.filter(block => block.isEnabled), links);
   const preview = await getBuilderPreviewContext();
@@ -68,7 +71,7 @@ export async function PageBlockRenderer({ blocks, previous = null, screens = fal
   const divider = (index: number) => index > 0 && enabled[index - 1].type !== "hero" && frames[index].tone !== "dark" && frames[index].tone === frames[index - 1].tone && !custom(index) && !custom(index - 1);
   return <>{await Promise.all(enabled.map(async (block, index) => { const content = <Fragment key={`${block.type}-${index}`}>
     {divider(index) ? <div aria-hidden="true" className={frames[index].tone === "tinted" ? "bg-surface-tinted" : "bg-white"}><div className="site-container"><hr className="m-0 border-0 border-t border-line" /></div></div> : null}
-    {preview && previewIndex(block, index) !== undefined ? <div data-builder-block={previewIndex(block, index)}>{blockUsesScreenHeight(block, screens) ? <div className="screen-block"><Block block={visibleBlockItems(block)} first={index === 0} frame={frames[index]} run={mediaRun(index)} staticPage={staticPage} /></div> : <Block block={visibleBlockItems(block)} first={index === 0} frame={frames[index]} run={mediaRun(index)} staticPage={staticPage} />}</div> : blockUsesScreenHeight(block, screens) ? <div className="screen-block"><Block block={visibleBlockItems(block)} first={index === 0} frame={frames[index]} run={mediaRun(index)} staticPage={staticPage} /></div> : <Block block={visibleBlockItems(block)} first={index === 0} frame={frames[index]} run={mediaRun(index)} staticPage={staticPage} />}
+    {preview && previewIndex(block, index) !== undefined ? <div data-builder-block={previewIndex(block, index)}>{blockUsesScreenHeight(block, screens) ? <div className="screen-block"><Block block={visibleBlockItems(block)} first={index === 0} frame={frames[index]} run={mediaRun(index)} staticPage={staticPage} contact={contact} site={site} /></div> : <Block block={visibleBlockItems(block)} first={index === 0} frame={frames[index]} run={mediaRun(index)} staticPage={staticPage} contact={contact} site={site} />}</div> : blockUsesScreenHeight(block, screens) ? <div className="screen-block"><Block block={visibleBlockItems(block)} first={index === 0} frame={frames[index]} run={mediaRun(index)} staticPage={staticPage} contact={contact} site={site} /></div> : <Block block={visibleBlockItems(block)} first={index === 0} frame={frames[index]} run={mediaRun(index)} staticPage={staticPage} contact={contact} site={site} />}
   </Fragment>; return sectionIds?.[index] ? <div data-static-section={index} data-testid="static-section" id={sectionIds[index]} key={`static-${index}`}>{content}</div> : content; }))}</>;
 }
 
@@ -220,7 +223,9 @@ function SplitHeading({ dark, eyebrow, title, description }: { dark: boolean; ey
 }
 
 // `run`: số khối "Ảnh + chữ" nằm liền ngay phía trên (0 = khối đầu của dãy); dùng cho "Tự động xen kẽ" và số trên ô giữ chỗ ảnh.
-async function Block({ block, first, frame: blockFrame, staticPage, run = 0 }: { block: PageBlock; first: boolean; frame: BlockFrame; staticPage?: StaticPageProfile; run?: number }) {
+type BlockContact = { hotline: string | null; email: string | null };
+
+async function Block({ block, first, frame: blockFrame, staticPage, contact: contactOverride = null, run = 0, site = "main" }: { block: PageBlock; first: boolean; frame: BlockFrame; staticPage?: StaticPageProfile; contact?: BlockContact | null; site?: "main" | BranchSiteId; run?: number }) {
   const t = await getT();
   // Khối đầu trang nằm ngay màn hình đầu tiên: ảnh nền của khung và ảnh nội dung tải ngay (không lazy) để không kéo chậm LCP.
   const frame = first ? { ...blockFrame, eager: true } : blockFrame;
@@ -337,7 +342,7 @@ async function Block({ block, first, frame: blockFrame, staticPage, run = 0 }: {
     </FrameSection>;
     case "lead_form": {
       const profile = await getSiteProfile();
-      const contact = { hotline: profile?.hotline ?? null, email: profile?.salesEmail ?? profile?.supportEmail ?? null, workingHours: profile?.workingHours ?? null, address: staticPage === "contact" ? profile?.address ?? null : null };
+      const contact = { hotline: contactOverride?.hotline ?? profile?.hotline ?? null, email: contactOverride?.email ?? profile?.salesEmail ?? profile?.supportEmail ?? null, workingHours: profile?.workingHours ?? null, address: staticPage === "contact" ? profile?.address ?? null : null };
       return <FrameSection frame={frame}><LeadForm {...block.data} contact={contact} dark={frame.tone === "dark"} trialUrl={(await getExternalLinks())?.trial ?? null} /></FrameSection>;
     }
     case "rich_text": {
@@ -394,7 +399,7 @@ async function Block({ block, first, frame: blockFrame, staticPage, run = 0 }: {
       </FrameSection>;
     }
     // featured_posts/download_list are kept for stored pages; both render as a collection_list.
-    case "collection_list": return <CollectionList data={block.data} frame={frame} />;
+    case "collection_list": return <CollectionList data={block.data} frame={frame} site={site} />;
     case "featured_posts": return <CollectionList data={{ source: "posts", eyebrow: block.data.eyebrow, title: block.data.title, description: null, limit: block.data.limit, anchor: null }} frame={frame} />;
     case "download_list": return <CollectionList data={{ source: "downloads", eyebrow: block.data.eyebrow, title: block.data.title, description: null, limit: null, anchor: null }} frame={frame} />;
     default: return null;

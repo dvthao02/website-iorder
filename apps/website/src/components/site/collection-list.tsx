@@ -13,7 +13,14 @@ import { DownloadList } from "./download-list";
 import { EquipmentExplorer } from "./equipment-explorer";
 import { EquipmentImagePlaceholder } from "./equipment-image-placeholder";
 import { PostRows, PostSpotlight } from "./post-collection";
-import { getEnabledSupportDownloads, getEquipment, getPublishedOfferingSummaries, getPublishedPostSummaries } from "@/lib/backend";
+import { getEnabledSupportDownloads, getBranchSiteFrame, getEquipment, getPublishedOfferingSummaries, getPublishedPostSummaries } from "@/lib/backend";
+import { branchProducts, mainSiteEquipment, productHref, productKeySpecs, productShortLabel } from "@/lib/branch-catalog";
+import { equipmentPublicPath } from "@iorder/shared/server/shared/content-paths";
+import { branchProductsPath, type BranchSiteId } from "@iorder/shared/server/shared/branch-site-paths";
+import { ProductShowcase } from "./product-showcase";
+import { CatalogCard } from "./catalog-card";
+import { BranchProductCard } from "./branch-product-card";
+import { requireBranchSite } from "@/lib/branch-site";
 import { getT } from "@/lib/messages";
 import { newsLabel } from "@/lib/post-links";
 import type { UiMessageKey } from "@iorder/shared/server/translations/ui-messages";
@@ -47,13 +54,14 @@ const listingPath: Partial<Record<CollectionSource, string>> = { posts: "/news",
 // Khối "Danh sách nội dung": dùng trên trang danh sách (/news, /equipment…) và mọi trang khác.
 // Tiêu đề mặc định của site nằm trong @layer base nên class Tailwind trên từng tiêu đề luôn thắng.
 // Khi khối không có tiêu đề (thường là ngay dưới phần đầu trang danh sách), thẻ dùng h2.
-export async function CollectionList({ data, frame }: { data: CollectionListData; frame: BlockFrame }) {
+// site là mã nhánh (vd. "ev"): khối nằm trên trang của website nhánh — nguồn Thiết bị chỉ lấy sản phẩm của nhánh và "Xem tất cả" dẫn tới trang sản phẩm nhánh.
+export async function CollectionList({ data, frame, site = "main" }: { data: CollectionListData; frame: BlockFrame; site?: "main" | BranchSiteId }) {
   const t = await getT();
   const Card = data.title ? "h3" : "h2";
   const dark = frame.tone === "dark";
-  const items = await renderItems(data, Card, dark);
+  const items = await renderItems(data, Card, dark, site);
   // Khối xem trước (có giới hạn số mục, có trang tổng hợp): "Xem tất cả" nằm dưới danh sách, căn giữa.
-  const href = data.limit ? listingPath[data.source] : undefined;
+  const href = data.limit ? (site !== "main" && data.source === "equipment" ? branchProductsPath(await requireBranchSite(site)) : listingPath[data.source]) : undefined;
   return <FrameSection frame={frame} label={data.title ?? undefined}>
     {data.title ? <SectionHeading dark={dark} description={data.description} eyebrow={data.eyebrow} title={data.title} /> : null}
     {items ?? <div className="grid justify-items-center gap-3 rounded-card border border-dashed border-line bg-white px-6 py-12 text-center text-body text-muted">
@@ -88,7 +96,7 @@ type EquipmentItem = Awaited<ReturnType<typeof getEquipment>>[number];
 // Thẻ thiết bị: dùng ở danh sách thiết bị và phần "Thiết bị khác" của trang chi tiết thiết bị.
 export async function EquipmentCard({ item, Heading = "h3" }: { item: EquipmentItem; Heading?: "h2" | "h3" }) {
   const t = await getT();
-  return <Link className="equipment-tile group" href={`/equipment/${item.slug}`}>
+  return <Link className="equipment-tile group" href={equipmentPublicPath(item.slug)}>
     <div className="equipment-tile__media">{item.coverUrl ? <Image alt={item.coverAlt ?? item.name} className="equipment-tile__image" height={450} sizes="(min-width: 1280px) 25vw, (min-width: 640px) 50vw, 100vw" src={item.coverUrl} width={600} /> : <EquipmentImagePlaceholder label={t("common.noImage")} />}</div>
     <div className="equipment-tile__body">
       <p className={`mb-1 ${chipClass}`}>{item.groupName}</p>
@@ -103,7 +111,23 @@ export async function EquipmentCard({ item, Heading = "h3" }: { item: EquipmentI
   </Link>;
 }
 
-async function renderItems(data: CollectionListData, Card: "h2" | "h3", dark: boolean) {
+// Nguồn Thiết bị: lưới chọn thiết bị hoặc trình chiếu sản phẩm chính (tách khỏi renderItems cho gọn).
+async function renderEquipment(data: CollectionListData, Card: "h2" | "h3", dark: boolean, site: "main" | BranchSiteId) {
+  // Sản phẩm của website nhánh (slug theo tiền tố nhánh, vd. ev-…) chỉ hiện trên website nhánh đó và ngược lại.
+  const all = await getEquipment(true);
+  const equipment = take(site === "main" ? mainSiteEquipment(all) : branchProducts(await requireBranchSite(site), all), data.limit);
+  if (!equipment.length) return null;
+  // Trình chiếu sản phẩm chính: nhãn thanh chọn là công suất (dòng "Công suất…" trong thông số), chữ chìm phía sau ảnh là tên website nhánh.
+  if (data.layout === "showcase") return <ProductShowcase dark={dark} items={equipment.map(item => { const short = productShortLabel(item); return { id: item.id, href: equipmentPublicPath(item.slug), name: item.name, tab: short, label: short !== item.name ? short : null, summary: item.summary ?? null, coverUrl: item.coverUrl, coverAlt: item.coverAlt ?? null, specs: productKeySpecs(item, 4), points: [] }; })} watermark={site === "main" ? "" : (await getBranchSiteFrame(site)).brandName} />;
+  // Lưới catalogue: thẻ ảnh vuông, nhãn công suất và viên thông số, bấm thẻ sang trang chi tiết.
+  if (data.layout === "catalog") return <div className="catalog-grid">{equipment.map(item => <BranchProductCard Heading={Card} item={item} key={item.id} />)}</div>;
+  // Ảnh thiết bị cùng khung 4:3 nền nhạt sát mép thẻ, ảnh nằm gọn bên trong (ảnh nền trong suốt vẫn đều nhau); 4 cột trên màn rộng.
+  // Lưới chọn thiết bị: bấm thẻ mở chi tiết ngay dưới hàng. Hiện tất cả (trang Thiết bị) thì chia theo nhóm.
+  const grouped = !data.limit && new Set(equipment.map(item => item.groupName)).size > 1;
+  return <EquipmentExplorer dark={dark} grouped={grouped} Heading={Card} items={equipment.map(item => ({ id: item.id, slug: item.slug, href: productHref(item.slug), name: item.name, modelCode: item.modelCode ?? null, priceVnd: item.priceVnd, warrantyMonths: item.warrantyMonths, summary: item.summary ?? null, groupName: item.groupName, coverUrl: item.coverUrl, coverAlt: item.coverAlt ?? null, specificationGroups: item.specificationGroups }))} />;
+}
+
+async function renderItems(data: CollectionListData, Card: "h2" | "h3", dark: boolean, site: "main" | BranchSiteId) {
   const t = await getT();
   switch (data.source) {
     case "posts": {
@@ -134,17 +158,16 @@ async function renderItems(data: CollectionListData, Card: "h2" | "h3", dark: bo
       // Danh sách gọn mỗi tệp một dòng; tự gom nhóm khi "Thông tin phụ" (ví dụ "Máy in hóa đơn") lặp lại.
       return downloads.length ? <DownloadList Heading={Card} items={downloads} t={t} /> : null;
     }
-    case "equipment": {
-      const equipment = take(await getEquipment(true), data.limit);
-      // Ảnh thiết bị cùng khung 4:3 nền nhạt sát mép thẻ, ảnh nằm gọn bên trong (ảnh nền trong suốt vẫn đều nhau); 4 cột trên màn rộng.
-      // Lưới chọn thiết bị: bấm thẻ mở chi tiết ngay dưới hàng. Hiện tất cả (trang Thiết bị) thì chia theo nhóm.
-      const grouped = !data.limit && new Set(equipment.map(item => item.groupName)).size > 1;
-      return equipment.length ? <EquipmentExplorer dark={dark} grouped={grouped} Heading={Card} items={equipment.map(item => ({ id: item.id, slug: item.slug, name: item.name, modelCode: item.modelCode ?? null, priceVnd: item.priceVnd, warrantyMonths: item.warrantyMonths, summary: item.summary ?? null, groupName: item.groupName, coverUrl: item.coverUrl, coverAlt: item.coverAlt ?? null, specificationGroups: item.specificationGroups }))} /> : null;
-    }
+    case "equipment": return renderEquipment(data, Card, dark, site);
     case "software":
     case "solution": {
       // Dữ liệu từ Backend cũ hoặc cache trước khi có chuyên mục/số liệu thì thiếu hai trường này: coi như trống, không làm sập trang.
       const offerings = take(await getPublishedOfferingSummaries(data.source), data.limit);
+      const offeringHref = (slug: string) => `${offeringPath[data.source as keyof typeof offeringPath]}/${slug}`;
+      // Trình chiếu: thanh chọn theo tên sản phẩm, nhãn là chuyên mục, các ý nổi bật là Số liệu (tối đa 4).
+      if (data.layout === "showcase" && offerings.length) return <ProductShowcase dark={dark} items={offerings.map(offering => ({ id: offering.id, href: offeringHref(offering.slug), name: offering.title, tab: offering.category ?? offering.title, label: offering.category, summary: offering.summary, coverUrl: offering.cover?.url ?? null, coverAlt: offering.cover?.altText ?? null, specs: [], points: (offering.metrics ?? []).slice(0, 4) }))} watermark="" />;
+      // Lưới catalogue: ảnh bìa trong khung vuông, chuyên mục, tên, tóm tắt hai dòng, hai Số liệu thành viên.
+      if (data.layout === "catalog" && offerings.length) return <div className="catalog-grid">{offerings.map(offering => <CatalogCard Heading={Card} card={{ href: offeringHref(offering.slug), name: offering.title, label: offering.category, summary: offering.summary, imageUrl: offering.cover?.url ?? null, imageAlt: offering.cover?.altText ?? null, chips: (offering.metrics ?? []).slice(0, 2).map(text => ({ text })) }} key={offering.id} />)}</div>;
       // Nhãn "Nổi bật" chỉ có nghĩa khi có mục không nổi bật đứng cạnh.
       const markFeatured = offerings.some(offering => !offering.isFeatured);
       // Hai mục thì hai cột rộng vừa phải (không để trống một ô của lưới ba cột).

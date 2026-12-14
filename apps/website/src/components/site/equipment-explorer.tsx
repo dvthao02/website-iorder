@@ -11,7 +11,8 @@ import { useT } from "./messages-provider";
 import { equipmentPriceText } from "../../lib/equipment-price";
 
 export type ExplorerEquipment = {
-  id: string; slug: string; name: string; modelCode: string | null; priceVnd: number; warrantyMonths: number; summary: string | null;
+  // href: trang chi tiết (máy chủ tính sẵn: website nhánh tạo ở CMS chỉ máy chủ biết đường dẫn).
+  id: string; slug: string; href: string; name: string; modelCode: string | null; priceVnd: number; warrantyMonths: number; summary: string | null;
   groupName: string; coverUrl: string | null; coverAlt: string | null;
   specificationGroups: Array<{ title: string; items: Array<{ label: string; value: string }> }>;
 };
@@ -106,7 +107,7 @@ export function EquipmentExplorer({ items, grouped, dark = false, Heading = "h3"
                 </section>)}</div> : null}
                 <div className="mt-5 flex flex-wrap gap-3">
                   <EquipmentInquiry equipment={{ slug: active.slug, name: active.name, modelCode: active.modelCode }} />
-                  <Link className="button button--secondary" href={`/equipment/${active.slug}`}>{t("equipment.viewPage")}<ArrowRight aria-hidden="true" size={18} /></Link>
+                  <Link className="button button--secondary" href={active.href}>{t("equipment.viewPage")}<ArrowRight aria-hidden="true" size={18} /></Link>
                 </div>
               </div>
             </div>

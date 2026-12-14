@@ -42,7 +42,8 @@ type ContactItem = { kind: "hotline" | "sales" | "support" | "hours"; icon: Reac
 // 2) dải thông tin: Hệ thống văn phòng (mỗi dòng địa chỉ trong Cài đặt một nơi, bấm mở bản đồ), Thông tin thanh toán (thẻ tài khoản
 //    có logo ngân hàng, nút sao chép và mã QR nhận tiền nếu đã tải lên) và Tải ứng dụng, theo thứ tự CMS đặt; nhóm chỉ hiện khi bật và có dữ liệu;
 // 3) dải cuối: bản quyền và chứng nhận DMCA.
-export async function SiteFooter({ profile, navigation, externalLinks, config, seoDescription }: { profile: Profile; navigation: NavigationItems; externalLinks: ExternalLinks | null; config: FooterConfig; seoDescription: string | null }) {
+// Website iOrder EV dùng lại chân trang này với dữ liệu riêng (ev-site-footer.tsx): logo dẫn về `homeHref`, thêm liên kết `extra` (về iOrder) ở dòng cuối.
+export async function SiteFooter({ profile, navigation, externalLinks, config, seoDescription, homeHref = "/", extra = null }: { profile: Profile; navigation: NavigationItems; externalLinks: ExternalLinks | null; config: FooterConfig; seoDescription: string | null; homeHref?: string; extra?: ReactNode }) {
   const t = await getT();
   const logo = config.showCompanyInfo && profile?.logoMediaId ? await getMediaById(profile.logoMediaId) : null;
   const items = config.showNavigation ? navigation.filter((item) => item.isEnabled) : [];
@@ -71,12 +72,12 @@ export async function SiteFooter({ profile, navigation, externalLinks, config, s
   // Mô tả ngắn hay được đặt trùng tên pháp lý (khác nhau chỉ ở hoa/thường): chỉ hiện một dòng.
   const visibleDescription = description?.toLocaleLowerCase("vi") === legalName?.toLocaleLowerCase("vi") ? null : description;
   const showProfile = config.showCompanyInfo || Boolean(visibleDescription) || contacts.length > 0 || socials.length > 0 || otherLinks.length > 0;
-  const showBottom = config.showCopyright || config.showDmca;
+  const showBottom = config.showCopyright || config.showDmca || Boolean(extra);
 
   // Khối cột giới thiệu: thứ tự do CMS đặt (`profileOrder`); khối không có dữ liệu thì không hiện.
   const profileBlocks: Record<FooterProfileBlock, ReactNode> = {
     company: config.showCompanyInfo ? <>
-      <Link aria-label={t("header.homeLink", { brand: companyName })} className="site-footer__logo" href="/">{logo ? <Image alt={logo.altText ?? companyName} height={96} src={logo.url} width={240} /> : <strong>{companyName}</strong>}</Link>
+      <Link aria-label={t("header.homeLink", { brand: companyName })} className="site-footer__logo" href={homeHref}>{logo ? <Image alt={logo.altText ?? companyName} height={96} src={logo.url} width={240} /> : <strong>{companyName}</strong>}</Link>
       {legalName ? <p className="site-footer__legal"><LegalName value={legalName} /></p> : null}
     </> : null,
     description: visibleDescription ? <p className="site-footer__tagline">{visibleDescription}</p> : null,
@@ -151,6 +152,7 @@ export async function SiteFooter({ profile, navigation, externalLinks, config, s
 
       {showBottom ? <div className="site-footer__bottom">
         {config.showCopyright ? <p className="site-footer__copyright" data-testid="site-footer-copyright">© {new Date().getFullYear()} {config.copyrightName}{config.developerName ? <> · {t("footer.developedBy")} {config.developerUrl ? <a className="site-footer__developer" href={config.developerUrl} rel="noopener noreferrer" target="_blank">{config.developerName}</a> : <span>{config.developerName}</span>}</> : null}</p> : null}
+        {extra}
         {config.showDmca ? <p className="site-footer__certification">{t("footer.copyrightProtectedBy")} {config.dmcaUrl ? <a className="site-footer__dmca" href={config.dmcaUrl} rel="noopener noreferrer" target="_blank" title={t("footer.dmcaTitle")}>{config.dmcaLabel}</a> : <span>{config.dmcaLabel}</span>}</p> : null}
       </div> : null}
     </div>

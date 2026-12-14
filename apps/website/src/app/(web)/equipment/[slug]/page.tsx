@@ -1,4 +1,6 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { branchEquipmentPath } from "@iorder/shared/server/shared/branch-site-paths";
+import { mainSiteEquipment } from "@/lib/branch-catalog";
 import type { ResolvingMetadata } from "next";
 import { contentMetadata } from "@/lib/page-metadata";
 import { BadgeCheck, ShieldCheck } from "lucide-react";
@@ -13,7 +15,7 @@ import { sectionFrame } from "@iorder/shared/server/pages/block-layout";
 import { ConsultBand } from "@/components/site/consult-band";
 import { EquipmentInquiry } from "@/components/site/equipment-inquiry";
 import { EquipmentCard } from "@/components/site/collection-list";
-import { getEquipment, getPublishingConfig, getSiteProfile } from "@/lib/backend";
+import { getBranchSiteList, getEquipment, getPublishingConfig, getSiteProfile } from "@/lib/backend";
 import { ContentJsonLd } from "@/components/site/content-json-ld";
 import { PageBlockRenderer } from "@/components/site/page-block-renderer";
 import { BuilderAnchor } from "@/components/site/builder-anchor";
@@ -31,7 +33,11 @@ export async function generateMetadata({ params }: Props, parent: ResolvingMetad
 export default async function EquipmentDetail({ params }: Props) {
   const t = await getT();
   const { slug } = await params;
-  const all = await getEquipment(true);
+  // Sản phẩm của website nhánh có sản phẩm (slug ev-…) có trang riêng dưới /<mã>/products (nạp danh sách nhánh trước, kể cả nhánh vừa tạo ở CMS).
+  await getBranchSiteList();
+  const branchPath = branchEquipmentPath(slug);
+  if (branchPath) permanentRedirect(branchPath);
+  const all = mainSiteEquipment(await getEquipment(true));
   const item = all.find(row => row.slug === slug);
   if (!item) notFound();
   const others = [...all.filter(row => row.id !== item.id && row.groupName === item.groupName), ...all.filter(row => row.id !== item.id && row.groupName !== item.groupName)].slice(0, 4);

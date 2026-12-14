@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getEnabledRedirect } from "@/lib/backend";
+import { getBranchSiteList, getEnabledRedirect } from "@/lib/backend";
+import { branchSiteHeader, branchSiteRoutePrefix } from "@/lib/branch-site";
 import { builtInRedirect, redirectLoopsBack } from "@iorder/shared/server/shared/legacy-paths";
 import { logger } from "@iorder/shared/server/shared/logger";
 import { builderPreviewHeader, fetchBuilderPreview } from "@/lib/builder-preview";
@@ -7,17 +8,49 @@ import { localeCookieString } from "@/lib/locale-cookie";
 import { isSiteLocale } from "@iorder/shared/server/translations/locales";
 import { appLoginRedirect } from "@/lib/app-login-redirect";
 
+// Website nhánh (/ev, /<mã> tạo ở CMS) dùng chung một route app/(branches)/branch-site/[site]: /<mã>/… được rewrite về /branch-site/<mã>/…
+// (trình duyệt vẫn thấy /<mã>/…). Không đọc được danh sách nhánh thì để Next xử lý như trang thường (404), không chặn website.
+async function branchSiteRoute(request: NextRequest, path: string) {
+  const first = path.split("/")[1];
+  if (!first) return null;
+  try {
+    const site = (await getBranchSiteList()).find((item) => item.path === `/${first}`);
+    return site ? { id: site.id, path: `${branchSiteRoutePrefix}/${site.id}${path.slice(site.path.length)}` } : null;
+  } catch (error) {
+    logger.warn("Không đọc được danh sách website nhánh; bỏ qua route website nhánh.", { request, error });
+    return null;
+  }
+}
+
+// Trang thường: Next tự khớp route; địa chỉ của website nhánh thì rewrite về route chung, kèm mã nhánh trong header cho trang 404 của nhánh.
+async function renderPage(request: NextRequest, forwarded: Headers) {
+  const branch = await branchSiteRoute(request, request.nextUrl.pathname);
+  if (!branch) return NextResponse.next({ request: { headers: forwarded } });
+  forwarded.set(branchSiteHeader, branch.id);
+  const target = new URL(branch.path, request.url);
+  target.search = request.nextUrl.search;
+  return NextResponse.rewrite(target, { request: { headers: forwarded } });
+}
+
+const isBranchSiteRoute = (pathname: string) => pathname.toLowerCase() === branchSiteRoutePrefix || pathname.toLowerCase().startsWith(`${branchSiteRoutePrefix}/`);
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const forwarded = new Headers(request.headers);
   forwarded.delete(builderPreviewHeader);
+  forwarded.delete(branchSiteHeader);
+  // Route chung của website nhánh chỉ mở qua địa chỉ /<mã>/…, không mở thẳng.
+  if (isBranchSiteRoute(pathname)) return new NextResponse("Not found", { status: 404 });
   if (pathname === "/cms-preview") {
     try {
       const token = request.nextUrl.searchParams.get("token");
       const preview = token ? await fetchBuilderPreview(token) : undefined;
       if (!preview || !token) return new NextResponse("Bản xem trước đã hết hạn. Hãy cập nhật lại trong CMS.", { status: 404, headers: { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } });
       forwarded.set(builderPreviewHeader, token);
-      const response = NextResponse.rewrite(new URL(preview.path, request.url), { request: { headers: forwarded } });
+      const previewUrl = new URL(preview.path, request.url);
+      const branch = await branchSiteRoute(request, previewUrl.pathname);
+      if (branch) { forwarded.set(branchSiteHeader, branch.id); previewUrl.pathname = branch.path; }
+      const response = NextResponse.rewrite(previewUrl, { request: { headers: forwarded } });
       response.headers.set("content-security-policy", `frame-ancestors ${preview.parentOrigin}`);
       response.headers.set("referrer-policy", "no-referrer");
       response.headers.set("cache-control", "private, no-store");
@@ -79,7 +112,7 @@ export async function proxy(request: NextRequest) {
   // Cùng lượt còn đưa URL viết hoa (/NEWS) về chữ thường, vì Next khớp route không phân biệt hoa thường và một trang sẽ có hai địa chỉ.
   // Quy tắc nằm ở packages/shared (builtInRedirect) để CMS biết và không cho lưu chuyển hướng tạo vòng lặp với chúng.
   const canonical = builtInRedirect(pathname);
-  if (!canonical) return NextResponse.next({ request: { headers: forwarded } });
+  if (!canonical) return renderPage(request, forwarded);
   const destination = new URL(canonical, request.url);
   destination.search = request.nextUrl.search;
   return NextResponse.redirect(destination, 301);

@@ -6,33 +6,52 @@ import { useT } from "@/components/site/messages-provider";
 import { SiteLink as Link } from "@/components/site/site-link";
 import type { SiteLocale } from "@iorder/shared/server/translations/locales";
 import { usePathname } from "next/navigation";
-import { ChevronDown, Menu, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { ArrowLeft, ChevronDown, Menu, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 
-export type HeaderLink = { key: string; label: string; url: string; target: "_self" | "_blank"; children: HeaderLink[] };
+// image: ảnh của mục con. Mục cha có mục con kèm ảnh thì mở bảng ảnh trải ngang (menu Sản phẩm của website iOrder EV) thay cho danh sách chữ.
+export type HeaderLink = { key: string; label: string; url: string; target: "_self" | "_blank"; children: HeaderLink[]; image?: { url: string; alt: string } | null };
 
 const external = (link: HeaderLink) => link.target === "_blank" ? { target: "_blank", rel: "noopener noreferrer" } : {};
-function matches(pathname: string, url: string) {
+function matches(pathname: string, home: string, url: string) {
   const path = url.split("#")[0].split("?")[0];
   if (!path.startsWith("/")) return false;
-  return path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(`${path}/`);
+  // Trang chủ (của website chính hoặc của website nhánh đang xem, vd. /ev) chỉ sáng khi đang ở đúng trang chủ, không sáng ở mọi trang con.
+  return path === "/" || path === home ? pathname === path : pathname === path || pathname.startsWith(`${path}/`);
 }
-const isActive = (pathname: string, link: HeaderLink): boolean => matches(pathname, link.url) || link.children.some((child) => isActive(pathname, child));
+const isActive = (pathname: string, home: string, link: HeaderLink): boolean => matches(pathname, home, link.url) || link.children.some((child) => isActive(pathname, home, child));
 
 // Bảng thả xuống: chỉ các mục con (mục cha đã là liên kết trên menu ngang, bấm vào là sang trang tổng hợp), dạng danh sách
 // chữ gọn; nhiều mục (>4) chia 2 cột.
-function DropdownPanel({ link, pathname }: { link: HeaderLink; pathname: string }) {
+function DropdownPanel({ home, link, pathname }: { home: string; link: HeaderLink; pathname: string }) {
   return <div className={link.children.length > 4 ? "site-nav__dropdown site-nav__dropdown--wide" : "site-nav__dropdown"}>
     <ul className="site-nav__dropdown-list">{link.children.map((child) => <li key={child.key}>
-      <Link aria-current={matches(pathname, child.url) ? "page" : undefined} className="site-nav__dropdown-link" href={child.url} {...external(child)}>{child.label}</Link>
+      <Link aria-current={matches(pathname, home, child.url) ? "page" : undefined} className="site-nav__dropdown-link" href={child.url} {...external(child)}>{child.label}</Link>
+    </li>)}</ul>
+  </div>;
+}
+
+// Bảng ảnh trải ngang dưới đầu trang: mỗi mục con một ô ảnh (ảnh nằm gọn, nền trong suốt) và tên bên dưới, gạch chân mảnh;
+// rê chuột thì tên và gạch chân chuyển xanh, ảnh nhích lên. Ảnh chỉ để minh họa (alt rỗng) vì tên mục nằm ngay dưới.
+function MegaPanel({ home, link, pathname }: { home: string; link: HeaderLink; pathname: string }) {
+  return <div className="site-nav__mega">
+    <ul className="site-nav__mega-list">{link.children.map((child) => <li key={child.key}>
+      <Link aria-current={matches(pathname, home, child.url) ? "page" : undefined} className="site-nav__mega-link" href={child.url} {...external(child)}>
+        <span className="site-nav__mega-media">{child.image ? <Image alt="" className="site-nav__mega-image" height={300} sizes="168px" src={child.image.url} width={336} /> : null}</span>
+        <span className="site-nav__mega-label">{child.label}</span>
+      </Link>
     </li>)}</ul>
   </div>;
 }
 
 // Đầu trang: dính trên cùng, có bóng khi cuộn. Máy tính: menu ngang, mục có con mở bảng thả xuống
 // (nhiều mục thì chia 2 cột). Điện thoại: nút ☰ mở bảng menu toàn chiều ngang, mục có con gập/mở.
-export function SiteHeaderBar({ actions, brand, languages, links, logo }: { actions: HeaderLink[]; brand: string; languages: { current: SiteLocale; options: LanguageOption[] } | null; links: HeaderLink[]; logo: { url: string; alt: string } | null }) {
+// homeHref: trang chủ mà logo dẫn tới (website nhánh là trang chủ nhánh, vd. /ev); backLink: liên kết quay về website iOrder, chỉ website con có.
+// variant "branch": kiểu đầu trang của website nhánh (nền trắng cố định, menu dồn phải, mục đang xem là khối màu cao hết đầu trang);
+// tools: nút thêm đứng trước chọn ngôn ngữ (ô tìm sản phẩm của website EV).
+export function SiteHeaderBar({ actions, backLink = null, brand, homeHref = "/", languages, links, logo, tools = null, variant = "main" }: { actions: HeaderLink[]; backLink?: { label: string; url: string } | null; brand: string; homeHref?: string; languages: { current: SiteLocale; options: LanguageOption[] } | null; links: HeaderLink[]; logo: { url: string; alt: string } | null; tools?: ReactNode; variant?: "main" | "branch" }) {
   const pathname = usePathname();
+  const home = homeHref;
   const t = useT();
   const [scrolled, setScrolled] = useState(false);
   // Menu điện thoại gắn với đường dẫn lúc mở: chuyển trang là tự đóng.
@@ -44,7 +63,7 @@ export function SiteHeaderBar({ actions, brand, languages, links, logo }: { acti
   // Lần hiện đầu tiên (đang ẩn) đặt thẳng vào chỗ, không trượt từ mép trái.
   const navRef = useRef<HTMLElement>(null);
   const [bar, setBar] = useState<{ left: number; width: number; visible: boolean; instant: boolean }>({ left: 0, width: 0, visible: false, instant: true });
-  const activeIndex = links.findIndex((link) => isActive(pathname, link));
+  const activeIndex = links.findIndex((link) => isActive(pathname, home, link));
   const moveBar = useCallback((index: number) => {
     const nav = navRef.current;
     // Đo đúng phần chữ (.site-nav__label), không tính mũi tên của mục có bảng thả xuống.
@@ -96,27 +115,30 @@ export function SiteHeaderBar({ actions, brand, languages, links, logo }: { acti
 
   // Bảng menu điện thoại nằm ngoài <header>: header có backdrop-filter nên phần tử fixed bên trong sẽ bị định vị theo header.
   // "Bỏ qua tới nội dung chính": phần tử đầu tiên khi bấm Tab, chỉ hiện khi được focus (người dùng bàn phím, trình đọc màn hình).
-  return <><a className="skip-link" href="#noi-dung">{t("header.skipToContent")}</a><header className={scrolled || mobileOpen ? "site-header site-header--scrolled" : "site-header"}>
+  return <><a className="skip-link" href="#noi-dung">{t("header.skipToContent")}</a><header className={`site-header${variant === "branch" ? " site-header--ev" : ""}${scrolled || mobileOpen ? " site-header--scrolled" : ""}`}>
     <div className="site-header__inner">
-      <Link aria-label={t("header.homeLink", { brand })} className="brand" href="/">
+      <Link aria-label={t("header.homeLink", { brand })} className="brand" href={homeHref}>
         {logo ? <Image alt={logo.alt} className="h-[2.75rem] w-auto max-sm:h-[2.375rem]" height={80} preload src={logo.url} width={200} /> : <><span aria-hidden="true" className="brand__mark">i</span>{brand}</>}
       </Link>
 
       <nav aria-label={t("header.mainNavigation")} className="site-nav" ref={navRef}>
         <ul className="site-nav__list" onBlur={leaveNav} onMouseLeave={() => moveBar(activeIndex)}>{links.map((link, index) => {
-          const active = isActive(pathname, link);
+          const active = isActive(pathname, home, link);
           const hover = { onFocus: () => moveBar(index), onMouseEnter: () => moveBar(index) };
-          if (!link.children.length) return <li className="site-nav__item" key={link.key} {...hover}><Link aria-current={matches(pathname, link.url) ? "page" : undefined} className={active ? "site-nav__link site-nav__link--active" : "site-nav__link"} href={link.url} {...external(link)}><span className="site-nav__label">{link.label}</span></Link></li>;
+          if (!link.children.length) return <li className="site-nav__item" key={link.key} {...hover}><Link aria-current={matches(pathname, home, link.url) ? "page" : undefined} className={active ? "site-nav__link site-nav__link--active" : "site-nav__link"} href={link.url} {...external(link)}><span className="site-nav__label">{link.label}</span></Link></li>;
           const open = openKey === link.key;
-          return <li className="site-nav__item site-nav__item--branch" data-open={open} key={link.key} onBlur={leaveBranch(link.key)} onFocus={() => { moveBar(index); openDropdown(link.key); }} onKeyDown={closeOnEscape} onMouseEnter={() => { moveBar(index); openDropdown(link.key); }} onMouseLeave={() => closeDropdownSoon(link.key)}>
+          const mega = link.children.some((child) => child.image);
+          return <li className={mega ? "site-nav__item site-nav__item--branch site-nav__item--mega" : "site-nav__item site-nav__item--branch"} data-open={open} key={link.key} onBlur={leaveBranch(link.key)} onFocus={() => { moveBar(index); openDropdown(link.key); }} onKeyDown={closeOnEscape} onMouseEnter={() => { moveBar(index); openDropdown(link.key); }} onMouseLeave={() => closeDropdownSoon(link.key)}>
             <Link aria-expanded={open} aria-haspopup="true" className={active ? "site-nav__link site-nav__link--active" : "site-nav__link"} href={link.url} {...external(link)}><span className="site-nav__label">{link.label}</span><ChevronDown aria-hidden="true" className="site-nav__caret" size={16} /></Link>
-            <DropdownPanel link={link} pathname={pathname} />
+            {mega ? <MegaPanel home={home} link={link} pathname={pathname} /> : <DropdownPanel home={home} link={link} pathname={pathname} />}
           </li>;
         })}</ul>
         <span aria-hidden="true" className="site-nav__bar" data-instant={bar.instant} data-visible={bar.visible} style={{ width: bar.width, transform: `translateX(${bar.left}px)` }} />
       </nav>
 
       <div className="site-header__actions">
+        {backLink ? <Link className="site-header__back" href={backLink.url}><ArrowLeft aria-hidden="true" size={16} />{backLink.label}</Link> : null}
+        {tools}
         {languages ? <LanguageSwitcher current={languages.current} options={languages.options} pathname={pathname} /> : null}
         {actions.map((action, index) => <Link className={index === actions.length - 1 ? "header-cta header-cta--primary" : "header-cta header-cta--secondary"} href={action.url} key={action.key} {...external(action)}>{action.label}</Link>)}
         <button aria-controls="site-mobile-menu" aria-expanded={mobileOpen} aria-label={mobileOpen ? t("header.closeMenu") : t("header.openMenu")} className="site-menu-toggle" onClick={() => { setExpanded(null); setOpenOn(mobileOpen ? null : pathname); }} type="button">{mobileOpen ? <X aria-hidden="true" size={22} /> : <Menu aria-hidden="true" size={22} />}</button>
@@ -129,12 +151,13 @@ export function SiteHeaderBar({ actions, brand, languages, links, logo }: { acti
         <ul className="site-mobile-menu__list">{links.map((link) => <li key={link.key}>
           {link.children.length ? <>
             <div className="site-mobile-menu__row">
-              <Link aria-current={matches(pathname, link.url) ? "page" : undefined} className={isActive(pathname, link) ? "site-mobile-menu__link site-mobile-menu__link--active" : "site-mobile-menu__link"} href={link.url} {...external(link)}>{link.label}</Link>
+              <Link aria-current={matches(pathname, home, link.url) ? "page" : undefined} className={isActive(pathname, home, link) ? "site-mobile-menu__link site-mobile-menu__link--active" : "site-mobile-menu__link"} href={link.url} {...external(link)}>{link.label}</Link>
               <button aria-controls={`site-mobile-sub-${link.key}`} aria-expanded={expanded === link.key} aria-label={t(expanded === link.key ? "header.closeSubmenu" : "header.openSubmenu", { label: link.label })} className="site-mobile-menu__toggle" onClick={() => setExpanded((current) => current === link.key ? null : link.key)} type="button"><ChevronDown aria-hidden="true" className={expanded === link.key ? "rotate-180 transition" : "transition"} size={18} /></button>
             </div>
-            {expanded === link.key ? <ul className="site-mobile-menu__children" id={`site-mobile-sub-${link.key}`}>{link.children.map((child) => <li key={child.key}><Link aria-current={matches(pathname, child.url) ? "page" : undefined} className="site-mobile-menu__child" href={child.url} {...external(child)}>{child.label}</Link></li>)}</ul> : null}
-          </> : <Link className={isActive(pathname, link) ? "site-mobile-menu__link site-mobile-menu__link--active" : "site-mobile-menu__link"} href={link.url} {...external(link)}>{link.label}</Link>}
+            {expanded === link.key ? <ul className="site-mobile-menu__children" id={`site-mobile-sub-${link.key}`}>{link.children.map((child) => <li key={child.key}><Link aria-current={matches(pathname, home, child.url) ? "page" : undefined} className="site-mobile-menu__child" href={child.url} {...external(child)}>{child.label}</Link></li>)}</ul> : null}
+          </> : <Link className={isActive(pathname, home, link) ? "site-mobile-menu__link site-mobile-menu__link--active" : "site-mobile-menu__link"} href={link.url} {...external(link)}>{link.label}</Link>}
         </li>)}</ul>
+        {backLink ? <Link className="site-mobile-menu__back" href={backLink.url}><ArrowLeft aria-hidden="true" size={16} />{backLink.label}</Link> : null}
         {actions.length ? <div className="site-mobile-menu__actions">{actions.map((action, index) => <Link className={`button ${index === actions.length - 1 ? "button--primary" : "button--secondary"}`} href={action.url} key={action.key} {...external(action)}>{action.label}</Link>)}</div> : null}
       </nav>
     </div>

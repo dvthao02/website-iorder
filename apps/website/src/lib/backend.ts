@@ -10,6 +10,9 @@ import type { getConsultPopup as getConsultPopupFromService } from "@iorder/shar
 import type { getExternalLinks as getExternalLinksFromService } from "@iorder/shared/server/settings/external-links.service";
 import type { getFooterConfig as getFooterConfigFromService } from "@iorder/shared/server/settings/footer-config.service";
 import { defaultFooterConfig } from "@iorder/shared/server/settings/footer-config.contract";
+import { defaultBranchSiteFrame, type BranchSiteFrame } from "@iorder/shared/server/settings/branch-site-frame.contract";
+import { findBranchSite, listBranchSites, setBranchSites, type BranchSite, type CustomBranchSiteInput } from "@iorder/shared/server/shared/branch-site-paths";
+import { branchSiteStatusOf, type BranchSiteId, type BranchSiteStatusMap } from "@iorder/shared/server/settings/branch-sites.contract";
 import type { getListingContent as getListingContentFromService } from "@iorder/shared/server/settings/listing-content.service";
 import type { getPublishingConfig as getPublishingConfigFromService } from "@iorder/shared/server/settings/publishing.service";
 import type { getSiteProfile as getSiteProfileFromService } from "@iorder/shared/server/settings/profile.service";
@@ -34,6 +37,13 @@ type SharedContent = {
     consultPopup?: Awaited<ReturnType<typeof getConsultPopupFromService>>;
     catalogContent: Awaited<ReturnType<typeof getCatalogContentFromService>>;
     listingContent: Awaited<ReturnType<typeof getListingContentFromService>>;
+    /** Khung website iOrder EV (/ev); Backend cũ chưa trả thì dùng mặc định. */
+    /** Khung từng website nhánh (tên, logo, nút header, liên hệ); Backend cũ chưa trả thì dùng mặc định. */
+    branchFrames?: Partial<Record<BranchSiteId, BranchSiteFrame>>;
+    /** Trạng thái website nhánh (bật/tắt/đã xóa); Backend cũ chưa trả thì coi như đang bật. */
+    branchSites?: Partial<BranchSiteStatusMap>;
+    /** Website nhánh tạo ở CMS (nhánh có sẵn như iOrder EV nằm trong mã). */
+    branchSiteList?: CustomBranchSiteInput[];
   };
   /** Ngôn ngữ website đang có (tiếng Việt và các ngôn ngữ đã có bản dịch); nút đổi ngôn ngữ chỉ hiện khi có từ hai ngôn ngữ. */
   i18n?: { defaultLocale: string; locales: string[] };
@@ -43,6 +53,8 @@ type SharedContent = {
     header: Awaited<ReturnType<typeof getNavigationFromService>>;
     headerCta: Awaited<ReturnType<typeof getNavigationFromService>>;
     footer: Awaited<ReturnType<typeof getNavigationFromService>>;
+    /** Hai menu riêng (đầu trang, chân trang) của từng website nhánh. */
+    branches?: Partial<Record<BranchSiteId, { header: Awaited<ReturnType<typeof getNavigationFromService>>; footer: Awaited<ReturnType<typeof getNavigationFromService>> }>>;
   };
 };
 type PublicEquipment = Awaited<ReturnType<typeof getEquipmentFromService>>[number];
@@ -105,7 +117,13 @@ async function publicResource<T>(resource: string, params: Record<string, string
   return fetchPublicResource(resource, query.toString()) as Promise<T>;
 }
 
-const getSharedContent = cache(() => publicResource<SharedContent>("shared"));
+// Mỗi lần tải dữ liệu chung thì nạp lại danh sách website nhánh vào khuôn (branch-site-paths.ts), để đường dẫn trang/sản phẩm của nhánh vừa tạo
+// ở CMS đúng ngay (trang /<mã>/…, không phải /pages/<mã>-…).
+const getSharedContent = cache(async () => {
+  const shared = await publicResource<SharedContent>("shared");
+  if (shared.settings.branchSiteList) setBranchSites(shared.settings.branchSiteList);
+  return shared;
+});
 
 export function getOfferingTypeFromCatalogPath(path: string) {
   return ({ software: "software", solutions: "solution" } as const)[path as "software" | "solutions"];
@@ -130,7 +148,27 @@ export async function getFooterConfig() { return (await getSharedContent()).sett
 export async function getConsultPopup() { return (await getSharedContent()).settings.consultPopup ?? null; }
 export async function getCatalogContent() { return (await getSharedContent()).settings.catalogContent; }
 export async function getListingContent() { return (await getSharedContent()).settings.listingContent; }
-export async function getNavigation(location = "header") { const navigation = (await getSharedContent()).navigation; return location === "header_cta" ? navigation.headerCta : location === "footer" ? navigation.footer : navigation.header; }
+export async function getNavigation(location: "header" | "header_cta" | "footer" = "header") {
+  const navigation = (await getSharedContent()).navigation;
+  return ({ header: navigation.header, header_cta: navigation.headerCta, footer: navigation.footer })[location];
+}
+/** Menu đầu trang hoặc chân trang riêng của một website nhánh. */
+export async function getBranchNavigation(id: BranchSiteId, part: "header" | "footer") { return (await getSharedContent()).navigation.branches?.[id]?.[part] ?? null; }
+export async function getBranchSiteFrame(id: BranchSiteId): Promise<BranchSiteFrame> {
+  const shared = await getSharedContent();
+  return shared.settings.branchFrames?.[id] ?? defaultBranchSiteFrame(findBranchSite(id) ?? { name: id });
+}
+/** Website nhánh theo mã (sau khi nạp danh sách mới nhất); không có thì undefined. */
+export async function getBranchSite(id: string): Promise<BranchSite | undefined> {
+  await getSharedContent();
+  return findBranchSite(id);
+}
+/** Mọi website nhánh đang biết (sau khi nạp danh sách mới nhất), cho proxy chọn route nhánh. */
+export async function getBranchSiteList() {
+  await getSharedContent();
+  return listBranchSites();
+}
+export async function getBranchSiteStatus(id: BranchSiteId) { return branchSiteStatusOf((await getSharedContent()).settings.branchSites, id); }
 // Trang hệ thống: kèm cờ "đã tồn tại" để phân biệt trang bị ẩn với trang chưa tạo.
 export async function getPublishedPageState(slug: string) { const result = await publicResource<{ page: PublishedPage | null; systemPageExists?: boolean }>("page", { slug }); return { page: result.page ?? undefined, exists: Boolean(result.page || result.systemPageExists) }; }
 export async function getPublishedPage(slug: string) { return (await publicResource<{ page: PublishedPage | null }>("page", { slug })).page ?? undefined; }

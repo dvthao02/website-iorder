@@ -10,7 +10,8 @@ import { SiteLink as Link } from "@/components/site/site-link";
 // Chỉ dùng token màu/chữ và lớp .button của site (không dùng màu Tailwind trực tiếp); vệt sáng nền là .soft-glow (chỉ trang trí).
 const icons = { "not-found": SearchX, error: CloudOff } as const;
 
-export function SiteStatusMessage({ eyebrow, title, description, kind = "not-found", onRetry }: { eyebrow: string; title: string; description: string; kind?: keyof typeof icons; onRetry?: () => void }) {
+// homeHref/contactHref: website con (iOrder EV) đưa khách về trang chủ và trang liên hệ của chính nó.
+export function SiteStatusMessage({ eyebrow, title, description, kind = "not-found", onRetry, homeHref = "/", contactHref = "/contact" }: { eyebrow: string; title: string; description: string; kind?: keyof typeof icons; onRetry?: () => void; homeHref?: string; contactHref?: string }) {
   const Icon = icons[kind];
   const t = useT();
   return <main className="relative isolate grid min-h-[60vh] content-center overflow-clip" id="noi-dung">
@@ -22,8 +23,8 @@ export function SiteStatusMessage({ eyebrow, title, description, kind = "not-fou
       <p className="mb-0 max-w-xl text-lead text-balance text-muted">{description}</p>
       <div className="mt-4 flex flex-wrap justify-center gap-3">
         {onRetry ? <button className="button button--primary" onClick={onRetry} type="button"><RefreshCw aria-hidden="true" size={18} />{t("status.retry")}</button> : null}
-        <Link className={`button ${onRetry ? "button--secondary" : "button--primary"}`} href="/">{t("status.backHome")}</Link>
-        {kind === "not-found" ? <Link className="button button--secondary" href="/contact">{t("status.contactSupport")}</Link> : null}
+        <Link className={`button ${onRetry ? "button--secondary" : "button--primary"}`} href={homeHref}>{t("status.backHome")}</Link>
+        {kind === "not-found" ? <Link className="button button--secondary" href={contactHref}>{t("status.contactSupport")}</Link> : null}
       </div>
     </div>
   </main>;

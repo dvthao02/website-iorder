@@ -1,0 +1,105 @@
+import type { Metadata, ResolvingMetadata } from "next";
+import { notFound } from "next/navigation";
+import { branchProductsPageSlug, branchProductsPath, type BranchSite, type BranchSiteId } from "@iorder/shared/server/shared/branch-site-paths";
+import { suggestPageSeoDescription } from "@iorder/shared/server/shared/seo";
+import { BranchProductCard } from "@/components/site/branch-product-card";
+import { BranchProductsBanner } from "@/components/site/branch-products-banner";
+import { JsonLd } from "@/components/site/json-ld";
+import { PageBlockRenderer } from "@/components/site/page-block-renderer";
+import { getBranchSiteFrame, getEquipment, getPublishedPage, getPublishingConfig } from "@/lib/backend";
+import { branchCategoryHref, branchProducts, catalogCategories, productPowerValue } from "@/lib/branch-catalog";
+import { SiteLink as Link } from "@/components/site/site-link";
+import { requireBranchSite } from "@/lib/branch-site";
+import { getT } from "@/lib/messages";
+import { contentMetadata } from "@/lib/page-metadata";
+import { breadcrumbJsonLd } from "@/lib/structured-data";
+
+export type BranchProductsSearchParams = Promise<{ category?: string | string[]; q?: string | string[]; sort?: string | string[] }>;
+const sorts = [[null, "evProducts.sortDefault"], ["power-asc", "evProducts.sortPowerAsc"], ["power-desc", "evProducts.sortPowerDesc"]] as const;
+type Sort = (typeof sorts)[number][0];
+const firstParam = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)?.trim() || null;
+// So khớp tìm kiếm không phân biệt dấu và hoa/thường ("tru sac" tìm được "Trụ sạc").
+const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();
+
+async function loadCatalog(site: BranchSite, searchParams: BranchProductsSearchParams) {
+  if (!site.hasProducts) notFound();
+  const [all, frame, page, params] = await Promise.all([getEquipment(true), getBranchSiteFrame(site.id), getPublishedPage(branchProductsPageSlug(site)), searchParams]);
+  const products = branchProducts(site, all);
+  const categories = catalogCategories(products);
+  const categorySlug = firstParam(params.category);
+  const category = categorySlug ? categories.find((entry) => entry.slug === categorySlug) ?? null : null;
+  const query = firstParam(params.q)?.slice(0, 80) ?? null;
+  const sortParam = firstParam(params.sort);
+  const sort: Sort = sorts.find(([value]) => value === sortParam)?.[0] ?? null;
+  return { products, categories, categorySlug, category, query, sort, frame, page };
+}
+
+type Product = Awaited<ReturnType<typeof loadCatalog>>["products"][number];
+// Lọc theo từ khóa (không dấu, trong tên, mã, tóm tắt, danh mục và giá trị thông số) rồi sắp xếp theo công suất đọc từ nhãn ngắn
+// ("60 kW", "1000 kVA"); sản phẩm không có công suất đứng cuối, còn lại giữ thứ tự CMS.
+function filterAndSort(products: Product[], query: string | null, sort: Sort) {
+  const needle = query ? fold(query) : null;
+  const found = needle ? products.filter((item) => fold([item.name, item.modelCode ?? "", item.summary ?? "", item.groupName, ...item.specificationGroups.flatMap((group) => group.items.map((row) => row.value))].join(" ")).includes(needle)) : products;
+  if (!sort) return found;
+  const power = (item: Product) => productPowerValue(item) ?? (sort === "power-desc" ? -1 : Number.MAX_SAFE_INTEGER);
+  return [...found].sort((a, b) => sort === "power-asc" ? power(a) - power(b) : power(b) - power(a));
+}
+// Địa chỉ danh sách giữ danh mục và từ khóa đang lọc, đổi cách sắp xếp.
+function catalogHref(site: BranchSite, category: string | null, query: string | null, sort: Sort) {
+  const params = new URLSearchParams();
+  if (category) params.set("category", category);
+  if (query) params.set("q", query);
+  if (sort) params.set("sort", sort);
+  const text = params.toString();
+  const path = branchProductsPath(site);
+  return text ? `${path}?${text}` : path;
+}
+
+export async function branchProductsMetadata(siteId: BranchSiteId, searchParams: BranchProductsSearchParams, parent: ResolvingMetadata): Promise<Metadata> {
+  const t = await getT();
+  const site = await requireBranchSite(siteId);
+  const { category, categorySlug, query, frame, page } = await loadCatalog(site, searchParams);
+  const listTitle = page?.seoTitle || t("evProducts.listMetaTitle", { brand: frame.brandName });
+  const description = page?.seoDescription || (page ? suggestPageSeoDescription(page.blocks) : frame.description);
+  // Trang danh mục có địa chỉ riêng (?category=…); kết quả tìm kiếm và danh mục không có thì không cho Google lập chỉ mục.
+  const noindex = Boolean(query) || (categorySlug !== null && !category);
+  return contentMetadata({
+    title: category ? t("evProducts.metaTitle", { name: category.name, brand: frame.brandName }) : listTitle,
+    description,
+    path: category ? branchCategoryHref(site, category.slug) : branchProductsPath(site),
+    canonicalUrl: category ? null : page?.canonicalUrl,
+    seo: noindex ? { ...(page?.seo ?? {}), index: false } : page?.seo,
+  }, parent);
+}
+
+// Danh sách sản phẩm website nhánh (thiết bị mang tiền tố của nhánh, vd. ev-…): dải đầu trang + thanh danh mục, đường dẫn, lưới thẻ sản phẩm; lọc theo
+// danh mục (?category=slug nhóm thiết bị) hoặc từ khóa (?q=… từ ô tìm trên đầu trang). Trang CMS `<tiền tố>products` (vd. `ev-products`, nếu có) cho tiêu đề, SEO
+// và các khối nội dung thêm bên dưới lưới.
+export async function BranchProductsPage({ searchParams, siteId }: { searchParams: BranchProductsSearchParams; siteId: BranchSiteId }) {
+  const t = await getT();
+  const site = await requireBranchSite(siteId);
+  const productsPath = branchProductsPath(site);
+  const { products, categories, categorySlug, category, query, sort, frame, page } = await loadCatalog(site, searchParams);
+  if (categorySlug && !category) notFound();
+  const items = filterAndSort(category ? category.items : products, query, sort);
+  const sortHref = (value: Sort) => catalogHref(site, category?.slug ?? null, query, value);
+  const listTitle = page?.title || t("evProducts.title");
+  const title = query ? t("evProducts.searchTitle", { query }) : category?.name ?? listTitle;
+  const crumbs = [{ name: listTitle, href: productsPath }, ...(category ? [{ name: category.name, href: branchCategoryHref(site, category.slug) }] : []), ...(query ? [{ name: t("evProducts.searchTitle", { query }) }] : [])];
+  const siteUrl = (await getPublishingConfig()).siteUrl;
+  return <>
+    {siteUrl ? <JsonLd data={[breadcrumbJsonLd(siteUrl, [{ name: t("crumb.home"), path: "/" }, { name: frame.brandName, path: site.path }, { name: listTitle, path: productsPath }, ...(category ? [{ name: category.name, path: branchCategoryHref(site, category.slug) }] : [])])]} /> : null}
+    <BranchProductsBanner activeCategory={category?.slug ?? null} brand={frame.brandName} categories={categories} crumbs={crumbs} site={site} stats={[t("evProducts.count", { count: products.length }), t("evProducts.categoryCount", { count: categories.length })]} title={title} />
+    <main className="ev-products" id="noi-dung">
+      <div className="site-container">
+        {/* Thanh công cụ: số sản phẩm đang hiện, sắp xếp theo công suất (liên kết thường, giữ danh mục và từ khóa đang lọc). */}
+        <div className="ev-toolbar">
+          <p className="ev-products__count">{t("evProducts.count", { count: items.length })}</p>
+          {items.length > 1 ? <nav aria-label={t("evProducts.sortLabel")} className="ev-toolbar__sort"><span className="ev-toolbar__label">{t("evProducts.sortLabel")}</span>{sorts.map(([value, key]) => <Link aria-current={sort === value ? "true" : undefined} className="ev-toolbar__option" href={sortHref(value)} key={key} rel="nofollow" scroll={false}>{t(key)}</Link>)}</nav> : null}
+        </div>
+        {items.length ? <div className="catalog-grid">{items.map((item) => <BranchProductCard item={item} key={item.id} Heading="h2" />)}</div> : <p className="ev-products__empty">{query ? t("evProducts.noResults", { query }) : t("evProducts.empty")}</p>}
+      </div>
+      {page && !query && !category ? <PageBlockRenderer blocks={page.blocks} contact={{ hotline: frame.hotline, email: frame.email }} site={siteId} /> : null}
+    </main>
+  </>;
+}
