@@ -1,6 +1,6 @@
 import { contentSeoSchema } from "../shared/content-seo";
 import { equipmentInputSchema } from "./equipment.contract";
-import { and, asc, count, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, isNull, like, notLike, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@iorder/shared/db/client";
 import { auditLogs, equipmentGroups, salesEquipment, salesEquipmentRevisions, mediaAssets } from "@iorder/shared/db/schema";
@@ -10,6 +10,13 @@ import { equipmentPublishedAt } from "./equipment-publication";
 import { assertEquipmentVersion } from "./equipment-version";
 import { contentStateAfterAction, contentStateChangeNotes, contentStateRequestSchema, type ContentStateAction } from "../shared/content-version";
 import { toAdminListPage, type AdminListQuery } from "@iorder/shared/server/shared/admin-list.contract";
+import { branchSlugLikePattern, findBranchSite, listBranchSites, type BranchSiteId } from "@iorder/shared/server/shared/branch-site-paths";
+
+// Sản phẩm của một website nhánh (slug mang tiền tố của nhánh); mã không có nhánh có sản phẩm thì không ra thiết bị nào.
+function siteEquipmentCondition(id: BranchSiteId) {
+  const site = findBranchSite(id);
+  return site?.hasProducts ? like(salesEquipment.slug, branchSlugLikePattern(site)) : sql`false`;
+}
 import { listOrder, workflowStatusRank, vietnameseText } from "../shared/list-order";
 import { contentPathChange, equipmentPublicPath } from "../shared/content-paths";
 import { applyContentPathChange } from "../redirects/redirects.repository";
@@ -30,6 +37,8 @@ export function listEquipment(publicOnly = false) {
 
 type EquipmentListQuery = AdminListQuery & {
   groupId?: string;
+  /** Mã website nhánh (ev…): chỉ sản phẩm của nhánh đó (slug theo tiền tố của nhánh); `main`: chỉ thiết bị của website chính. */
+  site?: BranchSiteId | "main";
   status?: "draft" | "review" | "scheduled" | "published" | "archived";
 };
 
@@ -40,6 +49,8 @@ function equipmentListCondition(query: EquipmentListQuery) {
     isNull(equipmentGroups.deletedAt),
     query.groupId ? eq(salesEquipment.groupId, query.groupId) : undefined,
     query.status ? eq(salesEquipment.status, query.status) : undefined,
+    query.site === "main" ? and(...listBranchSites().filter((site) => site.hasProducts).map((site) => notLike(salesEquipment.slug, branchSlugLikePattern(site))))
+      : query.site ? siteEquipmentCondition(query.site) : undefined,
     keyword ? or(ilike(salesEquipment.name, keyword), ilike(salesEquipment.slug, keyword), ilike(salesEquipment.modelCode, keyword), ilike(salesEquipment.brand, keyword)) : undefined,
   );
 }

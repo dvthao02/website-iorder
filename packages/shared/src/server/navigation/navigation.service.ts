@@ -1,3 +1,5 @@
+import { branchOfMenuLocation } from "../shared/branch-site-paths";
+import { ensureBranchSiteRegistry } from "../settings/branch-site-registry";
 import {
   navigationDocumentSchema,
   navigationLocationSchema,
@@ -15,11 +17,26 @@ import {
   writeNavigation,
 } from "./navigation.repository";
 
-const locationName: Record<NavigationLocation, string> = {
+const mainLocationName: Record<string, string> = {
   header: "Điều hướng chính",
   header_cta: "Nút kêu gọi hành động header",
   footer: "Điều hướng chân trang",
 };
+
+/** Tên menu lưu trong DB; menu của nhánh không còn trong danh sách thì báo lỗi (không tạo menu mồ côi). */
+async function locationName(location: NavigationLocation) {
+  if (mainLocationName[location]) return mainLocationName[location];
+  await ensureBranchSiteRegistry();
+  const branch = branchOfMenuLocation(location);
+  if (!branch) throw new NavigationUnknownLocationError();
+  return branch.part === "header" ? `Menu website ${branch.site.name}` : `Chân trang website ${branch.site.name}`;
+}
+
+export class NavigationUnknownLocationError extends Error {
+  constructor() {
+    super("Không có website nhánh dùng vị trí menu này.");
+  }
+}
 
 export class NavigationVersionConflictError extends Error {
   constructor() {
@@ -85,7 +102,7 @@ export function createNavigationService(repository: NavigationRepository) {
     try {
       return await repository.writeNavigation({
         location: parsedLocation,
-        name: locationName[parsedLocation],
+        name: await locationName(parsedLocation),
         items,
         userId,
         expectedVersion: options.expectedVersion,

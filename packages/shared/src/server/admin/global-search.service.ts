@@ -1,10 +1,11 @@
-import { and, desc, ilike, isNull, or } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, or } from "drizzle-orm";
 
 import { getDb } from "@iorder/shared/db/client";
 import {
   categories,
   mediaAssets,
   menuItems,
+  menus,
   offerings,
   pages,
   partners,
@@ -35,10 +36,10 @@ const cmsRoutes: CmsRoute[] = [
   { id: "solutions", label: "Giải pháp", slug: "/admin/solutions", type: "Điều hướng CMS", href: "/admin/products?type=solution", permission: "offerings.view" },
   { id: "equipment", label: "Thiết bị", slug: "/admin/equipment", type: "Điều hướng CMS", href: "/admin/equipment", permission: "equipment.view" },
   { id: "equipment-groups", label: "Nhóm thiết bị", slug: "/admin/equipment?tab=groups", type: "Điều hướng CMS", href: "/admin/equipment?tab=groups", permission: "equipment.view" },
-  { id: "menu", label: "Menu & Điều hướng", slug: "/admin/menu", type: "Điều hướng CMS", href: "/admin/menu", permission: "navigation.view" },
+  { id: "menu", label: "Giao diện & điều hướng", slug: "/admin/website/navigation", type: "Điều hướng CMS", href: "/admin/website/navigation", permission: "navigation.view" },
   { id: "taxonomy", label: "Chuyên mục & Thẻ", slug: "/admin/taxonomy", type: "Điều hướng CMS", href: "/admin/taxonomy", permission: "taxonomy.view" },
   { id: "seo", label: "Tên miền & SEO", slug: "/admin/seo", type: "Điều hướng CMS", href: "/admin/seo", permission: "settings.view" },
-  { id: "redirects", label: "Chuyển hướng URL", slug: "/admin/redirects", type: "Điều hướng CMS", href: "/admin/redirects", permission: "redirects.view" },
+  { id: "redirects", label: "Chuyển hướng URL", slug: "/admin/website/navigation?tab=redirects", type: "Điều hướng CMS", href: "/admin/website/navigation?tab=redirects", permission: "redirects.view" },
   { id: "external-links", label: "Liên kết & Mạng xã hội", slug: "/admin/external-links", type: "Điều hướng CMS", href: "/admin/external-links", permission: "settings.view" },
   { id: "consult-form", label: "Biểu mẫu tư vấn", slug: "/admin/consult-popup", type: "Điều hướng CMS", href: "/admin/consult-popup", permission: "settings.view" },
   { id: "promotion-popup", label: "Quảng cáo", slug: "/admin/promotion-popup", type: "Điều hướng CMS", href: "/admin/promotion-popup", permission: "settings.view" },
@@ -95,7 +96,7 @@ export async function searchAdminCms(rawKeyword: string, actor: CmsActor, limit 
     when("taxonomy.view", () => getDb().select({ id: categories.id, label: categories.name, slug: categories.slug }).from(categories).where(containsAny(keyword, categories.name, categories.slug)).orderBy(desc(categories.updatedAt)).limit(resultsPerKind)),
     when("taxonomy.view", () => getDb().select({ id: tags.id, label: tags.name, slug: tags.slug }).from(tags).where(containsAny(keyword, tags.name, tags.slug)).orderBy(desc(tags.updatedAt)).limit(resultsPerKind)),
     when("support_downloads.view", () => getDb().select({ id: supportDownloads.id, label: supportDownloads.title, slug: supportDownloads.meta }).from(supportDownloads).where(and(isNull(supportDownloads.deletedAt), containsAny(keyword, supportDownloads.title, supportDownloads.meta))).orderBy(desc(supportDownloads.updatedAt)).limit(resultsPerKind)),
-    when("navigation.view", () => getDb().select({ id: menuItems.id, label: menuItems.label, slug: menuItems.url }).from(menuItems).where(containsAny(keyword, menuItems.label, menuItems.url)).orderBy(desc(menuItems.updatedAt)).limit(resultsPerKind)),
+    when("navigation.view", () => getDb().select({ id: menuItems.id, label: menuItems.label, slug: menuItems.url, location: menus.location }).from(menuItems).innerJoin(menus, eq(menus.id, menuItems.menuId)).where(containsAny(keyword, menuItems.label, menuItems.url)).orderBy(desc(menuItems.updatedAt)).limit(resultsPerKind)),
     when("redirects.view", () => getDb().select({ id: redirects.id, label: redirects.sourcePath, slug: redirects.destinationPath }).from(redirects).where(containsAny(keyword, redirects.sourcePath, redirects.destinationPath)).orderBy(desc(redirects.updatedAt)).limit(resultsPerKind)),
     when("media.view", () => getDb().select({ id: mediaAssets.id, label: mediaAssets.originalName, slug: mediaAssets.storageKey }).from(mediaAssets).where(and(isNull(mediaAssets.deletedAt), containsAny(keyword, mediaAssets.originalName, mediaAssets.storageKey, mediaAssets.altText))).orderBy(desc(mediaAssets.updatedAt)).limit(resultsPerKind)),
     when("supporting.view", () => getDb().select({ id: partners.id, label: partners.name, slug: partners.websiteUrl }).from(partners).where(and(isNull(partners.deletedAt), containsAny(keyword, partners.name, partners.websiteUrl))).orderBy(desc(partners.updatedAt)).limit(resultsPerKind)),
@@ -110,8 +111,9 @@ export async function searchAdminCms(rawKeyword: string, actor: CmsActor, limit 
     ...categoryRows.map((item) => ({ ...item, type: "Chuyên mục", href: "/admin/taxonomy" })),
     ...tagRows.map((item) => ({ ...item, type: "Thẻ", href: "/admin/taxonomy" })),
     ...supportRows.map((item) => ({ id: item.id, label: item.label, slug: item.slug ?? "tài-nguyên", type: "Tệp cài đặt", href: `/admin/resources/${item.id}` })),
-    ...menuRows.map((item) => ({ ...item, type: "Menu & Điều hướng", href: "/admin/menu" })),
-    ...redirectRows.map((item) => ({ ...item, type: "Chuyển hướng URL", href: "/admin/redirects" })),
+    // /admin/menu?location= chuyển tới đúng màn: menu website chính ở Giao diện & điều hướng, menu EV ở màn iOrder EV.
+    ...menuRows.map(({ location, ...item }) => ({ ...item, type: "Menu & Điều hướng", href: `/admin/menu?location=${encodeURIComponent(location)}` })),
+    ...redirectRows.map((item) => ({ ...item, type: "Chuyển hướng URL", href: "/admin/website/navigation?tab=redirects" })),
     ...mediaRows.map((item) => ({ ...item, type: "Thư viện media", href: "/admin/media" })),
     ...partnerRows.map((item) => ({ id: item.id, label: item.label, slug: item.slug ?? "đối-tác", type: "Đối tác & Đánh giá", href: "/admin/partners" })),
     ...testimonialRows.map((item) => ({ id: item.id, label: item.label, slug: item.slug ?? "đánh-giá", type: "Đối tác & Đánh giá", href: "/admin/partners" })),

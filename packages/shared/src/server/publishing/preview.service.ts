@@ -1,5 +1,5 @@
 import { findAdminOfferingById } from "../offerings/offerings.repository";
-import { offeringPublicPath, pagePublicPath, postPublicPath } from "../shared/content-paths";
+import { equipmentPublicPath, offeringPublicPath, pagePublicPath, postPublicPath } from "../shared/content-paths";
 import { findAdminPageById } from "../pages/pages.repository";
 import { findAdminPostById } from "../posts/posts.repository";
 import { createPreviewToken, verifyPreviewToken, type PreviewKind } from "./preview-token";
@@ -10,7 +10,7 @@ export async function previewPath(kind: PreviewKind, id: string): Promise<string
   if (kind === "builder") {
     const preview = await findBuilderPreview(id);
     if (!preview) return undefined;
-    return preview.document.kind === "page" ? pagePublicPath(preview.document.values.slug) : preview.document.kind === "equipment" ? `/equipment/${preview.document.values.slug}` : offeringPublicPath(preview.document.values.slug, preview.document.values.type) ?? undefined;
+    return preview.document.kind === "page" ? pagePublicPath(preview.document.values.slug) : preview.document.kind === "equipment" ? equipmentPublicPath(preview.document.values.slug) : offeringPublicPath(preview.document.values.slug, preview.document.values.type) ?? undefined;
   }
   if (kind === "post") {
     const post = await findAdminPostById(id);

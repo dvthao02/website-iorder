@@ -13,6 +13,6 @@ export default async function MediaPage({ searchParams }: { searchParams: Promis
   const parsed = mediaListQuerySchema.safeParse({ page: params.page, type: params.type, query: params.query, sort: params.sort, dir: params.dir, pageSize: Number(validPageSize(typeof params.pageSize === "string" ? params.pageSize : undefined) ?? 25) });
   const query = parsed.success ? parsed.data : mediaListQuerySchema.parse({});
   return <AdminPage variant="flush">
-    <MediaManager initialPage={await getAdminMediaPage(query)} initialQuery={query} />
+    <MediaManager key={query.type} initialPage={await getAdminMediaPage(query)} initialQuery={query} />
   </AdminPage>;
 }

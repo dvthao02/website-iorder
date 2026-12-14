@@ -1,3 +1,4 @@
+import { branchSiteIdPattern } from "../shared/branch-site-paths";
 import { contentSeoSchema } from "../shared/content-seo";
 import { z } from "zod";
 import { richDocumentSchema } from "../shared/rich-text";
@@ -11,7 +12,9 @@ import type { CmsModuleKey, CmsPermissionCode } from "../auth/permissions";
 
 // `kind`: "custom" = trang admin tự tạo, "system" = trang có sẵn của website (route thuộc code, gồm Trang chủ);
 // màn "Trang tĩnh" dùng "static" (mọi trang trừ Trang chủ), "standard" (trang nội dung có sẵn trừ Trang chủ), "listing" (trang danh sách).
-export const pageKindFilterSchema = z.enum(["custom", "system", "static", "standard", "listing"]);
+// Mã một website nhánh (ev…): trang của nhánh đó (/ev…); custom và static không gồm trang của website nhánh.
+// Mã một website nhánh (vd. "ev") lọc trang của nhánh đó; mã không có nhánh nào thì không ra trang nào.
+export const pageKindFilterSchema = z.union([z.enum(["custom", "system", "static", "standard", "listing"]), z.string().regex(branchSiteIdPattern)]);
 export type PageKindFilter = z.infer<typeof pageKindFilterSchema>;
 export const pageListQuerySchema = adminListQuerySchema.extend({ status: z.enum(["draft", "review", "scheduled", "published", "archived"]).optional(), kind: pageKindFilterSchema.optional() });
 export const pageSaveRequestSchema = z.object({ id: z.string().uuid().nullable(), values: z.unknown(), expectedVersion: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional() }).strict().superRefine((value, context) => {
@@ -87,12 +90,15 @@ export const collectionSources = [
 ] as const;
 export type CollectionSource = (typeof collectionSources)[number]["value"];
 const collectionSourceSchema = z.enum(collectionSources.map(source => source.value) as [CollectionSource, ...CollectionSource[]]);
-// Bố cục danh sách bài viết (chỉ nguồn "Bài viết & tin tức"): lưới thẻ, một bài nổi bật cùng danh sách gọn, hoặc từng hàng ảnh trái – chữ phải.
-// Thiếu = lưới thẻ như trước, nên dữ liệu đã lưu không cần đổi.
+// Bố cục danh sách bài viết (nguồn "Bài viết & tin tức"): lưới thẻ, một bài nổi bật cùng danh sách gọn, hoặc từng hàng ảnh trái – chữ phải.
+// Thiếu = lưới thẻ như trước, nên dữ liệu đã lưu không cần đổi. Nguồn Thiết bị/Phần mềm/Giải pháp có thêm "Lưới catalogue" (thẻ ảnh vuông,
+// rê chuột dải chữ chuyển xanh) và "Trình chiếu sản phẩm" (thanh chọn phía trên, ảnh lớn tự chuyển bên dưới).
 export const collectionListLayouts = [
   { value: "grid", label: "Lưới thẻ" },
   { value: "featured", label: "Nổi bật + danh sách" },
   { value: "list", label: "Danh sách ngang" },
+  { value: "showcase", label: "Trình chiếu sản phẩm" },
+  { value: "catalog", label: "Lưới catalogue" },
 ] as const;
 export type CollectionListLayout = (typeof collectionListLayouts)[number]["value"];
 // Loại bài lọc cho nguồn "Bài viết & tin tức": cho phép một phần trên trang chủ chỉ hiện ưu đãi hoặc câu chuyện khách hàng. Thiếu = mọi loại (trừ hướng dẫn).

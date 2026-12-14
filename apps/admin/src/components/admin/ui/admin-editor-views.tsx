@@ -17,8 +17,8 @@ const builderTabs: ReadonlyArray<EditorViewTab> = [["content", "Nội dung & b�
  * Mọi trang soạn thảo chia tab: nội dung nằm ngay đầu màn hình, đăng bài và SEO ở tab cuối. Phần nằm ở tab không chọn được ẩn
  * bằng CSS: form đặt `data-view={view}`, mỗi phần đặt `data-editor-view` là tab chứa nó.
  */
-export function useEditorViews() {
-  const [view, setView] = useState<EditorView>("content");
+export function useEditorViews(initialView: EditorView = "content") {
+  const [view, setView] = useState<EditorView>(initialView);
   // Mở tab chứa phần tử trước khi cuộn hay đặt con trỏ tới nó.
   function revealElement(element: Element | null | undefined) {
     const target = element?.closest<HTMLElement>("[data-editor-view]")?.dataset.editorView as EditorView | undefined;

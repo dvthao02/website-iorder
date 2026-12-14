@@ -1,5 +1,5 @@
 import { contentSeoSchema, contentSeoVisibilitySchema } from "../shared/content-seo";
-import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, isNull, like, ne, not, notInArray, or, sql } from "drizzle-orm";
 import { getDb } from "@iorder/shared/db/client";
 import { auditLogs, pageBlocks, pageRevisions, pages } from "@iorder/shared/db/schema";
 import { toAdminListPage, type AdminListQuery } from "@iorder/shared/server/shared/admin-list.contract";
@@ -8,6 +8,7 @@ import { publicationDate } from "../shared/publication-date";
 import { assertPageVersion } from "./page-version";
 import { listOrder, workflowStatusRank, vietnameseText } from "../shared/list-order";
 import { contentPathChange, pagePublicPath } from "../shared/content-paths";
+import { branchSlugLikePattern, findBranchSite, listBranchSites, type BranchSiteConfig } from "../shared/branch-site-paths";
 import { applyContentPathChange } from "../redirects/redirects.repository";
 import { liveContentCondition } from "../shared/live-content";
 
@@ -31,14 +32,19 @@ const fixedSlugs = fixedWebsitePages.map((page) => page.slug);
 const standardSlugs = fixedWebsitePages.filter((page) => page.kind === "standard" && page.slug !== "home").map((page) => page.slug);
 const listingSlugs = fixedWebsitePages.filter((page) => page.kind === "listing").map((page) => page.slug);
 
+// Trang của một website nhánh: slug trang chủ hoặc bắt đầu bằng tiền tố của nhánh (cùng quy ước với branch-site-paths.ts).
+const branchPageCondition = (site: BranchSiteConfig) => or(eq(pages.slug, site.homeSlug), like(pages.slug, branchSlugLikePattern(site)))!;
+const anyBranchPageCondition = () => or(...listBranchSites().map(branchPageCondition))!;
+
 function pageKindCondition(kind: PageKindFilter | undefined) {
   switch (kind) {
-    case "custom": return notInArray(pages.slug, fixedSlugs);
+    case "custom": return and(notInArray(pages.slug, fixedSlugs), not(anyBranchPageCondition()));
     case "system": return inArray(pages.slug, fixedSlugs);
-    case "static": return ne(pages.slug, "home");
+    // "Tất cả" của Trang nội dung website chính: mọi trang trừ Trang chủ và trang của website nhánh (mỗi nhánh có danh sách riêng).
+    case "static": return and(ne(pages.slug, "home"), not(anyBranchPageCondition()));
     case "standard": return inArray(pages.slug, standardSlugs);
     case "listing": return inArray(pages.slug, listingSlugs);
-    default: return undefined;
+    default: { const site = findBranchSite(kind); return site ? branchPageCondition(site) : sql`false`; }
   }
 }
 

@@ -11,14 +11,15 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 
 import { pageValidationMessage } from "@iorder/shared/server/pages/page-validation";
 import { getFixedWebsitePage, pageInputSchema, isListingPageSlug, pagePermissionCodes, type AdminPage, type PageBlock } from "@iorder/shared/server/pages/pages.contract";
-import { listingChildPages, listingPageModuleHref } from "@/lib/listing-pages";
+import { pageEditorContext, withEditorFrom, type EditorFrom } from "@/lib/editor-context";
+import { listingChildPages } from "@/lib/listing-pages";
 
 import { withoutEmptyGroupedListItems, withoutEmptyHeroSlides } from "./page-blocks-editor";
 import { PublishedPreviewLink } from "./published-preview-link";
 import { RevisionHistory } from "./revision-history";
 import { AdminEditorActions } from "./ui/admin-editor-actions";
 import { AdminInput } from "./ui/admin-input";
-import { AdminEditorViewTabs, useEditorViews } from "./ui/admin-editor-views";
+import { AdminEditorViewTabs, useEditorViews, type EditorView } from "./ui/admin-editor-views";
 import { useUnsavedChanges } from "./ui/use-unsaved-changes";
 import { AdminDetailPanel, useEditPathRequest } from "./ui/admin-detail-panel";
 import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
@@ -31,15 +32,21 @@ import { ContentStatusChoice, contentSavedMessage, contentStatusBadge, contentSu
 import { SeoAssistant } from "./ui/seo-assistant";
 import { seoChecks, suggestPageSeoDescription } from "@iorder/shared/server/shared/seo";
 import { toSlug } from "@/lib/slug";
+import { branchOfPageSlug, branchPagePath, branchSiteConfig, findBranchSite, type BranchSiteId } from "@iorder/shared/server/shared/branch-site-paths";
 import { AdminSlugField } from "./ui/admin-slug-field";
 
 function toForm(page: AdminPage | undefined) { return { title: page?.title ?? "", slug: page?.slug ?? "", template: page?.template ?? "default", status: page?.status ?? "draft", seoTitle: page?.seoTitle ?? "", seoDescription: page?.seoDescription ?? "", canonicalUrl: page?.canonicalUrl ?? "", seo: page?.seo ?? {}, scheduledAt: formatLocalDateTime(page?.scheduledAt), blocks: page?.blocks ?? [] }; }
 const pageDrafts = createTransientDraftStore<ReturnType<typeof toForm>>();
 
-export function PageEditorDetail({ page }: { page?: AdminPage }) {
+// from: mở từ màn chính của Sản phẩm hoặc một website nhánh (?from=): thanh vị trí và nút đóng quay về đúng tab đó.
+// initialView: tab mở sẵn (SEO của nhánh mở thẳng tab Xuất bản & SEO của trang chủ nhánh).
+// branch: trang mới tạo cho một website nhánh (vd. iOrder EV), đường dẫn tự sinh theo tên giữ tiền tố của nhánh (`ev-`) để trang nằm dưới /ev.
+// home: trang mới là trang chủ của nhánh (đường dẫn bằng mã nhánh, vd. `ev` → /ev), điền sẵn tên và đường dẫn.
+export function PageEditorDetail({ page, branch: newPageBranch, home = false, initialView, from }: { page?: AdminPage; branch?: BranchSiteId; home?: boolean; initialView?: EditorView; from?: EditorFrom }) {
   const router = useRouter();
-  const draftKey = `${router.bfcacheId}:${page?.id ?? "new"}`;
-  const serverForm = toForm(page);
+  const homeOf = !page && home && newPageBranch ? findBranchSite(newPageBranch) : undefined;
+  const draftKey = `${router.bfcacheId}:${page?.id ?? (homeOf ? `new-${homeOf.homeSlug}` : "new")}`;
+  const serverForm = homeOf ? { ...toForm(undefined), title: homeOf.name, slug: homeOf.homeSlug } : toForm(page);
   const serverBaseline = JSON.stringify(serverForm);
   const [form, setForm] = useState(() => pageDrafts.read(draftKey, serverBaseline) ?? serverForm);
   const [busy, setBusy] = useState(false);
@@ -73,20 +80,22 @@ export function PageEditorDetail({ page }: { page?: AdminPage }) {
   const fixedPage = page ? getFixedWebsitePage(page.slug) : undefined;
   const listingSlug = page && isListingPageSlug(page.slug) ? page.slug : undefined;
   const canComposePage = !fixedPage && !listingSlug;
-  const publicPath = fixedPage?.publicPath ?? `/pages/${form.slug || "duong-dan"}`;
+  const publicPath = fixedPage?.publicPath ?? branchPagePath(form.slug) ?? `/pages/${form.slug || "duong-dan"}`;
   const { can, canAny } = useAdminPermissions();
   // Trang danh sách thuộc module của nó; Trang chủ mở từ sidebar; trang khác nằm trong "Trang website".
-  const backHref = listingSlug ? listingPageModuleHref[listingSlug] : page?.slug === "home" ? "/admin" : "/admin/pages";
+  const branch = page ? branchOfPageSlug(page.slug) : newPageBranch ? branchSiteConfig(newPageBranch) : undefined;
+  const slugPrefix = !page && branch ? branch.slugPrefix : "";
+  const { crumbs, back: backHref } = pageEditorContext({ from, slug: page?.slug, listingSlug, branch });
   const set = <K extends keyof typeof form>(key: K, value: typeof form[K]) => { if (canEdit) setForm(current => ({ ...current, [key]: value })); };
   const canPublish = canAny(pagePermissionCodes(page?.slug, "publish"));
   const canEdit = (page ? canAny(pagePermissionCodes(page.slug, "update")) : can("pages.create")) && (canPublish || !["published", "scheduled"].includes(page?.status ?? "draft"));
   const [editingSlug, setEditingSlug] = useState(false);
-  const { view, setView, onInvalid } = useEditorViews();
+  const { view, setView, onInvalid } = useEditorViews(initialView);
   useEditPathRequest(() => { setView("content"); setEditingSlug(true); });
   const [historyOpen, setHistoryOpen] = useState(false);
   // Trang mới: slug tự theo tiêu đề cho tới khi người dùng tự sửa. Trang đã có giữ slug (đổi slug làm hỏng liên kết).
-  const [slugTouched, setSlugTouched] = useState(Boolean(page));
-  const changeTitle = (title: string) => { if (canEdit) setForm(current => ({ ...current, title, ...(slugTouched || fixedPage ? {} : { slug: toSlug(title, 80) }) })); };
+  const [slugTouched, setSlugTouched] = useState(Boolean(page || homeOf));
+  const changeTitle = (title: string) => { if (canEdit) setForm(current => ({ ...current, title, ...(slugTouched || fixedPage ? {} : { slug: slugPrefix && title.trim() ? `${slugPrefix}${toSlug(title, 80 - slugPrefix.length)}` : toSlug(title, 80) }) })); };
   // Để trống mô tả SEO thì website tự lấy từ các khối chữ của trang (phần đầu trang, nội dung…); trợ lý SEO dùng đúng gợi ý đó.
   // Chỉ kiểm tra tiêu đề, mô tả và đường dẫn (Trang không có tóm tắt, ảnh bìa hay số từ).
   const autoDescription = suggestPageSeoDescription(form.blocks as PageBlock[]) ?? "";
@@ -148,13 +157,13 @@ export function PageEditorDetail({ page }: { page?: AdminPage }) {
       const savedNotice = keepsHiddenStatus && form.status !== "draft" ? "Đã lưu thay đổi." : contentSavedMessage(form.status, page?.status, "trang");
       setMessage(savedNotice);
       showToast(savedNotice, "success");
-      if (!page) router.replace(`/admin/pages/${savedId}`);
+      if (!page) router.replace(from ? withEditorFrom(`/admin/pages/${savedId}`, from) : `/admin/pages/${savedId}`);
       router.refresh();
     } catch (error) { const notice = error instanceof Error ? error.message : "Không thể lưu trang lúc này."; setSaveError(notice); showToast(notice, "error"); }
     finally { saving.current = false; setBusy(false); }
   }
 
-  return <AdminDetailPanel backHref={backHref} canEditPath={Boolean(page) && !fixedPage} description={page ? `Địa chỉ trên website: ${publicPath}` : undefined} eyebrow={page?.slug === "home" ? "Trang chủ" : "Trang website"} hasUnsavedChanges={isDirty} notice={saveError ? <AdminNotice tone="error">{saveError}</AdminNotice> : undefined} title={page?.title ?? "Tạo trang mới"}>
+  return <AdminDetailPanel backHref={backHref} canEditPath={Boolean(page) && !fixedPage} crumbs={crumbs} description={page ? `Địa chỉ trên website: ${publicPath}` : undefined} eyebrow={page?.slug === "home" ? "Trang chủ" : "Trang website"} hasUnsavedChanges={isDirty} notice={saveError ? <AdminNotice tone="error">{saveError}</AdminNotice> : undefined} title={page?.title ?? "Tạo trang mới"}>
     <form id="page-editor" className="admin-post-editor admin-page-editor" data-view={view} onInvalidCapture={onInvalid} onSubmit={submit} ref={formRef}>
       {!canEdit ? <div className="col-span-full"><AdminNotice tone="info">Bạn chỉ có quyền xem nội dung này. Nội dung đang hiển thị cần thêm quyền xuất bản để sửa.</AdminNotice></div> : null}
       <fieldset className="contents" disabled={processing}>

@@ -1,3 +1,4 @@
+import { branchSiteIdPattern } from "@iorder/shared/server/shared/branch-site-paths";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "@/lib/publish-cache-revalidation";
 import { z } from "zod";
@@ -27,8 +28,9 @@ async function handleGET(request: Request) {
     const pagination = adminListQuerySchema.safeParse({ page: query.get("page") ?? undefined, pageSize: query.get("pageSize") ?? undefined, query: query.get("query") ?? undefined, ...listSortParams(query) });
     const status = z.enum(["draft", "review", "scheduled", "published", "archived"]).optional().safeParse(query.get("status") || undefined);
     const groupId = z.string().uuid().optional().safeParse(query.get("groupId") || undefined);
-    if (!pagination.success || !status.success || !groupId.success) return NextResponse.json({ error: { code: "INVALID_INPUT", message: "Bộ lọc danh sách thiết bị không hợp lệ." } }, { status: 400 });
-    const [result, equipmentGroups] = await Promise.all([getEquipmentPage({ ...pagination.data, status: status.data, groupId: groupId.data }), getEquipmentGroups()]);
+    const site = z.union([z.literal("main"), z.string().regex(branchSiteIdPattern)]).optional().safeParse(query.get("site") || undefined);
+    if (!pagination.success || !status.success || !groupId.success || !site.success) return NextResponse.json({ error: { code: "INVALID_INPUT", message: "Bộ lọc danh sách thiết bị không hợp lệ." } }, { status: 400 });
+    const [result, equipmentGroups] = await Promise.all([getEquipmentPage({ ...pagination.data, status: status.data, groupId: groupId.data, site: site.data }), getEquipmentGroups()]);
     return NextResponse.json({ result, equipmentGroups });
   } catch (error) {
     logger.error("Tải danh sách thiết bị hoặc nhóm trong CMS thất bại.", { request, error });

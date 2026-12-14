@@ -41,7 +41,8 @@ export function currentBlockTab(mode: BlockBodyMode, activeTab: BlockTab, itemTa
 export function hasBlockLayout(block: PageBlock) {
   switch (block.type) {
     case "hero": case "media_text": case "features": case "industries": case "ecosystem": return true;
-    case "collection_list": return block.data.source === "posts";
+    // Danh sách nội dung: bài viết (lưới/nổi bật/hàng), thiết bị và phần mềm/giải pháp (lưới/catalogue/trình chiếu); tài liệu, hướng dẫn chỉ một kiểu.
+    case "collection_list": return block.data.source === "posts" || block.data.source === "equipment" || block.data.source === "software" || block.data.source === "solution";
     default: return false;
   }
 }

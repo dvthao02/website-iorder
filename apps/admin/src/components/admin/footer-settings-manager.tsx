@@ -11,7 +11,6 @@ import type { ExternalLinks } from "@iorder/shared/server/settings/external-link
 import { footerConfigSchema, type FooterConfig, type FooterProfileBlock, type FooterSubGroup } from "@iorder/shared/server/settings/footer-config.contract";
 import type { ProfileInput } from "@iorder/shared/server/settings/profile.contract";
 import { expectedVersionSchema } from "@iorder/shared/server/shared/content-version";
-import { SettingsDetailPage } from "./settings-detail-page";
 import { AdminCard, AdminCardTitle } from "./ui/admin-card";
 import { AdminEditPanel, AdminSettingsSheet, useAdminEditPanel, type AdminSettingsGroup } from "./ui/admin-edit-panel";
 import { AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
@@ -227,7 +226,7 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
     },
     {
       title: "Menu và dải thông tin",
-      description: <>Menu ở giữa, bên dưới là dải thông tin. Cột menu sửa ở <Link className="admin-link" href="/admin/menu?location=footer">Menu chân trang</Link>.</>,
+      description: <>Menu ở giữa, bên dưới là dải thông tin. Cột menu sửa ở <a className="admin-link" href="#footer-menu">Menu chân trang</a> bên dưới.</>,
       rows: [
         { label: "Menu chân trang", field: "footer-block-navigation", value: footerState(saved.showNavigation, counts.menuGroups, "cột menu") },
         ...saved.subOrder.map((key) => blockRow(key, subGroupMeta[key])),
@@ -244,7 +243,8 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
     },
   ];
 
-  return <SettingsDetailPage bare className="admin-footer-settings" description="Quản lý tập trung nội dung và các vùng hiển thị ở cuối website. Thay đổi chỉ áp dụng sau khi bấm Lưu." title="Chân trang website">
+  // Nằm trong tab Footer của màn Giao diện & điều hướng (tiêu đề, lời giới thiệu và menu chân trang do màn đó vẽ).
+  return <div className="admin-footer-settings">
     <div className="admin-footer-settings__layout">
       <AdminSettingsSheet canEdit={canUpdate} groups={groups} id="footer" onEdit={panel.open} />
       <AdminCard aria-labelledby="footer-preview-title" data-testid="footer-preview-card">
@@ -265,7 +265,7 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
         </section>
 
         <section className="admin-footer-settings__group" aria-labelledby="footer-menu-title">
-          <header><Menu aria-hidden="true" size={17} /><div><h3 id="footer-menu-title">Menu chân trang</h3><p>Các nhóm menu nằm cạnh cột giới thiệu, thứ tự và nội dung chỉnh ở <Link href="/admin/menu?location=footer">Menu &amp; Điều hướng › Menu chân trang</Link>. {declared(counts.menuGroups, "cột")}</p></div></header>
+          <header><Menu aria-hidden="true" size={17} /><div><h3 id="footer-menu-title">Menu chân trang</h3><p>Các nhóm menu nằm cạnh cột giới thiệu, thứ tự và nội dung chỉnh ở <a href="#footer-menu">Menu chân trang</a> bên dưới. {declared(counts.menuGroups, "cột")}</p></div></header>
           <div className="admin-footer-settings__switches">
             <AdminSwitch checked={config.showNavigation} description="Hiện các cột Menu chân trang giữa chân trang." disabled={locked} id="footer-block-navigation" label="Menu chân trang" onChange={(value) => update("showNavigation", value)} />
           </div>
@@ -294,5 +294,5 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
         </section>
       </AdminEditPanel>
     </div>
-  </SettingsDetailPage>;
+  </div>;
 }

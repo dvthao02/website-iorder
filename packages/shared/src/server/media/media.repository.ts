@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { listBranchSites } from "../shared/branch-site-paths";
 import { getDb } from "@iorder/shared/db/client";
 import { documentMediaTypes, imageMediaTypes } from "./media-types";
 import { visibleUser } from "../users/hidden-users";
@@ -115,6 +116,11 @@ export function listPublishingMediaUsage(mediaId: string, database = getDb()) {
   return database.select({ id: siteSettings.id }).from(siteSettings).where(and(eq(siteSettings.key, "publishing"), sql<boolean>`${siteSettings.value} ->> 'defaultOgMediaId' = ${mediaId}`));
 }
 
+// Logo riêng của từng website nhánh (CMS › Website nhánh › Giao diện & điều hướng).
+export function listBranchSiteMediaUsage(mediaId: string, database = getDb()) {
+  return database.select({ id: siteSettings.id, key: siteSettings.key }).from(siteSettings).where(and(inArray(siteSettings.key, listBranchSites().map((site) => site.settingKey)), sql<boolean>`${siteSettings.value} ->> 'logoMediaId' = ${mediaId}`));
+}
+
 export async function collectMediaUsage(mediaId: string): Promise<MediaUsage[]> {
   // Ảnh chèn trong nội dung soạn thảo được lưu bằng đường dẫn /media/…, không phải mã tệp:
   // tìm đúng chuỗi đường dẫn (position, không dùng LIKE để tránh ký tự đại diện).
@@ -125,7 +131,7 @@ export async function collectMediaUsage(mediaId: string): Promise<MediaUsage[]> 
     getDb().select({ id: pageBlocks.id, pageId: pageBlocks.pageId, label: pages.title }).from(pageBlocks).innerJoin(pages, eq(pageBlocks.pageId, pages.id))
       .where(and(isNull(pages.deletedAt), sql<boolean>`position(${url} in ${pageBlocks.data}::text) > 0`)),
   ]) : [[], []];
-  const [pageRows, postRows, offeringRows, groupRows, equipmentRows, partnerRows, testimonialRows, profileRows, downloadRows, publishingRows, userRows, authorRows] = await Promise.all([
+  const [pageRows, postRows, offeringRows, groupRows, equipmentRows, partnerRows, testimonialRows, profileRows, downloadRows, publishingRows, userRows, authorRows, branchSiteRows] = await Promise.all([
     getDb().select({ id: pageBlocks.id, pageId: pageBlocks.pageId, label: pages.title }).from(pageBlocks).innerJoin(pages, eq(pageBlocks.pageId, pages.id))
       // Mã tệp có thể nằm ở bất kỳ đâu trong dữ liệu khối (ảnh minh họa, slide của phần đầu trang…); UUID là duy nhất nên dò chuỗi là đủ.
       // Ảnh nền của khối nằm ở vỏ chung (appearance), nên dò cả hai cột.
@@ -145,6 +151,7 @@ export async function collectMediaUsage(mediaId: string): Promise<MediaUsage[]> 
     getDb().select({ id: users.id, label: users.fullName }).from(users).where(and(eq(users.avatarMediaId, mediaId), isNull(users.deletedAt), visibleUser())),
     // Ảnh đại diện của tác giả bài viết (dòng "Tác giả" trên bài và trang /author).
     getDb().select({ id: postAuthors.id, label: postAuthors.name }).from(postAuthors).where(eq(postAuthors.avatarMediaId, mediaId)),
+    listBranchSiteMediaUsage(mediaId),
   ]);
 
   const seoRows = await Promise.all([
@@ -167,6 +174,10 @@ export async function collectMediaUsage(mediaId: string): Promise<MediaUsage[]> 
     ...publishingRows.map((row) => ({ entityType: "site_setting", entityId: row.id, label: "Cấu hình SEO & Xuất bản", location: "Ảnh chia sẻ mặc định" })),
     ...userRows.map((row) => ({ entityType: "user", entityId: row.id, label: row.label, location: "Ảnh đại diện tài khoản CMS" })),
     ...authorRows.map((row) => ({ entityType: "author", entityId: row.id, label: row.label, location: "Ảnh đại diện tác giả bài viết" })),
+    ...branchSiteRows.flatMap((row) => {
+      const site = listBranchSites().find((candidate) => candidate.settingKey === row.key);
+      return site ? [{ entityType: "branch_site", entityId: row.id, label: `Website ${site.name}`, location: `Logo website ${site.name}`, contentType: site.id }] : [];
+    }),
     ...postContentRows.map((row) => ({ entityType: "post_content", entityId: row.id, label: row.label, location: "Ảnh trong nội dung bài viết", contentType: row.contentType })),
     ...richBlockRows.map((row) => ({ entityType: "page_block_content", entityId: row.id, label: row.label, location: "Ảnh trong khối văn bản của trang", pageId: row.pageId })),
   ];

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { getFixedWebsitePage } from "@iorder/shared/server/pages/pages.contract";
+import { equipmentPublicPath, pagePublicPath } from "@iorder/shared/server/shared/content-paths";
 import { requestAdminJson } from "@/lib/admin-api";
 import { useWebsiteUrl } from "./website-origin-context";
 import { useAdminToast } from "./ui/admin-feedback";
@@ -23,9 +23,9 @@ export const offeringCatalogPaths: Record<string, string> = {
 
 function getPublicPath({ kind, slug, contentType }: Omit<PublishedPreviewLinkProps, "status" | "id">) {
   if (!slug) return null;
-  if (kind === "page") return getFixedWebsitePage(slug)?.publicPath ?? `/pages/${slug}`;
+  if (kind === "page") return pagePublicPath(slug);
   if (kind === "post") return contentType === "guide" ? `/support/guides/${slug}` : `/news/${slug}`;
-  if (kind === "equipment") return `/equipment/${slug}`;
+  if (kind === "equipment") return equipmentPublicPath(slug);
   const catalogPath = contentType ? offeringCatalogPaths[contentType] : undefined;
   return catalogPath ? `${catalogPath}/${slug}` : null;
 }

@@ -110,6 +110,19 @@
   .admin-navigation__group-toggle > svg:last-child { margin-left: auto; opacity: 0.7; transition: transform 120ms ease; }
   .admin-navigation__group-toggle:hover { color: var(--cms-nav-text); }
   .admin-navigation__group--collapsed .admin-navigation__group-toggle > svg:last-child { transform: rotate(-90deg); }
+  /* Nút nhỏ cạnh tên nhóm (Website nhánh › “+”), đứng trước mũi tên gập/mở. */
+  .admin-navigation__group { position: relative; }
+  .admin-navigation__group-action { position: absolute; top: 3px; right: 28px; display: grid; width: 22px; height: 22px; place-items: center; border-radius: var(--cms-nav-radius); color: var(--cms-nav-muted); }
+  .admin-navigation__group-action:hover,
+  .admin-navigation__group-action:focus-visible { background: var(--cms-nav-hover); color: var(--cms-nav-text); }
+  .admin-navigation__group-action--active,
+  .admin-navigation__group-action--active:hover { background: var(--cms-nav-active-bg); color: var(--cms-nav-accent); }
+  /* Tùy chỉnh thanh bên: tắt đường dẫn website cạnh tên mục (nhóm Đã ghim vẫn giữ, để phân biệt Tổng quan của website nhánh). */
+  .admin-navigation--no-hints .admin-navigation__group:not([data-group="pinned"]) .admin-navigation__hint { display: none; }
+  /* Lối vào màn tùy chỉnh thanh bên, cố định dưới cùng (không cuộn theo danh sách). */
+  .admin-sidebar__customize { display: flex; flex: none; height: 40px; align-items: center; gap: 8px; border-top: 1px solid var(--cms-nav-border); padding: 0 18px; color: var(--cms-nav-muted); font-size: var(--cms-text-xs); }
+  .admin-sidebar__customize:hover,
+  .admin-sidebar__customize:focus-visible { background: var(--cms-nav-hover); color: var(--cms-nav-text); }
   .admin-navigation__items { display: grid; gap: 1px; }
   .admin-navigation__link {
     display: flex;
@@ -128,6 +141,43 @@
   .admin-navigation__link--active,
   .admin-navigation__link--active:hover { background: var(--cms-nav-active-bg); box-shadow: var(--cms-nav-active-shadow); color: var(--cms-nav-active-text); font-weight: 500; }
   .admin-navigation__link--active .admin-navigation__item-icon { color: var(--cms-nav-accent); }
+  /* Thư mục con trong nhóm (Website nhánh, từng website nhánh, Cài đặt website): nút cùng cỡ một mục, mục con thụt một cấp có vạch dọc. */
+  .admin-navigation__folder { display: grid; min-width: 0; gap: 1px; }
+  .admin-navigation__folder-toggle {
+    display: flex;
+    width: 100%;
+    height: 32px;
+    min-width: 0;
+    align-items: center;
+    gap: 10px;
+    border: 0;
+    border-radius: var(--cms-nav-radius);
+    background: transparent;
+    padding: 0 8px;
+    color: var(--cms-nav-text);
+    font: inherit;
+    font-size: var(--cms-text-sm);
+    text-align: left;
+    cursor: pointer;
+  }
+  .admin-navigation__folder-toggle:hover { background: var(--cms-nav-hover); }
+  .admin-navigation__folder-toggle--current { color: var(--cms-nav-accent); font-weight: 500; }
+  .admin-navigation__folder-toggle--current .admin-navigation__item-icon { color: var(--cms-nav-accent); }
+  .admin-navigation__hint { flex: none; color: var(--cms-nav-muted); font-size: var(--cms-text-xs); font-weight: 400; white-space: nowrap; }
+  /* Nhãn trạng thái của thư mục (website nhánh đang tắt). */
+  .admin-navigation__badge { flex: none; margin-left: 6px; border: 1px solid var(--cms-nav-border); border-radius: 999px; padding: 0 6px; color: var(--cms-nav-muted); font-size: 11px; font-weight: 500; line-height: 18px; white-space: nowrap; }
+  /* Đường dẫn công khai cạnh tên mục, canh phải. Tên được ưu tiên: không đủ chỗ cho cả hai thì đường dẫn xuống dòng thứ hai
+     và bị cắt khỏi khung cao 32px (ẩn hẳn, không hiện nửa chừng). */
+  .admin-navigation__link:has(.admin-navigation__hint) { flex-wrap: wrap; align-content: flex-start; overflow: hidden; row-gap: 0; }
+  .admin-navigation__link:has(.admin-navigation__hint) > * { line-height: 32px; }
+  .admin-navigation__link:has(.admin-navigation__hint) .admin-navigation__item-icon { height: 32px; }
+  .admin-navigation__link .admin-navigation__hint { margin-left: auto; padding-left: 6px; }
+  .admin-navigation__folder-chevron { flex: none; margin-left: auto; opacity: 0.7; transform: rotate(-90deg); transition: transform 120ms ease; }
+  .admin-navigation__folder-toggle[aria-expanded="true"] .admin-navigation__folder-chevron { transform: none; }
+  .admin-navigation__folder-items { display: grid; gap: 1px; margin-left: 15px; border-left: 1px solid var(--cms-nav-border); padding-left: 3px; }
+  /* Cấp sâu hơn thụt ít hơn để tên mục vẫn đủ chỗ trong thanh bên. */
+  .admin-navigation__folder-items .admin-navigation__folder-items { margin-left: 10px; }
+  .admin-navigation__folder-items[hidden] { display: none; }
 
   /* Sidebar thu gọn: nhóm thành nút biểu tượng, bấm để mở danh sách biểu tượng con. */
   .admin-shell--collapsed .admin-sidebar__scroll { padding-inline: 8px; }
@@ -147,6 +197,15 @@
   }
   .admin-shell--collapsed .admin-navigation__link { width: 36px; justify-content: center; padding: 0; }
   .admin-shell--collapsed .admin-navigation__label { display: none; }
+  .admin-shell--collapsed .admin-navigation__folder { justify-items: center; }
+  .admin-shell--collapsed .admin-navigation__folder-toggle { width: 36px; justify-content: center; padding: 0; }
+  .admin-shell--collapsed .admin-navigation__group-action,
+  .admin-shell--collapsed .admin-sidebar__customize > span { display: none; }
+  .admin-shell--collapsed .admin-sidebar__customize { justify-content: center; padding: 0; }
+  .admin-shell--collapsed .admin-navigation__hint,
+  .admin-shell--collapsed .admin-navigation__badge,
+  .admin-shell--collapsed .admin-navigation__folder-chevron { display: none; }
+  .admin-shell--collapsed .admin-navigation__folder-items { justify-items: center; margin-left: 0; border-left: 0; padding-left: 0; }
   .admin-sidebar-tooltip {
     position: fixed;
     left: calc(var(--admin-sidebar-width) + 6px);
@@ -546,6 +605,13 @@
     .admin-shell--collapsed .admin-navigation__items { display: grid; justify-items: stretch; }
     .admin-shell--collapsed .admin-navigation__link { width: auto; justify-content: flex-start; padding: 0 8px; }
     .admin-shell--collapsed .admin-navigation__label { display: block; }
+    .admin-shell--collapsed .admin-navigation__folder { justify-items: stretch; }
+    .admin-shell--collapsed .admin-navigation__folder-toggle { width: 100%; justify-content: flex-start; padding: 0 8px; }
+    .admin-shell--collapsed .admin-navigation__hint,
+    .admin-shell--collapsed .admin-navigation__badge,
+    .admin-shell--collapsed .admin-navigation__folder-chevron { display: block; }
+    .admin-shell--collapsed .admin-navigation__folder-items { justify-items: stretch; margin-left: 15px; border-left: 1px solid var(--cms-nav-border); padding-left: 3px; }
+    .admin-shell--collapsed .admin-navigation__folder-items .admin-navigation__folder-items { margin-left: 10px; }
     .admin-shell__main { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
   }
   @media (max-width: 680px) {

@@ -26,6 +26,8 @@ export function mediaUsageHref({ entityType, entityId, pageId, contentType }: Me
     case "site_profile": return "/admin/company-profile";
     case "support_download": return `/admin/resources/${entityId}`;
     case "site_setting": return "/admin/seo";
+    // Logo của website nhánh: `contentType` là mã nhánh.
+    case "branch_site": return contentType ? `/admin/branch-sites/${contentType}?tab=appearance` : "/admin/branch-sites";
     case "user": return "/admin/users";
     case "author": return "/admin/authors";
     default: return undefined;

@@ -30,6 +30,8 @@ const resourceModules: Record<string, CmsModuleKey> = {
   profile: "settings",
   "publishing-config": "settings",
   "footer-config": "settings",
+  // Website nhánh (danh sách, khung từng nhánh /[id]/frame): xem = settings.view, bật/tắt và lưu khung = settings.update; xóa hẳn (DELETE) không có quyền settings.delete nên chỉ Super Admin.
+  "branch-sites": "settings",
   "external-links": "settings",
   "consult-popup": "settings",
   "consult-form": "settings",
@@ -81,6 +83,11 @@ export function requiredAdminPermissions(pathname: string, method: string): CmsP
   const segments = pathname.replace(/^\/api\/v1\/admin\/?/, "").split("/").filter(Boolean);
   const resource = segments[0] ?? "";
   if (resource === "session" || resource === "account") return null;
+  // Trạng thái bật/tắt website nhánh: thanh bên CMS của mọi người cần (ẩn nhánh đã xóa), website công khai cũng thể hiện nên không bí mật.
+  // Route tự kiểm đăng nhập; chỉ có GET.
+  if (resource === "branch-sites" && segments[1] === "status") return method.toUpperCase() === "GET" ? null : [];
+  // Tạo website nhánh mới (POST /branch-sites): module settings không có quyền tạo riêng nên dùng quyền sửa cài đặt.
+  if (resource === "branch-sites" && !segments[1] && method.toUpperCase() === "POST") return permissionsFor("settings", ["update"]);
   if (resource === "builder-preview") return method.toUpperCase() === "POST" ? [...permissionsFor("pages", ["view", "create"]), ...permissionsFor("offerings", ["view", "create"]), ...permissionsFor("equipment", ["view", "create"]), ...permissionsFor("posts", ["view", "create"]), ...listingPageOwnerModules.flatMap(module => permissionsFor(module, ["view"]))] : [];
   // Xem trước bản nháp: route tự kiểm quyền xem đúng module của nội dung; ở đây chỉ cần có quyền xem một trong các module đó.
   if (resource === "preview") return method.toUpperCase() === "POST" ? [...permissionsFor("posts", ["view"]), ...permissionsFor("pages", ["view"]), ...permissionsFor("offerings", ["view"]), ...listingPageOwnerModules.flatMap((module) => permissionsFor(module, ["view"]))] : [];

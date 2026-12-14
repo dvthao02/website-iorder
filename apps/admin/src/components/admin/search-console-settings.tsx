@@ -33,9 +33,9 @@ export function searchConsoleStatus(diagnosis: SearchConsoleDiagnosis): Status {
   return { tone: "success", label: "Đã nối" };
 }
 
-// Trang này chỉ cần settings.view còn "Kết nối & khóa API" chỉ Super Admin vào được: người khác thấy tên mục (để biết nhờ ai) chứ không có liên kết dẫn tới trang chặn.
+// Trang này chỉ cần settings.view còn "Kết nối ngoài & API" chỉ Super Admin vào được: người khác thấy tên mục (để biết nhờ ai) chứ không có liên kết dẫn tới trang chặn.
 function IntegrationsLink({ canOpen }: { canOpen: boolean }) {
-  return canOpen ? <Link className="admin-link" href="/admin/integrations">Hệ thống → Kết nối &amp; khóa API</Link> : <strong>Hệ thống → Kết nối &amp; khóa API</strong>;
+  return canOpen ? <Link className="admin-link" href="/admin/integrations">Hệ thống → Kết nối ngoài &amp; API</Link> : <strong>Hệ thống → Kết nối ngoài &amp; API</strong>;
 }
 
 function Sites({ sites }: { sites: Configured["sites"] }) {

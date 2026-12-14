@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { administratorSessionCookieName, getCurrentAdministrator } from "@/lib/backend";
 import { AdminShell } from "@/components/admin/admin-shell";
-import { getAdminNotifications } from "@/lib/backend";
+import { getAdminNotifications, getBranchSiteRegistry, getOwnSidebarPreferences } from "@/lib/backend";
 import { WebsiteOriginProvider } from "@/components/admin/website-origin-context";
 import { getWebsiteOrigins } from "@/lib/website-origin-server";
 import { cmsThemeBootScript } from "@/lib/cms-theme";
@@ -22,8 +22,8 @@ export default async function ProtectedAdministratorLayout({ children }: { child
     redirect("/admin/login");
   }
 
-  const [notifications, websiteOrigins] = await Promise.all([getAdminNotifications(), getWebsiteOrigins()]);
+  const [notifications, websiteOrigins, sidebarPreferences, branchSites] = await Promise.all([getAdminNotifications(), getWebsiteOrigins(), getOwnSidebarPreferences(), getBranchSiteRegistry()]);
 
   // Script chạy trước khi vẽ để đặt bảng màu đã chọn (nhất là "Theo hệ thống" ở thiết bị tối), tránh nháy giao diện sáng rồi mới đổi.
-  return <><script dangerouslySetInnerHTML={{ __html: cmsThemeBootScript() }} /><WebsiteOriginProvider origin={websiteOrigins.origin} publicOrigin={websiteOrigins.publicOrigin}><AdminShell administrator={administrator} notifications={notifications}>{children}</AdminShell></WebsiteOriginProvider></>;
+  return <><script dangerouslySetInnerHTML={{ __html: cmsThemeBootScript() }} /><WebsiteOriginProvider origin={websiteOrigins.origin} publicOrigin={websiteOrigins.publicOrigin}><AdminShell administrator={administrator} branchSites={branchSites} notifications={notifications} sidebarPreferences={sidebarPreferences}>{children}</AdminShell></WebsiteOriginProvider></>;
 }

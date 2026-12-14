@@ -7,6 +7,9 @@ import { useRouter } from "next/navigation";
 import { equipmentGroupInputSchema, type EquipmentGroupInput } from "@iorder/shared/server/equipment/equipment.contract";
 import { parseSavedEntityId } from "@/lib/admin-detail-payload";
 import { toSlug } from "@/lib/slug";
+import { siteSlugProblem, type ContentSite } from "@/lib/site-slug";
+import { branchSiteConfig } from "@iorder/shared/server/shared/branch-site-paths";
+import { branchAdminHref, branchProductsAdminHref } from "@/lib/branch-admin";
 
 import { MediaPicker } from "./media-picker";
 import { AdminButton } from "./ui/admin-button";
@@ -30,7 +33,15 @@ function toForm(group?: EquipmentGroupRecord, canPublish = true): EquipmentGroup
   return group ? { name: group.name, slug: group.slug, description: group.description, coverMediaId: group.coverMediaId, sortOrder: group.sortOrder, isEnabled: group.isEnabled } : { ...blankGroup, isEnabled: canPublish };
 }
 
-export function EquipmentGroupEditorDetail({ group }: { group?: EquipmentGroupRecord }) {
+// site: nhóm của website chính (Sản phẩm › Nhóm thiết bị) hoặc danh mục của một website nhánh (vd. iOrder EV, đường dẫn ev-…): thanh vị trí, nút đóng và
+// đường dẫn tự sinh theo đúng website đó.
+export function EquipmentGroupEditorDetail({ group, site }: { group?: EquipmentGroupRecord; site: ContentSite }) {
+  const branch = site === "main" ? undefined : branchSiteConfig(site);
+  const listHref = branch ? branchProductsAdminHref(branch, "groups") : "/admin/equipment?tab=groups";
+  const crumbs = branch
+    ? [{ label: branch.name, href: branchAdminHref(branch) }, { label: `Danh mục ${branch.shortName}`, href: listHref }]
+    : [{ label: "Trang website" }, { label: "Sản phẩm", href: "/admin/website/products?tab=settings" }, { label: "Nhóm thiết bị", href: listHref }];
+  const autoSlug = (name: string) => branch && name.trim() ? `${branch.slugPrefix}${toSlug(name, 180 - branch.slugPrefix.length)}` : toSlug(name, 180);
   const router = useRouter();
   const { can } = useAdminPermissions();
   const canPublish = can("equipment.publish");
@@ -76,7 +87,10 @@ export function EquipmentGroupEditorDetail({ group }: { group?: EquipmentGroupRe
     event.preventDefault();
     if (saving.current || uploading.current || !dirty || !canEdit) return;
     setError(undefined);
-    const parsed = equipmentGroupInputSchema.safeParse(form);
+    const parsed = equipmentGroupInputSchema.superRefine((values, context) => {
+      const problem = siteSlugProblem(values.slug, site, "Danh mục");
+      if (problem) context.addIssue({ code: "custom", path: ["slug"], message: problem });
+    }).safeParse(form);
     if (!parsed.success) { validation.report(parsed.error.issues); return; }
     validation.reset();
     saving.current = true;
@@ -94,7 +108,7 @@ export function EquipmentGroupEditorDetail({ group }: { group?: EquipmentGroupRe
       setEntityId(savedId);
       setSlugTouched(true);
       showToast(entityId ? "Đã lưu nhóm thiết bị." : "Đã tạo nhóm thiết bị.", "success");
-      router.replace(`/admin/equipment/groups?edit=${savedId}`);
+      router.replace(`/admin/equipment/groups?edit=${savedId}${branch ? `&site=${branch.id}` : ""}`);
       router.refresh();
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "Không kết nối được máy chủ.";
@@ -106,7 +120,7 @@ export function EquipmentGroupEditorDetail({ group }: { group?: EquipmentGroupRe
     }
   }
 
-  return <AdminDetailPanel backHref="/admin/equipment?tab=groups" eyebrow="Thiết bị · Nhóm thiết bị" hasUnsavedChanges={dirty} help={group ? "Cập nhật thông tin dùng để phân loại các thiết bị cùng nhóm." : "Tạo nhóm trước, sau đó thêm các thiết bị thuộc nhóm này."} notice={error ? <AdminNotice tone="error">{error}</AdminNotice> : undefined} title={title}>
+  return <AdminDetailPanel backHref={listHref} crumbs={crumbs} eyebrow="Thiết bị · Nhóm thiết bị" hasUnsavedChanges={dirty} help={group ? "Cập nhật thông tin dùng để phân loại các thiết bị cùng nhóm." : "Tạo nhóm trước, sau đó thêm các thiết bị thuộc nhóm này."} notice={error ? <AdminNotice tone="error">{error}</AdminNotice> : undefined} title={title}>
     <form className="grid gap-4" noValidate onSubmit={save}>
       {!canEdit ? <AdminNotice tone="info">{group?.isEnabled && !canPublish ? "Nhóm đang hiển thị trên website. Bạn cần quyền xuất bản thiết bị để sửa nhóm này." : "Bạn chỉ có quyền xem nhóm thiết bị này."}</AdminNotice> : null}
       {validation.summary}
@@ -114,8 +128,8 @@ export function EquipmentGroupEditorDetail({ group }: { group?: EquipmentGroupRe
       <section className="admin-content-section">
         <header><div className="admin-label-row"><h2>Thông tin nhóm</h2><AdminHelpTip label="Giải thích: Thông tin nhóm">Tên và đường dẫn công khai để khách hàng tìm thiết bị theo nhóm.</AdminHelpTip></div></header>
         <div className="admin-form-grid">
-          <AdminFormField id={validation.props("name").id} label="Tên nhóm" error={validation.message("name")}><input {...validation.props("name")} onChange={(event) => { const name = event.target.value; setForm(current => ({ ...current, name, ...(slugTouched ? {} : { slug: toSlug(name, 180) }) })); }} required value={form.name} /></AdminFormField>
-          <AdminFormField id={validation.props("slug").id} hint="Tự tạo theo tên cho tới khi bạn sửa. Chỉ dùng chữ thường không dấu, số và dấu gạch ngang." label="Đường dẫn" error={validation.message("slug")}><input {...validation.props("slug")} onChange={(event) => { setSlugTouched(true); setForm({ ...form, slug: event.target.value }); }} required value={form.slug} /></AdminFormField>
+          <AdminFormField id={validation.props("name").id} label="Tên nhóm" error={validation.message("name")}><input {...validation.props("name")} onChange={(event) => { const name = event.target.value; setForm(current => ({ ...current, name, ...(slugTouched ? {} : { slug: autoSlug(name) }) })); }} required value={form.name} /></AdminFormField>
+          <AdminFormField id={validation.props("slug").id} hint={`Tự tạo theo tên cho tới khi bạn sửa. Chỉ dùng chữ thường không dấu, số và dấu gạch ngang.${branch ? ` Danh mục ${branch.shortName} luôn bắt đầu bằng ${branch.slugPrefix}.` : ""}`} label="Đường dẫn" error={validation.message("slug")}><input {...validation.props("slug")} onChange={(event) => { setSlugTouched(true); setForm({ ...form, slug: event.target.value }); }} required value={form.slug} /></AdminFormField>
         </div>
         <AdminFormField id={validation.props("description").id} label="Mô tả" error={validation.message("description")}><textarea {...validation.props("description")} className="min-h-28" onChange={(event) => setForm({ ...form, description: event.target.value || null })} value={form.description ?? ""} /></AdminFormField>
       </section>

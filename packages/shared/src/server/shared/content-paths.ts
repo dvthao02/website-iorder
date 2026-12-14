@@ -1,10 +1,12 @@
 import { getFixedWebsitePage } from "../pages/pages.contract";
+import { branchEquipmentPath, branchPagePath } from "./branch-site-paths";
 
 // Đường dẫn công khai của từng loại nội dung: một chỗ duy nhất cho menu, xem trước và chuyển hướng khi đổi slug.
 const catalogPrefixes: Record<string, string> = { software: "/software", solution: "/solutions" };
 
+// Trang hệ thống có route riêng, trang của website iOrder EV nằm dưới /ev, trang tự tạo khác dưới /pages.
 export function pagePublicPath(slug: string) {
-  return getFixedWebsitePage(slug)?.publicPath ?? `/pages/${slug}`;
+  return getFixedWebsitePage(slug)?.publicPath ?? branchPagePath(slug) ?? `/pages/${slug}`;
 }
 
 export function postPublicPath(slug: string, type: string) {
@@ -16,8 +18,9 @@ export function offeringPublicPath(slug: string, type: string) {
   return prefix ? `${prefix}/${slug}` : null;
 }
 
+// Thiết bị của website iOrder EV (slug `ev-…`) nằm dưới /ev/products, thiết bị khác dưới /equipment.
 export function equipmentPublicPath(slug: string) {
-  return `/equipment/${slug}`;
+  return branchEquipmentPath(slug) ?? `/equipment/${slug}`;
 }
 
 type PathState = { status: string; scheduledAt?: Date | null; path: string | null };

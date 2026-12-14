@@ -707,6 +707,19 @@ const collectionLayoutOptions: ReadonlyArray<LayoutOption<CollectionListLayout>>
   { value: "featured", label: "Nổi bật + danh sách", hint: "Bài đầu tiên to bên trái (ảnh lớn, tóm tắt, “Đọc tiếp”), các bài sau là danh sách gọn bên phải. Đặt số mục tối đa 4–5 cho trang chủ; bài mới nhất sẽ là bài nổi bật.", preview: collectionLayoutPreviews.featured },
   { value: "list", label: "Danh sách ngang", hint: "Mỗi bài một hàng: ảnh bên trái, chữ bên phải, hai cột trên máy tính. Hợp khi tóm tắt đủ dài để người đọc chọn bài nhanh.", preview: collectionLayoutPreviews.list },
 ];
+// Nguồn "Thiết bị": lưới chọn thiết bị (mặc định) hoặc trình chiếu sản phẩm chính (trang chủ website iOrder EV).
+const catalogHint = "Lưới thẻ ảnh vuông nền nhạt (4 cột trên máy tính, 2 cột trên điện thoại): nhãn, tên và viên thông số; rê chuột thì thẻ nhô lên, dải chữ chuyển nền xanh. Bấm thẻ sang trang chi tiết.";
+const equipmentLayoutOptions: ReadonlyArray<LayoutOption<"grid" | "catalog" | "showcase">> = [
+  { value: "grid", label: "Lưới thiết bị", hint: "Lưới thẻ thiết bị, bấm thẻ mở chi tiết ngay dưới hàng. Hiện tất cả thì chia theo nhóm.", preview: collectionLayoutPreviews.grid },
+  { value: "catalog", label: "Lưới catalogue", hint: `${catalogHint} Nhãn là công suất (dòng thông số "Công suất…"), viên là số súng, chuẩn kết nối, cấp bảo vệ.`, preview: collectionLayoutPreviews.catalog },
+  { value: "showcase", label: "Trình chiếu sản phẩm", hint: "Thanh chọn phía trên (theo dòng Công suất trong thông số, không có thì theo mã/tên), bên dưới là ảnh lớn của sản phẩm đang chọn kèm tóm tắt, thông số chính và nút xem chi tiết; tự chuyển sau 6 giây (dừng khi rê chuột, có nút tạm dừng), có mũi tên và số thứ tự. Hợp với trang chủ website iOrder EV; trên website EV chỉ hiện sản phẩm EV (slug ev-…).", preview: collectionLayoutPreviews.showcase },
+];
+// Nguồn Phần mềm/Giải pháp: lưới thẻ (mặc định), lưới catalogue hoặc trình chiếu (dùng Chuyên mục và Số liệu của từng sản phẩm).
+const offeringLayoutOptions: ReadonlyArray<LayoutOption<"grid" | "catalog" | "showcase">> = [
+  { value: "grid", label: "Lưới thẻ", hint: "Ba cột thẻ: ảnh bìa, chuyên mục, tên, tóm tắt và hai Số liệu có dấu tích.", preview: collectionLayoutPreviews.grid },
+  { value: "catalog", label: "Lưới catalogue", hint: `${catalogHint} Nhãn là Chuyên mục, viên là hai Số liệu đầu tiên.`, preview: collectionLayoutPreviews.catalog },
+  { value: "showcase", label: "Trình chiếu sản phẩm", hint: "Thanh chọn theo tên sản phẩm phía trên; bên dưới ảnh bìa lớn, chuyên mục, tóm tắt, tối đa 4 Số liệu có dấu tích và nút xem chi tiết; tự chuyển sau 6 giây (dừng khi rê chuột, có nút tạm dừng). Hợp với trang chủ để giới thiệu từng phần mềm.", preview: collectionLayoutPreviews.showcase },
+];
 
 /**
  * Thân thành phần đang mở, chia tab cho form ngắn lại: Nội dung | (phần đầu trang) Bố cục & ảnh | Giao diện.
@@ -721,6 +734,8 @@ function BlockLayoutFields({ block, disabled, onChange, onUploadingChange }: { b
     <p className="admin-help">Chưa có ảnh vẫn giữ hai cột trái/phải và hiện ô số thứ tự trên nền nhạt; thêm ảnh ở tab Nội dung là ảnh thay vào ô đó. Không bật thì khối chưa có ảnh chỉ còn chữ, căn giữa.</p>
   </>;
   // Chỉ danh sách bài viết có nhiều kiểu hiển thị; các nguồn khác (thiết bị, phần mềm…) có bố cục riêng cố định.
+  if (block.type === "collection_list" && block.data.source === "equipment") return <LayoutPicker label="Kiểu hiển thị thiết bị" name={id} options={equipmentLayoutOptions} value={block.data.layout === "showcase" || block.data.layout === "catalog" ? block.data.layout : "grid"} onChange={layout => onChange({ ...block, data: { ...block.data, layout } })} />;
+  if (block.type === "collection_list" && (block.data.source === "software" || block.data.source === "solution")) return <LayoutPicker label="Kiểu hiển thị sản phẩm" name={id} options={offeringLayoutOptions} value={block.data.layout === "showcase" || block.data.layout === "catalog" ? block.data.layout : "grid"} onChange={layout => onChange({ ...block, data: { ...block.data, layout } })} />;
   if (block.type === "collection_list" && block.data.source === "posts") return <LayoutPicker label="Kiểu hiển thị bài viết" name={id} options={collectionLayoutOptions} value={block.data.layout ?? "grid"} onChange={layout => onChange({ ...block, data: { ...block.data, layout } })} />;
   if (block.type === "features" || block.type === "industries" || block.type === "ecosystem") return <CardStyleField block={block} onChange={onChange} />;
   return null;

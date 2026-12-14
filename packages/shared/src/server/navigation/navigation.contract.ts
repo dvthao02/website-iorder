@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { safeLinkSchema } from "@iorder/shared/server/shared/url.contract";
+import { branchMenuLocationPattern } from "@iorder/shared/server/shared/branch-site-paths";
 
 export const navigationLinkTypeSchema = z.enum(["custom", "page", "post", "offering", "equipment"]);
 export type NavigationLinkType = z.infer<typeof navigationLinkTypeSchema>;
@@ -39,7 +40,14 @@ export const navigationTargetSchema = z.object({
 }).strict();
 export type NavigationTarget = z.infer<typeof navigationTargetSchema>;
 
-export const navigationLocationSchema = z.enum(["header", "header_cta", "footer"]);
+// Thêm vào đó hai menu riêng (đầu trang, chân trang) của từng website nhánh (<mã>_header, <mã>_footer: ev_header…); nhánh có thật hay không
+// do service kiểm (danh sách nhánh đổi được ở CMS).
+export const mainNavigationLocations = ["header", "header_cta", "footer"] as const;
+export type BranchMenuLocationName = `${string}_header` | `${string}_footer`;
+export const navigationLocationSchema = z.union([
+  z.enum(mainNavigationLocations),
+  z.custom<BranchMenuLocationName>((value) => typeof value === "string" && branchMenuLocationPattern.test(value), "Vị trí menu không hợp lệ."),
+]);
 export type NavigationLocation = z.infer<typeof navigationLocationSchema>;
 
 export const navigationDocumentSchema = z.object({

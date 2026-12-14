@@ -2,7 +2,7 @@ import { getEquipment, getEquipmentGroups } from "../equipment/equipment.service
 import { findBuilderPreview, writeBuilderPreview } from "./builder-preview.repository";
 import { builderPreviewRequestSchema } from "./builder-preview.contract";
 import { createPreviewToken, verifyPreviewToken } from "./preview-token";
-import { offeringPublicPath, pagePublicPath, postPublicPath } from "../shared/content-paths";
+import { equipmentPublicPath, offeringPublicPath, pagePublicPath, postPublicPath } from "../shared/content-paths";
 import { getAuthorProfileForPreview } from "../authors/authors.service";
 import { publicPostDetailSchema } from "../posts/posts.contract";
 import { getTaxonomy } from "../taxonomy/taxonomy.service";
@@ -21,7 +21,7 @@ export async function readBuilderPreview(token: string | null | undefined) {
   if (claims?.kind !== "builder") return undefined;
   const preview = await findBuilderPreview(claims.id);
   if (!preview) return undefined;
-  const path = preview.document.kind === "post" ? postPublicPath(preview.document.values.slug, preview.document.values.type) : preview.document.kind === "page" ? pagePublicPath(preview.document.values.slug) : preview.document.kind === "equipment" ? `/equipment/${preview.document.values.slug}` : offeringPublicPath(preview.document.values.slug, preview.document.values.type);
+  const path = preview.document.kind === "post" ? postPublicPath(preview.document.values.slug, preview.document.values.type) : preview.document.kind === "page" ? pagePublicPath(preview.document.values.slug) : preview.document.kind === "equipment" ? equipmentPublicPath(preview.document.values.slug) : offeringPublicPath(preview.document.values.slug, preview.document.values.type);
   return path ? { ...preview, path } : undefined;
 }
 
@@ -33,7 +33,7 @@ export async function builderPreviewPublicContent(preview: NonNullable<Awaited<R
   if (preview.document.kind === "equipment") {
     const values = preview.document.values;
     const [all, groups, cover] = await Promise.all([getEquipment(true), getEquipmentGroups(), values.coverMediaId ? getMediaById(values.coverMediaId) : null]);
-    return { equipment: [...all.filter(item => item.id !== preview.documentId && item.slug !== values.slug), { ...values, id: preview.documentId ?? preview.id, groupName: groups.find(group => group.id === values.groupId)?.name ?? "", coverUrl: cover?.mimeType.startsWith("image/") ? cover.url : null, coverAlt: cover?.altText ?? null, version: 0, updatedAt: new Date() }] };
+    return { equipment: [...all.filter(item => item.id !== preview.documentId && item.slug !== values.slug), { ...values, id: preview.documentId ?? preview.id, groupName: groups.find(group => group.id === values.groupId)?.name ?? "", groupSlug: groups.find(group => group.id === values.groupId)?.slug ?? "", groupCoverMediaId: groups.find(group => group.id === values.groupId)?.coverMediaId ?? null, coverUrl: cover?.mimeType.startsWith("image/") ? cover.url : null, coverAlt: cover?.altText ?? null, version: 0, updatedAt: new Date() }] };
   }
   if (preview.document.kind === "post") {
     const values = preview.document.values;
