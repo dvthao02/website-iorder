@@ -127,7 +127,7 @@ async function HeroSectionContent({ data, first, frame }: { data: HeroData; firs
     const dark = skin.dark;
     const overlay = skin.color ? <div aria-hidden className="hero-fade absolute inset-0 -z-10" style={{ "--fade-color": skin.color, "--fade-opacity": skin.overlay / 100 } as CSSProperties} /> : <div aria-hidden className={`absolute inset-0 -z-10 ${style.overlay}`} />;
     return <section id={skin.anchor ?? undefined} className={`screen-hero relative isolate overflow-hidden border-b border-line ${skin.color ? "" : style.section}`} style={skin.color ? { backgroundColor: skin.color } : undefined} {...heroTop(first, dark ? "dark" : "light")}>
-      {image ? <>{many ? <HeroImages images={images} onLight={!dark} preload={first} sizes="100vw" variant="fill" /> : <Image alt={image.alt} className="-z-10 object-cover" data-builder-field="image" data-builder-item="hero.primary" fill preload={first} sizes="100vw" src={image.url} />}{overlay}{first && style.top && !skin.color ? <div aria-hidden className={`absolute inset-x-0 top-0 -z-10 h-[calc(var(--header-height)+160px)] ${style.top}`} /> : null}</> : null}
+      {image ? <>{many ? <HeroImages images={images} onLight={!dark} preload={first} sizes="100vw" variant="fill" /> : <Image alt={image.alt} className="-z-10 object-cover" data-builder-field="image" data-builder-item="hero.primary" fill preload={first} fetchPriority={first ? "high" : undefined} sizes="100vw" src={image.url} />}{overlay}{first && style.top && !skin.color ? <div aria-hidden className={`absolute inset-x-0 top-0 -z-10 h-[calc(var(--header-height)+160px)] ${style.top}`} /> : null}</> : null}
       <div {...box(skin, "flex min-h-[520px] items-center py-20 sm:min-h-[620px] lg:min-h-0 lg:pt-10 lg:pb-24")}><div className="max-w-2xl"><HeroText dark={dark} data={data} first={first} /></div></div>
     </section>;
   }
@@ -143,7 +143,7 @@ async function HeroSectionContent({ data, first, frame }: { data: HeroData; firs
       <div {...box(skin, `py-12 sm:py-16 ${image ? "lg:pt-10 lg:pb-24" : "lg:py-20"}`)}>
         <HeroText center dark={skin.dark} data={data} first={first} />
         {many ? <HeroImages className="mx-auto mt-10 max-w-4xl" imageClassName={frame} images={images} preload={first} sizes={sizes} variant="inline" />
-          : image ? <Image alt={image.alt} className={`mx-auto mt-10 max-w-4xl ${frame}`} data-builder-field="image" data-builder-item="hero.primary" height={800} preload={first} sizes={sizes} src={image.url} width={1400} /> : null}
+          : image ? <Image alt={image.alt} className={`mx-auto mt-10 max-w-4xl ${frame}`} data-builder-field="image" data-builder-item="hero.primary" height={800} preload={first} fetchPriority={first ? "high" : undefined} sizes={sizes} src={image.url} width={1400} /> : null}
       </div>
     </section>;
   }
@@ -157,7 +157,7 @@ async function HeroSectionContent({ data, first, frame }: { data: HeroData; firs
     <div {...box(skin, `hero-split grid items-center gap-12 py-12 sm:py-16 ${image ? `lg:pt-10 lg:pb-24 ${reverse ? "lg:grid-cols-[1fr_1.05fr]" : "lg:grid-cols-[1.05fr_1fr]"}` : "lg:py-20"}`)} data-reverse={reverse ? "" : undefined}>
       <div className={`${image ? "" : "max-w-3xl"} ${reverse ? "lg:order-2" : ""}`}><HeroText dark={skin.dark} data={data} first={first} /></div>
       {many ? <HeroImages className={reverse ? "lg:order-1" : ""} images={images} preload={first} sizes={splitSizes} variant="inline" />
-        : image ? <Image alt={image.alt} className={`h-auto w-full ${reverse ? "lg:order-1" : ""}`} data-builder-field="image" data-builder-item="hero.primary" height={800} preload={first} sizes={splitSizes} src={image.url} width={1200} /> : null}
+        : image ? <Image alt={image.alt} className={`h-auto w-full ${reverse ? "lg:order-1" : ""}`} data-builder-field="image" data-builder-item="hero.primary" height={800} preload={first} fetchPriority={first ? "high" : undefined} sizes={splitSizes} src={image.url} width={1200} /> : null}
     </div>
   </section>;
 }
@@ -183,7 +183,7 @@ async function PanelHero({ data, first, skin }: { data: HeroData; first: boolean
     const panels = entries.map((entry, index) => {
       const image = images[index];
       return <Fragment key={index}>
-        {image ? <>{galleries[index].length > 1 ? <HeroImages builderItem={panelItemId(index)} images={heroImagesOf(index, "")} onLight={!dark} preload={first && index === 0} sizes="100vw" variant="fill" /> : <Image alt={image.altText ?? ""} className="-z-10 object-cover" data-builder-field="image" data-builder-item={panelItemId(index)} fill preload={first && index === 0} sizes="100vw" src={image.url} />}{skin.color ? <div aria-hidden className="hero-fade absolute inset-0 -z-10" style={{ "--fade-color": skin.color, "--fade-opacity": skin.overlay / 100 } as CSSProperties} /> : <div aria-hidden className={`absolute inset-0 -z-10 ${style.overlay}`} />}</> : null}
+        {image ? <>{galleries[index].length > 1 ? <HeroImages builderItem={panelItemId(index)} images={heroImagesOf(index, "")} onLight={!dark} preload={first && index === 0} sizes="100vw" variant="fill" /> : <Image alt={image.altText ?? ""} className="-z-10 object-cover" data-builder-field="image" data-builder-item={panelItemId(index)} fill preload={first && index === 0} fetchPriority={(first && index === 0) ? "high" : undefined} sizes="100vw" src={image.url} />}{skin.color ? <div aria-hidden className="hero-fade absolute inset-0 -z-10" style={{ "--fade-color": skin.color, "--fade-opacity": skin.overlay / 100 } as CSSProperties} /> : <div aria-hidden className={`absolute inset-0 -z-10 ${style.overlay}`} />}</> : null}
         <div className="flex min-h-[420px] items-center sm:min-h-[520px] lg:min-h-0"><div className="max-w-2xl"><HeroText dark={dark} data={entry.text} first={first} headingAs={headingAs(index)} itemId={panelItemId(index)} /></div></div>
       </Fragment>;
     });
@@ -199,7 +199,7 @@ async function PanelHero({ data, first, skin }: { data: HeroData; first: boolean
       const image = images[index];
       return <div key={index}>
         <HeroText center dark={skin.dark} data={entry.text} first={first} headingAs={headingAs(index)} itemId={panelItemId(index)} />
-        {image ? (galleries[index].length > 1 ? <HeroImages builderItem={panelItemId(index)} className="mx-auto mt-10 max-w-4xl" imageClassName="h-auto w-full rounded-xl border border-line" images={heroImagesOf(index, entry.text.title ?? "")} preload={first && index === 0} sizes="(min-width: 1024px) 70vw, 100vw" variant="inline" /> : <Image alt={image.altText ?? entry.text.title ?? ""} className="mx-auto mt-10 h-auto w-full max-w-4xl rounded-xl border border-line" data-builder-field="image" data-builder-item={panelItemId(index)} height={800} preload={first && index === 0} sizes="(min-width: 1024px) 70vw, 100vw" src={image.url} width={1400} />) : null}
+        {image ? (galleries[index].length > 1 ? <HeroImages builderItem={panelItemId(index)} className="mx-auto mt-10 max-w-4xl" imageClassName="h-auto w-full rounded-xl border border-line" images={heroImagesOf(index, entry.text.title ?? "")} preload={first && index === 0} sizes="(min-width: 1024px) 70vw, 100vw" variant="inline" /> : <Image alt={image.altText ?? entry.text.title ?? ""} className="mx-auto mt-10 h-auto w-full max-w-4xl rounded-xl border border-line" data-builder-field="image" data-builder-item={panelItemId(index)} height={800} preload={first && index === 0} fetchPriority={(first && index === 0) ? "high" : undefined} sizes="(min-width: 1024px) 70vw, 100vw" src={image.url} width={1400} />) : null}
       </div>;
     });
     const surface = skinSection(skin, sectionTone);
@@ -215,7 +215,7 @@ async function PanelHero({ data, first, skin }: { data: HeroData; first: boolean
     const image = images[index];
     return <div className={`hero-split grid items-center gap-12 ${reverse ? "lg:grid-cols-[1fr_1.05fr]" : "lg:grid-cols-[1.05fr_1fr]"}`} data-reverse={reverse ? "" : undefined} key={index}>
       <div className={reverse ? "lg:order-2" : ""}><HeroText dark={skin.dark} data={entry.text} first={first} headingAs={headingAs(index)} itemId={panelItemId(index)} /></div>
-      {image ? (galleries[index].length > 1 ? <HeroImages builderItem={panelItemId(index)} className={reverse ? "lg:order-1" : ""} images={heroImagesOf(index, "")} preload={first && index === 0} sizes="(min-width: 1024px) 50vw, 100vw" variant="inline" /> : <Image alt={image.altText ?? ""} className={`h-auto w-full ${reverse ? "lg:order-1" : ""}`} data-builder-field="image" data-builder-item={panelItemId(index)} height={800} preload={first && index === 0} sizes="(min-width: 1024px) 50vw, 100vw" src={image.url} width={1200} />) : <div aria-hidden className="hidden lg:block" />}
+      {image ? (galleries[index].length > 1 ? <HeroImages builderItem={panelItemId(index)} className={reverse ? "lg:order-1" : ""} images={heroImagesOf(index, "")} preload={first && index === 0} sizes="(min-width: 1024px) 50vw, 100vw" variant="inline" /> : <Image alt={image.altText ?? ""} className={`h-auto w-full ${reverse ? "lg:order-1" : ""}`} data-builder-field="image" data-builder-item={panelItemId(index)} height={800} preload={first && index === 0} fetchPriority={(first && index === 0) ? "high" : undefined} sizes="(min-width: 1024px) 50vw, 100vw" src={image.url} width={1200} />) : <div aria-hidden className="hidden lg:block" />}
     </div>;
   });
   const surface = skinSection(skin, sectionTone);

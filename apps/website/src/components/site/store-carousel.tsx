@@ -102,7 +102,7 @@ export function StoreCarousel({ slides, label, variant, firstIndex = 0, eager = 
     <div className="slider__track" ref={track}>
       {slides.map((slide, index) => {
         const content = <>
-          {slide.image ? <span className={`slider__media slider__media--${slide.image.kind}`}><Image alt={slide.image.alt} className={slide.image.kind === "photo" ? "object-cover transition duration-700 group-hover:scale-[1.04]" : "object-contain transition duration-500 group-hover:scale-[1.03]"} fill loading={eager && index > 0 && index < 3 ? "eager" : undefined} preload={eager && index === 0} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 85vw" src={slide.image.url} /></span> : null}
+          {slide.image ? <span className={`slider__media slider__media--${slide.image.kind}`}><Image alt={slide.image.alt} className={slide.image.kind === "photo" ? "object-cover transition duration-700 group-hover:scale-[1.04]" : "object-contain transition duration-500 group-hover:scale-[1.03]"} fill loading={eager && index > 0 && index < 3 ? "eager" : undefined} preload={eager && index === 0} fetchPriority={(eager && index === 0) ? "high" : undefined} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 85vw" src={slide.image.url} /></span> : null}
           <span aria-hidden="true" className="slider__scrim" />
           <span className="slider__caption">
             <strong data-builder-field="title">{slide.title}</strong>

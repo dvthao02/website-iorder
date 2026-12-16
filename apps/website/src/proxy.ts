@@ -1,11 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getBranchSiteList, getEnabledRedirect } from "@/lib/backend";
+import { getBranchSiteList, getEnabledRedirect, getPublishingConfig } from "@/lib/backend";
 import { branchSiteHeader, branchSiteRoutePrefix } from "@/lib/branch-site";
 import { builtInRedirect, redirectLoopsBack } from "@iorder/shared/server/shared/legacy-paths";
 import { logger } from "@iorder/shared/server/shared/logger";
 import { builderPreviewHeader, fetchBuilderPreview } from "@/lib/builder-preview";
 import { localeCookieString } from "@/lib/locale-cookie";
 import { isSiteLocale } from "@iorder/shared/server/translations/locales";
+import { canonicalHostRedirect } from "@/lib/canonical-host-redirect";
+
+// Một trang chỉ có một địa chỉ: iorder.vn ↔ www.iorder.vn chuyển 301 sang tên miền chính ở CMS › SEO. Lỗi Backend thì bỏ qua bước này, không chặn trang.
+async function canonicalHostTarget(request: NextRequest) {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  try {
+    const config = await getPublishingConfig();
+    return canonicalHostRedirect({ requestHost: request.headers.get("x-forwarded-host") ?? request.headers.get("host"), siteUrl: config.siteUrl, allowIndexing: config.allowSearchIndexing, pathWithSearch: `${request.nextUrl.pathname}${request.nextUrl.search}` });
+  } catch (error) {
+    logger.warn("Không đọc được cấu hình website để chuyển hướng tên miền chính; tiếp tục hiển thị trang.", { request, error });
+    return null;
+  }
+}
 
 // Website nhánh (/ev, /<mã> tạo ở CMS) dùng chung một route app/(branches)/branch-site/[site]: /<mã>/… được rewrite về /branch-site/<mã>/…
 // (trình duyệt vẫn thấy /<mã>/…). Không đọc được danh sách nhánh thì để Next xử lý như trang thường (404), không chặn website.
@@ -67,6 +80,9 @@ export async function proxy(request: NextRequest) {
   // API calls are proxied to the backend through next.config.ts and never
   // participate in CMS URL redirects.
   if (pathname.startsWith("/api")) return NextResponse.next({ request: { headers: forwarded } });
+
+  const hostTarget = await canonicalHostTarget(request);
+  if (hostTarget) return NextResponse.redirect(hostTarget, 301);
 
   // Chọn ngôn ngữ bằng liên kết ?lang=en (nút đổi ngôn ngữ, hoặc liên kết chia sẻ): ghi cookie rồi chuyển về đúng địa chỉ không có ?lang để mỗi trang chỉ có một URL
   // (slug không đổi theo ngôn ngữ; công cụ tìm kiếm không gửi cookie nên vẫn thấy tiếng Việt). Giá trị lạ thì chỉ bỏ ?lang, không đổi cookie.

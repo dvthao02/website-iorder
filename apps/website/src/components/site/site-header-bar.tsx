@@ -44,14 +44,22 @@ function MegaPanel({ home, link, pathname }: { home: string; link: HeaderLink; p
   </div>;
 }
 
+// Logo hiển thị cao 44px (38px trên điện thoại): khai báo kích thước theo đúng tỉ lệ ảnh gốc để Next chỉ sinh bản ảnh vừa đủ (không phải bản 640px cho logo rộng ~140px) và trình duyệt giữ chỗ đúng, không giật bố cục khi ảnh về.
+function logoSize(logo: { width?: number | null; height?: number | null } | null, logoHeight = 44) {
+  const ratio = logo?.width && logo?.height ? logo.width / logo.height : 2.5;
+  return { logoHeight, logoWidth: Math.max(1, Math.round(logoHeight * ratio)) };
+}
+
 // Đầu trang: dính trên cùng, có bóng khi cuộn. Máy tính: menu ngang, mục có con mở bảng thả xuống
 // (nhiều mục thì chia 2 cột). Điện thoại: nút ☰ mở bảng menu toàn chiều ngang, mục có con gập/mở.
 // homeHref: trang chủ mà logo dẫn tới (website nhánh là trang chủ nhánh, vd. /ev); backLink: liên kết quay về website iOrder, chỉ website con có.
 // variant "branch": kiểu đầu trang của website nhánh (nền trắng cố định, menu dồn phải, mục đang xem là khối màu cao hết đầu trang);
 // tools: nút thêm đứng trước chọn ngôn ngữ (ô tìm sản phẩm của website EV).
-export function SiteHeaderBar({ actions, backLink = null, brand, homeHref = "/", languages, links, logo, tools = null, variant = "main" }: { actions: HeaderLink[]; backLink?: { label: string; url: string } | null; brand: string; homeHref?: string; languages: { current: SiteLocale; options: LanguageOption[] } | null; links: HeaderLink[]; logo: { url: string; alt: string } | null; tools?: ReactNode; variant?: "main" | "branch" }) {
+export function SiteHeaderBar({ actions, backLink = null, brand, homeHref = "/", languages, links, logo, parentBrand = null, tools = null, variant = "main" }: { actions: HeaderLink[]; backLink?: { label: string; url: string } | null; brand: string; homeHref?: string; languages: { current: SiteLocale; options: LanguageOption[] } | null; links: HeaderLink[]; logo: { url: string; alt: string; width?: number | null; height?: number | null } | null; parentBrand?: { href: string; label: string; logo: { url: string; width?: number | null; height?: number | null } | null } | null; tools?: ReactNode; variant?: "main" | "branch" }) {
   const pathname = usePathname();
   const home = homeHref;
+  const { logoHeight, logoWidth } = logoSize(logo);
+  const parentLogo = logoSize(parentBrand?.logo ?? null, 28);
   const t = useT();
   const [scrolled, setScrolled] = useState(false);
   // Menu điện thoại gắn với đường dẫn lúc mở: chuyển trang là tự đóng.
@@ -115,10 +123,12 @@ export function SiteHeaderBar({ actions, backLink = null, brand, homeHref = "/",
 
   // Bảng menu điện thoại nằm ngoài <header>: header có backdrop-filter nên phần tử fixed bên trong sẽ bị định vị theo header.
   // "Bỏ qua tới nội dung chính": phần tử đầu tiên khi bấm Tab, chỉ hiện khi được focus (người dùng bàn phím, trình đọc màn hình).
-  return <><a className="skip-link" href="#noi-dung">{t("header.skipToContent")}</a><header className={`site-header${variant === "branch" ? " site-header--ev" : ""}${scrolled || mobileOpen ? " site-header--scrolled" : ""}`}>
+  return <><a className="skip-link" href="#noi-dung">{t("header.skipToContent")}</a><header data-builder-region="header" className={`site-header${variant === "branch" ? " site-header--ev" : ""}${scrolled || mobileOpen ? " site-header--scrolled" : ""}`}>
     <div className="site-header__inner">
+      {/* Website nhánh: ô logo iOrder dẫn về website chính, đứng trước thương hiệu của nhánh và ngăn bằng một vạch. Chưa có logo riêng thì nhánh chỉ hiện tên không lặp chữ iOrder (iOrder EV → EV), không kèm ô chữ i vì logo iOrder đã đứng ngay bên cạnh. */}
+      {parentBrand ? <><Link aria-label={parentBrand.label} className="site-header__parent" href={parentBrand.href}>{parentBrand.logo ? <Image alt="" height={parentLogo.logoHeight} loading="eager" src={parentBrand.logo.url} width={parentLogo.logoWidth} /> : <span aria-hidden="true">iOrder</span>}</Link><span aria-hidden="true" className="site-header__divider" /></> : null}
       <Link aria-label={t("header.homeLink", { brand })} className="brand" href={homeHref}>
-        {logo ? <Image alt={logo.alt} className="h-[2.75rem] w-auto max-sm:h-[2.375rem]" height={80} preload src={logo.url} width={200} /> : <><span aria-hidden="true" className="brand__mark">i</span>{brand}</>}
+        {logo ? <Image alt={logo.alt} className="h-[2.75rem] w-auto max-sm:h-[2.375rem]" height={logoHeight} preload src={logo.url} width={logoWidth} /> : parentBrand ? <span className="brand__word">{brand.replace(/^i?order\s+/i, "") || brand}</span> : <><span aria-hidden="true" className="brand__mark">i</span>{brand}</>}
       </Link>
 
       <nav aria-label={t("header.mainNavigation")} className="site-nav" ref={navRef}>
@@ -137,7 +147,7 @@ export function SiteHeaderBar({ actions, backLink = null, brand, homeHref = "/",
       </nav>
 
       <div className="site-header__actions">
-        {backLink ? <Link className="site-header__back" href={backLink.url}><ArrowLeft aria-hidden="true" size={16} />{backLink.label}</Link> : null}
+        {backLink && !parentBrand ? <Link className="site-header__back" href={backLink.url}><ArrowLeft aria-hidden="true" size={16} />{backLink.label}</Link> : null}
         {tools}
         {languages ? <LanguageSwitcher current={languages.current} options={languages.options} pathname={pathname} /> : null}
         {actions.map((action, index) => <Link className={index === actions.length - 1 ? "header-cta header-cta--primary" : "header-cta header-cta--secondary"} href={action.url} key={action.key} {...external(action)}>{action.label}</Link>)}

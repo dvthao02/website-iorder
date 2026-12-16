@@ -35,7 +35,7 @@ export async function NewsFeatured({ posts }: { posts: PublicPostSummary[] }) {
   if (!lead) return null;
   return <section aria-label={t("news.featuredLabel")} className="news-featured site-container">
     <Link className="news-lead group" href={newsPostPath(lead)}>
-      {lead.cover ? <Image alt={lead.cover.altText ?? lead.title} className="news-lead__image" height={450} preload sizes="(min-width: 1024px) 58vw, 100vw" src={lead.cover.url} width={800} /> : null}
+      {lead.cover ? <Image alt={lead.cover.altText ?? lead.title} className="news-lead__image" height={450} preload fetchPriority="high" sizes="(min-width: 1024px) 58vw, 100vw" src={lead.cover.url} width={800} /> : null}
       <p className="news-meta"><span className="news-meta__topic">{newsLabel(lead, t)}</span><span>{postDate(lead)}</span></p>
       <h2 className="news-lead__title">{lead.title}</h2>
       {lead.excerpt ? <p className="news-lead__excerpt">{lead.excerpt}</p> : null}

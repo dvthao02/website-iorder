@@ -17,5 +17,5 @@ export async function SiteHeader() {
     children: descendantsOf(enabled, item.key).map((child) => ({ key: child.key, label: child.label, url: child.url, target: child.target, children: [] })),
   }));
   const actions = (ctas ?? []).filter((item) => item.isEnabled && item.parentKey === null).slice(0, 2).map((item) => ({ key: item.key, label: item.label, url: item.url, target: item.target, children: [] }));
-  return <SiteHeaderBar actions={actions} brand={profile?.companyName ?? "iOrder"} languages={languages.length > 1 ? { current: locale, options: languages } : null} links={links} logo={logo ? { url: logo.url, alt: logo.altText ?? profile?.companyName ?? "iOrder" } : null} />;
+  return <SiteHeaderBar actions={actions} brand={profile?.companyName ?? "iOrder"} languages={languages.length > 1 ? { current: locale, options: languages } : null} links={links} logo={logo ? { url: logo.url, alt: logo.altText ?? profile?.companyName ?? "iOrder", width: logo.width, height: logo.height } : null} />;
 }

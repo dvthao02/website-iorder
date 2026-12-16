@@ -10,6 +10,7 @@ import { FloatingActions } from "@/components/site/floating-actions";
 import { PreviewBanner } from "@/components/site/preview-banner";
 import { getBuilderPreviewContext } from "@/lib/builder-preview";
 import { requireBranchSite } from "@/lib/branch-site";
+import { branchExternalLinks } from "@/lib/branch-external-links";
 
 // Khung riêng của một website nhánh (vd. /ev): header, chân trang và nút liên hệ nổi lấy từ CMS › Website nhánh › Giao diện & điều hướng,
 // không dùng header/chân trang và cửa sổ tư vấn của website chính. Nội dung từng trang là Trang CMS có slug bằng mã nhánh (trang chủ)
@@ -23,12 +24,13 @@ export async function BranchSiteLayout({ children, siteId }: { children: ReactNo
     if (status === "deleted") permanentRedirect("/");
     redirect("/");
   }
+  const links = branchExternalLinks(externalLinks, frame);
   return <div className="site-shell" data-site={siteId}>
     {builder ? <BuilderPreviewBridge parentOrigin={builder.parentOrigin} /> : null}
     {draft.isEnabled ? <PreviewBanner /> : null}
     <BranchSiteHeader siteId={siteId} />
     {children}
     <BranchSiteFooter siteId={siteId} />
-    <FloatingActions email={frame.email ?? profile?.supportEmail ?? profile?.salesEmail ?? null} facebook={externalLinks?.facebook ?? null} hotline={frame.hotline ?? profile?.hotline ?? null} zalo={externalLinks?.zalo ?? null} />
+    {frame.showFloatingActions === false ? null : <FloatingActions email={frame.email ?? profile?.supportEmail ?? profile?.salesEmail ?? null} facebook={links?.facebook ?? null} hotline={frame.hotline ?? profile?.hotline ?? null} zalo={links?.zalo ?? null} />}
   </div>;
 }

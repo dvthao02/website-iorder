@@ -21,6 +21,6 @@ export function FitImage({ alt, builderField, builderItem, className = "", prelo
 }) {
   return <>
     <Image alt="" aria-hidden="true" className="scale-125 object-cover opacity-80 blur-2xl" fill sizes="96px" src={url} />
-    <Image alt={alt} className={`object-contain ${className}`.trim()} data-builder-field={builderField} data-builder-item={builderItem} fill preload={preload} sizes={sizes} src={url} />
+    <Image alt={alt} className={`object-contain ${className}`.trim()} data-builder-field={builderField} data-builder-item={builderItem} fill preload={preload} fetchPriority={preload ? "high" : undefined} sizes={sizes} src={url} />
   </>;
 }

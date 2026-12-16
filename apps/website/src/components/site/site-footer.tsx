@@ -127,7 +127,7 @@ export async function SiteFooter({ profile, navigation, externalLinks, config, s
   const infoOrder = (config.subOrder ?? footerSubGroups).filter((key) => infoSections[key]);
   if (!showProfile && !groups.length && !infoOrder.length && !showBottom) return null;
 
-  return <footer className="site-footer">
+  return <footer className="site-footer" data-builder-region="footer">
     <div className="site-footer__frame">
       {showProfile || groups.length ? <div className={`site-footer__main${showProfile ? "" : " site-footer__main--no-profile"}${groups.length ? "" : " site-footer__main--no-menus"}`}>
         {showProfile ? <section aria-label={t("footer.about", { company: companyName })} className="site-footer__profile">

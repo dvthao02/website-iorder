@@ -42,8 +42,8 @@ export function HeroImages({ images, preload, variant, sizes, className = "", im
         {fill
           ? cover && fit === "contain"
             ? <FitImage alt={image.alt} builderField="image" builderItem={builderItem ?? undefined} className={imageClassName} preload={preload && index === 0} sizes={sizes} url={image.url} />
-            : <Image alt={image.alt} className={cover ? imageClassName : "object-cover"} data-builder-field="image" data-builder-item={builderItem ?? undefined} fill preload={preload && index === 0} sizes={sizes} src={image.url} />
-          : <Image alt={image.alt} className={imageClassName} data-builder-field="image" data-builder-item={builderItem ?? undefined} height={800} preload={preload && index === 0} sizes={sizes} src={image.url} width={1200} />}
+            : <Image alt={image.alt} className={cover ? imageClassName : "object-cover"} data-builder-field="image" data-builder-item={builderItem ?? undefined} fill preload={preload && index === 0} fetchPriority={(preload && index === 0) ? "high" : undefined} sizes={sizes} src={image.url} />
+          : <Image alt={image.alt} className={imageClassName} data-builder-field="image" data-builder-item={builderItem ?? undefined} height={800} preload={preload && index === 0} fetchPriority={(preload && index === 0) ? "high" : undefined} sizes={sizes} src={image.url} width={1200} />}
       </div>)}
     </div>
     {count > 1 && cover ? <div aria-hidden="true" className="hero-images__dots">{images.map((_, index) => <span className={index === active ? "hero-images__dot hero-images__dot--active" : "hero-images__dot"} key={index} />)}</div> : null}

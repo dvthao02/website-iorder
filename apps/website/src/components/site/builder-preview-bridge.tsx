@@ -34,7 +34,12 @@ export function BuilderPreviewBridge({ parentOrigin }: { parentOrigin: string })
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest("a,button[type='submit']")) { event.preventDefault(); event.stopImmediatePropagation(); }
       const section = target?.closest<HTMLElement>("[data-builder-block]");
-      if (!section) return;
+      if (!section) {
+        // Đầu trang / chân trang: thành phần dùng chung, không có khối để mở; CMS chỉ báo nơi sửa.
+        const region = target?.closest<HTMLElement>("[data-builder-region]")?.dataset.builderRegion;
+        if (region === "header" || region === "footer") editor.postMessage({ type: "iorder:select-region", region }, parentOrigin);
+        return;
+      }
       const index = Number(section.dataset.builderBlock);
       highlight(index);
       // Mã của mục con và trường vừa bấm (gắn sẵn trên phần tử bằng data-builder-item / data-builder-field): CMS chọn đúng theo mã, không đoán theo chữ.
@@ -83,5 +88,5 @@ export function BuilderPreviewBridge({ parentOrigin }: { parentOrigin: string })
       window.removeEventListener("pagehide", saveScroll); document.removeEventListener("click", select, true); document.removeEventListener("submit", preventSubmit, true); window.removeEventListener("message", receive); timers.forEach(timer => window.clearTimeout(timer)); active?.classList.remove("builder-preview-selected"); };
   }, [parentOrigin]);
   // Canvas nằm trong khung nhỏ: thanh cuộn của trang xem trước làm rất mảnh (3px; ghi đè `* { scrollbar-width: thin }` của website) để khỏi chiếm chỗ.
-  return <style>{"[data-builder-block]{cursor:pointer}[data-builder-item]:hover{outline:1px solid rgba(37,99,235,.35);outline-offset:-1px}[data-builder-field]:hover{outline:1px dashed #2563eb;outline-offset:2px}.builder-preview-selected{outline:2px solid #2563eb;outline-offset:-2px}html,body{overscroll-behavior:contain}.screen-hero,.screen-hero[data-hero-top]{min-height:min(100svh,800px)!important}section .hero-slider{height:min(max(100svh - var(--header-height),520px),700px)!important}[data-hero-flush] .hero-slider{height:min(max(100svh,560px),800px)!important}html{scrollbar-width:auto;scrollbar-color:auto}html::-webkit-scrollbar{width:3px;height:3px}html::-webkit-scrollbar-thumb{border-radius:999px;background:#c3ccd8}html::-webkit-scrollbar-track{background:transparent}@supports (-moz-appearance:none){html{scrollbar-width:thin}}"}</style>;
+  return <style>{"[data-builder-block],[data-builder-region]{cursor:pointer}[data-builder-region]:hover{outline:2px dashed #2563eb;outline-offset:-2px}[data-builder-item]:hover{outline:1px solid rgba(37,99,235,.35);outline-offset:-1px}[data-builder-field]:hover{outline:1px dashed #2563eb;outline-offset:2px}.builder-preview-selected{outline:2px solid #2563eb;outline-offset:-2px}html,body{overscroll-behavior:contain}.screen-hero,.screen-hero[data-hero-top]{min-height:min(100svh,800px)!important}section .hero-slider{height:min(max(100svh - var(--header-height),520px),700px)!important}[data-hero-flush] .hero-slider{height:min(max(100svh,560px),800px)!important}html{scrollbar-width:auto;scrollbar-color:auto}html::-webkit-scrollbar{width:3px;height:3px}html::-webkit-scrollbar-thumb{border-radius:999px;background:#c3ccd8}html::-webkit-scrollbar-track{background:transparent}@supports (-moz-appearance:none){html{scrollbar-width:thin}}"}</style>;
 }

@@ -94,7 +94,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
           </p>
           {post.excerpt ? <p className="article-lead" data-builder-field="excerpt">{post.excerpt}</p> : null}
           <ShareLinks />
-          {post.cover ? <Image alt={post.cover.altText ?? post.title} className="article-cover" data-builder-field="cover" height={630} preload sizes="(min-width: 1024px) 760px, 100vw" src={post.cover.url} width={1200} /> : null}
+          {post.cover ? <Image alt={post.cover.altText ?? post.title} className="article-cover" data-builder-field="cover" height={630} preload fetchPriority="high" sizes="(min-width: 1024px) 760px, 100vw" src={post.cover.url} width={1200} /> : null}
           <ArticleSummary points={summary} t={t} />
           {/* Mục lục: máy tính nằm ở cột bên và bám theo khi cuộn; điện thoại là hộp đầu bài. */}
           <div className="article-body" data-builder-field="content"><PostContent altSubject={post.title} document={document} t={t} tocClassName="lg:hidden" /></div>

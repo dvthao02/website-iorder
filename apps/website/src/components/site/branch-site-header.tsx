@@ -1,5 +1,5 @@
 import { branchProductsPath, type BranchSiteId } from "@iorder/shared/server/shared/branch-site-paths";
-import { getBranchNavigation, getBranchSiteFrame, getEquipment, getMediaById, getSiteLocales } from "@/lib/backend";
+import { getBranchNavigation, getBranchSiteFrame, getEquipment, getMediaById, getSiteLocales, getSiteProfile } from "@/lib/backend";
 import { branchCategoryHref, branchProducts, catalogCategories } from "@/lib/branch-catalog";
 import { getLocale } from "@/lib/locale";
 import { requireBranchSite } from "@/lib/branch-site";
@@ -16,8 +16,10 @@ export async function BranchSiteHeader({ siteId }: { siteId: BranchSiteId }) {
   const productsPath = branchProductsPath(site);
   const [frame, items, siteLocales, locale] = await Promise.all([getBranchSiteFrame(siteId), getBranchNavigation(siteId, "header"), getSiteLocales(), getLocale()]);
   const languages = siteLocales.filter(isSiteLocale).map((code: SiteLocale) => ({ code, short: code.toUpperCase(), name: siteLocaleName(code) }));
-  // Chưa có logo riêng thì hiện chữ thương hiệu, không mượn logo iOrder (khách dễ tưởng vẫn ở website chính).
+  // Chưa có logo riêng thì hiện chữ thương hiệu của nhánh. Logo iOrder nằm ở ô riêng bên trái (dẫn về website chính), không thay cho thương hiệu nhánh.
   const logo = frame.logoMediaId ? await getMediaById(frame.logoMediaId) : null;
+  const parentLogoId = frame.showParentLogo ? frame.parentLogoMediaId ?? (await getSiteProfile())?.logoMediaId ?? null : null;
+  const parentLogo = parentLogoId ? await getMediaById(parentLogoId) : null;
   const enabled = (items ?? []).filter((item) => item.isEnabled);
   const links: HeaderLink[] = enabled.filter((item) => item.parentKey === null).map((item) => ({
     key: item.key, label: item.label, url: item.url, target: item.target,
@@ -48,7 +50,8 @@ export async function BranchSiteHeader({ siteId }: { siteId: BranchSiteId }) {
     homeHref={site.path}
     languages={languages.length > 1 ? { current: locale, options: languages } : null}
     links={links}
-    logo={logo ? { url: logo.url, alt: logo.altText ?? frame.brandName } : null}
+    parentBrand={frame.showParentLogo ? { href: frame.backUrl, label: frame.backLabel, logo: parentLogo ? { url: parentLogo.url, width: parentLogo.width, height: parentLogo.height } : null } : null}
+    logo={logo ? { url: logo.url, alt: logo.altText ?? frame.brandName, width: logo.width, height: logo.height } : null}
     tools={site.hasProducts ? <BranchHeaderSearch action={productsPath} /> : null}
     variant="branch"
   />;

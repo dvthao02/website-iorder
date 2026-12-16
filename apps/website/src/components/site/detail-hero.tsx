@@ -36,11 +36,11 @@ function HeroMedia({ image, slides, imageStyle }: { image: DetailImage; slides: 
   if (imageStyle === "product") {
     return <div className="rounded-card border border-line bg-white p-4 shadow-card" data-builder-field="image">{slides
       ? <HeroImages builderItem={null} imageClassName="aspect-[4/3] w-full rounded-xl bg-slate-50 object-contain p-4" images={slides} onLight preload sizes={imageSizes} variant="inline" />
-      : <Image alt={image.alt} className="aspect-[4/3] w-full rounded-xl bg-slate-50 object-contain p-4" height={image.height ?? 750} preload sizes={imageSizes} src={image.url} width={image.width ?? 1000} />}</div>;
+      : <Image alt={image.alt} className="aspect-[4/3] w-full rounded-xl bg-slate-50 object-contain p-4" height={image.height ?? 750} preload fetchPriority="high" sizes={imageSizes} src={image.url} width={image.width ?? 1000} />}</div>;
   }
   return slides
     ? <HeroImages builderItem={null} imageClassName="h-auto w-full rounded-card border border-line bg-white shadow-card" images={slides} onLight preload sizes={imageSizes} variant="inline" />
-    : <Image alt={image.alt} className="h-auto w-full rounded-card border border-line bg-white shadow-card" data-builder-field="image" height={image.height ?? 630} preload sizes={imageSizes} src={image.url} width={image.width ?? 1200} />;
+    : <Image alt={image.alt} className="h-auto w-full rounded-card border border-line bg-white shadow-card" data-builder-field="image" height={image.height ?? 630} preload fetchPriority="high" sizes={imageSizes} src={image.url} width={image.width ?? 1200} />;
 }
 
 export async function DetailHero(props: DetailHeroProps) {

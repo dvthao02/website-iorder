@@ -29,7 +29,7 @@ export function HeroSlider({ slides, preload }: { slides: HeroSlide[]; preload: 
 
   return <div aria-label={t("carousel.sliderLabel")} aria-roledescription="carousel" className="hero-slider" onBlur={() => setPaused(false)} onFocus={() => setPaused(true)} onKeyDown={(event) => { if (event.key === "ArrowLeft") go(active - 1); if (event.key === "ArrowRight") go(active + 1); }} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} role="region">
     {slides.map((slide, index) => <div aria-hidden={index !== active} aria-label={`${index + 1} / ${count}`} aria-roledescription="slide" className={index === active ? "hero-slider__slide hero-slider__slide--active" : "hero-slider__slide"} key={`${slide.url}-${index}`} role="group">
-      <Image alt={slide.alt} className="object-cover" data-builder-field="image" data-builder-item={`slides:${index}`} fill preload={preload && index === 0} sizes="100vw" src={slide.url} />
+      <Image alt={slide.alt} className="object-cover" data-builder-field="image" data-builder-item={`slides:${index}`} fill preload={preload && index === 0} fetchPriority={(preload && index === 0) ? "high" : undefined} sizes="100vw" src={slide.url} />
       {slide.title || slide.description || slide.action ? <div className="hero-slider__overlay"><div className="site-container">
         <div className="max-w-2xl">
           {slide.title ? <p className="mb-0 text-3xl leading-tight font-bold tracking-tight text-white sm:text-5xl" data-builder-field="title" data-builder-item={`slides:${index}`}>{slide.title}</p> : null}

@@ -14,5 +14,5 @@ export function CoverPhoto({ photos, alt, className, sizes, preload = false, fit
   if (!photo) return null;
   return fit === "contain"
     ? <FitImage alt={photo.altText ?? alt} builderField="image" className={className} preload={preload} sizes={sizes} url={photo.url} />
-    : <Image alt={photo.altText ?? alt} className={className} data-builder-field="image" fill preload={preload} sizes={sizes} src={photo.url} />;
+    : <Image alt={photo.altText ?? alt} className={className} data-builder-field="image" fill preload={preload} fetchPriority={preload ? "high" : undefined} sizes={sizes} src={photo.url} />;
 }
