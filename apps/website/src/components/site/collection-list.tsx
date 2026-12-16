@@ -104,7 +104,7 @@ export async function EquipmentCard({ item, Heading = "h3" }: { item: EquipmentI
       {item.summary ? <p className="equipment-tile__meta m-0 line-clamp-2">{item.summary}</p> : null}
       <div className="mt-auto flex flex-col items-center gap-1 pt-3">
         <p className="equipment-tile__price mb-0">{equipmentPriceText(item.priceVnd, t)}</p>
-        <span className="equipment-tile__meta">{t("common.warranty", { months: item.warrantyMonths })}</span>
+        {item.warrantyMonths !== null ? <span className="equipment-tile__meta">{t("common.warranty", { months: item.warrantyMonths })}</span> : null}
         <span className="text-small font-semibold text-brand-700 group-hover:underline">{t("common.viewDetail")}</span>
       </div>
     </div>

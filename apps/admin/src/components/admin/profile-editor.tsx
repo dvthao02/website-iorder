@@ -23,7 +23,7 @@ import { AdminRowEditIcon } from "./ui/admin-row-title";
 import { AdminSidePanel } from "./ui/admin-side-panel";
 
 const fields = [
-  ["companyName", "Tên doanh nghiệp"], ["legalName", "Tên pháp lý"], ["hotline", "Hotline"],
+  ["companyName", "Tên doanh nghiệp"], ["legalName", "Tên pháp lý"], ["taxCode", "Mã số thuế"], ["hotline", "Hotline"],
   ["salesEmail", "Email kinh doanh"], ["supportEmail", "Email hỗ trợ"], ["workingHours", "Giờ làm việc"], ["address", "Địa chỉ"],
 ] as const;
 type BankRow = BankAccount & { id: string; index: number };
@@ -44,7 +44,7 @@ export function ProfileEditor({ initial, initialVersion }: { initial: ProfileInp
   const canUpdate = can("settings.update");
   // `profile` là bản đã lưu trên máy chủ; `form` là bản nháp đang sửa trong khung "Chỉnh sửa thông tin" (không chứa thay đổi tài khoản ngân hàng, mục này có khung riêng và lưu ngay).
   const [profile, setProfile] = useState<ProfileInput>(() => initial ?? {
-    companyName: "", legalName: null, hotline: null, supportEmail: null,
+    companyName: "", legalName: null, taxCode: null, hotline: null, supportEmail: null,
     salesEmail: null, address: null, workingHours: null, bankAccounts: [], logoMediaId: null,
   });
   const [form, setForm] = useState<ProfileInput>(profile);
@@ -58,6 +58,7 @@ export function ProfileEditor({ initial, initialVersion }: { initial: ProfileInp
   const validation = useAdminFormValidation<keyof ProfileInput>("profile", {
     companyName: { label: "Tên doanh nghiệp", message: "Nhập tên doanh nghiệp từ 1 đến 220 ký tự." },
     legalName: { label: "Tên pháp lý", message: "Tên pháp lý không vượt quá 220 ký tự." },
+    taxCode: { label: "Mã số thuế", message: "Mã số thuế gồm 10 chữ số (chi nhánh thêm -3 số, ví dụ 0312345678-001) hoặc để trống." },
     hotline: { label: "Hotline", message: "Hotline không vượt quá 60 ký tự." },
     supportEmail: { label: "Email hỗ trợ", message: "Nhập email hợp lệ (tối đa 320 ký tự) hoặc để trống." },
     salesEmail: { label: "Email kinh doanh", message: "Nhập email hợp lệ (tối đa 320 ký tự) hoặc để trống." },
@@ -140,6 +141,7 @@ export function ProfileEditor({ initial, initialVersion }: { initial: ProfileInp
       row("logoMediaId", "Logo", profile.logoMediaId ? <AdminMediaSummary label="Đã chọn logo" mediaId={profile.logoMediaId} /> : null, "Chưa chọn logo"),
       row("companyName", "Tên doanh nghiệp", profile.companyName),
       row("legalName", "Tên pháp lý", profile.legalName),
+      row("taxCode", "Mã số thuế", profile.taxCode, "Chưa nhập (website không hiện dòng mã số thuế)"),
     ] },
     { title: "Liên hệ", description: "Khách dùng để gọi và gửi thư, hiện ở chân trang và trang Liên hệ.", rows: [
       row("hotline", "Hotline", profile.hotline),
@@ -164,7 +166,7 @@ export function ProfileEditor({ initial, initialVersion }: { initial: ProfileInp
     <AdminEditPanel busy={busy} canUpdate={canUpdate} dirty={isDirty} id="profile-editor" isOpen={panel.isOpen} label="Chỉnh sửa thông tin doanh nghiệp" note="Chưa đăng lên website cho tới khi bấm “Lưu thông tin”." onCancel={() => void panel.cancel()} onSubmit={submit} pending={isUploading} saveLabel="Lưu thông tin" title="Thông tin doanh nghiệp">
       {validation.summary}
       <fieldset className="grid gap-4" disabled={busy || isUploading || !canUpdate}>
-        {fields.map(([key, label]) => <AdminFormField error={validation.message(key)} id={validation.props(key).id} key={key} label={label} hint={key === "address" ? "Mỗi dòng một văn phòng hoặc chi nhánh, ví dụ: Đà Nẵng: 21 Phạm Nhữ Tăng, Phường Thanh Khê, Thành phố Đà Nẵng. Hiện ở chân trang website." : undefined}>
+        {fields.map(([key, label]) => <AdminFormField error={validation.message(key)} id={validation.props(key).id} key={key} label={label} hint={key === "address" ? "Mỗi dòng một văn phòng hoặc chi nhánh, ví dụ: Đà Nẵng: 21 Phạm Nhữ Tăng, Phường Thanh Khê, Thành phố Đà Nẵng. Hiện ở chân trang website." : key === "taxCode" ? "Theo giấy chứng nhận đăng ký doanh nghiệp. Hiện ở chân trang và dữ liệu doanh nghiệp gửi Google; để trống nếu chưa chắc." : undefined}>
           {key === "address"
             ? <textarea {...validation.props(key)} className="block w-full" name={key} onChange={(event) => setForm((current) => ({ ...current, [key]: event.target.value || null }))} rows={4} value={form[key] ?? ""} />
             : <input {...validation.props(key)} className="block w-full" name={key} onChange={(event) => setForm((current) => ({ ...current, [key]: key === "companyName" ? event.target.value : event.target.value || null }))} required={key === "companyName"} type={key.endsWith("Email") ? "email" : "text"} value={form[key] ?? ""} />}

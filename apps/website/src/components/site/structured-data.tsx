@@ -2,7 +2,7 @@ import type { ProfileInput } from "@iorder/shared/server/settings/profile.contra
 import type { ExternalLinks } from "@iorder/shared/server/settings/external-links.contract";
 import type { PublishingConfig } from "@iorder/shared/server/settings/publishing.contract";
 import { addressLines } from "@/lib/address-lines";
-import { organizationId, serializeJsonLd, siteLanguage, websiteId } from "@/lib/structured-data";
+import { brandProfileUrls, organizationId, serializeJsonLd, siteLanguage, websiteId } from "@/lib/structured-data";
 
 type StructuredDataProps = {
   config: PublishingConfig;
@@ -19,7 +19,8 @@ export function StructuredData({ config, externalLinks, logoUrl, profile }: Stru
   const site = config.siteUrl;
   const absoluteUrl = (path: string) => (site ? new URL(path, site).toString() : path);
   // Kênh chính thức của thương hiệu: mạng xã hội và trang ứng dụng trên App Store/Google Play giúp Google gom đúng thực thể.
-  const sameAs = [externalLinks?.facebook, externalLinks?.zalo, externalLinks?.youtube, externalLinks?.appStore, externalLinks?.googlePlay].filter((url): url is string => Boolean(url));
+  // Liên kết trang tìm kiếm (đặt tạm khi chưa có kênh/ứng dụng thật) bị bỏ, vì không phải hồ sơ của iOrder.
+  const sameAs = brandProfileUrls([externalLinks?.facebook, externalLinks?.zalo, externalLinks?.youtube, externalLinks?.appStore, externalLinks?.googlePlay]);
   const contactPoints = [
     profile.hotline ? { "@type": "ContactPoint", contactType: "customer service", telephone: profile.hotline, availableLanguage: "vi" } : null,
     profile.supportEmail ? { "@type": "ContactPoint", contactType: "technical support", email: profile.supportEmail, availableLanguage: "vi" } : null,
@@ -40,6 +41,7 @@ export function StructuredData({ config, externalLinks, logoUrl, profile }: Stru
     address: postalAddresses.length === 1 ? postalAddresses[0] : postalAddresses.length ? postalAddresses : undefined,
     contactPoint: contactPoints.length ? contactPoints : undefined,
     sameAs: sameAs.length ? sameAs : undefined,
+    taxID: profile.taxCode?.trim() || undefined,
   };
   const website = site ? { "@context": "https://schema.org", "@type": "WebSite", "@id": websiteId(site), name: config.defaultTitle ?? profile.companyName, url: site, inLanguage: siteLanguage, publisher: { "@id": organizationId(site) } } : undefined;
 

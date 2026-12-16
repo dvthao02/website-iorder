@@ -3,6 +3,11 @@
 
 export type LlmsLink = { title: string; url: string; description?: string | null };
 export type LlmsSection = { title: string; links: readonly LlmsLink[] };
+/** Hỏi–đáp lấy nguyên văn từ trang Câu hỏi thường gặp: trợ lý AI trích được câu trả lời chính thức thay vì tự đoán. */
+export type LlmsFaq = { title: string; url: string; items: readonly { question: string; answer: string }[] };
+
+const maxFaqItems = 30;
+const faqAnswerLimit = 400;
 
 const descriptionLimit = 220;
 
@@ -26,12 +31,26 @@ function linkLine(link: LlmsLink) {
 }
 
 /** Dựng nội dung llms.txt. Mỗi URL chỉ xuất hiện một lần (mục đầu tiên giữ); mục không còn liên kết thì bỏ. */
-export function buildLlmsTxt(input: { name: string; summary: string | null; notes?: readonly string[]; sections: readonly LlmsSection[] }) {
+export function buildLlmsTxt(input: { name: string; summary: string | null; notes?: readonly string[]; sections: readonly LlmsSection[]; faq?: LlmsFaq | null }) {
   const seen = new Set<string>();
   const lines = [`# ${linkTitle(input.name) || "Website"}`, ""];
   if (input.summary && oneLine(input.summary)) lines.push(`> ${oneLine(input.summary)}`, "");
   for (const note of input.notes ?? []) if (oneLine(note)) lines.push(oneLine(note), "");
+  const faqItems = (input.faq?.items ?? []).filter((item) => oneLine(item.question) && oneLine(item.answer)).slice(0, maxFaqItems);
+  let faqWritten = false;
+  const writeFaq = () => {
+    if (faqWritten || !input.faq || !faqItems.length) return;
+    faqWritten = true;
+    lines.push(`## ${linkTitle(input.faq.title)}`, "", `Nguồn: [${linkTitle(input.faq.title)}](${input.faq.url})`, "");
+    for (const item of faqItems) {
+      const answer = oneLine(item.answer);
+      lines.push(`- **${oneLine(item.question).replace(/\*/g, "")}** ${answer.length <= faqAnswerLimit ? answer : `${answer.slice(0, faqAnswerLimit - 1).trimEnd()}…`}`);
+    }
+    lines.push("");
+  };
   for (const section of input.sections) {
+    // Mục "Optional" theo llmstxt.org luôn ở cuối, nên hỏi–đáp đứng ngay trước nó.
+    if (section.title === "Optional") writeFaq();
     const links = section.links.filter((link) => {
       if (!link.title.trim() || seen.has(link.url)) return false;
       seen.add(link.url);
@@ -40,5 +59,6 @@ export function buildLlmsTxt(input: { name: string; summary: string | null; note
     if (!links.length) continue;
     lines.push(`## ${linkTitle(section.title)}`, "", ...links.map(linkLine), "");
   }
+  writeFaq();
   return `${lines.join("\n").trimEnd()}\n`;
 }

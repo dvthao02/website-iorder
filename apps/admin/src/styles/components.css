@@ -2414,4 +2414,23 @@
     html .admin-pagination .admin-button { min-width: 40px; }
     html .admin-popup-slider input.admin-popup-slider__range { min-height: 40px; }
   }
+
+  /* Từ khóa SEO (/admin/seo/keywords) và Backlink (/admin/seo/backlinks). */
+  .admin-keyword-row, .admin-backlink-url { display: grid; gap: 2px; min-width: 0; }
+  .admin-keyword-row small, .admin-backlink-url small { overflow: hidden; color: var(--cms-muted); font-size: var(--cms-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+  .admin-keyword-input { display: grid; gap: 4px; width: 100%; }
+  .admin-keyword-input .admin-input { min-height: 34px; padding-block: 4px; }
+  .admin-keyword-input__error, .admin-keyword-input__warn { font-size: var(--cms-text-xs); line-height: 1.35; }
+  .admin-keyword-input__error { color: var(--cms-status-error-text); }
+  .admin-keyword-input__warn { color: var(--cms-status-warning-text); }
+  .admin-keyword-reason { color: var(--cms-muted); font-size: var(--cms-text-sm); line-height: 1.4; white-space: normal; }
+  .admin-keyword-targets { display: grid; gap: 10px; margin: 0; padding: 0 var(--cms-card-padding) var(--cms-card-padding); }
+  .admin-keyword-targets > div { display: grid; grid-template-columns: minmax(120px, 180px) 1fr; gap: 12px; }
+  .admin-keyword-targets dt { font-weight: 600; }
+  .admin-keyword-targets dd { margin: 0; color: var(--cms-muted); }
+  .admin-backlink-import-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .admin-backlink-open { display: inline-flex; align-items: center; gap: 4px; margin: -6px 0 12px; font-size: var(--cms-text-sm); }
+  @media (max-width: 640px) {
+    .admin-keyword-targets > div { grid-template-columns: 1fr; gap: 2px; }
+  }
 }

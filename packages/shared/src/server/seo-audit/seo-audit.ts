@@ -33,7 +33,7 @@ export type SeoAuditEntry = {
   body?: SeoAuditBody;
 };
 
-export type SeoIssueCode = "noindex" | "canonical_mismatch" | "keyword_conflict" | "missing_description" | "duplicate_title" | "duplicate_description" | "title_long" | "description_long" | "description_short" | "missing_image" | "missing_image_alt" | "content_short" | "body_image_alt" | "no_headings" | "keyword_weak";
+export type SeoIssueCode = "noindex" | "canonical_mismatch" | "keyword_conflict" | "missing_description" | "duplicate_title" | "duplicate_description" | "title_long" | "description_long" | "description_short" | "missing_image" | "missing_image_alt" | "content_short" | "body_image_alt" | "no_headings" | "answer_not_first" | "keyword_weak";
 export type SeoIssue = { code: SeoIssueCode; message: string };
 /** Điểm SEO của một nội dung: số mục đạt trên tổng số mục áp dụng cho loại nội dung đó. */
 export type SeoScore = { passed: number; total: number };
@@ -45,12 +45,12 @@ export const seoDescriptionMin = 70;
 export const seoDescriptionMax = 160;
 
 // Lỗi làm trang biến mất khỏi Google xếp đầu; lỗi trùng/thiếu ảnh hưởng thứ hạng nhiều hơn lỗi độ dài.
-const issueOrder: SeoIssueCode[] = ["noindex", "canonical_mismatch", "duplicate_title", "duplicate_description", "keyword_conflict", "missing_description", "title_long", "description_long", "description_short", "missing_image", "missing_image_alt", "content_short", "no_headings", "body_image_alt", "keyword_weak"];
+const issueOrder: SeoIssueCode[] = ["noindex", "canonical_mismatch", "duplicate_title", "duplicate_description", "keyword_conflict", "missing_description", "title_long", "description_long", "description_short", "missing_image", "missing_image_alt", "content_short", "no_headings", "answer_not_first", "body_image_alt", "keyword_weak"];
 
 // Mục của trợ lý SEO từng trang không suy ra được từ dữ liệu kiểm toàn site: tóm tắt riêng (đã tính vào mô tả) và ảnh bìa của loại nội dung không có ảnh bìa.
 function scoreChecks(entry: SeoAuditEntry) {
   const slug = entry.path.split("/").filter(Boolean).pop() ?? "";
-  const skip = new Set(["excerpt", ...entry.hasImage === null ? ["cover"] : [], ...entry.kind === "page" ? ["slug"] : [], ...entry.body ? [] : ["length", "images_alt", "headings"]]);
+  const skip = new Set(["excerpt", ...entry.hasImage === null ? ["cover"] : [], ...entry.kind === "page" ? ["slug"] : [], ...entry.body ? [] : ["length", "images_alt", "headings", "aeo_answer", "aeo_questions"]]);
   return seoChecks({ title: entry.title, seoTitle: "", seoDescription: entry.description ?? "", excerpt: "", slug, hasCover: entry.hasImage ?? true, content: entry.body?.content ?? undefined, focusKeyword: entry.focusKeyword })
     .filter((check) => !skip.has(check.id));
 }
@@ -58,7 +58,7 @@ function scoreChecks(entry: SeoAuditEntry) {
 // Chỉ bài có thân bài mới có lỗi thân bài; tin nhắn lấy từ chính mục kiểm tra của trợ lý SEO để người dùng gặp cùng lời hướng dẫn ở hai nơi.
 function bodyIssues(checks: ReturnType<typeof seoChecks>): SeoIssue[] {
   const issues: SeoIssue[] = [];
-  for (const [id, code] of [["length", "content_short"], ["headings", "no_headings"], ["images_alt", "body_image_alt"]] as const) {
+  for (const [id, code] of [["length", "content_short"], ["headings", "no_headings"], ["aeo_answer", "answer_not_first"], ["images_alt", "body_image_alt"]] as const) {
     const check = checks.find((item) => item.id === id && !item.ok);
     if (check) issues.push({ code, message: check.message });
   }

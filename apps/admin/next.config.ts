@@ -35,6 +35,11 @@ const nextConfig: NextConfig = {
     turbopackFileSystemCacheForDev: false,
   },
   turbopack: { root: workspaceRoot },
+  // CMS (cms.iorder.com.vn) không bao giờ lên Google: mọi phản hồi, kể cả ảnh /media và API, mang X-Robots-Tag noindex.
+  // Không chặn bằng robots.txt, vì bị chặn thu thập thì Google không đọc được noindex và vẫn có thể hiện URL trần.
+  async headers() {
+    return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }] }];
+  },
   async redirects() {
     return [
       // URL quản trị tiếng Việt cũ chuyển sang URL tiếng Anh (đường dẫn con `moi` → `new` xử lý ở từng trang).

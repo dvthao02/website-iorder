@@ -58,6 +58,8 @@ export const siteProfile = pgTable(
     profileKey: varchar("profile_key", { length: 40 }).default("default").notNull(),
     companyName: varchar("company_name", { length: 220 }).notNull(),
     legalName: varchar("legal_name", { length: 220 }),
+    // Mã số thuế (mã số doanh nghiệp): 10 số, chi nhánh thêm "-xxx". Trống khi người vận hành chưa nhập; website không hiện dòng này.
+    taxCode: varchar("tax_code", { length: 20 }),
     hotline: varchar("hotline", { length: 60 }),
     supportEmail: varchar("support_email", { length: 320 }),
     salesEmail: varchar("sales_email", { length: 320 }),

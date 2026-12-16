@@ -278,6 +278,37 @@ function relatedKeywordChecks(content: PostLikeContent, related: readonly string
   });
 }
 
+// AEO: ô trả lời nhanh của Google, AI Overview và trợ lý AI hay trích 1–2 câu đầu bài và đoạn ngay dưới đề mục dạng câu hỏi.
+const answerFirstMinWords = 12;
+// Đếm theo khoảng trắng (tiếng Việt mỗi âm tiết một “từ”), nên ngưỡng cao hơn mốc 40–60 từ tiếng Anh hay được nhắc.
+const answerFirstMaxWords = 90;
+// Không dùng \b: trong biểu thức chính quy JS, \b chỉ hiểu chữ ASCII nên hỏng ở chữ có dấu (“gì”, “nào”).
+const questionHeading = /\?\s*$|(?:^|\s)(?:là gì|bao nhiêu|thế nào|ra sao|có nên|có cần|tại sao|vì sao|làm sao|làm thế nào|cách nào|ở đâu|khi nào|nên chọn)(?=$|[\s,.:;!?])/iu;
+
+/** Đề mục viết dạng câu khách hay hỏi (kết thúc bằng “?” hoặc có “là gì”, “bao nhiêu”, “có nên”…). */
+export function isQuestionHeading(text: string) {
+  return questionHeading.test(collapse(text));
+}
+
+function answerChecks(rich: RichDocument): SeoCheck[] {
+  const lead = collapse(richFirstParagraph(rich) ?? "");
+  const leadWords = lead.split(" ").filter(Boolean).length;
+  const checks: SeoCheck[] = [{
+    id: "aeo_answer",
+    ok: leadWords >= answerFirstMinWords && leadWords <= answerFirstMaxWords,
+    message: !leadWords ? "Bài chưa có đoạn mở đầu. Viết 1–2 câu (khoảng 40–80 từ) trả lời thẳng điều tiêu đề hứa để Google và trợ lý AI trích được."
+      : leadWords < answerFirstMinWords ? `Đoạn mở đầu chỉ ${leadWords} từ. Viết 1–2 câu (khoảng 40–80 từ) trả lời thẳng điều tiêu đề hứa để Google và trợ lý AI trích được.`
+      : leadWords > answerFirstMaxWords ? `Đoạn mở đầu dài ${leadWords} từ. Ô trả lời nhanh của Google và trợ lý AI thường lấy 1–2 câu đầu (khoảng 40–80 từ): mở bài bằng 1–2 câu trả lời thẳng, chi tiết để các đoạn sau.`
+      : `Đoạn mở đầu ${leadWords} từ, đủ gọn để Google và trợ lý AI trích làm câu trả lời.`,
+  }];
+  const headings = richTableOfContents(rich);
+  if (headings.length >= 2) {
+    const questions = headings.filter((heading) => isQuestionHeading(heading.text)).length;
+    checks.push({ id: "aeo_questions", ok: true, ...questions ? {} : { partial: true }, message: questions ? `${questions}/${headings.length} đề mục là câu khách hay hỏi; trả lời ngay dưới đề mục để AI trích được.` : "Chưa đề mục nào là câu khách hay hỏi. Nếu tự nhiên, đặt vài đề mục như “… giá bao nhiêu?”, “… có nên dùng?” và trả lời ngay trong câu đầu dưới đề mục." });
+  }
+  return checks;
+}
+
 export function seoChecks(input: { title: string; seoTitle: string; seoDescription: string; excerpt: string; slug: string; hasCover: boolean; content?: PostLikeContent | null; focusKeyword?: string | null; relatedKeywords?: readonly string[] | null }): SeoCheck[] {
   const effectiveTitle = collapse(input.seoTitle) || collapse(input.title);
   const effectiveDescription = collapse(input.seoDescription) || suggestSeoDescription(input.excerpt, input.content) || "";
@@ -298,6 +329,7 @@ export function seoChecks(input: { title: string; seoTitle: string; seoDescripti
     // Chỉ xét khi nội dung là bài soạn thảo: ảnh thiếu alt mất lượt tìm trên Google Hình ảnh; bài dài cần đề mục để chia ý.
     ...images.length ? [{ id: "images_alt", ok: missingAlt === 0, message: missingAlt === 0 ? `${images.length} ảnh trong bài đều có mô tả ảnh (alt).` : `${missingAlt}/${images.length} ảnh trong bài chưa có mô tả ảnh (alt): thêm để Google Hình ảnh và người đọc màn hình hiểu ảnh.` }] : [],
     ...rich && words >= 300 ? [{ id: "headings", ok: headingCount > 0, message: headingCount > 0 ? `Có ${headingCount} đề mục (H2/H3) chia nhỏ bài.` : "Bài dài nhưng chưa có đề mục (tiêu đề nhỏ H2/H3); thêm đề mục giúp người đọc và Google nắm cấu trúc." }] : [],
+    ...rich && words >= 300 ? answerChecks(rich) : [],
     ...keyword ? keywordChecks(input, keyword, effectiveTitle, effectiveDescription, words) : [],
     ...input.content ? relatedKeywordChecks(input.content, normalizeRelatedKeywords(input.relatedKeywords, keyword), words) : [],
   ];
@@ -333,7 +365,7 @@ export type SeoGuide = {
 };
 
 // Thứ tự nên làm cho người không rành SEO: thứ Google hiện ra trước (mô tả, tiêu đề), rồi từ khóa, ảnh chia sẻ, cấu trúc bài.
-const guidePriority = ["description", "title", "kw_title", "kw_description", "cover", "excerpt", "kw_slug", "kw_intro", "images_alt", "length", "headings", "kw_heading", "kw_density", "kw_related_1", "kw_related_2", "kw_related_3", "kw_related_4", "slug"];
+const guidePriority = ["description", "title", "kw_title", "kw_description", "cover", "excerpt", "kw_slug", "kw_intro", "aeo_answer", "images_alt", "length", "headings", "aeo_questions", "kw_heading", "kw_density", "kw_related_1", "kw_related_2", "kw_related_3", "kw_related_4", "slug"];
 const guideReadyShare = 0.75;
 
 // Chỉ đề xuất cách sửa khi máy làm đúng được: rút gọn tiêu đề/mô tả quá dài. Viết lại tiêu đề, thêm từ khóa, viết thêm mô tả… cần người viết

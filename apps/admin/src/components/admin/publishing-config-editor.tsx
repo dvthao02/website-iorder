@@ -3,7 +3,7 @@
 import { adminApiError, readAdminJson } from "@/lib/admin-api";
 import { useCallback, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
-import { publishingConfigSchema, type PublishingConfig } from "@iorder/shared/server/settings/publishing.contract";
+import { extractGoogleSiteVerification, publishingConfigSchema, type PublishingConfig } from "@iorder/shared/server/settings/publishing.contract";
 import { expectedVersionSchema } from "@iorder/shared/server/shared/content-version";
 import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
 import { MediaPicker } from "./media-picker";
@@ -36,6 +36,7 @@ export function PublishingConfigEditor({ initial, initialVersion }: { initial: P
     defaultDescription: { label: "Mô tả mặc định", message: "Nhập mô tả từ 1 đến 180 ký tự hoặc để trống." },
     defaultOgMediaId: { label: "Ảnh chia sẻ mặc định", message: "Chọn ảnh hợp lệ từ thư viện." },
     allowSearchIndexing: { label: "Hiển thị trên công cụ tìm kiếm", message: "Chọn trạng thái cho phép công cụ tìm kiếm hiển thị website." },
+    googleSiteVerification: { label: "Mã xác minh Google Search Console", message: "Dán mã (hoặc cả thẻ meta) Google đưa ở bước xác minh bằng thẻ HTML." },
   });
   useNavigationGuard(dirty);
   useNavigationGuard(busy || isUploading, () => showToast("Đang xử lý cấu hình. Vui lòng chờ trước khi rời trang.", "info"));
@@ -73,6 +74,7 @@ export function PublishingConfigEditor({ initial, initialVersion }: { initial: P
     { title: "Tên miền", description: "Google và liên kết chia sẻ dùng địa chỉ này.", rows: [
       row("siteUrl", "Địa chỉ website chính thức", savedConfig.siteUrl ? <a className="admin-link" href={savedConfig.siteUrl} rel="noreferrer" target="_blank">{savedConfig.siteUrl}</a> : null, "Chưa nhập tên miền"),
       row("allowSearchIndexing", "Hiển thị trên Google", <AdminStatusBadge tone={savedConfig.allowSearchIndexing ? "success" : "warning"}>{savedConfig.allowSearchIndexing ? "Đang cho phép" : "Đang chặn"}</AdminStatusBadge>),
+      row("googleSiteVerification", "Xác minh Search Console", savedConfig.googleSiteVerification ? <AdminStatusBadge tone="success">Đã gắn thẻ xác minh</AdminStatusBadge> : null, "Chưa gắn (không cần nếu đã xác minh bằng DNS)"),
     ] },
     { title: "Mặc định khi chia sẻ", description: "Chỉ dùng cho trang chưa có tiêu đề, mô tả hoặc ảnh riêng.", rows: [
       row("defaultTitle", "Tiêu đề", savedConfig.defaultTitle),
@@ -108,7 +110,7 @@ export function PublishingConfigEditor({ initial, initialVersion }: { initial: P
       {validation.summary}
       {message ? <AdminNotice tone="error">{message}</AdminNotice> : null}
       <fieldset className="grid gap-4" disabled={busy || isUploading || !canUpdate}>
-        <AdminFormField error={validation.message("siteUrl")} hint="Dùng cho Google và khi chia sẻ liên kết. Để trống nếu chưa có tên miền chính thức." id="publishing-siteUrl" label="Địa chỉ website chính thức">
+        <AdminFormField error={validation.message("siteUrl")} hint="Tên miền khách xem (ví dụ https://iorder.vn), không phải tên miền CMS. Canonical, sitemap, RSS, ảnh chia sẻ và JSON-LD đều dùng địa chỉ này. Để trống nếu chưa có tên miền chính thức." id="publishing-siteUrl" label="Địa chỉ website chính thức">
           <input {...validation.props("siteUrl")} className="block w-full" onChange={event => setConfig(current => ({ ...current, siteUrl: event.target.value || null }))} placeholder="https://www.ten-mien-cua-ban.vn" type="url" value={config.siteUrl ?? ""} />
         </AdminFormField>
         <AdminFormField error={validation.message("defaultTitle")} id="publishing-defaultTitle" label="Tiêu đề mặc định">
@@ -116,6 +118,9 @@ export function PublishingConfigEditor({ initial, initialVersion }: { initial: P
         </AdminFormField>
         <AdminFormField error={validation.message("defaultDescription")} id="publishing-defaultDescription" label="Mô tả mặc định">
           <textarea {...validation.props("defaultDescription")} className="block w-full" maxLength={180} onChange={event => setConfig(current => ({ ...current, defaultDescription: event.target.value || null }))} placeholder="1–2 câu giới thiệu doanh nghiệp, dùng khi trang chưa có mô tả riêng." rows={3} value={config.defaultDescription ?? ""} />
+        </AdminFormField>
+        <AdminFormField error={validation.message("googleSiteVerification")} hint="Search Console › Thêm thuộc tính › Tiền tố URL https://iorder.vn › Thẻ HTML: dán mã hoặc cả thẻ meta. Website gắn thẻ vào trang chủ; giữ nguyên sau khi xác minh xong. Mã này công khai, không phải khóa API." id="publishing-googleSiteVerification" label="Mã xác minh Google Search Console">
+          <input {...validation.props("googleSiteVerification")} className="block w-full" onChange={event => setConfig(current => ({ ...current, googleSiteVerification: extractGoogleSiteVerification(event.target.value) || null }))} placeholder='<meta name="google-site-verification" content="…" />' value={config.googleSiteVerification ?? ""} />
         </AdminFormField>
         <div><label className="admin-check" htmlFor="publishing-allowSearchIndexing"><input {...validation.props("allowSearchIndexing")} checked={config.allowSearchIndexing} onChange={event => setConfig(current => ({ ...current, allowSearchIndexing: event.target.checked }))} type="checkbox" />Cho phép Google và các công cụ tìm kiếm hiển thị website</label>{validation.message("allowSearchIndexing")}</div>
         <div {...validation.props("defaultOgMediaId")} tabIndex={-1}><MediaPicker disabled={busy} social hint="Hiện khi chia sẻ liên kết lên Facebook/Zalo nếu trang không có ảnh riêng. Nên dùng ảnh ngang 1200×630." label="Ảnh chia sẻ mặc định" value={config.defaultOgMediaId} onUploadingChange={handleUploadingChange} onChange={defaultOgMediaId => setConfig(current => ({ ...current, defaultOgMediaId }))} />{validation.message("defaultOgMediaId")}</div>

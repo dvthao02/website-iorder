@@ -20,7 +20,7 @@ export async function BranchSiteFooter({ siteId }: { siteId: BranchSiteId }) {
     // Có email riêng của nhánh thì chỉ hiện email đó.
     salesEmail: frame.email ?? profile.salesEmail,
     supportEmail: frame.email ? null : profile.supportEmail,
-  } : { companyName: frame.brandName, legalName: null, hotline: frame.hotline, supportEmail: null, salesEmail: frame.email, address: null, workingHours: null, logoMediaId: frame.logoMediaId };
+  } : { companyName: frame.brandName, legalName: null, taxCode: null, hotline: frame.hotline, supportEmail: null, salesEmail: frame.email, address: null, workingHours: null, logoMediaId: frame.logoMediaId };
   const config = { ...footerConfig, description: frame.description, showDescription: Boolean(frame.description), showNavigation: true, showBankAccounts: false, showAppDownloads: false, copyrightName: frame.copyrightName };
   const back = <p className="site-footer__copyright"><Link className="site-footer__back" href={frame.backUrl}><ArrowLeft aria-hidden="true" size={14} />{frame.backLabel}</Link></p>;
   return <SiteFooter config={config} extra={back} externalLinks={branchExternalLinks(externalLinks, frame)} homeHref={site.path} navigation={navigation ?? []} profile={branchProfile} seoDescription={null} />;

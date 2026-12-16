@@ -9,7 +9,9 @@ import { getMediaById, getUiMessageOverrides } from "@/lib/backend";
 import { getExternalLinks } from "@/lib/backend";
 import { getSiteProfile } from "@/lib/backend";
 import { getPublishingConfig } from "@/lib/backend";
-import { getUmamiDomains, getUmamiWebsiteId } from "@/lib/backend";
+import { getGoogleAnalyticsConfig, getUmamiDomains, getUmamiWebsiteId } from "@/lib/backend";
+import { AnalyticsConsent, AnalyticsEvents, GoogleAnalytics } from "@/components/site/analytics";
+import { isGaMeasurementId } from "@/lib/analytics-events";
 import { MessagesProvider } from "@/components/site/messages-provider";
 import { VisitBeacon } from "@/components/site/visit-beacon";
 import { getLocale } from "@/lib/locale";
@@ -36,7 +38,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = config.defaultTitle ?? profile?.companyName ?? "iOrder";
   const description = config.defaultDescription ?? "Nền tảng vận hành và giải pháp công nghệ cho doanh nghiệp.";
   const preview = await isPreviewRequest();
-  return { metadataBase: config.siteUrl ? new URL(config.siteUrl) : undefined, title, description, robots: robotsDirectives(!preview && config.allowSearchIndexing, !preview && config.allowSearchIndexing), alternates: config.siteUrl && config.allowSearchIndexing ? { types: { "application/rss+xml": [{ url: "/feed.xml", title: `${title} – Tin tức` }] } } : undefined, openGraph: { type: "website", locale: localeTags[locale].openGraph, title, description, siteName: title, images: image ? [{ url: image.url, alt: image.altText ?? title }] : undefined } };
+  return { metadataBase: config.siteUrl ? new URL(config.siteUrl) : undefined, title, description, robots: robotsDirectives(!preview && config.allowSearchIndexing, !preview && config.allowSearchIndexing), alternates: config.siteUrl && config.allowSearchIndexing ? { types: { "application/rss+xml": [{ url: "/feed.xml", title: `${title} – Tin tức` }] } } : undefined, openGraph: { type: "website", locale: localeTags[locale].openGraph, title, description, siteName: title, images: image ? [{ url: image.url, alt: image.altText ?? title }] : undefined }, verification: config.googleSiteVerification ? { google: config.googleSiteVerification } : undefined };
 }
 
 // Umami (tự host, không cookie). Script và điểm nhận sự kiện đi qua cùng domain website ở /stats/*
@@ -45,12 +47,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // Không nạp Umami ở bản xem trước: mỗi lần người vận hành mở khung xem trước trong CMS sẽ không bị tính là một lượt xem trang /cms-preview.
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [config, profile, externalLinks, umamiWebsiteId, umamiDomains, preview] = await Promise.all([getPublishingConfig(), getSiteProfile(), getExternalLinks(), getUmamiWebsiteId(), getUmamiDomains(), isPreviewRequest()]);
+  const [config, profile, externalLinks, umamiWebsiteId, umamiDomains, analytics, preview] = await Promise.all([getPublishingConfig(), getSiteProfile(), getExternalLinks(), getUmamiWebsiteId(), getUmamiDomains(), getGoogleAnalyticsConfig(), isPreviewRequest()]);
+  const gaId = !preview && isGaMeasurementId(analytics.measurementId) ? analytics.measurementId : null;
   const logo = profile?.logoMediaId ? await getMediaById(profile.logoMediaId) : null;
   const [locale, messages] = await Promise.all([getLocale(), getUiMessageOverrides()]);
   return (
     <html className={sans.variable} data-scroll-behavior="smooth" lang={localeTags[locale].html}>
-      <body suppressHydrationWarning><StructuredData config={config} externalLinks={externalLinks} logoUrl={logo?.url ?? null} profile={profile} /><MessagesProvider messages={messages}>{children}</MessagesProvider>{preview ? null : <VisitBeacon />}{umamiWebsiteId && !preview ? <Script data-domains={umamiDomains ?? undefined} data-website-id={umamiWebsiteId} src="/stats/script.js" strategy="afterInteractive" /> : null}</body>
+      <body suppressHydrationWarning><StructuredData config={config} externalLinks={externalLinks} logoUrl={logo?.url ?? null} profile={profile} /><MessagesProvider messages={messages}>{children}</MessagesProvider>{preview ? null : <VisitBeacon />}{umamiWebsiteId && !preview ? <Script data-domains={umamiDomains ?? undefined} data-website-id={umamiWebsiteId} src="/stats/script.js" strategy="afterInteractive" /> : null}{gaId ? <GoogleAnalytics consentRequired={analytics.consentRequired} measurementId={gaId} /> : null}{!preview && (gaId || umamiWebsiteId) ? <AnalyticsEvents trialUrl={externalLinks?.trial ?? null} /> : null}{gaId && analytics.consentRequired ? <MessagesProvider messages={messages}><AnalyticsConsent privacyHref="/privacy-policy" /></MessagesProvider> : null}</body>
     </html>
   );
 }

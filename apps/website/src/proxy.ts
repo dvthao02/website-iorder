@@ -6,14 +6,16 @@ import { logger } from "@iorder/shared/server/shared/logger";
 import { builderPreviewHeader, fetchBuilderPreview } from "@/lib/builder-preview";
 import { localeCookieString } from "@/lib/locale-cookie";
 import { isSiteLocale } from "@iorder/shared/server/translations/locales";
-import { canonicalHostRedirect } from "@/lib/canonical-host-redirect";
+import { canonicalHostRedirect, parseAliasHosts } from "@/lib/canonical-host-redirect";
+
+const aliasHosts = parseAliasHosts(process.env.SITE_ALIAS_HOSTS);
 
 // Một trang chỉ có một địa chỉ: iorder.vn ↔ www.iorder.vn chuyển 301 sang tên miền chính ở CMS › SEO. Lỗi Backend thì bỏ qua bước này, không chặn trang.
 async function canonicalHostTarget(request: NextRequest) {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   try {
     const config = await getPublishingConfig();
-    return canonicalHostRedirect({ requestHost: request.headers.get("x-forwarded-host") ?? request.headers.get("host"), siteUrl: config.siteUrl, allowIndexing: config.allowSearchIndexing, pathWithSearch: `${request.nextUrl.pathname}${request.nextUrl.search}` });
+    return canonicalHostRedirect({ requestHost: request.headers.get("x-forwarded-host") ?? request.headers.get("host"), siteUrl: config.siteUrl, allowIndexing: config.allowSearchIndexing, aliasHosts, pathWithSearch: `${request.nextUrl.pathname}${request.nextUrl.search}` });
   } catch (error) {
     logger.warn("Không đọc được cấu hình website để chuyển hướng tên miền chính; tiếp tục hiển thị trang.", { request, error });
     return null;

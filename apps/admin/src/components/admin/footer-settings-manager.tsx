@@ -133,7 +133,7 @@ function FooterPreview({ config, profile, links, navigation, seoDescription }: {
   };
 
   const previewProfile: Record<FooterProfileBlock, ReactNode> = {
-    company: config.showCompanyInfo ? <><strong>{profile?.companyName || "iOrder"}</strong>{profile?.legalName ? <span>{profile.legalName}</span> : null}</> : null,
+    company: config.showCompanyInfo ? <><strong>{profile?.companyName || "iOrder"}</strong>{profile?.legalName ? <span>{profile.legalName}</span> : null}{profile?.taxCode ? <span>Mã số thuế: {profile.taxCode}</span> : null}</> : null,
     description: description ? <p>{description}</p> : null,
     contact: contacts.length ? <ul>{profile?.hotline ? <li><Phone aria-hidden="true" size={13} />{profile.hotline}</li> : null}{profile?.salesEmail ? <li>{profile.salesEmail}</li> : null}{profile?.supportEmail && profile.supportEmail !== profile.salesEmail ? <li>{profile.supportEmail}</li> : null}{profile?.workingHours ? <li>{profile.workingHours}</li> : null}</ul> : null,
     socials: socials.length ? <div className="admin-footer-preview__chips">{socials.map(([label]) => <span key={label}>{label}</span>)}</div> : null,

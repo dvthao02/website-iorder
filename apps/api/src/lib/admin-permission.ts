@@ -122,8 +122,15 @@ export function requiredAdminPermissions(pathname: string, method: string): CmsP
   if (resource === "data-transfer") {
     const transferModule = transferDatasetModules[segments[1] as keyof typeof transferDatasetModules];
     if (!transferModule) return [];
+    // POST …/<bảng>/export: xuất theo phạm vi (danh sách mục gửi trong thân), như GET nên chỉ cần quyền xem.
+    if (segments[2] === "export") return segments.length === 3 && method.toUpperCase() === "POST" ? permissionsFor(transferModule, ["view"]) : [];
     return action === "view" ? permissionsFor(transferModule, ["view"]) : action === "create" ? permissionsFor(transferModule, ["create", "update"]) : [];
   }
+
+  // Đề xuất từ khóa chính (CMS › Từ khóa SEO): xem cần quyền xem sản phẩm hoặc thiết bị; duyệt (POST) cần quyền sửa một trong hai, route kiểm đúng loại từng mục.
+  if (resource === "seo-keywords") return segments.length !== 1 ? [] : action === "view" ? [...permissionsFor("offerings", ["view"]), ...permissionsFor("equipment", ["view"])] : action === "create" ? [...permissionsFor("offerings", ["update"]), ...permissionsFor("equipment", ["update"])] : [];
+  // Sổ backlink là việc SEO cùng nhóm Cài đặt website: xem (kể cả xuất CSV) = settings.view; thêm, sửa, xóa, nhập file = settings.update (module settings không có create/delete riêng).
+  if (resource === "backlinks") return action === "view" ? permissionsFor("settings", ["view"]) : permissionsFor("settings", ["update"]);
 
   // Chuyên mục/thẻ là danh mục chọn trong editor bài viết: người sửa bài cần đọc được, còn tạo/sửa/xóa vẫn cần taxonomy.*.
   if (resource === "taxonomy" && action === "view") return [...permissionsFor("taxonomy", ["view"]), ...permissionsFor("posts", ["view"])];

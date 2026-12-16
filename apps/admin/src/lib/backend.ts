@@ -34,6 +34,9 @@ import type { getEquipmentPage as getEquipmentPageFromCore } from "@iorder/share
 import type { getLeadsPage as getLeadsPageFromCore } from "@iorder/shared/server/leads/leads.service";
 import { leadListItemSchema, leadListPageSchema, leadListQuerySchema, type LeadListQuery } from "@iorder/shared/server/leads/leads.contract";
 import { reviveDates } from "./revive-dates";
+import type { KeywordSuggestionRow } from "@iorder/shared/server/seo-keywords/seo-keywords.service";
+import type { TargetKeywordGroup } from "@iorder/shared/server/seo-keywords/seo-keywords";
+import type { Backlink } from "@iorder/shared/server/backlinks/backlinks.contract";
 import type { getAdminMedia as getAdminMediaFromCore } from "@iorder/shared/server/media/media.service";
 import type { getAdminNavigation as getAdminNavigationFromCore } from "@iorder/shared/server/navigation/navigation.service";
 import type { getPublishedNavigationTargets as getPublishedNavigationTargetsFromCore } from "@iorder/shared/server/navigation/navigation.service";
@@ -223,6 +226,11 @@ export async function getSeoAudit(): Promise<SeoAuditResult | null> {
   if (!parsed.success) throw new Error("Phản hồi kiểm tra SEO không hợp lệ. Vui lòng tải lại.");
   return parsed.data;
 }
+/** Đề xuất từ khóa SEO cho phần mềm, giải pháp, thiết bị (chỉ đọc; duyệt ở màn Từ khóa SEO). */
+export async function getSeoKeywordSuggestions(): Promise<{ items: KeywordSuggestionRow[]; targets: TargetKeywordGroup[] } | null> {
+  return (await getData<{ items: KeywordSuggestionRow[]; targets: TargetKeywordGroup[] }>("/api/v1/admin/seo-keywords")) ?? null;
+}
+export async function getBacklinks(): Promise<Backlink[] | null> { return (await getData<{ items: Backlink[] }>("/api/v1/admin/backlinks"))?.items ?? null; }
 export async function getRecentAuditLogs(): Promise<AuditLogs> { return (await getDashboard())?.auditLogs ?? []; }
 // Bỏ tham số rỗng/undefined để URL gọi Backend gọn và không gửi chuỗi "undefined".
 function listParams(query: Record<string, unknown>, extra: Record<string, string> = {}) {
@@ -339,7 +347,7 @@ export async function getAllAdminNavigation() {
 }
 export async function getPublishedNavigationTargets(): Promise<NavigationTargets> { return (await getData<{ targets: NavigationTargets }>("/api/v1/admin/navigation/targets"))?.targets ?? []; }
 export async function getSiteProfile(): Promise<SiteProfile> { return (await getData<{ profile: SiteProfile }>("/api/v1/admin/profile"))?.profile ?? null; }
-export async function getPublishingConfig(): Promise<PublishingConfig> { return (await getData<{ config: PublishingConfig }>("/api/v1/admin/publishing-config"))?.config ?? { siteUrl: null, defaultTitle: null, defaultDescription: null, defaultOgMediaId: null, allowSearchIndexing: false }; }
+export async function getPublishingConfig(): Promise<PublishingConfig> { return (await getData<{ config: PublishingConfig }>("/api/v1/admin/publishing-config"))?.config ?? { siteUrl: null, defaultTitle: null, defaultDescription: null, defaultOgMediaId: null, allowSearchIndexing: false, googleSiteVerification: null }; }
 /** Tổng quan bản dịch (số câu cần dịch, mỗi ngôn ngữ đã dịch bao nhiêu); null khi Backend không trả được. */
 export async function getTranslationOverview(): Promise<TranslationOverview | null> { return (await getData<{ overview: TranslationOverview }>("/api/v1/admin/translations"))?.overview ?? null; }
 export async function getExternalLinks(): Promise<ExternalLinks> { return (await getData<{ links: ExternalLinks }>("/api/v1/admin/external-links"))?.links ?? null; }

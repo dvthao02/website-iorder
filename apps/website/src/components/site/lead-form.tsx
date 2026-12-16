@@ -39,7 +39,7 @@ export function LeadForm({ title, description, submitLabel, needOptions, trialTi
     event.preventDefault(); setBusy(true); setMessage("");
     // currentTarget is cleared once the event finishes dispatching, so keep the form before awaiting.
     const formElement = event.currentTarget;
-    const result = await submitLead(Object.fromEntries(new FormData(formElement).entries()), t);
+    const result = await submitLead(Object.fromEntries(new FormData(formElement).entries()), t, "lead_form");
     if (result.ok) formElement.reset();
     setSuccess(result.ok);
     setMessage(result.message);

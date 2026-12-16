@@ -30,7 +30,7 @@ export const equipmentInputSchema = z.object({
   brand: z.string().trim().max(80).nullable().transform((value) => value || null).optional(),
   coverMediaId: z.string().uuid().nullable(),
   priceVnd: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
-  warrantyMonths: z.number().int().min(0).max(1200), summary: z.string().max(20000).nullable(),
+  warrantyMonths: z.number().int().min(0).max(1200).nullable(), summary: z.string().max(20000).nullable(),
   specificationGroups: z.array(z.object({ title: z.string().trim().min(1).max(180), items: z.array(z.object({ label: z.string().trim().min(1).max(180), value: z.string().trim().min(1).max(2000) }).strict()).max(100) }).strict()).max(50),
   status: z.enum(["draft", "review", "scheduled", "published", "archived"]),
   scheduledAt: z.coerce.date().nullable(),

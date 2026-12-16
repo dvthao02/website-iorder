@@ -129,8 +129,17 @@ export function articleJsonLd(siteUrl: string, input: { title: string; descripti
 // Thiết bị bán kèm là Product; phần mềm/giải pháp/dịch vụ là Service vì không có giá cố định công khai.
 // Trang thiết bị hiện giá nên khai `offers` theo đúng giá đó; thiết bị chưa nhập giá (0, trang ghi "Giá liên hệ") thì không có `offers`.
 // Luôn truyền kèm `availability`, thiếu thì mặc định khai "còn hàng".
-export function productJsonLd(siteUrl: string, input: { name: string; description: string | null; path: string; imagePath: string | null; sku?: string | null; priceVnd?: number | null; brand?: string | null; availability?: EquipmentAvailability | null }) {
+// Thông số đưa vào additionalProperty để công cụ tìm kiếm và trợ lý AI đọc được (khổ giấy, cổng kết nối…). Dòng chữ tự do nhập từ file
+// (nhãn "Thông tin n") không phải cặp tên–giá trị nên bỏ. Chỉ truyền khi phần thông số đang hiện trên trang.
+const maxProductProperties = 40;
+export type ProductSpec = { label: string; value: string };
+
+export function productJsonLd(siteUrl: string, input: { name: string; description: string | null; path: string; imagePath: string | null; sku?: string | null; priceVnd?: number | null; brand?: string | null; availability?: EquipmentAvailability | null; category?: string | null; specs?: readonly ProductSpec[]; warrantyMonths?: number | null }) {
   const url = absolute(siteUrl, input.path);
+  const properties = (input.specs ?? []).filter((spec) => !/^Thông tin \d+$/.test(spec.label) && spec.label.trim() && spec.value.trim()).slice(0, maxProductProperties)
+    .map((spec) => ({ "@type": "PropertyValue", name: spec.label.trim(), value: spec.value.trim().slice(0, 300) }));
+  // Chỉ khai bảo hành đã xác nhận (người vận hành nhập số tháng); để trống thì không khai.
+  const warranty = input.warrantyMonths ? { "@type": "WarrantyPromise", durationOfWarranty: { "@type": "QuantitativeValue", value: input.warrantyMonths, unitCode: "MON" } } : undefined;
   return {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -142,7 +151,9 @@ export function productJsonLd(siteUrl: string, input: { name: string; descriptio
     sku: input.sku ?? undefined,
     // Không đoán thương hiệu: thiết bị của hãng khác (Sunmi, Datamax…) khai là thương hiệu của iOrder là sai dữ liệu cấu trúc.
     brand: input.brand ? { "@type": "Brand", name: input.brand } : undefined,
-    offers: input.priceVnd ? { "@type": "Offer", priceCurrency: "VND", price: input.priceVnd, availability: equipmentAvailabilitySchemaOrg[input.availability ?? "in_stock"], itemCondition: "https://schema.org/NewCondition", url, seller: { "@id": organizationId(siteUrl) } } : undefined,
+    category: input.category?.trim() || undefined,
+    additionalProperty: properties.length ? properties : undefined,
+    offers: input.priceVnd ? { "@type": "Offer", priceCurrency: "VND", price: input.priceVnd, availability: equipmentAvailabilitySchemaOrg[input.availability ?? "in_stock"], itemCondition: "https://schema.org/NewCondition", url, seller: { "@id": organizationId(siteUrl) }, warranty } : undefined,
   };
 }
 
@@ -200,4 +211,27 @@ export function softwareApplicationJsonLd(siteUrl: string, input: { name: string
 /** Chuỗi JSON an toàn để đặt trong <script type="application/ld+json">. */
 export function serializeJsonLd(value: unknown) {
   return JSON.stringify(value).replace(/</g, "\\u003c");
+}
+
+/**
+ * Chỉ giữ liên kết tới trang hồ sơ thật của thương hiệu cho `sameAs` (Facebook, kênh YouTube, trang ứng dụng…).
+ * Liên kết trang tìm kiếm (YouTube results, App Store/Google Play search, Google search) không phải hồ sơ: Google có thể bỏ qua cả khối hoặc gom sai thực thể.
+ */
+export function brandProfileUrls(urls: readonly (string | null | undefined)[]): string[] {
+  return urls.filter((value): value is string => {
+    if (!value) return false;
+    try {
+      const url = new URL(value);
+      if (!/^https?:$/.test(url.protocol)) return false;
+      const host = url.hostname.replace(/^www\./, "");
+      const path = url.pathname;
+      if (host.endsWith("youtube.com") && path.startsWith("/results")) return false;
+      if (host === "apps.apple.com" && /\/search\b/.test(path)) return false;
+      if (host === "play.google.com" && path.startsWith("/store/search")) return false;
+      if (/^google\.[a-z.]+$/.test(host) && path.startsWith("/search")) return false;
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }

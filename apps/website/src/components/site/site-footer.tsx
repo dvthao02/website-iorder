@@ -14,7 +14,7 @@ import { AppleIcon, FacebookIcon, GooglePlayIcon, YouTubeIcon, ZaloIcon } from "
 import { BankCopyButton } from "./bank-copy-button";
 import { FooterGroup } from "./footer-group";
 
-type Profile = { companyName: string; legalName: string | null; hotline: string | null; supportEmail: string | null; salesEmail: string | null; address: string | null; workingHours: string | null; logoMediaId: string | null; bankAccounts?: Array<{ bankName: string; accountNumber: string; accountName: string; branch: string | null; logoMediaId?: string | null; qrMediaId?: string | null }> } | null;
+type Profile = { companyName: string; legalName: string | null; taxCode?: string | null; hotline: string | null; supportEmail: string | null; salesEmail: string | null; address: string | null; workingHours: string | null; logoMediaId: string | null; bankAccounts?: Array<{ bankName: string; accountNumber: string; accountName: string; branch: string | null; logoMediaId?: string | null; qrMediaId?: string | null }> } | null;
 
 const tel = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
 // Địa chỉ mở bằng Google Maps (tìm theo chính chữ địa chỉ trong Cài đặt), không lưu thêm dữ liệu.
@@ -68,6 +68,7 @@ export async function SiteFooter({ profile, navigation, externalLinks, config, s
   const holders = [...new Set(banks.map((account) => account.accountName.trim()).filter(Boolean))];
   const companyName = profile?.companyName ?? "iOrder";
   const legalName = profile?.legalName?.trim() || null;
+  const taxCode = profile?.taxCode?.trim() || null;
   const description = config.showDescription ? config.description?.trim() || seoDescription?.trim() || null : null;
   // Mô tả ngắn hay được đặt trùng tên pháp lý (khác nhau chỉ ở hoa/thường): chỉ hiện một dòng.
   const visibleDescription = description?.toLocaleLowerCase("vi") === legalName?.toLocaleLowerCase("vi") ? null : description;
@@ -78,7 +79,7 @@ export async function SiteFooter({ profile, navigation, externalLinks, config, s
   const profileBlocks: Record<FooterProfileBlock, ReactNode> = {
     company: config.showCompanyInfo ? <>
       <Link aria-label={t("header.homeLink", { brand: companyName })} className="site-footer__logo" href={homeHref}>{logo ? <Image alt={logo.altText ?? companyName} height={96} src={logo.url} width={240} /> : <strong>{companyName}</strong>}</Link>
-      {legalName ? <p className="site-footer__legal"><LegalName value={legalName} /></p> : null}
+      {legalName || taxCode ? <p className="site-footer__legal">{legalName ? <LegalName value={legalName} /> : null}{legalName && taxCode ? <br /> : null}{taxCode ? <span className="site-footer__tax">{t("footer.taxCode", { code: taxCode })}</span> : null}</p> : null}
     </> : null,
     description: visibleDescription ? <p className="site-footer__tagline">{visibleDescription}</p> : null,
     contact: contacts.length ? <ul aria-label={t("footer.contactList", { company: companyName })} className="site-footer__contacts">{contacts.map(({ kind, icon, label, value, href }) => <li data-kind={kind} key={kind}>

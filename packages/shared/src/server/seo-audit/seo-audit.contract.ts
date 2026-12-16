@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { SeoAuditResult } from "./seo-audit";
 
 const seoIssueSchema = z.object({
-  code: z.enum(["noindex", "canonical_mismatch", "keyword_conflict", "missing_description", "duplicate_title", "duplicate_description", "title_long", "description_long", "description_short", "missing_image", "missing_image_alt", "content_short", "body_image_alt", "no_headings", "keyword_weak"]),
+  code: z.enum(["noindex", "canonical_mismatch", "keyword_conflict", "missing_description", "duplicate_title", "duplicate_description", "title_long", "description_long", "description_short", "missing_image", "missing_image_alt", "content_short", "body_image_alt", "no_headings", "answer_not_first", "keyword_weak"]),
   message: z.string(),
 });
 

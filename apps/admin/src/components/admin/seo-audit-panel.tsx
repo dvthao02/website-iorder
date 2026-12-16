@@ -17,6 +17,7 @@ export const issueLabels: Record<SeoIssueCode, string> = {
   missing_image_alt: "Ảnh bìa thiếu mô tả",
   content_short: "Bài ngắn",
   no_headings: "Thiếu đề mục",
+  answer_not_first: "Mở bài chưa trả lời thẳng",
   body_image_alt: "Ảnh trong bài thiếu mô tả",
   keyword_weak: "Từ khóa chưa đủ",
 };

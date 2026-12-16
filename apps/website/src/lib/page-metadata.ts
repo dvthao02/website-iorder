@@ -6,6 +6,7 @@ import { getLocale } from "@/lib/locale";
 import { localeTags } from "@iorder/shared/server/translations/locales";
 import { ogImagePath, ogImageSize } from "@/lib/og-image";
 import { robotsDirectives } from "@/lib/robots-meta";
+import { ownCanonical, parseAliasHosts } from "@/lib/canonical-host-redirect";
 import { withBrand } from "@iorder/shared/server/shared/seo";
 
 type ContentMetadataInput = {
@@ -43,7 +44,7 @@ export async function contentMetadata(input: ContentMetadataInput, parent: Resol
   const preview = draft.isEnabled || Boolean(requestHeaders.get("x-iorder-builder-preview"));
   const locale = await getLocale();
   // Không có metadataBase (chưa cấu hình URL website) thì đường dẫn tương đối không có nghĩa.
-  const url = input.canonicalUrl ?? (inherited.metadataBase ? input.path : undefined);
+  const url = ownCanonical({ override: input.canonicalUrl, path: input.path, siteUrl: config.siteUrl, aliasHosts: parseAliasHosts(process.env.SITE_ALIAS_HOSTS) }) ?? (inherited.metadataBase ? input.path : undefined);
   const description = input.description ?? undefined;
   const title = withBrand(input.title);
   const ogTitle = seo.openGraph?.title || title;

@@ -67,7 +67,14 @@ async function readShared({ json }: Context) {
   ]);
   // Mã website Umami (không bí mật) để website gắn thẻ theo dõi: biến môi trường thắng, không có thì lấy mã Super Admin nhập ở CMS.
   const umamiId = process.env.UMAMI_WEBSITE_ID?.trim() || await getCmsSecret("umami_website_id").catch(() => undefined);
-  return json({ settings: { config, profile, externalLinks, footerConfig, consultPopup, catalogContent, listingContent, branchFrames, branchSites, branchSiteList }, navigation: { header, headerCta, footer, branches: branchMenus }, i18n: { defaultLocale, locales: await getSiteLocales() }, integrations: { umamiDomains: getTrackedHostname(), umamiWebsiteId: umamiId && /^[0-9a-f-]{36}$/i.test(umamiId) ? umamiId : null } });
+  return json({ settings: { config, profile, externalLinks, footerConfig, consultPopup, catalogContent, listingContent, branchFrames, branchSites, branchSiteList }, navigation: { header, headerCta, footer, branches: branchMenus }, i18n: { defaultLocale, locales: await getSiteLocales() }, integrations: { umamiDomains: getTrackedHostname(), umamiWebsiteId: umamiId && /^[0-9a-f-]{36}$/i.test(umamiId) ? umamiId : null, ...googleAnalyticsConfig() } });
+}
+
+// Google Analytics 4 theo môi trường: GA_MEASUREMENT_ID (G-XXXXXXX, không bí mật) chỉ đặt ở môi trường production để local/thử nghiệm không gửi số liệu.
+// GA_CONSENT_MODE=granted bỏ thanh hỏi ý khách (chỉ dùng khi pháp chế đã chấp nhận); mặc định hỏi trước, chưa đồng ý thì GA không đặt cookie.
+function googleAnalyticsConfig() {
+  const id = process.env.GA_MEASUREMENT_ID?.trim().toUpperCase();
+  return { gaMeasurementId: id && /^G-[A-Z0-9]{4,16}$/.test(id) ? id : null, gaConsentRequired: process.env.GA_CONSENT_MODE?.trim().toLowerCase() !== "granted" };
 }
 
 // Mỗi loại nội dung một hàm xử lý nhỏ; thêm loại mới thì thêm vào `resourceSchema` (lib/public-content.ts) và một dòng ở đây (TypeScript báo thiếu).

@@ -21,6 +21,7 @@ export const uiMessages = {
   // Chân trang
   "footer.about": "Giới thiệu {company}",
   "footer.contactList": "Liên hệ {company}",
+  "footer.taxCode": "Mã số thuế: {code}",
   "footer.hotline": "Hotline:",
   "footer.sales": "Kinh doanh:",
   "footer.email": "Email:",
@@ -411,6 +412,11 @@ export const uiMessages = {
   "status.error.eyebrow": "Tạm thời gián đoạn",
   "status.error.title": "Chưa tải được nội dung",
   "status.error.description": "Website đang gặp sự cố tạm thời khi tải nội dung. Vui lòng thử lại sau ít phút.",
+  "consent.title": "Cookie thống kê",
+  "consent.message": "iOrder dùng cookie thống kê ẩn danh để biết trang nào hữu ích và cải thiện website. Bạn có đồng ý không?",
+  "consent.privacy": "Chính sách bảo mật",
+  "consent.accept": "Đồng ý",
+  "consent.decline": "Từ chối",
 } as const satisfies Record<string, string>;
 
 export type UiMessageKey = keyof typeof uiMessages;

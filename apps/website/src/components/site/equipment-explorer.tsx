@@ -12,7 +12,7 @@ import { equipmentPriceText } from "../../lib/equipment-price";
 
 export type ExplorerEquipment = {
   // href: trang chi tiết (máy chủ tính sẵn: website nhánh tạo ở CMS chỉ máy chủ biết đường dẫn).
-  id: string; slug: string; href: string; name: string; modelCode: string | null; priceVnd: number; warrantyMonths: number; summary: string | null;
+  id: string; slug: string; href: string; name: string; modelCode: string | null; priceVnd: number; warrantyMonths: number | null; summary: string | null;
   groupName: string; coverUrl: string | null; coverAlt: string | null;
   specificationGroups: Array<{ title: string; items: Array<{ label: string; value: string }> }>;
 };
@@ -84,7 +84,7 @@ export function EquipmentExplorer({ items, grouped, dark = false, Heading = "h3"
               <span className="equipment-tile__body">
                 <span className="equipment-tile__name">{item.name}</span>
                 <span className="equipment-tile__price">{equipmentPriceText(item.priceVnd, t)}</span>
-                <span className="equipment-tile__meta">{t("common.warranty", { months: item.warrantyMonths })}</span>
+                {item.warrantyMonths !== null ? <span className="equipment-tile__meta">{t("common.warranty", { months: item.warrantyMonths })}</span> : null}
               </span>
             </Link>
           </li>
@@ -98,7 +98,7 @@ export function EquipmentExplorer({ items, grouped, dark = false, Heading = "h3"
                 <p className="mt-1.5 mb-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[1.25rem] font-bold text-brand-600 sm:text-[1.375rem]">{equipmentPriceText(active.priceVnd, t)}</p>
                 <ul className="mt-3 mb-0 flex list-none flex-wrap gap-x-6 gap-y-2 p-0 text-small text-muted">
                   {active.modelCode ? <li className="flex items-center gap-2"><BadgeCheck aria-hidden="true" className="text-brand-600" size={18} />{t("equipment.modelCode")} <strong className="font-semibold text-ink">{active.modelCode}</strong></li> : null}
-                  <li className="flex items-center gap-2"><ShieldCheck aria-hidden="true" className="text-accent-green" size={18} />{t("common.warrantyLabel")} <strong className="font-semibold text-ink">{t("common.months", { months: active.warrantyMonths })}</strong></li>
+                  {active.warrantyMonths !== null ? <li className="flex items-center gap-2"><ShieldCheck aria-hidden="true" className="text-accent-green" size={18} />{t("common.warrantyLabel")} <strong className="font-semibold text-ink">{t("common.months", { months: active.warrantyMonths })}</strong></li> : null}
                 </ul>
                 {active.summary ? <p className="mt-3 mb-0 max-w-3xl text-body text-muted">{active.summary}</p> : null}
                 {active.specificationGroups.length ? <div className="equipment-panel__specs">{active.specificationGroups.map((spec, specIndex) => <section key={specIndex}>

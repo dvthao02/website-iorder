@@ -1,4 +1,5 @@
 import { createTranslate, type Translate } from "./translate";
+import { trackEvent, type LeadFormName } from "./analytics-events";
 
 export type LeadSubmitResult = { ok: boolean; message: string };
 
@@ -45,7 +46,8 @@ const sleep = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolv
 
 // Gửi liên hệ tới Backend (qua rewrite `/api/v1/leads`): dùng chung cho biểu mẫu trong trang, biểu mẫu tư vấn tự hiện và hỏi mua thiết bị.
 // Mã phiên hết hạn hoặc bị coi là chưa đủ tuổi thì xin mã mới và gửi lại đúng một lần, khách không phải làm gì thêm.
-export async function submitLead(payload: Record<string, FormDataEntryValue>, t: Translate = createTranslate()): Promise<LeadSubmitResult> {
+// Gửi thành công thì báo sự kiện generate_lead (chỉ tên biểu mẫu và đường dẫn trang, không kèm thông tin khách nhập).
+export async function submitLead(payload: Record<string, FormDataEntryValue>, t: Translate = createTranslate(), formName?: LeadFormName): Promise<LeadSubmitResult> {
   try {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const token = await ensureLeadToken(attempt > 0);
@@ -55,7 +57,10 @@ export async function submitLead(payload: Record<string, FormDataEntryValue>, t:
       }
       const response = await fetch("/api/v1/leads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(token ? { ...payload, token: token.value } : payload) });
       const body = await response.json().catch(() => null) as { message?: string; error?: { code?: string; message?: string } } | null;
-      if (response.ok) return { ok: true, message: body?.message ?? t("submit.success") };
+      if (response.ok) {
+        if (formName) trackEvent("generate_lead", { form_name: formName });
+        return { ok: true, message: body?.message ?? t("submit.success") };
+      }
       const retryable = body?.error?.code === "LEAD_TOKEN_INVALID" || body?.error?.code === "LEAD_TOO_FAST";
       if (retryable && attempt === 0) { cached = null; continue; }
       return { ok: false, message: body?.error?.message ?? t("submit.failed") };

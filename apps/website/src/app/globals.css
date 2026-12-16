@@ -1786,3 +1786,15 @@ body:has(.site-header--ev) [data-hero-top]:not([data-hero-flush]) { padding-top:
   .product-showcase__slide, .ev-gallery__image, .product-showcase__glow { animation: none; }
   .catalog-card, .catalog-card__image { transition: none; }
 }
+
+/* Thanh hỏi đồng ý cookie thống kê (chỉ hiện khi bật Google Analytics và cấu hình đòi đồng ý). Góc trái dưới, chừa chỗ cho các nút liên hệ nổi bên phải. */
+.analytics-consent { position: fixed; bottom: 16px; left: 16px; z-index: 50; display: grid; gap: 12px; max-width: 26rem; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: white; padding: 14px 16px; color: var(--color-ink); box-shadow: var(--shadow-raised); }
+.analytics-consent__text { margin: 0; font-size: .875rem; line-height: 1.5; color: var(--color-muted); }
+.analytics-consent__link { color: var(--color-brand-700); text-decoration: underline; text-underline-offset: 2px; }
+.analytics-consent__actions { display: flex; justify-content: flex-end; gap: 8px; }
+.analytics-consent__button { min-height: 40px; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: white; padding: 0 14px; color: var(--color-ink); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; }
+.analytics-consent__button:hover { border-color: var(--color-brand-200); background: var(--color-brand-50); }
+.analytics-consent__button:focus-visible, .analytics-consent__link:focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 2px; }
+.analytics-consent__button--primary { border-color: var(--color-brand-600); background: var(--color-brand-600); color: white; }
+.analytics-consent__button--primary:hover { border-color: var(--color-brand-700); background: var(--color-brand-700); }
+@media (max-width: 640px) { .analytics-consent { right: 84px; bottom: 12px; left: 12px; max-width: none; } }

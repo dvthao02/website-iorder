@@ -83,7 +83,8 @@ export const salesEquipment = pgTable(
     brand: varchar("brand", { length: 80 }),
     coverMediaId: uuid("cover_media_id").references(() => mediaAssets.id, { onDelete: "set null" }),
     priceVnd: bigint("price_vnd", { mode: "number" }).notNull(),
-    warrantyMonths: integer("warranty_months").default(12).notNull(),
+    // null = chưa xác nhận thời hạn bảo hành: website không hiện dòng bảo hành (không tự mặc định 12 tháng).
+    warrantyMonths: integer("warranty_months"),
     summary: text("summary"),
     specificationGroups: jsonb("specification_groups").$type<unknown[]>().default([]).notNull(),
     status: contentStatusEnum("status").default("draft").notNull(),

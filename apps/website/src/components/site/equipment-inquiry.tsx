@@ -68,7 +68,7 @@ export function InquiryDialog({ equipment, hotline, close }: { equipment: Inquir
       // "Nhu cầu" hiện ở danh sách CMS; tình trạng và giá đầy đủ nằm ở phần thiết bị mà Backend tự chụp theo equipmentSlug.
       need: `Mua thiết bị: ${equipment.name}`.slice(0, 200), message: String(data.message ?? ""),
       website: String(data.website ?? ""), equipmentSlug: equipment.slug,
-    }, t);
+    }, t, "equipment_inquiry");
     setBusy(false);
     if (result.ok) { setSuccess(true); form.reset(); } else setMessage(result.message);
   }

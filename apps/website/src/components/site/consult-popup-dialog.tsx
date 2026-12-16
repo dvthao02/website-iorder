@@ -119,7 +119,7 @@ function PopupContent({ popup, image, hotline, pathname, close, kind, storageKey
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage("");
     const data = Object.fromEntries(new FormData(event.currentTarget).entries());
-    const result = await submitLead({ name: String(data.name ?? ""), phone: String(data.phone ?? ""), email: "", need: String(data.need ?? ""), message: `Gửi từ biểu mẫu tư vấn tự hiện · ${pathname}`, website: String(data.website ?? "") }, t);
+    const result = await submitLead({ name: String(data.name ?? ""), phone: String(data.phone ?? ""), email: "", need: String(data.need ?? ""), message: `Gửi từ biểu mẫu tư vấn tự hiện · ${pathname}`, website: String(data.website ?? "") }, t, "consult_popup");
     setBusy(false);
     if (result.ok) { setSuccess(true); consultPopupRemember(storageKey, consultPopupSubmittedDays); }
     else setMessage(result.message);

@@ -18,6 +18,7 @@ export const maxBankAccounts = 6;
 export const profileInputSchema = z.object({
   companyName: z.string().trim().min(1).max(220),
   legalName: z.string().trim().max(220).nullable(),
+  taxCode: z.string().trim().regex(/^\d{10}(-\d{3})?$/, "Mã số thuế gồm 10 chữ số (chi nhánh thêm -3 số, ví dụ 0312345678-001).").nullable().default(null),
   hotline: z.string().trim().max(60).nullable(),
   supportEmail: z.string().email().max(320).nullable(),
   salesEmail: z.string().email().max(320).nullable(),

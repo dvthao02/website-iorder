@@ -1,0 +1,61 @@
+// Từ khóa mục tiêu của iOrder (người vận hành chốt ngày 16/12/2026) và cách đề xuất từ khóa chính cho sản phẩm, thiết bị chưa có.
+// Đề xuất chỉ dựa trên dữ liệu thật của mục (tên, nhóm, mô tả ngắn): khớp được cụm mục tiêu thì dùng cụm đó, không thì lấy tên sản phẩm (kèm model).
+// Không bao giờ tự lưu: người vận hành duyệt ở CMS › Từ khóa SEO rồi mới ghi vào SEO của từng mục.
+
+export type TargetKeywordGroup = { id: "software" | "fnb" | "inventory" | "equipment" | "ev"; label: string; keywords: readonly string[] };
+
+export const targetKeywordGroups: readonly TargetKeywordGroup[] = [
+  { id: "software", label: "Phần mềm", keywords: ["phần mềm quản lý bán hàng", "phần mềm pos", "phần mềm quản lý cửa hàng", "phần mềm quản lý chuỗi cửa hàng", "phần mềm bán hàng iorder"] },
+  { id: "fnb", label: "F&B", keywords: ["phần mềm quản lý nhà hàng", "phần mềm quản lý quán ăn", "phần mềm quản lý quán cà phê", "phần mềm gọi món tại bàn", "phần mềm quản lý bếp", "phần mềm tích hợp grabfood shopeefood", "phần mềm quản lý đơn giao đồ ăn"] },
+  { id: "inventory", label: "Kho", keywords: ["phần mềm quản lý nhập xuất tồn", "quản lý kho nguyên liệu", "phần mềm kiểm kê hàng hóa", "quản lý giá vốn món ăn"] },
+  { id: "equipment", label: "Thiết bị", keywords: ["máy pos bán hàng", "máy in hóa đơn", "máy quét mã vạch", "thiết bị bán hàng nhà hàng"] },
+  { id: "ev", label: "iOrder EV", keywords: ["phần mềm quản lý trạm sạc xe điện", "phần mềm quản lý trụ sạc", "quản lý doanh thu trạm sạc", "hệ thống quản lý trạm sạc ocpp"] },
+];
+
+/** Chữ thường, bỏ dấu tiếng Việt và ký tự lạ, gộp khoảng trắng: dùng để so khớp, không dùng để hiển thị. */
+export function keywordKey(value: string) {
+  return value.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** Chữ thường giữ dấu, bỏ dấu câu thừa, gộp khoảng trắng: dạng từ khóa lưu vào CMS. */
+export function tidyKeyword(value: string) {
+  return value.toLowerCase().replace(/[“”"'()[\]{}|•·,;:!?]+/g, " ").replace(/\s+-\s+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+const words = (value: string) => new Set(keywordKey(value).split(" ").filter(Boolean));
+
+/** Cụm mục tiêu mà mọi từ của nó đều có trong tên (hoặc tên + mô tả ngắn). Nhiều cụm khớp thì lấy cụm dài nhất, bằng nhau lấy cụm đứng trước. */
+export function matchTargetKeyword(text: string): { keyword: string; group: TargetKeywordGroup } | null {
+  const have = words(text);
+  let best: { keyword: string; group: TargetKeywordGroup; size: number } | null = null;
+  for (const group of targetKeywordGroups) {
+    for (const keyword of group.keywords) {
+      const need = [...words(keyword)];
+      if (need.every(word => have.has(word)) && (!best || need.length > best.size)) best = { keyword, group, size: need.length };
+    }
+  }
+  return best ? { keyword: best.keyword, group: best.group } : null;
+}
+
+/** Tên thiết bị thành từ khóa: bỏ chữ "model", phần quy cách đóng gói ("x 2000pcs/cuộn") và dấu câu; giữ hãng và mã máy. */
+export function productNameKeyword(name: string) {
+  return tidyKeyword(name
+    .replace(/\bmodel\s*:?\s*/gi, " ")
+    .replace(/\s+x\s+\d+\s*(pcs|cái|tờ|cuộn)?\/?\S*$/i, "")
+    .replace(/(\w)\s+-\s+(\d)/g, "$1-$2"))
+    .slice(0, 80).trim();
+}
+
+export type KeywordSuggestionInput = { kind: "equipment" | "software" | "solution"; name: string; summary?: string | null; groupName?: string | null };
+export type KeywordSuggestion = { keyword: string; reason: string };
+
+export function suggestFocusKeyword(input: KeywordSuggestionInput): KeywordSuggestion {
+  if (input.kind === "equipment") {
+    const keyword = productNameKeyword(input.name);
+    const generic = matchTargetKeyword(`${input.groupName ?? ""} ${input.name}`);
+    return { keyword, reason: generic ? `Tên và model của thiết bị (khách tìm đúng máy). Cụm chung "${generic.keyword}" để cho trang danh sách thiết bị.` : "Tên và model của thiết bị (khách tìm đúng máy)." };
+  }
+  const byName = matchTargetKeyword(input.name);
+  if (byName) return { keyword: byName.keyword, reason: `Khớp từ khóa mục tiêu nhóm ${byName.group.label} theo tên sản phẩm.` };
+  return { keyword: tidyKeyword(input.name.replace(/\biorder( ev)?\b/gi, " ")).slice(0, 80), reason: "Theo tên sản phẩm (không khớp cụm mục tiêu nào)." };
+}

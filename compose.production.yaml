@@ -79,6 +79,8 @@ services:
       PUBLISH_WEB_REVALIDATE_SECRET: ${PUBLISH_WEB_REVALIDATE_SECRET:?missing}
       # Để trống tới khi tạo website trong Umami; khi có thì website chèn script /stats/script.js.
       UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
+      # Tên miền phụ cũng trỏ vào website (ví dụ iorder.com.vn): chuyển 301 về tên miền chính ở CMS › SEO. Mặc định trống; không ghi tên miền CMS.
+      SITE_ALIAS_HOSTS: ${SITE_ALIAS_HOSTS:-}
       # Khóa IndexNow phục vụ tại /indexnow.txt; mặc định tự sinh từ PUBLISH_WEB_REVALIDATE_SECRET (cùng giá trị với api).
       INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       INDEXNOW_DISABLED: ${INDEXNOW_DISABLED:-}
@@ -130,6 +132,9 @@ services:
       UMAMI_API_URL: http://umami:3000
       UMAMI_API_KEY: ${UMAMI_API_KEY:-}
       UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
+      # Google Analytics 4 (tùy chọn): mã đo lường G-XXXXXXX. GA_CONSENT_MODE=granted bỏ thanh hỏi đồng ý cookie (mặc định hỏi).
+      GA_MEASUREMENT_ID: ${GA_MEASUREMENT_ID:-}
+      GA_CONSENT_MODE: ${GA_CONSENT_MODE:-}
       INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       INDEXNOW_DISABLED: ${INDEXNOW_DISABLED:-}
       # Số liệu Google Search Console (chỉ đọc): chỉ API giữ khóa; để trống thì CMS báo "chưa nối".
