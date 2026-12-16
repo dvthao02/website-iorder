@@ -12,7 +12,7 @@ export function staticPageProfile(slug: string, template?: string): StaticPagePr
 }
 export const staticPageHints: Record<StaticPageProfile, string> = {
   about: "Giới thiệu: ảnh và chữ, số liệu, đối tác và lời mời liên hệ. Nền, độ rộng, khoảng cách chỉnh ở tab “Giao diện”.",
-  contact: "Liên hệ: tiêu đề gọn, thông tin doanh nghiệp và biểu mẫu, câu hỏi thường gặp. Thông tin liên hệ lấy từ Thông tin doanh nghiệp.",
+  contact: "Liên hệ: tiêu đề gọn, thông tin doanh nghiệp và biểu mẫu, câu hỏi thường gặp. Thông tin liên hệ lấy từ Thông tin website.",
   document: "Chính sách và điều khoản: phần đầu gọn, nội dung ở cột trái (dễ đọc), mục lục bên phải. Dùng tiêu đề H2/H3 để có mục lục.",
   support: "Hỗ trợ: phần đầu rõ mục đích, nội dung theo nhóm/câu hỏi hoặc các bước. Giữ liên kết và thứ tự của từng mục.",
   general: "Chọn một phần ở bên trái, rồi sửa ở bên phải: Nội dung để nhập chữ và ảnh, Bố cục để chọn kiểu trình bày, Giao diện để chỉnh nền và khoảng cách.",

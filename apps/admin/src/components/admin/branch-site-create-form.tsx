@@ -6,6 +6,8 @@ import { useState, type FormEvent } from "react";
 import { z } from "zod";
 
 import { AdminApiError, requestAdminJson } from "@/lib/admin-api";
+import { createBranchHomePage } from "@/lib/branch-home-page";
+import { withEditorFrom } from "@/lib/editor-context";
 import { reservedBranchPathProblem } from "@iorder/shared/server/settings/branch-sites.contract";
 import { branchSiteIdPattern } from "@iorder/shared/server/shared/branch-site-paths";
 import { expectedVersionSchema } from "@iorder/shared/server/shared/content-version";
@@ -14,6 +16,7 @@ import { AdminButton } from "./ui/admin-button";
 import { AdminCard } from "./ui/admin-card";
 import { AdminCheckbox } from "./ui/admin-checkbox";
 import { useAdminToast } from "./ui/admin-feedback";
+import { useAdminPermissions } from "./ui/admin-permissions";
 import { AdminFormField } from "./ui/admin-form-field";
 import { usePublicSiteUrl } from "./website-origin-context";
 
@@ -40,6 +43,8 @@ export function BranchSiteCreateForm({ canCreate, existingIds, version }: { canC
   const router = useRouter();
   const { show } = useAdminToast();
   const publicUrl = usePublicSiteUrl();
+  const { can } = useAdminPermissions();
+  const canCreateHome = can("pages.create");
   const [name, setName] = useState("");
   const [shortName, setShortName] = useState("");
   const [id, setId] = useState("");
@@ -62,8 +67,14 @@ export function BranchSiteCreateForm({ canCreate, existingIds, version }: { canC
     setBusy(true);
     try {
       const created = createResponseSchema.parse(await requestAdminJson("/api/v1/admin/branch-sites", "POST", { id, name: name.trim(), shortName: shortName.trim() || undefined, hasProducts, expectedVersion: version }, "Không thể tạo website nhánh."));
-      show(`Đã tạo ${name.trim()} tại /${created.id}. Hãy tạo và xuất bản trang chủ để khách xem được.`, "success");
-      router.push(`/admin/branch-sites/${created.id}`);
+      // Có quyền tạo trang thì tạo luôn trang chủ nháp và mở trình chỉnh sửa; lỗi ở bước này không làm mất nhánh vừa tạo (vẫn có nút “Tạo trang chủ” ở màn nhánh).
+      let homeId: string | null = null;
+      if (canCreateHome) {
+        try { homeId = await createBranchHomePage({ id: created.id, name: name.trim() }); } catch (error) { show(error instanceof Error ? `Đã tạo website nhưng chưa tạo được trang chủ: ${error.message}` : "Đã tạo website nhưng chưa tạo được trang chủ.", "warning"); }
+      }
+      if (homeId) show(`Đã tạo ${name.trim()} tại /${created.id} cùng trang chủ nháp. Soạn nội dung rồi xuất bản để khách xem được.`, "success");
+      else if (!canCreateHome) show(`Đã tạo ${name.trim()} tại /${created.id}. Cần người có quyền tạo trang để tạo và xuất bản trang chủ.`, "success");
+      router.push(homeId ? withEditorFrom(`/admin/pages/${homeId}`, created.id) : `/admin/branch-sites/${created.id}`);
       router.refresh();
     } catch (error) {
       show(error instanceof AdminApiError ? error.message : "Không thể tạo website nhánh.", "error");
@@ -102,7 +113,7 @@ export function BranchSiteCreateForm({ canCreate, existingIds, version }: { canC
         {hasProducts ? <li><span>Sản phẩm</span><code>/{shownId}/products/…</code> ↔ slug thiết bị <code>{shownId}-…</code></li> : null}
       </ul>
       <div className="admin-branch-new__actions">
-        <AdminButton disabled={busy} leadingIcon={<Plus aria-hidden="true" size={16} />} type="submit" variant="primary">{busy ? "Đang tạo…" : "Tạo website nhánh"}</AdminButton>
+        <AdminButton disabled={busy} leadingIcon={<Plus aria-hidden="true" size={16} />} type="submit" variant="primary">{busy ? "Đang tạo…" : canCreateHome ? "Tạo website và trang chủ nháp" : "Tạo website nhánh"}</AdminButton>
       </div>
     </form> : <p className="admin-branch-new__locked">Cần quyền sửa cài đặt để tạo website nhánh.</p>}
   </AdminCard>;

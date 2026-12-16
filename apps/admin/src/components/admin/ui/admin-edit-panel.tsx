@@ -23,8 +23,10 @@ export type AdminSettingsGroup = { title: string; description: ReactNode; rows: 
  * Bảng cài đặt chỉ đọc: mỗi nhóm một hàng (tên nhóm và nơi hiện trên website bên trái, các giá trị bên phải).
  * Bấm một dòng mở khung sửa ngay tại ô đó; nút "Chỉnh sửa" của cả bảng nằm trên thanh tiêu đề.
  */
-export function AdminSettingsSheet({ canEdit = true, editLabel = "Chỉnh sửa", groups, id, onEdit }: {
+export function AdminSettingsSheet({ canEdit = true, editLabel = "Chỉnh sửa", groups, id, onEdit, stacked = false }: {
   canEdit?: boolean;
+  /** Mỗi nhóm một hàng đầy bề ngang (tên nhóm trên, các dòng dưới) kể cả màn rộng, thay vì các nhóm đứng cạnh nhau thành cột. */
+  stacked?: boolean;
   editLabel?: string;
   groups: AdminSettingsGroup[];
   id: string;
@@ -34,7 +36,7 @@ export function AdminSettingsSheet({ canEdit = true, editLabel = "Chỉnh sửa"
     <AdminPageBarActions>
       <AdminButton data-testid={`${id}-edit`} disabled={!canEdit} leadingIcon={<Pencil aria-hidden="true" size={16} />} onClick={() => onEdit()}>{editLabel}</AdminButton>
     </AdminPageBarActions>
-    <AdminCard className="admin-sheet" data-testid={`${id}-summary`}>
+    <AdminCard className={stacked ? "admin-sheet admin-sheet--stacked" : "admin-sheet"} data-testid={`${id}-summary`}>
       {groups.map((group, index) => <section aria-labelledby={`${id}-group-${index}`} key={group.title}>
         <div className="admin-sheet__intro">
           <h2 id={`${id}-group-${index}`}>{group.title}</h2>

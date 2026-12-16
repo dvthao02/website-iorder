@@ -10,6 +10,7 @@ import { AdminButton } from "./ui/admin-button";
 import { AdminFileIcon, fileKindOf } from "./ui/admin-file-icon";
 import { AdminNotice, AdminStatusBadge, useAdminToast, type AdminFeedbackTone } from "./ui/admin-feedback";
 import { AdminHelpTip } from "./ui/admin-help-tip";
+import { AdminPageBarActions } from "./ui/admin-page-bar";
 import { useAdminPermissions } from "./ui/admin-permissions";
 import { AdminSelect } from "./ui/admin-select";
 
@@ -101,11 +102,8 @@ function TranslationsContent({ onRefresh, overview }: { onRefresh: () => void; o
     return added;
   }
   return <div className="grid gap-3">
-    <div className="admin-translation-top">
-      <p>Đường dẫn và slug giữ nguyên; câu chưa dịch vẫn hiện tiếng Việt. Nút chọn ngôn ngữ xuất hiện trên website khi ngôn ngữ đó đã có bản dịch.</p>
-      <AddLocale available={overview.available} busy={saving} onAdd={addLocale} />
-    </div>
-    {overview.locales.length === 0 ? <AdminNotice tone="info">Chưa thêm ngôn ngữ nào. Chọn một ngôn ngữ ở ô phía trên để bắt đầu dịch.</AdminNotice> : null}
+    <AdminPageBarActions><AddLocale available={overview.available} busy={saving} onAdd={addLocale} /></AdminPageBarActions>
+    {overview.locales.length === 0 ? <AdminNotice tone="info">Chưa thêm ngôn ngữ nào. Chọn ở ô “Chọn ngôn ngữ để thêm” trên đầu màn để bắt đầu dịch. Nút chọn ngôn ngữ chỉ hiện trên website khi ngôn ngữ đó đã có bản dịch.</AdminNotice> : null}
     {overview.locales.map((locale) => <LocaleCard groups={overview.groups} key={locale.code} locale={locale} onRefresh={onRefresh} onRemove={() => void saveLocales(codes.filter((code) => code !== locale.code), `Đã gỡ ${inSentence(locale.label)}.`)} onToggle={(open) => toggle(locale.code, open)} onVisibleChange={(visible) => setVisible(locale, visible)} open={openNow === locale.code} removing={saving} total={overview.total} />)}
   </div>;
 }

@@ -40,7 +40,7 @@ export function EquipmentGroupEditorDetail({ group, site }: { group?: EquipmentG
   const listHref = branch ? branchProductsAdminHref(branch, "groups") : "/admin/equipment?tab=groups";
   const crumbs = branch
     ? [{ label: branch.name, href: branchAdminHref(branch) }, { label: `Danh mục ${branch.shortName}`, href: listHref }]
-    : [{ label: "Trang website" }, { label: "Sản phẩm", href: "/admin/website/products?tab=settings" }, { label: "Nhóm thiết bị", href: listHref }];
+    : [{ label: "Trang website" }, { label: "Sản phẩm", href: "/admin/website/products" }, { label: "Nhóm thiết bị", href: listHref }];
   const autoSlug = (name: string) => branch && name.trim() ? `${branch.slugPrefix}${toSlug(name, 180 - branch.slugPrefix.length)}` : toSlug(name, 180);
   const router = useRouter();
   const { can } = useAdminPermissions();
@@ -120,7 +120,7 @@ export function EquipmentGroupEditorDetail({ group, site }: { group?: EquipmentG
     }
   }
 
-  return <AdminDetailPanel backHref={listHref} crumbs={crumbs} eyebrow="Thiết bị · Nhóm thiết bị" hasUnsavedChanges={dirty} help={group ? "Cập nhật thông tin dùng để phân loại các thiết bị cùng nhóm." : "Tạo nhóm trước, sau đó thêm các thiết bị thuộc nhóm này."} notice={error ? <AdminNotice tone="error">{error}</AdminNotice> : undefined} title={title}>
+  return <AdminDetailPanel backHref={listHref} crumbs={crumbs} hasUnsavedChanges={dirty} help={group ? "Cập nhật thông tin dùng để phân loại các thiết bị cùng nhóm." : "Tạo nhóm trước, sau đó thêm các thiết bị thuộc nhóm này."} notice={error ? <AdminNotice tone="error">{error}</AdminNotice> : undefined} title={title}>
     <form className="grid gap-4" noValidate onSubmit={save}>
       {!canEdit ? <AdminNotice tone="info">{group?.isEnabled && !canPublish ? "Nhóm đang hiển thị trên website. Bạn cần quyền xuất bản thiết bị để sửa nhóm này." : "Bạn chỉ có quyền xem nhóm thiết bị này."}</AdminNotice> : null}
       {validation.summary}

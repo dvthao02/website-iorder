@@ -4,7 +4,7 @@ import { CircleCheck, ExternalLink, Eye, EyeOff, LoaderCircle, Maximize2, Monito
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { z } from "zod";
-import { builderPreviewDocumentSchema, builderPreviewResponseSchema, builderSelectionMessageSchema } from "@iorder/shared/server/publishing/builder-preview.contract";
+import { builderPreviewDocumentSchema, builderPreviewResponseSchema, builderRegionMessageSchema, builderSelectionMessageSchema } from "@iorder/shared/server/publishing/builder-preview.contract";
 import { useWebsiteUrl } from "./website-origin-context";
 import { AdminApiError, adminApiError, readAdminJson } from "@/lib/admin-api";
 import { AdminButton } from "./ui/admin-button";
@@ -26,7 +26,10 @@ function createPreviewId() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-export function BuilderLivePreview({ document: rawDocument, documentId, selectedIndex, onSelect, onUndo, onRedo, canUndo = false, canRedo = false }: { document: unknown; documentId: string | null; selectedIndex: number | null; onSelect: (index: number, item?: string, field?: string) => void; onUndo?: () => void; onRedo?: () => void; canUndo?: boolean; canRedo?: boolean }) {
+/** Đích sửa của đầu trang / chân trang khi bấm vào chúng trên bản xem trước (thành phần dùng chung của cả website, không thuộc khối nào của trang). */
+export type PreviewRegionTargets = Partial<Record<"header" | "footer", { actionLabel: string; scope: string } & ({ href: string; onEdit?: never } | { onEdit: () => void; href?: never })>>;
+
+export function BuilderLivePreview({ refreshSignal = 0, regions, document: rawDocument, documentId, selectedIndex, onSelect, onUndo, onRedo, canUndo = false, canRedo = false }: { refreshSignal?: number; regions?: PreviewRegionTargets; document: unknown; documentId: string | null; selectedIndex: number | null; onSelect: (index: number, item?: string, field?: string) => void; onUndo?: () => void; onRedo?: () => void; canUndo?: boolean; canRedo?: boolean }) {
   const [preview, setPreview] = useState<{ token: string; sequence: number; document: string } | null>(null);
   const token = preview?.token ?? "";
   const [message, setMessage] = useState("");
@@ -39,6 +42,7 @@ export function BuilderLivePreview({ document: rawDocument, documentId, selected
   // Chỉ có tác dụng trên điện thoại (CSS): bản xem trước chiếm cả màn đầu nên mặc định thu gọn.
   const [shownOnPhone, setShownOnPhone] = useState(false);
   const [popupOpen, setPopupOpen] = useState(false);
+  const [region, setRegion] = useState<"header" | "footer" | null>(null);
   const clientReady = useAdminClientReady();
   const dialog = useRef<HTMLDialogElement>(null);
   const popup = useRef<Window | null>(null);
@@ -102,7 +106,7 @@ export function BuilderLivePreview({ document: rawDocument, documentId, selected
       finally { if (!controller.signal.aborted && current === sequence.current) setPending(false); }
     })();
     return () => controller.abort();
-  }, [documentId, attempt, active]);
+  }, [documentId, attempt, active, refreshSignal]);
 
   // Tự cập nhật khi bạn ngừng thao tác một lúc (không gửi sau mỗi lần gõ); bản đang lỗi và lúc đang gửi thì không tự gửi lại.
   const dirty = preview?.document !== serialized;
@@ -136,8 +140,10 @@ export function BuilderLivePreview({ document: rawDocument, documentId, selected
   useEffect(() => {
     function receive(event: MessageEvent) {
       if (event.origin !== origin || (event.source !== frame.current?.contentWindow && event.source !== canvasFrame.current?.contentWindow && event.source !== popup.current)) return;
+      const region = builderRegionMessageSchema.safeParse(event.data);
+      if (region.success) setRegion(region.data.region);
       const selection = builderSelectionMessageSchema.safeParse(event.data);
-      if (selection.success) callbacks.current.onSelect(selection.data.index, selection.data.item, selection.data.field);
+      if (selection.success) { setRegion(null); callbacks.current.onSelect(selection.data.index, selection.data.item, selection.data.field); }
       if (!readySchema.safeParse(event.data).success) return;
       if (event.source === canvasFrame.current?.contentWindow) { window.clearTimeout(frameTimer.current); setFailedUrl(""); }
       if (callbacks.current.selectedIndex !== null) (event.source as Window).postMessage({ type: "iorder:highlight-block", index: callbacks.current.selectedIndex }, origin);
@@ -190,6 +196,7 @@ export function BuilderLivePreview({ document: rawDocument, documentId, selected
         <button aria-label="Mở trong cửa sổ riêng" className="admin-canvas-tool" disabled={!clientReady || !validDocument} onClick={openPopup} title="Mở trong cửa sổ riêng" type="button"><ExternalLink aria-hidden="true" size={16} /></button>
       </div>
     </div>
+    {region && regions?.[region] ? <div className="admin-canvas-region" role="status"><span><strong>{region === "header" ? "Đầu trang (Header)" : "Chân trang (Footer)"}</strong> — {regions[region].scope}. {regions[region].onEdit ? "Sửa ngay tại đây, không nằm trong nội dung của trang này." : "Sửa ở màn riêng, không nằm trong nội dung của trang này."}</span>{regions[region].onEdit ? <AdminButton onClick={regions[region].onEdit} size="sm" variant="secondary">{regions[region].actionLabel}</AdminButton> : <AdminButton href={regions[region].href ?? "#"} size="sm" target="_blank" variant="secondary">{regions[region].actionLabel}</AdminButton>}</div> : null}
     {message || frameFailed ? <div className="grid gap-2"><AdminNotice tone="warning">{message || "Website chưa trả về bản xem trước. Nội dung bạn nhập vẫn được giữ."}</AdminNotice><AdminButton onClick={refresh} size="sm" variant="secondary">Thử cập nhật xem trước</AdminButton></div> : null}
     <div className="admin-builder-canvas__viewport" ref={viewport}>
       {token && box.width > 0 ? <div className="admin-builder-canvas__stage" style={{ width: Math.round(virtualWidth * scale), height: Math.round(virtualHeight * scale) }}><iframe ref={canvasFrame} title="Canvas xem trước website" sandbox="allow-scripts allow-same-origin" referrerPolicy="no-referrer" src={previewUrl} style={{ width: virtualWidth, height: virtualHeight, transform: `scale(${scale})` }} /></div> : <p className="admin-help">{!validDocument ? "Bản xem trước sẽ xuất hiện khi nội dung hợp lệ." : message ? "Chưa có bản xem trước." : "Đang tải bản xem trước…"}</p>}

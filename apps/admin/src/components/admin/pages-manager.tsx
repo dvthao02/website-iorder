@@ -61,7 +61,9 @@ function pageStateRequest(page: AdminPage, action: ContentStateAction) {
 // Loại trang, một dòng: trang danh sách kèm module cấp nội dung (bấm để sang module đó).
 function PageKind({ page }: { page: AdminPage }) {
   if (isListingPageSlug(page.slug)) return <span className="admin-page-kind">Danh sách tự động <span aria-hidden="true">·</span> <Link href={listingPageModuleHref[page.slug]} title={`Nội dung lấy từ ${listingPageModuleLabel[page.slug]}`}>{listingPageModuleLabel[page.slug]}</Link></span>;
-  return <span className="admin-page-kind">{branchOfPageSlug(page.slug) ? `Website ${branchOfPageSlug(page.slug)!.name}` : isCustomPage(page) ? "Tự tạo" : "Có sẵn"}</span>;
+  // Bảng của website nhánh chỉ có trang của nhánh đó: ghi trang chủ hay trang con thay vì lặp tên nhánh ở mọi dòng.
+  const branch = branchOfPageSlug(page.slug);
+  return <span className="admin-page-kind">{branch ? (page.slug === branch.homeSlug ? `Trang chủ ${branch.path}` : "Trang con") : isCustomPage(page) ? "Tự tạo" : "Có sẵn"}</span>;
 }
 
 // Trang có sẵn (đường dẫn thuộc code): chỉ xem và sửa nội dung, không lưu trữ hay xóa được.
@@ -78,6 +80,8 @@ const pageEditHref = (page: AdminPage) => { const branch = branchOfPageSlug(page
 
 type PagesManagerProps = {
   counts: Record<MainPageType, number>;
+  /** 2 khi bảng nằm trong màn khác đã có tiêu đề (tab Trang website của website nhánh). */
+  headingLevel?: 1 | 2;
   initialQuery: string;
   initialStatus: PageStatus | "all";
   initialType: StaticPageType;
@@ -89,7 +93,7 @@ type PagesManagerProps = {
  * Chính sách…), trang danh sách (phần đầu và SEO của /news, /equipment…) và trang tự tạo; tab lọc theo loại.
  * Chọn nhiều dòng để xuất bản / chuyển về nháp / khôi phục; lưu trữ và xóa chỉ áp dụng cho trang tự tạo (trang có sẵn do code quản lý đường dẫn).
  */
-export function PagesManager({ counts, initialQuery, initialStatus, initialType, result }: PagesManagerProps) {
+export function PagesManager({ counts, headingLevel, initialQuery, initialStatus, initialType, result }: PagesManagerProps) {
   const { navigate, pagination, searchParams, setFilter, setSort, sort } = useListNavigation();
   const [query, setQuery] = useState(initialQuery);
   const branch = isBranchSiteId(initialType) ? branchSiteConfig(initialType) : undefined;
@@ -114,9 +118,11 @@ export function PagesManager({ counts, initialQuery, initialStatus, initialType,
     navigate({ page: undefined, query: query.trim() || undefined });
   }
 
+  const createButton = branch ? <AdminButton hideWithoutPermission href={branchNewPageHref(branch)} leadingIcon={<Plus aria-hidden="true" size={16} />} permission="pages.create">Tạo trang {branch.shortName}</AdminButton> : <AdminButton hideWithoutPermission href="/admin/pages/new" leadingIcon={<Plus aria-hidden="true" size={16} />} permission="pages.create">Tạo trang mới</AdminButton>;
+
   return <AdminListPage variant="dense">
     <AdminCard>
-      <AdminListHeader actions={branch ? <AdminButton hideWithoutPermission href={branchNewPageHref(branch)} leadingIcon={<Plus aria-hidden="true" size={16} />} permission="pages.create">Tạo trang {branch.shortName}</AdminButton> : <AdminButton hideWithoutPermission href="/admin/pages/new" leadingIcon={<Plus aria-hidden="true" size={16} />} permission="pages.create">Tạo trang mới</AdminButton>} description={`${result.total} trang${filtered ? " khớp bộ lọc" : ""}`} title={branch ? `Trang website ${branch.shortName}` : "Trang nội dung"} />
+      <AdminListHeader actions={createButton} headingLevel={headingLevel} description={`${result.total} trang${filtered ? " khớp bộ lọc" : ""}`} title={branch ? `Trang website ${branch.shortName}` : "Trang nội dung"} />
       {/* Trang của nhánh chỉ xem ở danh sách riêng của website nhánh (mở từ nhánh), không lẫn vào danh sách của website chính. */}
       {branch ? null : <AdminFilterTabs<MainPageType> restoreNavigationFocus ariaLabel="Loại trang" items={typeTabs.map((tab) => ({ value: tab.value, label: `${tab.label} (${counts[tab.value]})` }))} onValueChange={(value) => { clear(); setFilter("type", value === "all" ? undefined : value); }} value={initialType as MainPageType} />}
       <AdminFilterBar onSubmit={submitSearch} chips={chips} onClearAll={() => { setQuery(""); navigate({ page: undefined, query: undefined, status: undefined }); }} search={<AdminSearchField label="Tìm trang" onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo tên hoặc đường dẫn" value={query} />}>
@@ -126,7 +132,7 @@ export function PagesManager({ counts, initialQuery, initialStatus, initialType,
         </select>
       </AdminFilterBar>
       <ContentBulkBar archiveBlockedReason="Trang có sẵn của website không lưu trữ hay xóa được; chuyển về nháp nếu cần ẩn tạm." canArchive={isCustomPage} deleteRequest={(page) => ({ method: "DELETE", url: `/api/v1/admin/pages/${page.id}`, body: { expectedVersion: page.draftVersion } })} items={result.items} module="pages" noun="trang" onClear={clear} request={pageStateRequest} selectedIds={selectedIds} />
-      <AdminDataTable columns={columns} emptyMessage={filtered ? "Không có trang khớp bộ lọc." : emptyMessage(initialType)} getRowId={(page) => page.id} getRowLabel={(page) => page.title} onSelectionChange={setSelectedIds} onSortChange={setSort} rows={result.items} selectedIds={selectedIds} sort={sort} tableId="static-pages" />
+      <AdminDataTable columns={columns} emptyAction={!filtered && (initialType === "all" || initialType === "custom" || branch) ? createButton : undefined} emptyMessage={filtered ? "Không có trang khớp bộ lọc." : emptyMessage(initialType)} getRowId={(page) => page.id} getRowLabel={(page) => page.title} onSelectionChange={setSelectedIds} onSortChange={setSort} rows={result.items} selectedIds={selectedIds} sort={sort} tableId="static-pages" />
       <AdminPagination unit="trang" page={result.page} pageSize={result.pageSize} total={result.total} totalPages={result.totalPages} {...pagination} />
     </AdminCard>
   </AdminListPage>;

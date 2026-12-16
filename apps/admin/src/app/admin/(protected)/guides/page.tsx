@@ -26,5 +26,5 @@ export default async function GuidesPage({ searchParams }: { searchParams: Promi
   const correctedHref = outOfRangeListHref("/admin/guides", result, filters);
   if (correctedHref) redirect(correctedHref);
 
-  return <AdminPage variant="flush"><section><PostManagerList baseHref="/admin/guides" createHref="/admin/guides/new" categories={taxonomy.categories} groupColumn={{ label: "Nhóm", empty: uncategorizedGuideGroup }} initialQuery={params.query ?? ""} initialStatus={status ?? "all"} key={params.query ?? ""} result={result} singularLabel="hướng dẫn" tags={taxonomy.tags} title="Hướng dẫn sử dụng" /></section></AdminPage>;
+  return <AdminPage variant="flush"><PostManagerList baseHref="/admin/guides" createHref="/admin/guides/new" categories={taxonomy.categories} groupColumn={{ label: "Nhóm", empty: uncategorizedGuideGroup }} initialQuery={params.query ?? ""} initialStatus={status ?? "all"} key={params.query ?? ""} result={result} singularLabel="hướng dẫn" tags={taxonomy.tags} title="Hướng dẫn sử dụng" /></AdminPage>;
 }

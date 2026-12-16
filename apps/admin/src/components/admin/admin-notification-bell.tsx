@@ -28,7 +28,7 @@ export function AdminNotificationBell({ initial, canCheckPublishing }: { initial
     </>}
   >
     <div className="admin-header-popover admin-header-popover--notifications">
-      <header><strong>Việc cần xử lý</strong>{canCheckPublishing ? <Link href="/admin/seo/publish-check">Kiểm tra xuất bản</Link> : null}</header>
+      <header><strong>Việc cần xử lý</strong>{canCheckPublishing ? <Link href="/admin/seo/publish-check">Kiểm tra trước xuất bản</Link> : null}</header>
       {items.length > 0 ? <>
         <div className="admin-notifications__toolbar">
           <span>{unread > 0 ? `${unread} chưa đọc` : "Đã đọc hết"}</span>

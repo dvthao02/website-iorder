@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, GripVertical, Pin, PinOff, RotateCcw, Settings2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, GripVertical, Inbox, Pin, PinOff, RotateCcw, Settings2, X } from "lucide-react";
 import { useAdminToast } from "./admin-feedback";
 import { useAdminFocusTrap } from "./admin-focus-trap";
 import { mergeColumnOrder } from "./admin-table-order";
@@ -315,7 +315,7 @@ export function AdminDataTable<Row>({ tableId, columns, rows, getRowId, getRowLa
         </table>
       </div>
       {/* Ngoài bảng (không phải một ô trải mọi cột): bảng rộng cuộn ngang thì câu thông báo vẫn nằm giữa khung nhìn, không bị cắt ở mép. */}
-      {rows.length === 0 ? <div className="admin-data-table__empty"><p>{emptyMessage}</p>{emptyAction}</div> : null}
+      {rows.length === 0 ? <div className="admin-data-table__empty"><Inbox aria-hidden="true" size={20} /><p>{emptyMessage}</p>{emptyAction}</div> : null}
     </div>
 
     {isSettingsOpen ? <div className="admin-data-table__dialog-backdrop" onMouseDown={() => setSettingsOpen(false)} role="presentation">

@@ -11,6 +11,7 @@ import { vpsRestoreSteps, vpsScheduleSteps, type BackupStep } from "@/lib/backup
 import { backupDateTime, formatBackupSize, formatBackupStamp } from "@/lib/backup-format";
 import { BackupImportCard, BackupLibrary } from "./backup-library";
 import { AdminButton } from "./ui/admin-button";
+import { AdminPageBarActions } from "./ui/admin-page-bar";
 import { AdminCard, AdminCardTitle } from "./ui/admin-card";
 import { useAdminConfirm } from "./ui/admin-confirm-dialog";
 import { AdminDataTable, type AdminDataTableColumn } from "./ui/admin-data-table";
@@ -157,7 +158,7 @@ export function BackupManager({ canOperate, history, keep, local, oneClick, sche
       <header><div><AdminCardTitle hint={<>Dump database (kèm khôi phục thử) và toàn bộ ảnh, tệp media vào máy này; giữ {keep.value} bản database gần nhất. Bản sao lưu nằm cùng máy với dữ liệu nên hỏng ổ đĩa là mất cả hai: thỉnh thoảng tải bản sao lưu về hoặc chép thư mục sao lưu ra ổ khác hay lưu trữ đám mây.</>}>Sao lưu</AdminCardTitle></div></header>
       {canOperate ? <>
         {oneClick ? <div className="admin-backup__actions">
-          <AdminButton leadingIcon={running ? <LoaderCircle aria-hidden="true" className="admin-content-actions__spinner" size={16} /> : <Save aria-hidden="true" size={16} />} disabled={running} onClick={() => void runNow()}>{running ? "Đang sao lưu…" : "Sao lưu ngay"}</AdminButton>
+          <AdminPageBarActions><AdminButton leadingIcon={running ? <LoaderCircle aria-hidden="true" className="admin-content-actions__spinner" size={16} /> : <Save aria-hidden="true" size={16} />} disabled={running} onClick={() => void runNow()}>{running ? "Đang sao lưu…" : "Sao lưu ngay"}</AdminButton></AdminPageBarActions>
           {scheduleSupported ? <AdminButton leadingIcon={scheduling ? <LoaderCircle aria-hidden="true" className="admin-content-actions__spinner" size={16} /> : <History aria-hidden="true" size={16} />} disabled={scheduling} onClick={() => void toggleSchedule()} variant="secondary">
             {scheduled ? "Tắt tự động sao lưu mỗi đêm" : "Bật tự động sao lưu mỗi đêm 21:00"}
           </AdminButton> : null}

@@ -13,25 +13,21 @@ export const listingPageModuleHref: Record<ListingPageSlug, string> = {
 
 // Tên module sở hữu trang danh sách, để giải thích "danh sách lấy từ đâu".
 export const listingPageModuleLabel: Record<ListingPageSlug, string> = {
-  "listing-news": "Bài viết & Tin tức",
+  "listing-news": "Tin tức",
   "listing-equipment": "Thiết bị",
   "listing-support": "Tệp cài đặt",
   "listing-guides": "Hướng dẫn sử dụng",
-  "listing-software": "Sản phẩm & Giải pháp",
-  "listing-solution": "Sản phẩm & Giải pháp",
+  "listing-software": "Phần mềm iOrder",
+  "listing-solution": "Giải pháp",
 };
 
-// Trang con của từng trang danh sách trên website và nơi sửa nội dung của chúng trong CMS:
-// editor trang danh sách chỉ sửa phần đầu và bố cục, còn từng trang con lấy dữ liệu từ module tương ứng.
-export const listingChildPages: Record<ListingPageSlug, ReadonlyArray<{ path: string; label: string; source: string; href: string }>> = {
-  "listing-news": [
-    { path: "/news/<bài viết>", label: "Chi tiết bài viết", source: "Bài viết & Tin tức", href: "/admin/news" },
-    { path: "/news/category/<chuyên mục>", label: "Trang chuyên mục", source: "Tên và mô tả lấy từ Chuyên mục & Thẻ", href: "/admin/taxonomy" },
-    { path: "/news/tag/<thẻ>", label: "Trang thẻ", source: "Tên lấy từ Chuyên mục & Thẻ", href: "/admin/taxonomy" },
-  ],
-  "listing-equipment": [{ path: "/equipment/<thiết bị>", label: "Chi tiết thiết bị", source: "Thiết bị", href: "/admin/equipment" }],
-  "listing-support": [],
-  "listing-guides": [{ path: "/support/guides/<hướng dẫn>", label: "Chi tiết hướng dẫn", source: "Hướng dẫn sử dụng", href: "/admin/guides" }],
-  "listing-software": [{ path: "/software/<sản phẩm>", label: "Chi tiết sản phẩm", source: "Sản phẩm", href: "/admin/products?type=software" }],
-  "listing-solution": [{ path: "/solutions/<giải pháp>", label: "Chi tiết giải pháp", source: "Giải pháp", href: "/admin/products?type=solution" }],
+// Nội dung nằm trong từng trang danh sách được sửa ở đâu: editor trang danh sách chỉ sửa phần đầu và bố cục,
+// còn danh sách và trang chi tiết lấy dữ liệu từ các mục quản lý này.
+export const listingContentSources: Record<ListingPageSlug, ReadonlyArray<{ label: string; href: string }>> = {
+  "listing-news": [{ label: "Tin tức", href: "/admin/news" }, { label: "Chuyên mục & Thẻ", href: "/admin/taxonomy" }],
+  "listing-equipment": [{ label: "Thiết bị", href: "/admin/equipment" }],
+  "listing-support": [{ label: "Tệp cài đặt", href: "/admin/resources" }],
+  "listing-guides": [{ label: "Hướng dẫn sử dụng", href: "/admin/guides" }],
+  "listing-software": [{ label: "Phần mềm iOrder", href: "/admin/products?type=software" }],
+  "listing-solution": [{ label: "Giải pháp", href: "/admin/products?type=solution" }],
 };

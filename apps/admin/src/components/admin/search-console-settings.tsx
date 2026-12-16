@@ -77,7 +77,7 @@ export function SearchConsoleSettingsView({ diagnosis, checking = false, onCheck
         <div><dt>Tài khoản dịch vụ</dt><dd>{emailBlock ?? "—"}</dd></div>
         <div><dt>Website khai trong CMS</dt><dd>{configured.websiteUrl ?? "Chưa đặt"}<span className="block"><Link className="admin-link" href="/admin/seo">Sửa ở Tên miền &amp; SEO</Link></span></dd></div>
         <div><dt>Thuộc tính đang dùng</dt><dd>{configured.property ?? "—"}{configured.propertyFromSetting ? <small className="admin-text-muted block">Đặt cố định bằng SEARCH_CONSOLE_PROPERTY</small> : null}</dd></div>
-        <div><dt>Khóa được đặt bằng</dt><dd>{configured.source === "file" ? "Tệp trên máy chủ (GOOGLE_SERVICE_ACCOUNT_FILE)" : configured.source === "cms" ? "CMS (đã mã hóa, nhập ở Kết nối & khóa API)" : "Biến GOOGLE_SERVICE_ACCOUNT_JSON"}</dd></div>
+        <div><dt>Khóa được đặt bằng</dt><dd>{configured.source === "file" ? "Tệp trên máy chủ (GOOGLE_SERVICE_ACCOUNT_FILE)" : configured.source === "cms" ? "CMS (đã mã hóa, nhập ở Kết nối ngoài & API)" : "Biến GOOGLE_SERVICE_ACCOUNT_JSON"}</dd></div>
         <div><dt>Website tài khoản này thấy</dt><dd><Sites sites={configured.sites} /></dd></div>
       </dl> : null}
     </AdminCard>

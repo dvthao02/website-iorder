@@ -24,11 +24,11 @@ export const issueLabels: Record<SeoIssueCode, string> = {
 // Lỗi khiến trang không lên Google hoặc mất lợi thế thứ hạng: nhắc bằng màu cảnh báo; còn lại là gợi ý hoàn thiện.
 const warningCodes = new Set<SeoIssueCode>(["noindex", "canonical_mismatch", "keyword_conflict", "duplicate_title", "duplicate_description", "missing_description"]);
 
-const kindLabels: Record<string, string> = { page: "Trang", post: "Bài viết", guide: "Hướng dẫn", software: "Sản phẩm", solution: "Giải pháp", equipment: "Thiết bị" };
+const kindLabels: Record<string, string> = { page: "Trang", post: "Bài viết", guide: "Hướng dẫn", software: "Phần mềm", solution: "Giải pháp", equipment: "Thiết bị" };
 
 function kindLabel(row: SeoAuditRow) {
   if (row.kind === "post") return kindLabels[row.type === "guide" ? "guide" : "post"];
-  if (row.kind === "offering") return kindLabels[row.type ?? ""] ?? "Sản phẩm";
+  if (row.kind === "offering") return kindLabels[row.type ?? ""] ?? "Phần mềm";
   return kindLabels[row.kind];
 }
 

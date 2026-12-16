@@ -10,6 +10,7 @@ import { maintenanceTaskNames, type MaintenanceResult, type MaintenanceTask } fr
 import type { SystemCheck, SystemCheckState, SystemStatus, SystemUsage } from "@iorder/shared/server/system/system-status.contract";
 
 import { AdminButton } from "./ui/admin-button";
+import { AdminPageBarActions, AdminPageBarMeta } from "./ui/admin-page-bar";
 import { AdminCard, AdminCardTitle } from "./ui/admin-card";
 import { useAdminConfirm } from "./ui/admin-confirm-dialog";
 import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
@@ -137,11 +138,8 @@ export function SystemStatusView({ status, now = new Date(), checking = false, o
 
   return <div className="admin-status-stack admin-status-stack--wide">
     {/* Câu trả lời cho "có ổn không" đứng một dòng trên cùng; chỉ khi có vấn đề mới thêm khung liệt kê. */}
-    <div className="admin-status-summary">
-      <AdminStatusBadge tone={overall.tone}>{overallText(status)}</AdminStatusBadge>
-      <p>Kiểm tra lúc {dateTime.format(new Date(status.checkedAt))} · {status.app.environment}{status.app.commit ? ` · bản ${status.app.commit}` : ""}. Tự làm mới mỗi phút.</p>
-      <AdminButton disabled={checking} leadingIcon={<RefreshCw aria-hidden="true" />} onClick={onRefresh} variant="secondary">{checking ? "Đang kiểm tra…" : "Kiểm tra lại"}</AdminButton>
-    </div>
+    <AdminPageBarMeta><span className="admin-status-summary"><AdminStatusBadge tone={overall.tone}>{overallText(status)}</AdminStatusBadge> <span title={`${status.app.environment}${status.app.commit ? ` · bản ${status.app.commit}` : ""}. Tự làm mới mỗi phút.`}>Kiểm tra lúc {dateTime.format(new Date(status.checkedAt))}</span></span></AdminPageBarMeta>
+    <AdminPageBarActions><AdminButton disabled={checking} leadingIcon={<RefreshCw aria-hidden="true" />} onClick={onRefresh} variant="secondary">{checking ? "Đang kiểm tra…" : "Kiểm tra lại"}</AdminButton></AdminPageBarActions>
     {problems.length ? <AdminCard>
       <div className="admin-status-stack">
         <AdminNotice tone={status.overall === "error" ? "error" : "warning"}>{status.overall === "error" ? "Có phần đang hỏng, cần xử lý ngay:" : "Có phần cần chú ý:"}</AdminNotice>

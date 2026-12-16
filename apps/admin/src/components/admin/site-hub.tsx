@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronRight, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -84,33 +84,4 @@ export function SiteHubList({ actions, description, empty, hint, icon, rows, tit
       </li>;
     })}</ul> : <p className="admin-hub-empty">{empty ?? "Chưa có mục nào."}</p>}
   </AdminCard>;
-}
-
-/** Ô số liệu ở tab Tổng quan, bấm để tới danh sách tương ứng. */
-export function SiteHubStats({ items }: { items: ReadonlyArray<{ label: string; value: string; href?: string; note?: string; icon?: LucideIcon }> }) {
-  return <div className="admin-hub-stats">{items.map((item) => {
-    const Icon = item.icon;
-    const body = <>
-      {Icon ? <span aria-hidden="true" className="admin-hub-stats__icon"><Icon size={20} /></span> : null}
-      <span className="admin-hub-stats__text">
-        <span className="admin-hub-stats__label">{item.label}</span>
-        <span className="admin-hub-stats__value">{item.value}</span>
-        {item.note ? <span className="admin-hub-stats__note">{item.note}</span> : null}
-      </span>
-      {item.href ? <ArrowRight aria-hidden="true" className="admin-hub-stats__arrow" size={16} /> : null}
-    </>;
-    return item.href ? <Link className="admin-hub-stats__item" href={item.href} key={item.label}>{body}</Link> : <div className="admin-hub-stats__item" key={item.label}>{body}</div>;
-  })}</div>;
-}
-
-/** Lối tắt tới từng phần (tab) của một màn, kèm mô tả ngắn: dùng ở tab Tổng quan và trang Website nhánh. */
-export function SiteHubShortcuts({ items }: { items: ReadonlyArray<{ label: string; href: string; description?: string; icon?: LucideIcon }> }) {
-  return <ul className="admin-hub-shortcuts" role="list">{items.map((item) => {
-    const Icon = item.icon;
-    return <li key={item.href}><Link className="admin-hub-shortcuts__item" href={item.href}>
-      {Icon ? <span aria-hidden="true" className="admin-hub-shortcuts__icon"><Icon size={18} /></span> : null}
-      <span className="admin-hub-shortcuts__text"><strong>{item.label}</strong>{item.description ? <span>{item.description}</span> : null}</span>
-      <ChevronRight aria-hidden="true" className="admin-hub-shortcuts__chevron" size={16} />
-    </Link></li>;
-  })}</ul>;
 }

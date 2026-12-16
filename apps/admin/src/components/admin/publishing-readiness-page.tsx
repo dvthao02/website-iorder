@@ -12,7 +12,7 @@ export async function PublishingReadinessPage() {
   const passed = items.filter((item) => item.status === "ready");
 
   return <AdminPage>
-    <h1 className="sr-only">Kiểm tra xuất bản</h1>
+    <h1 className="sr-only">Kiểm tra trước xuất bản</h1>
     <AdminPageBarMeta>{passed.length}/{items.length} mục đạt</AdminPageBarMeta>
     <AdminPageBarHelp>Kiểm tra cấu hình và nội dung quan trọng trước khi đưa website vào vận hành.</AdminPageBarHelp>
     {/* Việc cần làm đứng đầu; mục đã đạt chỉ cần liếc qua nên xếp gọn thành lưới. */}

@@ -54,12 +54,15 @@ const extraPageCrumbs: Record<string, Array<{ label: string; href?: string }>> =
 };
 
 // Chỉ tên trang (kèm trang cha khi đang ở trang con, có link quay về); tên nhóm thanh bên không lặp lại ở đây.
-function pageBarCrumbs(pathname: string, search: string, current: { group: NavigationGroup; item: NavigationItem } | undefined): Array<{ label: string; href?: string }> {
+function pageBarCrumbs(pathname: string, search: string, current: { group: NavigationGroup; entries: NavigationEntry[]; item: NavigationItem } | undefined): Array<{ label: string; href?: string }> {
   if (current) {
+    const branchFolder = current.group.id === "branch-sites" ? current.entries.find((entry): entry is NavigationFolder => isNavigationFolder(entry) && entry.items.includes(current.item)) : undefined;
+    const firstItem = branchFolder?.items.find((entry): entry is NavigationItem => !isNavigationFolder(entry));
+    const prefix = branchFolder ? [{ label: branchFolder.label, href: firstItem && firstItem !== current.item ? firstItem.href : undefined }] : [];
     // Màn con của mục (Sản phẩm › Thiết bị, iOrder EV › Menu EV): tên mục dẫn về màn chính của mục, rồi tên màn con.
     const subPage = activeSubPage(pathname, search, current.item);
     const itemCrumb = { label: current.item.label, href: subPage?.label ? current.item.href : undefined };
-    return subPage?.label ? [itemCrumb, { label: subPage.label }] : [itemCrumb];
+    return [...prefix, ...(subPage?.label ? [itemCrumb, { label: subPage.label }] : [itemCrumb])];
   }
   return extraPageCrumbs[pathname] ?? [{ label: "iOrder CMS" }];
 }

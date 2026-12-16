@@ -80,7 +80,7 @@ type PostManagerListProps = {
   groupColumn?: GroupColumn;
 };
 
-export function PostManagerList({ baseHref = "/admin/news", createHref = `${baseHref}/new`, initialQuery, initialStatus, result, title = "Bài viết & Tin tức", singularLabel = "bài viết", typeOptions = [], categories = [], tags = [], groupColumn }: PostManagerListProps) {
+export function PostManagerList({ baseHref = "/admin/news", createHref = `${baseHref}/new`, initialQuery, initialStatus, result, title = "Tin tức", singularLabel = "bài viết", typeOptions = [], categories = [], tags = [], groupColumn }: PostManagerListProps) {
   const { navigate, pagination, searchParams, setFilter, setSort, sort } = useListNavigation();
   const [query, setQuery] = useState(initialQuery);
   const { selectedIds, setSelectedIds, clear } = useRowSelection(searchParams.toString());
@@ -112,9 +112,11 @@ export function PostManagerList({ baseHref = "/admin/news", createHref = `${base
 
   // Cùng component cho Bài viết và Hướng dẫn: bảng xuất/nhập theo màn đang mở.
   const transferKind = baseHref.startsWith("/admin/guides") ? "guides" : "posts";
+  const createButton = <AdminButton hideWithoutPermission permission="posts.create" href={createHref} leadingIcon={<Plus aria-hidden="true" size={16} />}>{singularLabel === "bài viết" ? "Viết bài" : `Viết ${singularLabel}`}</AdminButton>;
+
   return <AdminListPage variant="dense">
     <AdminCard>
-      <AdminListHeader actions={<><DataTransferActions dataset={transferKind} label={transferKind === "guides" ? "Hướng dẫn" : "Bài viết"} module="posts" word={transferKind} /><AdminButton hideWithoutPermission permission="posts.create" href={createHref} leadingIcon={<Plus aria-hidden="true" size={16} />}>{singularLabel === "bài viết" ? "Viết bài" : `Viết ${singularLabel}`}</AdminButton></>} description={`${result.total} ${singularLabel}${filtered ? " khớp bộ lọc" : ""}`} title={title} />
+      <AdminListHeader actions={<><DataTransferActions dataset={transferKind} label={transferKind === "guides" ? "Hướng dẫn" : "Bài viết"} module="posts" word={transferKind} />{createButton}</>} description={`${result.total} ${singularLabel}${filtered ? " khớp bộ lọc" : ""}`} title={title} />
       {transferKind === "posts" ? <PostsSectionTabs active="posts" /> : null}
       <AdminFilterBar chips={chips} more={typeOptions.length > 1 || tags.length ? <>
         {typeOptions.length > 1 ? <select aria-label="Lọc loại bài" onChange={(event) => setFilter("type", event.target.value || undefined)} value={typeFilter}><option value="">Tất cả loại</option>{typeOptions.map((type) => <option key={type} value={type}>{postTypeLabels[type]}</option>)}</select> : null}
@@ -124,7 +126,7 @@ export function PostManagerList({ baseHref = "/admin/news", createHref = `${base
         {categories.length ? <select aria-label="Lọc chuyên mục" onChange={(event) => setFilter("categoryId", event.target.value || undefined)} value={categoryFilter}><option value="">Tất cả {(groupColumn?.label ?? "chuyên mục").toLocaleLowerCase("vi")}</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select> : null}
       </AdminFilterBar>
       <ContentBulkBar items={result.items} module="posts" noun={singularLabel} onClear={clear} request={(item, action) => ({ method: "PATCH", url: `/api/v1/admin/posts/${item.id}`, body: { action, expectedVersion: item.draftVersion } })} deleteRequest={(item) => ({ method: "DELETE", url: `/api/v1/admin/posts/${item.id}`, body: { expectedVersion: item.draftVersion } })} exportDataset={transferKind} extra={groupColumn ? <MoveToGroup categories={categories} group={groupColumn} items={result.items} noun={singularLabel} onDone={clear} selectedIds={selectedIds} /> : undefined} selectedIds={selectedIds} />
-      <AdminDataTable columns={columns} emptyMessage={filtered ? "Không có nội dung khớp bộ lọc. Thử đổi từ khóa hoặc bộ lọc." : "Chưa có nội dung nào."} getRowId={(item) => item.id} getRowLabel={(item) => item.title} onSelectionChange={setSelectedIds} onSortChange={setSort} rows={result.items} selectedIds={selectedIds} sort={sort} tableId={`posts-${title.toLocaleLowerCase("vi").replaceAll(" ", "-")}`} />
+      <AdminDataTable columns={columns} emptyAction={filtered ? undefined : createButton} emptyMessage={filtered ? "Không có nội dung khớp bộ lọc. Thử đổi từ khóa hoặc bộ lọc." : "Chưa có nội dung nào."} getRowId={(item) => item.id} getRowLabel={(item) => item.title} onSelectionChange={setSelectedIds} onSortChange={setSort} rows={result.items} selectedIds={selectedIds} sort={sort} tableId={`posts-${title.toLocaleLowerCase("vi").replaceAll(" ", "-")}`} />
       <AdminPagination unit={singularLabel} page={result.page} pageSize={result.pageSize} total={result.total} totalPages={result.totalPages} {...pagination} />
     </AdminCard>
   </AdminListPage>;

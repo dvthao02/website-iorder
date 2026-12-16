@@ -36,7 +36,7 @@ export default async function WebsiteNavigationPage({ searchParams }: { searchPa
   let body: ReactNode = null;
   if (tab === "header") {
     const [menus, targets] = await Promise.all([getAllAdminNavigation(), getPublishedNavigationTargets()]);
-    body = <NavigationEditor headingLevel={2} initialLocation={location.success ? location.data : undefined} locations={["header", "header_cta"]} menus={menus} targets={targets} title="Header" />;
+    body = <NavigationEditor headingLevel={1} initialLocation={location.success ? location.data : undefined} locations={["header", "header_cta"]} menus={menus} targets={targets} title="Header" />;
   } else if (tab === "footer") {
     const [menus, targets, footer] = await Promise.all([
       canMenu ? getAllAdminNavigation() : Promise.resolve(null),
@@ -44,13 +44,15 @@ export default async function WebsiteNavigationPage({ searchParams }: { searchPa
       canFooter ? Promise.all([getFooterConfig(), getFooterConfigVersion(), getSiteProfile(), getExternalLinks(), getPublishingConfig()]) : Promise.resolve(null),
     ]);
     body = <>
+      <h1 className="sr-only">Footer</h1>
       {footer ? <FooterSettingsManager initial={footer[0]} initialVersion={footer[1]} links={footer[3]} navigation={menus?.footer.items ?? []} profile={footer[2]} seoDescription={footer[4].defaultDescription} /> : null}
       {menus ? <section id="footer-menu" className="scroll-mt-4"><NavigationEditor headingLevel={2} locations={["footer"]} menus={menus} showPreview={!footer} targets={targets} title="Menu chân trang" /></section> : null}
     </>;
   } else {
     body = <RedirectsManager initialRedirects={await getRedirects()} />;
   }
-  return <AdminPage>
+  // Tab Chuyển hướng là một màn danh sách: bảng tràn khít như các danh sách khác.
+  return <AdminPage variant={tab === "redirects" ? "flush" : "padded"}>
     <AdminPageBarHelp>{current.help}</AdminPageBarHelp>
     <SiteHubTabs basePath={navigationHubHref} label="Các phần của Giao diện & điều hướng" tabs={allowed} value={tab} />
     {body}

@@ -18,5 +18,5 @@ export default async function BranchSeoEditor({ params }: { params: Promise<{ id
   if (!site) notFound();
   const page = await getBranchHomePage(site);
   if (!page) notFound();
-  return <main className="admin-editor-detail-page"><PageEditorDetail from={site.id} initialView="publish" key={`${page.id}:${page.draftVersion}:seo`} page={page} /></main>;
+  return <main className="admin-editor-detail-page"><PageEditorDetail from={site.id} initialView="publish" section="settings" key={`${page.id}:${page.draftVersion}:seo`} page={page} /></main>;
 }

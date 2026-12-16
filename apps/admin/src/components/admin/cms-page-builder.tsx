@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import type { PageBlock } from "@iorder/shared/server/pages/pages.contract";
 import { emptyHistory, recordEdit, redoEdit, undoEdit } from "./ui/edit-history";
 import { PageBlocksEditor, type PageBlocksEditorProps } from "./page-blocks-editor";
-import { BuilderLivePreview } from "./builder-live-preview";
+import { BuilderLivePreview, type PreviewRegionTargets } from "./builder-live-preview";
 
 /** Một builder cho pages và offerings; form nghiệp vụ và nguồn dữ liệu không phụ thuộc slug. */
-export function CmsPageBuilder({ document, documentId, onPick, ...props }: Omit<PageBlocksEditorProps, "layout" | "preview" | "selectionRequest"> & { document: unknown; documentId: string | null; /** Báo thêm mỗi lần bấm trên trang xem trước, cho form muốn đưa người dùng tới ô nhập nằm ngoài trình dựng. */ onPick?: (index: number, item?: string, field?: string) => void }) {
+export function CmsPageBuilder({ document, documentId, onPick, previewRefresh, regions, ...props }: Omit<PageBlocksEditorProps, "layout" | "preview" | "selectionRequest"> & { /** Tăng số này để bản xem trước tải lại (vd. sau khi sửa Header/Footer ngay trong trình soạn). */ previewRefresh?: number; regions?: PreviewRegionTargets; document: unknown; documentId: string | null; /** Báo thêm mỗi lần bấm trên trang xem trước, cho form muốn đưa người dùng tới ô nhập nằm ngoài trình dựng. */ onPick?: (index: number, item?: string, field?: string) => void }) {
   const [internal, setInternal] = useState<number | null>(null);
   // Lần bấm trên canvas theo mã (mục con, trường) do website gắn sẵn; seq để bấm lại cùng chỗ vẫn kích hoạt.
   const [selectionRequest, setSelectionRequest] = useState<{ index: number; item?: string; field?: string; seq: number } | null>(null);
@@ -45,5 +45,5 @@ export function CmsPageBuilder({ document, documentId, onPick, ...props }: Omit<
     setSelectionRequest(previous => ({ index, item, field, seq: (previous?.seq ?? 0) + 1 }));
     onPick?.(index, item, field);
   };
-  return <PageBlocksEditor {...props} onChange={commit} layout="builder" openIndex={selected} onOpenIndexChange={select} selectionRequest={selectionRequest} preview={<BuilderLivePreview document={document} documentId={documentId} onSelect={pick} canRedo={canRedo} canUndo={canUndo} onRedo={redo} onUndo={undo} selectedIndex={selected} />} />;
+  return <PageBlocksEditor {...props} onChange={commit} layout="builder" openIndex={selected} onOpenIndexChange={select} selectionRequest={selectionRequest} preview={<BuilderLivePreview refreshSignal={previewRefresh} regions={regions} document={document} documentId={documentId} onSelect={pick} canRedo={canRedo} canUndo={canUndo} onRedo={redo} onUndo={undo} selectedIndex={selected} />} />;
 }

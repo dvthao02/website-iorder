@@ -79,9 +79,11 @@ export function MediaManager({ initialPage, initialQuery }: { initialPage: { ass
   const [filter, setFilter] = useState<MediaFilter>(initialQuery.type);
   // Thứ tự dạng "khóa:chiều"; mặc định mới tải lên trước.
   const [order, setOrder] = useState(`${initialQuery.sort ?? "createdAt"}:${initialQuery.dir ?? "desc"}`);
+  // Loại mở từ thanh bên (Thư viện ảnh, Tệp tải lên) là loại gốc của màn: không hiện thẻ lọc, "Xóa bộ lọc" đưa về đúng loại này.
+  const homeType: MediaFilter = initialQuery.type === "images" || initialQuery.type === "documents" ? initialQuery.type : "all";
   const chips: AdminFilterChip[] = [
     ...(query ? [{ key: "query", label: `Từ khóa: “${query}”`, onRemove: () => { setSearchDraft(""); void loadPage(1, filter, ""); } }] : []),
-    ...(filter !== "all" ? [{ key: "type", label: `Loại: ${filterLabels[filter]}`, onRemove: () => void loadPage(1, "all") }] : []),
+    ...(filter !== "all" && filter !== homeType ? [{ key: "type", label: `Loại: ${filterLabels[filter]}`, onRemove: () => void loadPage(1, homeType) }] : []),
   ];
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -259,8 +261,11 @@ export function MediaManager({ initialPage, initialQuery }: { initialPage: { ass
     { id: "alt", label: "Mô tả ảnh", defaultWidth: 260, cell: (asset) => !isImage(asset) ? <span className="admin-field__hint">—</span> : asset.altText ? <span className="admin-media-row__alt" title={asset.altText}>{asset.altText}</span> : <AdminStatusBadge tone="warning">Thiếu mô tả ảnh</AdminStatusBadge> },
     { id: "caption", label: "Chú thích", defaultWidth: 220, defaultHidden: true, cell: (asset) => asset.caption ? <span className="admin-media-row__alt" title={asset.caption}>{asset.caption}</span> : <span className="admin-field__hint">—</span> },
   ];
-  const emptyTitle = loading ? "Đang tải thư viện…" : filter === "all" && !query && total === 0 ? "Thư viện chưa có tệp" : "Không có kết quả";
-  const emptyDescription = loading ? "Vui lòng chờ trong giây lát." : filter === "all" && !query && total === 0 ? `Bấm “Tải tệp lên” hoặc kéo thả tệp vào đây. ${uploadHint}` : "Thử từ khóa hoặc bộ lọc khác; nếu trang hiện tại đã hết dữ liệu, hãy quay về trang trước.";
+  const unfiltered = filter === homeType && !query;
+  const emptyLibrary = unfiltered && total === 0;
+  const emptyLibraryTitle = homeType === "images" ? "Chưa có hình ảnh nào" : homeType === "documents" ? "Chưa có tài liệu nào" : "Thư viện chưa có tệp";
+  const emptyTitle = loading ? "Đang tải thư viện…" : emptyLibrary ? emptyLibraryTitle : "Không có kết quả";
+  const emptyDescription = loading ? "Vui lòng chờ trong giây lát." : emptyLibrary ? `Bấm “Tải tệp lên” hoặc kéo thả tệp vào đây. ${uploadHint}` : "Thử từ khóa hoặc bộ lọc khác; nếu trang hiện tại đã hết dữ liệu, hãy quay về trang trước.";
 
   return <AdminListPage>
     <AdminCard className="admin-media-library" onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }} onDragOver={(event) => { if (draggingFiles(event)) { event.preventDefault(); setDragging(true); } }} onDrop={drop}>
@@ -268,7 +273,7 @@ export function MediaManager({ initialPage, initialQuery }: { initialPage: { ass
       {/* Chọn xong là tải lên ngay; ô chọn tệp gốc của trình duyệt hiện chữ tiếng Anh nên giấu đi. */}
       <input accept={anyMediaAccept} aria-label="Chọn ảnh hoặc tài liệu" className="sr-only" multiple onChange={(event) => { const picked = Array.from(event.target.files ?? []); event.target.value = ""; void uploadFiles(picked); }} ref={fileInput} tabIndex={-1} type="file" />
       {dragging ? <div aria-hidden="true" className="admin-media-library__drop">Thả tệp để tải lên</div> : null}
-      <AdminFilterBar onSubmit={(event) => { event.preventDefault(); void loadPage(1, filter, searchDraft); }} chips={chips} onClearAll={() => { setSearchDraft(""); void loadPage(1, "all", ""); }} search={<AdminSearchField disabled={loading || busy} label="Tìm tệp" maxLength={160} onChange={event => setSearchDraft(event.target.value)} placeholder="Tên tệp, mô tả hoặc chú thích" value={searchDraft} />}>
+      <AdminFilterBar onSubmit={(event) => { event.preventDefault(); void loadPage(1, filter, searchDraft); }} chips={chips} onClearAll={() => { setSearchDraft(""); void loadPage(1, homeType, ""); }} search={<AdminSearchField disabled={loading || busy} label="Tìm tệp" maxLength={160} onChange={event => setSearchDraft(event.target.value)} placeholder="Tên tệp, mô tả hoặc chú thích" value={searchDraft} />}>
         <select aria-label="Lọc loại tệp" disabled={loading || busy} onChange={(event) => changeFilter(event.target.value as MediaFilter)} value={filter}><option value="all">Tất cả loại tệp</option><option value="images">Hình ảnh</option><option value="documents">Tài liệu</option><option value="missing_alt">Ảnh thiếu mô tả</option></select>
         {view === "grid" ? <select aria-label="Sắp xếp tệp" disabled={loading || busy} onChange={(event) => void loadPage(1, filter, query, event.target.value)} value={order}><option value="createdAt:desc">Mới tải lên trước</option><option value="createdAt:asc">Cũ nhất trước</option><option value="name:asc">Tên A → Z</option><option value="name:desc">Tên Z → A</option><option value="size:desc">Dung lượng lớn nhất</option><option value="size:asc">Dung lượng nhỏ nhất</option></select> : null}
         <div aria-label="Kiểu hiển thị" className="admin-view-toggle" role="group">
@@ -281,7 +286,7 @@ export function MediaManager({ initialPage, initialQuery }: { initialPage: { ass
       </AdminBulkBar>
       {listError ? <div className="admin-list-toolbar"><AdminNotice tone="error">{listError}</AdminNotice><AdminButton disabled={loading} onClick={() => void loadPage(page)} size="sm" variant="secondary">Thử lại</AdminButton></div> : null}
       <fieldset className="min-w-0" disabled={loading || busy}>
-        {listError && visibleAssets.length === 0 ? null : visibleAssets.length === 0 ? <div className="p-[var(--cms-card-padding)]"><AdminEmptyState action={(filter !== "all" || Boolean(query)) && !listError ? <AdminButton disabled={loading || busy} onClick={() => { setSearchDraft(""); void loadPage(1, "all", ""); }} variant="secondary">Xóa bộ lọc</AdminButton> : undefined} description={emptyDescription} icon={<ImageIcon aria-hidden="true" size={21} />} title={emptyTitle} /></div>
+        {listError && visibleAssets.length === 0 ? null : visibleAssets.length === 0 ? <div className="p-[var(--cms-card-padding)]"><AdminEmptyState action={!unfiltered && !listError ? <AdminButton disabled={loading || busy} onClick={() => { setSearchDraft(""); void loadPage(1, homeType, ""); }} variant="secondary">Xóa bộ lọc</AdminButton> : undefined} description={emptyDescription} icon={<ImageIcon aria-hidden="true" size={21} />} title={emptyTitle} /></div>
           : view === "grid" ? <>
           <div className="admin-media-select-row">
             <label className="admin-media-select-all"><input checked={allSelected} onChange={(event) => setSelectedIds(event.target.checked ? visibleAssets.map((asset) => asset.id) : [])} type="checkbox" />Chọn tất cả trên trang</label>

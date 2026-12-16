@@ -26,5 +26,5 @@ export default async function AdministratorPostsPage({ searchParams }: { searchP
   const correctedHref = outOfRangeListHref("/admin/news", result, filters);
   if (correctedHref) redirect(correctedHref);
 
-  return <AdminPage variant="flush"><section><PostManagerList categories={taxonomy.categories} groupColumn={{ label: "Chuyên mục", empty: "Chưa có" }} initialQuery={params.query ?? ""} initialStatus={status ?? "all"} key={params.query ?? ""} result={result} tags={taxonomy.tags} typeOptions={[...newsTypes]} /></section></AdminPage>;
+  return <AdminPage variant="flush"><PostManagerList categories={taxonomy.categories} groupColumn={{ label: "Chuyên mục", empty: "Chưa có" }} initialQuery={params.query ?? ""} initialStatus={status ?? "all"} key={params.query ?? ""} result={result} tags={taxonomy.tags} typeOptions={[...newsTypes]} /></AdminPage>;
 }

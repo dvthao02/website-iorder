@@ -16,9 +16,13 @@ export default async function PagesManagerPage({ searchParams }: { searchParams:
   await requireAdminPermission("pages.view");
   await ensureBranchSites();
   const params = await searchParams;
+  if (isBranchSiteId(params.type)) {
+    const keep = new URLSearchParams(Object.entries({ page: params.page, pageSize: params.pageSize, query: params.query, status: params.status, sort: params.sort, dir: params.dir }).filter((entry): entry is [string, string] => Boolean(entry[1])));
+    redirect(`/admin/branch-sites/${params.type}?tab=pages${keep.size ? `&${keep}` : ""}`);
+  }
   const type: StaticPageType = params.type === "standard" || params.type === "listing" || params.type === "custom" || isBranchSiteId(params.type) ? params.type : "all";
-  const { type: _type, ...listParams } = params;
-  void _type;
+  // Chỉ lấy tham số của danh sách: địa chỉ có thêm tham số khác (from, utm…) không được làm hỏng màn.
+  const listParams = { page: params.page, pageSize: params.pageSize, query: params.query, status: params.status, sort: params.sort, dir: params.dir };
   // Số trang của từng tab (không theo từ khóa/trạng thái) để người vận hành biết mỗi loại có bao nhiêu.
   const [result, ...totals] = await Promise.all([
     // Mặc định xếp theo tên (danh mục trang cố định, tìm theo tên dễ hơn theo ngày sửa).

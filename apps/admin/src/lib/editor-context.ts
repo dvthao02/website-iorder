@@ -27,12 +27,23 @@ export const productsHubHref = "/admin/website/products";
 const productsCrumb: EditorCrumb = { label: "Sản phẩm", href: productsHubHref };
 const branchCrumb = (site: BranchSite): EditorCrumb => ({ label: site.name, href: branchAdminHref(site) });
 
-/** Màn sửa Trang CMS: trang danh mục mở từ Sản phẩm, trang của nhánh mở từ nhánh đó, còn lại theo loại trang. */
-export function pageEditorContext(input: { from?: EditorFrom; slug?: string; listingSlug?: ListingPageSlug | null; branch?: BranchSite }): { crumbs: EditorCrumb[]; back: string } {
-  if (input.from === "products") return { crumbs: [websiteCrumb, { ...productsCrumb, href: `${productsHubHref}?tab=categories` }], back: `${productsHubHref}?tab=categories` };
+/** Màn sửa Trang CMS: trang danh mục mở từ Sản phẩm về đúng tab đã mở, trang của nhánh mở từ nhánh đó, còn lại theo loại trang. */
+export function pageEditorContext(input: { from?: EditorFrom; slug?: string; title?: string; listingSlug?: ListingPageSlug | null; branch?: BranchSite; section?: "settings" }): { crumbs: EditorCrumb[]; back: string } {
+  if (input.from === "products") {
+    if (!input.listingSlug) return { crumbs: [websiteCrumb, productsCrumb], back: productsHubHref };
+    const list = listingPageModuleHref[input.listingSlug];
+    return { crumbs: [websiteCrumb, productsCrumb, { label: listingPageModuleLabel[input.listingSlug], href: list }], back: list };
+  }
   // Trang của nhánh luôn thuộc nhánh đó, kể cả khi mở thẳng (tìm kiếm, liên kết cũ không có ?from=).
   const branch = input.branch ?? branchSiteFromParam(input.from);
-  if (branch) return { crumbs: [branchCrumb(branch), { label: "Trang website", href: branchAdminHref(branch, "pages") }], back: branchAdminHref(branch, "pages") };
+  if (branch) {
+    // Cài đặt website của nhánh là SEO & xuất bản trang chủ nhánh: thanh vị trí ghi đúng mục đã bấm trên thanh bên.
+    if (input.section === "settings") return { crumbs: [branchCrumb(branch), { label: "Cài đặt website" }], back: branchAdminHref(branch) };
+    const pages = { label: "Trang website", href: branchAdminHref(branch, "pages") };
+    // Trang chủ mang đúng tên website: không lặp tên nhánh ở thanh vị trí (tiêu đề trang đã là tên đó), nhánh hiện qua nhóm “Website nhánh”.
+    const isHome = input.slug === branch.homeSlug && input.title?.trim() === branch.name;
+    return { crumbs: isHome ? [{ label: "Website nhánh", href: "/admin/branch-sites" }, pages] : [branchCrumb(branch), pages], back: pages.href };
+  }
   if (input.listingSlug) return { crumbs: [websiteCrumb, { label: listingPageModuleLabel[input.listingSlug], href: listingPageModuleHref[input.listingSlug] }], back: listingPageModuleHref[input.listingSlug] };
   if (input.slug === "home") return { crumbs: [websiteCrumb], back: "/admin" };
   return { crumbs: [websiteCrumb, { label: "Trang nội dung", href: "/admin/pages" }], back: "/admin/pages" };
@@ -43,6 +54,11 @@ export function equipmentEditorContext(from?: EditorFrom): { crumbs: EditorCrumb
   const branch = branchSiteFromParam(from);
   if (branch) return { crumbs: [branchCrumb(branch), { label: `Sản phẩm ${branch.shortName}`, href: branchProductsAdminHref(branch) }], back: branchProductsAdminHref(branch) };
   return { crumbs: [websiteCrumb, productsCrumb, { label: "Thiết bị", href: "/admin/equipment" }], back: "/admin/equipment" };
+}
+
+/** Màn soạn bài: Trang website › Tin tức hoặc Hướng dẫn sử dụng, bấm được để về đúng danh sách đã mở. */
+export function postEditorCrumbs(type: string | undefined, listHref: string): EditorCrumb[] {
+  return [websiteCrumb, { label: type === "guide" ? "Hướng dẫn sử dụng" : "Tin tức", href: listHref }];
 }
 
 /** Màn sửa phần mềm/giải pháp: Trang website › Sản phẩm › Phần mềm (danh sách theo loại). */

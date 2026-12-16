@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowRight, DatabaseBackup, Power, PowerOff, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowRight, DatabaseBackup, Ellipsis, Power, PowerOff, RotateCcw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 
 import { AdminApiError, requestAdminJson } from "@/lib/admin-api";
 import { formatDisplayDateTime } from "@/lib/local-date-time";
@@ -12,12 +12,12 @@ import { branchSiteDeleteResultSchema, branchSiteStatusLabels, type BranchSiteSt
 import { expectedVersionSchema } from "@iorder/shared/server/shared/content-version";
 import { z } from "zod";
 import { branchSiteNavigationList } from "./admin-navigation";
-import { SiteHubShortcuts } from "./site-hub";
 import { AdminButton } from "./ui/admin-button";
 import { AdminCard } from "./ui/admin-card";
 import { useAdminConfirm } from "./ui/admin-confirm-dialog";
 import { useAdminToast } from "./ui/admin-feedback";
 import { useAdminPermissions } from "./ui/admin-permissions";
+import { AdminPopover } from "./ui/admin-popover";
 import { AdminTypedConfirmDialog } from "./ui/admin-typed-confirm-dialog";
 import { WebsiteLinkButton } from "./website-link-button";
 
@@ -88,10 +88,10 @@ export function BranchSitesManager({ initialVersion, lastBackupAt, sites }: { in
     {deleting ? <AdminTypedConfirmDialog busy={busy === deleting.id} confirmLabel="Xóa hẳn" onClose={() => setDeleting(null)} onConfirm={() => void deleteSite(deleting)} title={`Xóa hẳn ${deleting.name}?`} word={`xóa ${deleting.id}`}>
       <p>Sẽ xóa {deleting.pages.total} trang, {deleting.products.total} sản phẩm, {deleting.groups} danh mục sản phẩm, {deleting.menuItems} mục menu và khung (logo, liên hệ) của {deleting.name}. Trang và sản phẩm vào thùng rác cho tới lần dọn thùng rác; ảnh trong Thư viện giữ nguyên.</p>
       <p>Mọi đường dẫn {deleting.path}… đã xuất bản sẽ chuyển 301 về trang chủ iOrder.vn để không mất khách từ Google.</p>
-      <p className="admin-branch-card__backup"><DatabaseBackup aria-hidden="true" size={16} />{lastBackupAt
+      <p className="admin-branch-card__backup"><DatabaseBackup aria-hidden="true" size={16} /><span>{lastBackupAt
         ? <>Bản sao lưu gần nhất: {formatDisplayDateTime(lastBackupAt)}. </>
         : <>Chưa có bản sao lưu nào. </>}
-        <Link href="/admin/backup" target="_blank">Sao lưu ngay</Link> trước khi xóa để lấy lại được khi cần.</p>
+        <Link href="/admin/backup" target="_blank">Sao lưu ngay</Link> trước khi xóa để lấy lại được khi cần.</span></p>
     </AdminTypedConfirmDialog> : null}
   </>;
 }
@@ -112,19 +112,19 @@ type CardProps = {
   onDelete: () => void;
 };
 
-// Thẻ một nhánh: đầu thẻ (tên, đường dẫn, trạng thái, nút mở), số liệu, lối tắt tới các phần, bật/tắt và vùng xóa hẳn.
+// Thẻ một nhánh: tên, đường dẫn, trạng thái và nút mở. Bật/tắt, xóa hẳn là việc hiếm nên nằm trong menu “⋯”;
+// các phần của nhánh (trang, sản phẩm, giao diện…) đã có trên thanh bên và trong màn Quản lý.
 function BranchSiteCard({ canOpenPath, canUpdate, isSuperAdmin, onDelete, onStatus, pending, site }: CardProps) {
   const dateText = useDateText();
   const meta = branchSiteNavigationList().find((candidate) => candidate.id === site.id);
   const Icon = meta?.icon;
   const deleted = site.status === "deleted";
-  const shortcuts = meta && !deleted ? meta.sections.filter((section) => canOpenPath(section.href)).map((section) => ({ label: section.label, description: section.description, icon: section.icon, href: section.href })) : [];
   const summary = deleted
     ? `Đã xóa${site.changedAt ? ` lúc ${dateText(site.changedAt)}` : ""}. Các đường dẫn cũ đang chuyển 301 về trang chủ (xem ở Chuyển hướng URL).`
     : meta?.description;
   return <AdminCard aria-labelledby={`branch-${site.id}-title`} className={deleted ? "admin-branch-card admin-branch-card--deleted" : "admin-branch-card"}>
     <div className="admin-branch-card__head">
-      <span aria-hidden="true" className="admin-branch-card__logo">{Icon ? <Icon size={24} /> : null}</span>
+      <span aria-hidden="true" className="admin-branch-card__logo">{Icon ? <Icon size={22} /> : null}</span>
       <div className="admin-branch-card__title">
         <h2 id={`branch-${site.id}-title`}>{site.name}<code className="admin-hub-row__path">{site.path}</code><span className={`admin-status-badge admin-status-badge--${statusTone[site.status]}`}>{branchSiteStatusLabels[site.status]}</span></h2>
         <p>{summary}</p>
@@ -133,52 +133,32 @@ function BranchSiteCard({ canOpenPath, canUpdate, isSuperAdmin, onDelete, onStat
         {site.status === "active" ? <WebsiteLinkButton path={site.path}>Xem website</WebsiteLinkButton> : null}
         {!deleted && meta && canOpenPath(meta.href) ? <AdminButton href={meta.href} leadingIcon={<ArrowRight aria-hidden="true" size={16} />}>Quản lý</AdminButton> : null}
         {deleted && canUpdate ? <AdminButton disabled={pending} leadingIcon={<RotateCcw aria-hidden="true" size={16} />} onClick={() => onStatus("active")}>Tạo lại nhánh trống</AdminButton> : null}
+        {!deleted && ((canUpdate && site.status === "active") || isSuperAdmin) ? <BranchSiteMenu canUpdate={canUpdate} isSuperAdmin={isSuperAdmin} onDelete={onDelete} onStatus={onStatus} pending={pending} site={site} /> : null}
       </div>
     </div>
-    {deleted ? null : <>
-      <BranchSiteStats site={site} />
-      {shortcuts.length ? <SiteHubShortcuts items={shortcuts} /> : null}
-      {canUpdate ? <BranchSiteSwitch onStatus={onStatus} pending={pending} site={site} /> : null}
-      {isSuperAdmin ? <BranchSiteDanger onDelete={onDelete} pending={pending} site={site} /> : null}
-    </>}
+    {site.status === "disabled" ? <div className="admin-branch-card__off">
+      <p>Website nhánh đang tắt: khách mở {site.path} được đưa về trang chủ. Bạn vẫn sửa và xem trước được.</p>
+      {canUpdate ? <AdminButton disabled={pending} leadingIcon={<Power aria-hidden="true" size={16} />} onClick={() => onStatus("active")} size="sm">Bật lại website</AdminButton> : null}
+    </div> : null}
   </AdminCard>;
 }
 
-function BranchSiteStats({ site }: { site: BranchSiteSummary }) {
-  const dateText = useDateText();
-  return <dl className="admin-branch-card__stats">
-    <div><dt>Trang</dt><dd>{site.pages.total}<small>{site.pages.published} đã xuất bản</small></dd></div>
-    <div><dt>Sản phẩm</dt><dd>{site.products.total}<small>{site.products.published} đã xuất bản</small></dd></div>
-    <div><dt>Danh mục sản phẩm</dt><dd>{site.groups}</dd></div>
-    <div><dt>Mục menu</dt><dd>{site.menuItems}</dd></div>
-    <div><dt>Sửa lần cuối</dt><dd className="admin-branch-card__date">{site.updatedAt ? dateText(site.updatedAt) : "Chưa có"}</dd></div>
-  </dl>;
-}
-
-function BranchSiteSwitch({ onStatus, pending, site }: Pick<CardProps, "onStatus" | "pending" | "site">) {
+function BranchSiteMenu({ canUpdate, isSuperAdmin, onDelete, onStatus, pending, site }: Pick<CardProps, "canUpdate" | "isSuperAdmin" | "onDelete" | "onStatus" | "pending" | "site">) {
   const active = site.status === "active";
-  return <div className={`admin-branch-card__state admin-branch-card__state--${site.status}`}>
-    <div>
-      <strong>{active ? "Tạm tắt website nhánh" : "Website nhánh đang tắt"}</strong>
-      <p>{active
-        ? `Khách không xem được ${site.path} nữa (được đưa về trang chủ), nhánh bị bỏ khỏi sitemap. Nội dung giữ nguyên, bật lại là chạy như cũ.`
-        : `Khách mở ${site.path} được đưa về trang chủ. Bạn vẫn sửa và xem trước được; bật lại khi đã sẵn sàng.`}</p>
+  function run(event: MouseEvent<HTMLButtonElement>, action: () => void) {
+    event.currentTarget.closest("details")?.removeAttribute("open");
+    action();
+  }
+  return <AdminPopover className="admin-branch-menu" label={`Thao tác khác với ${site.name}`} trigger={<span className="admin-button admin-button--secondary"><Ellipsis aria-hidden="true" size={16} /></span>}>
+    <div className="admin-header-popover admin-header-popover--menu">
+      {canUpdate && active ? <button className="admin-bulk-menu__item" disabled={pending} onClick={(event) => run(event, () => onStatus("disabled"))} type="button">
+        <span aria-hidden="true" className="admin-bulk-menu__icon"><PowerOff /></span>
+        <span>Tắt website<small>Ẩn tạm, nội dung giữ nguyên</small></span>
+      </button> : null}
+      {isSuperAdmin ? <button className="admin-bulk-menu__item admin-bulk-menu__item--danger" disabled={active || pending} onClick={(event) => run(event, onDelete)} type="button">
+        <span aria-hidden="true" className="admin-bulk-menu__icon"><Trash2 /></span>
+        <span>Xóa hẳn…<small>{active ? "Tắt website trước mới xóa được" : "Không hoàn tác được trong CMS"}</small></span>
+      </button> : null}
     </div>
-    {active
-      ? <AdminButton disabled={pending} leadingIcon={<PowerOff aria-hidden="true" size={16} />} onClick={() => onStatus("disabled")} variant="secondary">Tắt website</AdminButton>
-      : <AdminButton disabled={pending} leadingIcon={<Power aria-hidden="true" size={16} />} onClick={() => onStatus("active")}>Bật lại website</AdminButton>}
-  </div>;
-}
-
-function BranchSiteDanger({ onDelete, pending, site }: Pick<CardProps, "onDelete" | "pending" | "site">) {
-  const disabled = site.status === "disabled";
-  return <div className="admin-branch-card__danger">
-    <div>
-      <strong>Xóa hẳn website nhánh</strong>
-      <p>{disabled
-        ? "Xóa mọi trang, sản phẩm, danh mục, menu và khung riêng của nhánh; đường dẫn cũ chuyển 301 về trang chủ và liên kết nội bộ được đổi theo. Không hoàn tác được trong CMS."
-        : "Tắt website trước, rồi mới xóa hẳn được."}</p>
-    </div>
-    <AdminButton disabled={!disabled || pending} leadingIcon={<Trash2 aria-hidden="true" size={16} />} onClick={onDelete} variant="danger">Xóa hẳn…</AdminButton>
-  </div>;
+  </AdminPopover>;
 }

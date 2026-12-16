@@ -9,7 +9,9 @@ import { descendants, type NavigationItem } from "./navigation-tree-ops";
  * Mô phỏng đầu trang / chân trang của website từ bản đang sửa (kể cả chưa lưu). Website chỉ hiện hai cấp (cấp sâu hơn gộp vào
  * cấp 2) và tối đa 2 nút tư vấn. Menu đang chọn tab thì bấm được để sửa, phần còn lại làm mờ.
  */
-export function NavigationPreview({ buttons, disabled, footer, header, location, onEdit }: {
+export function NavigationPreview({ branchName, buttons, disabled, footer, header, location, onEdit }: {
+  /** Tên ngắn của website nhánh: hiện sau logo iOrder và một vạch ngăn, giống đầu trang thật của nhánh. */
+  branchName?: string;
   header: NavigationItems;
   buttons: NavigationItems;
   footer: NavigationItems;
@@ -45,6 +47,7 @@ export function NavigationPreview({ buttons, disabled, footer, header, location,
   return <div className="admin-nav-mock" style={dropdownRows ? { paddingBottom: dropdownRows * 32 + 24 } : undefined}>
     <div className="admin-nav-mock__bar">
       <span aria-hidden="true" className="admin-nav-mock__logo">iOrder</span>
+      {branchName ? <><span aria-hidden="true" className="admin-nav-mock__divider" /><span aria-hidden="true" className="admin-nav-mock__logo">{branchName}</span></> : null}
       <ul className="admin-nav-mock__menu" data-dimmed={location !== "header" || undefined}>{links.map((link) => {
         const children = childrenOf(header, link.key);
         const open = openKey === link.key && children.length > 0;

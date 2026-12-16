@@ -25,7 +25,7 @@ type WorkItem = { label: string; detail: string; href: string };
 type ContentStats = { pending: number; scheduled: number };
 
 const postTypeLabels: Record<string, string> = { news: "Tin tức", promotion: "Khuyến mãi", case_study: "Câu chuyện khách hàng", announcement: "Thông báo", guide: "Hướng dẫn" };
-const offeringTypeLabels: Record<string, string> = { software: "Sản phẩm", solution: "Giải pháp" };
+const offeringTypeLabels: Record<string, string> = { software: "Phần mềm", solution: "Giải pháp" };
 
 // "Cần xử lý" chỉ gồm việc nội dung đang chờ (nháp, chờ duyệt, hẹn giờ). Thiếu SEO đã có thẻ "Việc SEO nên làm" và mục chưa sẵn sàng xuất bản đã có thẻ "Sẵn sàng xuất bản", nên không lặp lại ở đây.
 function contentWarnings(label: string, href: string, { pending, scheduled }: ContentStats): WorkItem[] {
@@ -53,9 +53,9 @@ export default async function AdministratorHomePage({ searchParams }: { searchPa
   const can = (permission: CmsPermissionCode) => hasCmsPermission(administrator, permission);
   // Cơ cấu nội dung theo trạng thái: mỗi loại một thanh xếp chồng (đã xuất bản / nháp / hẹn giờ / lưu trữ), chỉ hiện loại người xem có quyền.
   const contentRows = ([
-    { label: "Trang website", stat: content.pages, href: "/admin/pages", permission: "pages.view" },
-    { label: "Bài viết & Tin tức", stat: content.posts, href: "/admin/news", permission: "posts.view" },
-    { label: "Sản phẩm", stat: content.offerings.products, href: "/admin/products?type=software", permission: "offerings.view" },
+    { label: "Trang nội dung", stat: content.pages, href: "/admin/pages", permission: "pages.view" },
+    { label: "Tin tức", stat: content.posts, href: "/admin/news", permission: "posts.view" },
+    { label: "Phần mềm", stat: content.offerings.products, href: "/admin/products?type=software", permission: "offerings.view" },
     { label: "Giải pháp", stat: content.offerings.solutions, href: "/admin/products?type=solution", permission: "offerings.view" },
     { label: "Thiết bị", stat: content.equipment, href: "/admin/equipment", permission: "equipment.view" },
   ] satisfies Array<{ permission: CmsPermissionCode } & Record<string, unknown>>).filter((item) => can(item.permission));
@@ -70,7 +70,7 @@ export default async function AdministratorHomePage({ searchParams }: { searchPa
   const quickActions = ([
     { href: "/admin/pages/new", label: "Tạo trang mới", icon: FileText, permission: "pages.create" },
     { href: "/admin/news/new", label: "Viết bài viết", icon: PenLine, permission: "posts.create" },
-    { href: "/admin/products/new", label: "Thêm sản phẩm", icon: PackagePlus, permission: "offerings.create" },
+    { href: "/admin/products/new", label: "Thêm phần mềm", icon: PackagePlus, permission: "offerings.create" },
     { href: "/admin/media", label: "Tải lên media", icon: Image, permission: "media.create" },
   ] satisfies Array<{ permission: CmsPermissionCode } & Record<string, unknown>>).filter((item) => can(item.permission));
   const contentForRecent: DashboardContent[] = content.recent.map((item) => ({
@@ -79,9 +79,9 @@ export default async function AdministratorHomePage({ searchParams }: { searchPa
     href: item.kind === "page" ? `/admin/pages/${item.id}` : item.kind === "post" ? `/admin/news/${item.id}` : item.kind === "offering" ? `${offeringManagerHref(item.type)}/${item.id}` : `/admin/equipment/${item.id}`,
   }));
   const workItems = [
-    ...contentWarnings("Trang website", "/admin/pages", content.pages),
-    ...contentWarnings("Bài viết & Tin tức", "/admin/news", content.posts),
-    ...contentWarnings("Sản phẩm", "/admin/products?type=software", content.offerings.products),
+    ...contentWarnings("Trang nội dung", "/admin/pages", content.pages),
+    ...contentWarnings("Tin tức", "/admin/news", content.posts),
+    ...contentWarnings("Phần mềm", "/admin/products?type=software", content.offerings.products),
     ...contentWarnings("Giải pháp", "/admin/products?type=solution", content.offerings.solutions),
     ...contentWarnings("Thiết bị", "/admin/equipment", content.equipment),
   ].slice(0, 6);

@@ -217,7 +217,7 @@ export function FooterSettingsManager({ initial, initialVersion, profile, links,
   const groups: AdminSettingsGroup[] = [
     {
       title: "Cột giới thiệu",
-      description: <>Bên trái menu, từ trên xuống. Nội dung lấy từ <Link className="admin-link" href="/admin/company-profile">Thông tin doanh nghiệp</Link> và <Link className="admin-link" href="/admin/external-links">Liên kết &amp; Mạng xã hội</Link>.</>,
+      description: <>Bên trái menu, từ trên xuống. Nội dung lấy từ <Link className="admin-link" href="/admin/company-profile">Thông tin website</Link> và <Link className="admin-link" href="/admin/external-links">Liên kết ngoài</Link>.</>,
       rows: saved.profileOrder.map((key) => key === "description" ? {
         label: profileMeta.description.label,
         field: validation.props("description").id,

@@ -4,7 +4,7 @@ export const auditEntityLabels: Record<string, string> = {
   partner: "Đối tác", testimonial: "Đánh giá", support_download: "Tệp hỗ trợ",
   contact_lead: "Liên hệ khách hàng", user: "Tài khoản", menu: "Menu điều hướng",
   category: "Chuyên mục", tag: "Thẻ", author: "Tác giả", redirect: "Chuyển hướng",
-  site_setting: "Cấu hình website", site_profile: "Thông tin doanh nghiệp", backup: "Sao lưu & phục hồi", audit: "Nhật ký hoạt động", error_log: "Nhật ký lỗi", maintenance: "Dọn dữ liệu", translation: "Bản dịch",
+  site_setting: "Cấu hình website", site_profile: "Thông tin doanh nghiệp", backup: "Sao lưu & phục hồi", audit: "Nhật ký hoạt động", error_log: "Nhật ký lỗi", maintenance: "Dọn dữ liệu", translation: "Bản dịch", role: "Vai trò", secure_setting: "Khóa API",
 };
 const actionSubjects: Record<string, string> = {
   ...auditEntityLabels, lead: "Liên hệ khách hàng", navigation: "Menu điều hướng",
@@ -18,6 +18,8 @@ const verbs: Record<string, string> = {
 };
 // Thao tác tự nói đủ nghĩa, không cần ghép "· Tài khoản".
 const actionOverrides: Record<string, string> = {
+  "secret.set": "Lưu khóa API", "secret.clear": "Xóa khóa API", "secret.reauth_failed": "Xác nhận mật khẩu thất bại khi đổi khóa API", "secret.master_key_created": "Tạo khóa chủ mã hóa",
+  "branch_site.create": "Tạo website nhánh", "branch_site.enable": "Bật website nhánh", "branch_site.disable": "Tắt website nhánh", "branch_site.recreate": "Tạo lại website nhánh", "branch_site.delete": "Xóa website nhánh",
   "gmail.connect": "Kết nối Gmail", "gmail.disconnect": "Ngắt kết nối Gmail", "gmail.settings_update": "Đổi cài đặt Gmail báo liên hệ mới", "gmail.test_send": "Gửi thư thử qua Gmail",
   "user.login": "Đăng nhập", "user.login_failed": "Đăng nhập thất bại (sai mật khẩu)", "user.logout": "Đăng xuất",
   "backup.run": "Chạy sao lưu", "backup.restore": "Phục hồi dữ liệu", "backup.delete": "Xóa bản sao lưu", "backup.export": "Tải bản sao lưu về", "backup.upload": "Tải bản sao lưu lên",
@@ -42,6 +44,7 @@ export function auditLabelSearchCodes(query: string) {
 }
 
 const fieldLabels: Record<string, string> = {
+  site: "Website nhánh", path: "Đường dẫn", shortName: "Tên ngắn", hasProducts: "Có mục sản phẩm", pages: "Trang", products: "Sản phẩm", groups: "Nhóm", menuItems: "Mục menu", redirects: "Chuyển hướng", links: "Liên kết nội bộ",
   title: "Tiêu đề", name: "Tên", slug: "Đường dẫn", status: "Trạng thái", summary: "Tóm tắt", excerpt: "Mô tả ngắn",
   content: "Nội dung", body: "Nội dung", blocks: "Khối nội dung", seoTitle: "Tiêu đề SEO", seoDescription: "Mô tả SEO",
   canonicalUrl: "URL chuẩn", coverMediaId: "Ảnh bìa", mediaId: "Tệp", publishedAt: "Ngày xuất bản", scheduledAt: "Hẹn giờ",
@@ -51,6 +54,7 @@ const fieldLabels: Record<string, string> = {
   destinationPath: "Đường dẫn mới", statusCode: "Mã chuyển hướng", items: "Danh sách mục", rows: "Số dòng",
   query: "Từ khóa", type: "Loại", description: "Mô tả", phone: "Điện thoại", address: "Địa chỉ", url: "Liên kết",
   passwordChanged: "Mật khẩu", role: "Vai trò", parentId: "Chuyên mục cha", facebook: "Facebook", youtube: "YouTube", zalo: "Zalo", tiktok: "TikTok",
+  key: "Khóa", configured: "Đã cấu hình", mode: "Cách xóa",
   kind: "Loại", deletedAt: "Xóa khỏi CMS", logoMediaId: "Logo", avatarMediaId: "Ảnh đại diện", websiteUrl: "Website",
   authorName: "Tác giả / người đánh giá", authorRole: "Chức vụ", company: "Công ty", quote: "Nội dung đánh giá", rating: "Số sao",
   fileMediaId: "Tệp", icon: "Biểu tượng", meta: "Thông tin phụ", warrantyMonths: "Bảo hành", isFeatured: "Nổi bật",

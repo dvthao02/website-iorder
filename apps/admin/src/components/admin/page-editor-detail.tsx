@@ -1,18 +1,19 @@
 "use client";
 import { ContentSeoEditor } from "./content-seo-editor";
 import { staticPageHints, staticPageProfile } from "@iorder/shared/server/pages/static-page-layout";
+import { BranchRegionEditor } from "./branch-region-editor";
 import { CmsPageBuilder } from "./cms-page-builder";
 import { adminApiError, readAdminJson } from "@/lib/admin-api";
 import { formatLocalDateTime } from "@/lib/local-date-time";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { pageValidationMessage } from "@iorder/shared/server/pages/page-validation";
 import { getFixedWebsitePage, pageInputSchema, isListingPageSlug, pagePermissionCodes, type AdminPage, type PageBlock } from "@iorder/shared/server/pages/pages.contract";
 import { pageEditorContext, withEditorFrom, type EditorFrom } from "@/lib/editor-context";
-import { listingChildPages } from "@/lib/listing-pages";
+import { listingContentSources } from "@/lib/listing-pages";
 
 import { withoutEmptyGroupedListItems, withoutEmptyHeroSlides } from "./page-blocks-editor";
 import { PublishedPreviewLink } from "./published-preview-link";
@@ -32,6 +33,7 @@ import { ContentStatusChoice, contentSavedMessage, contentStatusBadge, contentSu
 import { SeoAssistant } from "./ui/seo-assistant";
 import { seoChecks, suggestPageSeoDescription } from "@iorder/shared/server/shared/seo";
 import { toSlug } from "@/lib/slug";
+import { branchAdminHref } from "@/lib/branch-admin";
 import { branchOfPageSlug, branchPagePath, branchSiteConfig, findBranchSite, type BranchSiteId } from "@iorder/shared/server/shared/branch-site-paths";
 import { AdminSlugField } from "./ui/admin-slug-field";
 
@@ -42,7 +44,7 @@ const pageDrafts = createTransientDraftStore<ReturnType<typeof toForm>>();
 // initialView: tab mở sẵn (SEO của nhánh mở thẳng tab Xuất bản & SEO của trang chủ nhánh).
 // branch: trang mới tạo cho một website nhánh (vd. iOrder EV), đường dẫn tự sinh theo tên giữ tiền tố của nhánh (`ev-`) để trang nằm dưới /ev.
 // home: trang mới là trang chủ của nhánh (đường dẫn bằng mã nhánh, vd. `ev` → /ev), điền sẵn tên và đường dẫn.
-export function PageEditorDetail({ page, branch: newPageBranch, home = false, initialView, from }: { page?: AdminPage; branch?: BranchSiteId; home?: boolean; initialView?: EditorView; from?: EditorFrom }) {
+export function PageEditorDetail({ page, branch: newPageBranch, home = false, initialView, from, section }: { page?: AdminPage; branch?: BranchSiteId; home?: boolean; initialView?: EditorView; from?: EditorFrom; section?: "settings" }) {
   const router = useRouter();
   const homeOf = !page && home && newPageBranch ? findBranchSite(newPageBranch) : undefined;
   const draftKey = `${router.bfcacheId}:${page?.id ?? (homeOf ? `new-${homeOf.homeSlug}` : "new")}`;
@@ -85,7 +87,15 @@ export function PageEditorDetail({ page, branch: newPageBranch, home = false, in
   // Trang danh sách thuộc module của nó; Trang chủ mở từ sidebar; trang khác nằm trong "Trang website".
   const branch = page ? branchOfPageSlug(page.slug) : newPageBranch ? branchSiteConfig(newPageBranch) : undefined;
   const slugPrefix = !page && branch ? branch.slugPrefix : "";
-  const { crumbs, back: backHref } = pageEditorContext({ from, slug: page?.slug, listingSlug, branch });
+  // Bấm đầu trang / chân trang trên bản xem trước: báo đích sửa và đó là thành phần dùng chung (của website nhánh hoặc của website chính).
+  // Website nhánh: có quyền sửa cài đặt thì mở khung sửa ngay tại trang này (không chuyển màn); không có quyền thì chỉ dẫn tới màn riêng.
+  const [regionEdit, setRegionEdit] = useState<"header" | "footer" | null>(null);
+  const [previewRefresh, setPreviewRefresh] = useState(0);
+  const regionTarget = (part: "header" | "footer") => branch && can("settings.update") ? { onEdit: () => setRegionEdit(part) } : { href: branch ? branchAdminHref(branch, "appearance") : "" };
+  const previewRegions = branch
+    ? { header: { actionLabel: `Sửa Header ${branch.shortName}`, ...regionTarget("header"), scope: `Dùng chung cho mọi trang của website ${branch.name}` }, footer: { actionLabel: `Sửa Footer ${branch.shortName}`, ...regionTarget("footer"), scope: `Dùng chung cho mọi trang của website ${branch.name}` } }
+    : { header: { actionLabel: "Sửa Header", href: "/admin/website/navigation?tab=header", scope: "Dùng chung cho mọi trang của website iOrder.vn" }, footer: { actionLabel: "Sửa Footer", href: "/admin/website/navigation?tab=footer", scope: "Dùng chung cho mọi trang của website iOrder.vn" } };
+  const { crumbs, back: backHref } = pageEditorContext({ from, slug: page?.slug ?? (homeOf ? homeOf.homeSlug : undefined), title: page?.title ?? homeOf?.name, listingSlug, branch, section });
   const set = <K extends keyof typeof form>(key: K, value: typeof form[K]) => { if (canEdit) setForm(current => ({ ...current, [key]: value })); };
   const canPublish = canAny(pagePermissionCodes(page?.slug, "publish"));
   const canEdit = (page ? canAny(pagePermissionCodes(page.slug, "update")) : can("pages.create")) && (canPublish || !["published", "scheduled"].includes(page?.status ?? "draft"));
@@ -163,7 +173,7 @@ export function PageEditorDetail({ page, branch: newPageBranch, home = false, in
     finally { saving.current = false; setBusy(false); }
   }
 
-  return <AdminDetailPanel backHref={backHref} canEditPath={Boolean(page) && !fixedPage} crumbs={crumbs} description={page ? `Địa chỉ trên website: ${publicPath}` : undefined} eyebrow={page?.slug === "home" ? "Trang chủ" : "Trang website"} hasUnsavedChanges={isDirty} notice={saveError ? <AdminNotice tone="error">{saveError}</AdminNotice> : undefined} title={page?.title ?? "Tạo trang mới"}>
+  return <AdminDetailPanel backHref={backHref} canEditPath={Boolean(page) && !fixedPage} crumbs={crumbs} description={page ? `Địa chỉ trên website: ${publicPath}` : undefined} hasUnsavedChanges={isDirty} notice={saveError ? <AdminNotice tone="error">{saveError}</AdminNotice> : undefined} title={page?.title ?? "Tạo trang mới"}>
     <form id="page-editor" className="admin-post-editor admin-page-editor" data-view={view} onInvalidCapture={onInvalid} onSubmit={submit} ref={formRef}>
       {!canEdit ? <div className="col-span-full"><AdminNotice tone="info">Bạn chỉ có quyền xem nội dung này. Nội dung đang hiển thị cần thêm quyền xuất bản để sửa.</AdminNotice></div> : null}
       <fieldset className="contents" disabled={processing}>
@@ -178,15 +188,16 @@ export function PageEditorDetail({ page, branch: newPageBranch, home = false, in
         </section>
       </aside>
       <div className="admin-post-editor__main">
+        {/* Mở từ Sản phẩm, Tin tức…: nói ngay đây là trang nào trên website và danh sách bên trong sửa ở đâu. */}
+        {listingSlug ? <div data-editor-view="content"><AdminNotice tone="info">Đây là trang khách xem tại <strong>{publicPath}</strong>. Ở đây sửa phần đầu trang và các khối trên trang; danh sách bên trong sửa ở {listingContentSources[listingSlug].map((source, index) => <Fragment key={source.href}>{index ? " và " : ""}<Link className="admin-link" href={source.href}>{source.label}</Link></Fragment>)}.</AdminNotice></div> : null}
         {/* Trang hệ thống: tên và đường dẫn cố định, header đã hiển thị nên không lặp lại card này. */}
         {fixedPage ? null : <section className="admin-content-section admin-post-editor__writing" data-editor-view="content">
           <label className="admin-post-editor__title-field"><span className="sr-only">Tên trang</span><input className="admin-post-editor__title" maxLength={220} onChange={event => changeTitle(event.target.value)} placeholder="Nhập tên trang…" required value={form.title} /></label>
           <AdminSlugField currentStatus={form.status} editing={editingSlug} id="page-slug" onEditingChange={setEditingSlug} onValueChange={(slug) => { setSlugTouched(true); set("slug", slug); }} pathHint="Phần địa chỉ không dấu, ví dụ: " placeholder="gioi-thieu-san-pham" publicPath={publicPath} publishedLead="Trang đang hiển thị" savedStatus={page?.status} sourceNoun="tên" sourceText={form.title} touched={slugTouched} value={form.slug} />
         </section>}
         <section className="admin-content-section" data-editor-view="content">
-          <CmsPageBuilder readOnly={!canEdit} documentId={page?.id ?? null} document={{ kind: "page", values: { ...form, blocks: withoutEmptyGroupedListItems(withoutEmptyHeroSlides(form.blocks as PageBlock[])), seoTitle: form.seoTitle || null, seoDescription: form.seoDescription || null, canonicalUrl: form.canonicalUrl || null, scheduledAt: form.scheduledAt || null } }} blocks={form.blocks as PageBlock[]} disabled={processing} listing={Boolean(listingSlug)} onChange={blocks => set("blocks", blocks)} onOpenIndexChange={setOpenBlock} onUploadingChange={handleUploadingChange} openIndex={openBlock} showGroupPicker={canComposePage} />
+          <CmsPageBuilder previewRefresh={previewRefresh} regions={previewRegions} readOnly={!canEdit} documentId={page?.id ?? null} document={{ kind: "page", values: { ...form, blocks: withoutEmptyGroupedListItems(withoutEmptyHeroSlides(form.blocks as PageBlock[])), seoTitle: form.seoTitle || null, seoDescription: form.seoDescription || null, canonicalUrl: form.canonicalUrl || null, scheduledAt: form.scheduledAt || null } }} blocks={form.blocks as PageBlock[]} disabled={processing} listing={Boolean(listingSlug)} onChange={blocks => set("blocks", blocks)} onOpenIndexChange={setOpenBlock} onUploadingChange={handleUploadingChange} openIndex={openBlock} showGroupPicker={canComposePage} />
         </section>
-        {listingSlug && listingChildPages[listingSlug].length ? <section className="admin-content-section" data-editor-view="content"><header><h3>Trang con</h3></header><p className="admin-help">Các trang chi tiết không sửa ở đây: mỗi trang lấy nội dung từ mục quản lý tương ứng.</p><div className="admin-check-list">{listingChildPages[listingSlug].map((child) => <Link href={child.href} key={child.path}><span aria-hidden="true" /><span><strong>{child.label} <code>{child.path}</code></strong><small>{child.source}</small></span><span className="admin-link">Mở</span></Link>)}</div></section> : null}
         <details className="admin-post-editor__panel" data-editor-view="publish" open>
           <summary><span><strong>Google &amp; chia sẻ mạng xã hội</strong><small>Tiêu đề và mô tả khi trang hiện trên Google, Facebook, Zalo.</small></span><AdminStatusBadge tone={seoPassed === seoResults.length ? "success" : "warning"}>SEO {seoPassed}/{seoResults.length} đạt</AdminStatusBadge></summary>
           <div className="admin-post-editor__panel-body">
@@ -210,6 +221,8 @@ export function PageEditorDetail({ page, branch: newPageBranch, home = false, in
         setSaveError("");
       }}>Bỏ thay đổi</AdminButton> : null}<AdminButton disabled={processing || !isDirty || !canEdit} permission={page ? pagePermissionCodes(page.slug, "update") : "pages.create"} title="Phím tắt: Ctrl+S" type="submit">{busy ? "Đang lưu…" : submitText}</AdminButton></AdminEditorActions>
     </form>
+    {/* Khung sửa nhanh Header/Footer của nhánh: đặt ngoài <form> trang để sự kiện gửi biểu mẫu của nó không lan sang lưu trang. */}
+    {regionEdit && branch ? <BranchRegionEditor onClose={() => setRegionEdit(null)} onSaved={() => { setRegionEdit(null); setPreviewRefresh((value) => value + 1); }} part={regionEdit} siteId={branch.id} /> : null}
   </AdminDetailPanel>;
 }
 

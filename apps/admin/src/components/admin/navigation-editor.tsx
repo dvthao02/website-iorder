@@ -120,9 +120,13 @@ type NavigationEditorProps = {
   headingLevel?: 1 | 2;
   /** Ẩn khung xem trước khi màn đã có bản xem trước riêng (tab Footer). */
   showPreview?: boolean;
+  /** Lời giải thích khi menu trống (mặc định chung); website nhánh nêu rõ khách đang thấy gì. */
+  emptyDescription?: string;
+  /** Bảng menu gọn: tên mục kèm đường dẫn một dòng bên dưới | trạng thái | thao tác (bỏ cột đường dẫn và loại liên kết); website nhánh dùng. */
+  compact?: boolean;
 };
 
-export function NavigationEditor({ menus, targets, initialLocation, locations = mainLocations, title = "Menu", headingLevel = 1, showPreview = true }: NavigationEditorProps) {
+export function NavigationEditor({ menus, targets, initialLocation, locations = mainLocations, title = "Menu", headingLevel = 1, showPreview = true, emptyDescription = "Menu này chưa có mục nào.", compact = false }: NavigationEditorProps) {
   const previewHidden = usePreviewHidden();
   const { show: showToast } = useAdminToast();
   const { confirm } = useAdminConfirm();
@@ -294,7 +298,7 @@ export function NavigationEditor({ menus, targets, initialLocation, locations = 
     {previewHidden ? null : <div aria-label="Xem trước trên website" role="group">
       {/* Website nhánh xem trước bằng chính menu của nó (không có nút tư vấn của website chính). */}
       {activeBranch
-        ? <NavigationPreview buttons={[]} disabled={busy} footer={documents[activeBranch.site.menus.footer].items} header={documents[activeBranch.site.menus.header].items} key={activeLocation} location={activeBranch.part} onEdit={openItem} />
+        ? <NavigationPreview branchName={activeBranch.site.shortName} buttons={[]} disabled={busy} footer={documents[activeBranch.site.menus.footer].items} header={documents[activeBranch.site.menus.header].items} key={activeLocation} location={activeBranch.part} onEdit={openItem} />
         : <NavigationPreview buttons={documents.header_cta.items} disabled={busy} footer={documents.footer.items} header={documents.header.items} key={activeLocation} location={activeLocation} onEdit={openItem} />}
     </div>}
   </section>;
@@ -369,7 +373,7 @@ export function NavigationEditor({ menus, targets, initialLocation, locations = 
     {items.length ? <div className="admin-nav-table">
       <div aria-hidden="true" className="admin-nav-table__head"><span>Tên menu</span><span className="admin-nav-row__url">Đường dẫn</span><span className="admin-nav-row__type-cell">Loại liên kết</span><span className="admin-nav-row__status">Trạng thái</span><span className="admin-nav-row__actions">Thao tác</span></div>
       {rows}
-    </div> : <AdminEmptyState action={<AdminButton onClick={() => addItem()}>Thêm mục đầu tiên</AdminButton>} description="Menu này chưa có mục nào." icon={<Menu aria-hidden="true" size={18} />} title="Menu trống" />}
+    </div> : <AdminEmptyState action={<span className="admin-empty-state__action--row"><AdminButton onClick={() => addItem()}>Thêm mục đầu tiên</AdminButton><AdminButton onClick={() => setQuickAdd((current) => ({ ...current, open: true }))} variant="secondary">Chọn từ trang có sẵn</AdminButton></span>} description={emptyDescription} icon={<Menu aria-hidden="true" size={18} />} title="Menu trống" />}
   </div>;
 
   // Lịch sử là của cả menu (không phải của một mục) nên nằm dưới cây.
@@ -379,7 +383,7 @@ export function NavigationEditor({ menus, targets, initialLocation, locations = 
     ? `Có thay đổi chưa lưu trong ${menuName}.${removedCount ? ` Đã xóa ${removedCount} mục.` : ""}`
     : `Đã lưu · Phiên bản ${currentDocument.version}.`;
 
-  return <AdminCard className="admin-list-manager__card admin-nav-editor">
+  return <AdminCard className={compact ? "admin-list-manager__card admin-nav-editor admin-nav-editor--compact" : "admin-list-manager__card admin-nav-editor"}>
     {/* Nằm trong tab của màn khác (headingLevel 2): tiêu đề, số mục và nút ở đầu thẻ, không đưa lên thanh tiêu đề của màn. */}
     {headingLevel === 2
       ? <header className="admin-nav-editor__head"><div><h2>{title}</h2><p>{`${items.length} mục trong ${menuName}`}</p></div><div className="admin-hub-list__header-actions"><><AdminButton disabled={busy} leadingIcon={<Plus aria-hidden="true" size={16} />} onClick={() => addItem()}>Thêm mục</AdminButton></></div></header>

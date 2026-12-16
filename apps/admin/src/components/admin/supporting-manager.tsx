@@ -3,7 +3,7 @@
 import { adminApiError, readAdminJson } from "@/lib/admin-api";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Plus, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Inbox, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useTransition, type Dispatch, type SetStateAction, type FormEvent } from "react";
 
 import type {
@@ -388,7 +388,7 @@ export function SupportingManager({
         <AdminBulkBar count={chosen.length} onClear={selection.clear}><AdminBulkMenu actions={bulkActions} busy={bulkBusy} /></AdminBulkBar>
         <div aria-live="polite">
           {(kind === "partners" ? visiblePartners.length : visibleTestimonials.length) === 0
-            ? <AdminEmptyState action={hasFilters ? <AdminButton disabled={processing || loading} onClick={() => { setSearch(""); navigate({ page: 1, query: "", partnerKind: "all", visibility: "all" }); }} variant="secondary">Xóa bộ lọc</AdminButton> : <AdminButton hideWithoutPermission permission="supporting.create" disabled={processing || loading || !ready} onClick={createCurrentKind}>{kind === "testimonials" ? "Thêm đánh giá" : "Thêm đối tác"}</AdminButton>} description={loading ? "Vui lòng chờ trong giây lát." : hasFilters ? "Thử từ khóa khác hoặc xóa bộ lọc để xem lại danh sách." : "Thêm nội dung đầu tiên để sử dụng trên website."} title={loading ? "Đang tải danh sách…" : hasFilters ? "Không có nội dung khớp bộ lọc" : `Chưa có ${kind === "testimonials" ? "đánh giá" : "đối tác hoặc khách hàng"}`} />
+            ? <AdminEmptyState action={hasFilters ? <AdminButton disabled={processing || loading} onClick={() => { setSearch(""); navigate({ page: 1, query: "", partnerKind: "all", visibility: "all" }); }} variant="secondary">Xóa bộ lọc</AdminButton> : <AdminButton hideWithoutPermission permission="supporting.create" disabled={processing || loading || !ready} onClick={createCurrentKind}>{kind === "testimonials" ? "Thêm đánh giá" : "Thêm đối tác"}</AdminButton>} icon={<Inbox aria-hidden="true" size={20} />} description={loading ? "Vui lòng chờ trong giây lát." : hasFilters ? "Thử từ khóa khác hoặc xóa bộ lọc để xem lại danh sách." : "Thêm nội dung đầu tiên để sử dụng trên website."} title={loading ? "Đang tải danh sách…" : hasFilters ? "Không có nội dung khớp bộ lọc" : `Chưa có ${kind === "testimonials" ? "đánh giá" : "đối tác hoặc khách hàng"}`} />
             : kind === "partners"
               ? <AdminDataTable columns={partnerColumns} emptyMessage="Chưa có đối tác." getRowId={(item) => item.id} getRowLabel={(item) => item.name} onRowClick={selectPartner} onSelectionChange={selection.setSelectedIds} rows={visiblePartners} selectedIds={selection.selectedIds} tableId="cms-partners" />
               : <AdminDataTable columns={testimonialColumns} emptyMessage="Chưa có đánh giá." getRowId={(item) => item.id} getRowLabel={(item) => item.authorName} onRowClick={selectTestimonial} onSelectionChange={selection.setSelectedIds} rows={visibleTestimonials} selectedIds={selection.selectedIds} tableId="cms-testimonials" />}

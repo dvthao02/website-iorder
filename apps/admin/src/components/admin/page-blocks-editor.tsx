@@ -64,7 +64,7 @@ const blockOptions: ReadonlyArray<{ value: BlockType; label: string; description
   { value: "collection_list", label: "Danh sách nội dung", description: "Bài viết, sản phẩm, thiết bị… tự cập nhật khi có nội dung mới; giới hạn số mục thì có nút “Xem tất cả”.", group: "Sản phẩm & nội dung" },
   { value: "pricing", label: "Bảng giá", description: "1–4 gói: giá, danh sách tính năng, nút; gói nổi bật được làm to.", group: "Sản phẩm & nội dung" },
   { value: "testimonials", label: "Cảm nhận khách hàng", description: "Lấy từ mục Đối tác & Đánh giá.", group: "Tạo niềm tin" },
-  { value: "bank_accounts", label: "Tài khoản ngân hàng", description: "Hiện tài khoản công ty (nhập ở Thông tin doanh nghiệp), có nút sao chép số tài khoản.", group: "Tạo niềm tin" },
+  { value: "bank_accounts", label: "Tài khoản ngân hàng", description: "Hiện tài khoản công ty (nhập ở Thông tin website), có nút sao chép số tài khoản.", group: "Tạo niềm tin" },
   { value: "partners", label: "Logo đối tác, khách hàng", description: "Lấy từ mục Đối tác & Đánh giá; từ 8 logo tự chạy thành dải ngang.", group: "Tạo niềm tin" },
   { value: "cta", label: "Kêu gọi hành động", description: "Một dòng tiêu đề và một nút.", group: "Chuyển đổi" },
   { value: "lead_form", label: "Biểu mẫu nhận tư vấn", description: "Form ngắn gửi về Khách hàng tiềm năng, kèm hotline/email từ Cài đặt và lối tắt Đăng ký dùng thử.", group: "Chuyển đổi" },
@@ -1050,7 +1050,7 @@ export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange
       })}
       {tails?.map((tail, tailIndex) => tail.hidden ? null : <FixedSectionRow active={openIndex === -tailIndex - 11} caption="Cố định cuối trang" disabled={locked} id={`page-block--${tailIndex + 11}`} key={`tail-${tailIndex}`} number={visibleLeadCount + blocks.length + visibleBefore(tails, tailIndex) + 1} onRemove={() => void removeFixed(tail)} onSelect={() => openFromList(-tailIndex - 11)} readOnly={readOnly} section={tail} />)}
     </ol>
-    {sectionCount === 0 ? <p className="admin-help">Trang chưa có thành phần nào.</p> : null}
+    {sectionCount === 0 ? <p className="admin-help">Trang đang trống. Bắt đầu bằng một khối ở nhóm “Mở đầu”, rồi thêm các khối nội dung bên dưới.</p> : null}
     <BlockLibrary disabled={locked} groups={removedItems.length ? [...blockGroups, "Phần đã xóa"] : blockGroups} items={libraryItems} onPick={addLibraryItem} showGroupPicker={showGroupPicker && layout !== "builder"} />
     </div>
     {preview}

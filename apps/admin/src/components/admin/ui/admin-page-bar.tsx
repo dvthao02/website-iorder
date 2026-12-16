@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { AdminHelpTip } from "./admin-help-tip";
@@ -12,8 +12,16 @@ const noop = () => () => undefined;
 
 // Thanh trên cùng của khung CMS là header duy nhất của màn: từng màn đưa số liệu tóm tắt và nút hành động
 // vào đây thay vì lặp lại tiêu đề trong nội dung. Server snapshot là null nên lúc hydrate không lệch HTML.
+const InlinePageBar = createContext(false);
+/** Hiện nội dung thanh trên cùng ngay tại chỗ (test render một màn không có khung CMS). */
+export function AdminPageBarInline({ children }: { children: ReactNode }) {
+  return <InlinePageBar.Provider value>{children}</InlinePageBar.Provider>;
+}
+
 function AdminPageBarSlot({ children, slotId }: { children: ReactNode; slotId: string }) {
+  const inline = useContext(InlinePageBar);
   const target = useSyncExternalStore(noop, () => document.getElementById(slotId), () => null);
+  if (inline) return <>{children}</>;
   return target ? createPortal(children, target) : null;
 }
 

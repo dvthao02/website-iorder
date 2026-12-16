@@ -108,9 +108,9 @@ function branchSiteNavigation(config: BranchSiteConfigEntry): BranchSite {
     sections: [
       // Không có Tổng quan (như website chính): màn chính của nhánh mở thẳng Trang website.
       { value: "pages", label: "Trang website", description: `Trang chủ ${config.path} và các trang con`, icon: PanelsTopLeft, href: branchAdminHref(config, "pages"), permission: "settings.view", matchesChildRoutes: true, subPages: [
-        { href: branchAdminHref(config) }, { href: branchPagesListHref(config), label: `Danh sách trang ${config.shortName}` }, { href: `/admin/pages?from=${config.id}` }, { href: `/admin/pages?site=${config.id}`, label: "Trang mới" },
+        { href: branchAdminHref(config) }, { href: branchPagesListHref(config) }, { href: `/admin/pages?from=${config.id}` }, { href: `/admin/pages?site=${config.id}`, label: "Trang mới" },
       ] },
-      ...(config.hasProducts ? [{ value: "products", label: `Sản phẩm ${config.shortName}`, description: `Sản phẩm và danh mục trên ${products}`, icon: Package, href: branchProductsAdminHref(config), permission: "equipment.view", matchesChildRoutes: true, subPages: [{ href: `/admin/equipment?from=${config.id}` }] } satisfies BranchSection] : []),
+      ...(config.hasProducts ? [{ value: "products", label: `Sản phẩm ${config.shortName}`, description: `Sản phẩm và danh mục trên ${products}`, icon: Package, href: branchProductsAdminHref(config), permission: "equipment.view", matchesChildRoutes: true, subPages: [{ href: `/admin/equipment?from=${config.id}` }, { href: `/admin/equipment?site=${config.id}&tab=groups` }] } satisfies BranchSection] : []),
       { value: "appearance", label: "Giao diện & điều hướng", description: "Logo, header, chân trang và menu riêng", icon: PanelTop, href: branchAdminHref(config, "appearance"), permission: "settings.view" },
       { value: "settings", label: "Cài đặt website", description: `SEO và xuất bản trang chủ ${config.path}`, icon: Settings2, href: branchAdminHref(config, "settings"), permission: "settings.view", subPages: [{ href: branchSeoAdminHref(config), label: `SEO ${config.shortName}` }] },
     ],
@@ -174,10 +174,9 @@ export const navigationGroups = ensureUniqueNavigationPaths([
     items: [
       { id: "website-pages", label: "Trang website", icon: PanelsTopLeft, items: [
         { href: "/admin/homepage", label: "Trang chủ", hint: "/", icon: LayoutTemplate, permission: "pages.view" },
-        // Màn Sản phẩm: tab Tổng quan | Danh mục (Phần mềm, Giải pháp, Thiết bị) | Cấu hình (nhóm thiết bị). Danh sách từng loại và trang sửa
-        // từng sản phẩm/thiết bị vẫn sáng mục này.
+        // Màn Sản phẩm: tab Phần mềm iOrder | Giải pháp | Thiết bị | Nhóm thiết bị, mỗi tab là danh sách. Trang sửa từng mục vẫn sáng mục này.
         { href: "/admin/website/products", label: "Sản phẩm", icon: Package, matchesChildRoutes: true, permission: ["offerings.view", "equipment.view"], subPages: [
-          { href: "/admin/products", label: "Phần mềm & giải pháp" }, { href: "/admin/solutions", label: "Giải pháp" }, { href: "/admin/equipment", label: "Thiết bị" }, { href: "/admin/pages?from=products", label: "Trang danh mục" },
+          { href: "/admin/products", label: "Phần mềm & giải pháp" }, { href: "/admin/products?type=software", label: "Phần mềm iOrder" }, { href: "/admin/products?type=solution", label: "Giải pháp" }, { href: "/admin/solutions", label: "Giải pháp" }, { href: "/admin/equipment", label: "Thiết bị" }, { href: "/admin/equipment?tab=groups", label: "Nhóm thiết bị" }, { href: "/admin/pages?from=products", label: "Trang danh mục" },
         ] },
         { href: "/admin/news", label: "Tin tức", hint: "/news", icon: Newspaper, matchesChildRoutes: true, permission: "posts.view", subPages: [{ href: "/admin/taxonomy", label: "Chuyên mục & Thẻ" }, { href: "/admin/authors", label: "Tác giả" }], fallback: { href: "/admin/taxonomy", label: "Chuyên mục & Thẻ", permission: "taxonomy.view" } },
         { href: "/admin/guides", label: "Hướng dẫn sử dụng", hint: "/support/guides", icon: BookOpen, matchesChildRoutes: true, permission: "posts.view" },

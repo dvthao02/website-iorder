@@ -45,7 +45,7 @@ export const libraryBlockOptions: ReadonlyArray<LibraryBlockOption> = [
   { id: "partners", type: "partners", label: "Logo đối tác", description: "Hiển thị logo đối tác đã quản lý trong CMS.", group: "Tạo niềm tin" },
   { id: "customers", type: "partners", label: "Logo khách hàng", description: "Hiển thị riêng logo khách hàng đã quản lý trong CMS.", group: "Tạo niềm tin" },
   { id: "testimonials", type: "testimonials", label: "Cảm nhận khách hàng", description: "Hiển thị đánh giá đã quản lý trong CMS.", group: "Tạo niềm tin" },
-  { id: "bank-accounts", type: "bank_accounts", label: "Tài khoản ngân hàng", description: "Hiện số tài khoản công ty nhập ở Cài đặt › Thông tin doanh nghiệp, có nút sao chép.", group: "Tạo niềm tin" },
+  { id: "bank-accounts", type: "bank_accounts", label: "Tài khoản ngân hàng", description: "Hiện số tài khoản công ty nhập ở Cài đặt website › Thông tin website, có nút sao chép.", group: "Tạo niềm tin" },
 
   { id: "cta-contact", type: "cta", label: "Kêu gọi liên hệ", description: "Một thông điệp ngắn với nút dẫn tới trang Liên hệ.", group: "Chuyển đổi" },
   { id: "cta-trial", type: "cta", label: "Kêu gọi dùng thử", description: "Nút dùng địa chỉ Đăng ký dùng thử trong Cài đặt.", group: "Chuyển đổi" },

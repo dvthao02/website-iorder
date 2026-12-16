@@ -95,7 +95,7 @@
   .admin-backup-steps__command button { position: absolute; top: 5px; right: 5px; display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-sm); background: var(--cms-card); color: var(--cms-muted); cursor: pointer; }
   .admin-backup-steps__command button:hover { color: var(--cms-text); }
   /* Hẹp: một cột, thẻ Tình trạng lên đầu. */
-  @media (max-width: 960px) { .admin-backup__layout { display: flex; flex-direction: column; } .admin-backup { display: contents; } .admin-backup--side > :first-child { order: -1; } }
+  @media (max-width: 960px) { .admin-backup__layout { display: flex; flex-direction: column; align-items: stretch; } .admin-backup { display: contents; } .admin-backup--side > :first-child { order: -1; } }
   .admin-dashboard__backup-error { margin: 10px 0 0; color: var(--cms-status-error-text); font-size: var(--cms-text-sm); }
 
   /* Biểu đồ Tổng quan (dashboard-charts.tsx): SVG/CSS thuần, màu theo token nên tự đổi theo bảng màu và chế độ tối. */
@@ -360,8 +360,7 @@
   }
 
   /* Dòng trả lời nhanh "có ổn không" đứng trên cùng, rồi hai cột: trái là thứ đang chạy, phải là việc bảo trì và cấu hình. */
-  .admin-status-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-  .admin-status-summary p { flex: 1 1 18rem; min-width: 0; margin: 0; color: var(--cms-muted); font-size: var(--cms-text-sm); }
+  .admin-status-summary { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
   .admin-status-columns { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--cms-page-gutter); }
   @media (min-width: 1280px) { .admin-status-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
@@ -487,6 +486,10 @@
   .admin-error-log__stack { margin: 0; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); background: var(--cms-subtle); padding: 8px 10px; font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
   .admin-error-log__summary { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .admin-error-log__path { display: block; overflow: hidden; color: var(--cms-muted); font-size: var(--cms-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 640px) {
+    span:has(> .admin-error-log__summary) { min-width: 0; }
+    .admin-error-log__path { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; white-space: normal; }
+  }
 }
 
 @layer components {
