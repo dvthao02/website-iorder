@@ -15,26 +15,40 @@ export function SlidingRail({ children, className = "", itemSelector = "a", acti
   const hovered = useRef<HTMLElement | null>(null);
   const [bar, setBar] = useState({ top: 0, height: 0, visible: false, instant: true });
 
-  const place = useCallback(() => {
+  const place = useCallback((instant = false) => {
     const element = root.current;
     if (!element) return;
     const target = hovered.current ?? element.querySelector<HTMLElement>(activeSelector);
+    const hide = () => setBar((current) => ({ ...current, visible: false, instant: true }));
     // Mục nằm trong nhóm đang gập (<details> đóng) vẫn có thể còn khung đo được, nên kiểm tra thẳng.
-    if (!target || target.closest("details:not([open])") || target.getClientRects().length === 0) { setBar((current) => ({ ...current, visible: false, instant: true })); return; }
+    if (!target || target.closest("details:not([open])") || target.getClientRects().length === 0) { hide(); return; }
     const box = element.getBoundingClientRect(), item = target.getBoundingClientRect();
-    setBar((current) => ({ top: item.top - box.top, height: item.height, visible: true, instant: !current.visible }));
+    let top = item.top - box.top, bottom = top + item.height;
+    // Danh sách tự cuộn bên trong (mục lục dài có max-height): cắt vạch theo phần đang hiện, không để vạch thò ra ngoài khung.
+    const scroller = scrollParent(target, element);
+    if (scroller) {
+      const view = scroller.getBoundingClientRect();
+      top = Math.max(top, view.top - box.top);
+      bottom = Math.min(bottom, view.bottom - box.top);
+      if (bottom - top < 2) { hide(); return; }
+    }
+    setBar((current) => ({ top, height: bottom - top, visible: true, instant: instant || !current.visible }));
   }, [activeSelector]);
 
   useEffect(() => {
     const element = root.current;
     if (!element) return;
-    place();
-    const resize = new ResizeObserver(place);
+    const measure = () => place();
+    // Cuộn danh sách bên trong: vạch bám theo ngay, không trượt trễ.
+    const follow = () => place(true);
+    measure();
+    const resize = new ResizeObserver(measure);
     resize.observe(element);
-    const mutation = new MutationObserver(place);
+    const mutation = new MutationObserver(measure);
     mutation.observe(element, { attributes: true, attributeFilter: ["aria-current", "open"], subtree: true });
-    void document.fonts?.ready.then(place);
-    return () => { resize.disconnect(); mutation.disconnect(); };
+    element.addEventListener("scroll", follow, { capture: true, passive: true });
+    void document.fonts?.ready.then(measure);
+    return () => { resize.disconnect(); mutation.disconnect(); element.removeEventListener("scroll", follow, { capture: true }); };
   }, [place]);
 
   const pick = (event: MouseEvent<HTMLDivElement> | FocusEvent<HTMLDivElement>) => {
@@ -49,4 +63,13 @@ export function SlidingRail({ children, className = "", itemSelector = "a", acti
     {children}
     <span aria-hidden="true" className="sliding-rail__bar" data-instant={bar.instant} data-visible={bar.visible} style={{ height: bar.height, transform: `translateY(${bar.top}px)` }} />
   </div>;
+}
+
+/** Khung cuộn dọc gần nhất của mục, nằm trong thanh trượt (không tính chính khung thanh trượt). */
+function scrollParent(item: HTMLElement, root: HTMLElement) {
+  for (let node = item.parentElement; node && node !== root; node = node.parentElement) {
+    const overflow = getComputedStyle(node).overflowY;
+    if ((overflow === "auto" || overflow === "scroll") && node.scrollHeight > node.clientHeight) return node;
+  }
+  return null;
 }

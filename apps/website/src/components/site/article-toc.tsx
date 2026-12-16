@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useT } from "./messages-provider";
 import { SlidingRail } from "./sliding-rail";
@@ -32,9 +32,24 @@ export function ArticleToc({ entries, title, label }: { entries: Entry[]; title?
     return () => { window.removeEventListener("scroll", schedule); window.removeEventListener("resize", schedule); cancelAnimationFrame(frame); };
   }, [entries]);
 
+  // Mục lục dài tự cuộn bên trong khung (max-height): mục đang đọc ra khỏi phần đang hiện thì cuộn khung để mục đó nằm
+  // khoảng 1/3 từ trên, còn thấy vài mục kế tiếp. Chỉ cuộn khung mục lục, không đụng tới cuộn trang.
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const box = list.current;
+    const link = box?.querySelector<HTMLElement>('[aria-current="location"]');
+    if (!box || !link || box.scrollHeight <= box.clientHeight) return;
+    const view = box.getBoundingClientRect(), item = link.getBoundingClientRect();
+    const margin = Math.min(item.height, view.height / 4);
+    if (item.top >= view.top + margin && item.bottom <= view.bottom - margin) return;
+    const top = box.scrollTop + item.top - view.top - (box.clientHeight - item.height) / 3;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    box.scrollTo({ top: Math.max(0, top), behavior: reduce ? "auto" : "smooth" });
+  }, [active]);
+
   return <nav aria-label={label ?? t("article.tocLabel")} className="article-toc">
     <p className="article-toc__title">{title ?? t("article.tocTitle")}</p>
-    <SlidingRail><ol>{entries.map((entry) => <li data-level={entry.level} key={entry.id}>
+    <SlidingRail><ol ref={list}>{entries.map((entry) => <li data-level={entry.level} key={entry.id}>
       <a aria-current={entry.id === active ? "location" : undefined} href={`#${entry.id}`}>{entry.text}</a>
     </li>)}</ol></SlidingRail>
   </nav>;
