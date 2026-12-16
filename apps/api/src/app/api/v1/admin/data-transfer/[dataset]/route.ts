@@ -3,13 +3,13 @@ import { z } from "zod";
 
 import { revalidatePath } from "@/lib/publish-cache-revalidation";
 import { denyUnless } from "@/lib/admin-access";
+import { exportResponse } from "@/lib/data-transfer-export";
 import { withRequestContext } from "@/lib/request-context";
 import { getRequestAdministrator } from "@iorder/shared/server/auth/request-administrator";
 import type { CmsPermissionCode } from "@iorder/shared/server/auth/permissions";
 import { exportIdsSchema, importExpectedSchema, importGroupsSchema, transferDatasetModules, transferDatasetSchema, transferFormatSchema, type TransferDatasetId } from "@iorder/shared/server/data-transfer/data-transfer.contract";
-import { applyImportFile, exportDataset, previewImport } from "@iorder/shared/server/data-transfer/data-transfer.service";
+import { applyImportFile, previewImport } from "@iorder/shared/server/data-transfer/data-transfer.service";
 import { listTableSheets, maxImportBytes, TabularFileError } from "@iorder/shared/server/data-transfer/tabular";
-import { exportPostsWord } from "@iorder/shared/server/data-transfer/word.service";
 import { ImportBlockedError } from "@iorder/shared/server/data-transfer/transfer";
 import { logger } from "@iorder/shared/server/shared/logger";
 
@@ -30,7 +30,6 @@ function fail(code: string, message: string, status: number) {
   return NextResponse.json({ error: { code, message } }, { status });
 }
 
-// Xuất cả bảng (hoặc các mục đã chọn: ?ids=) ra .xlsx hoặc .csv (file này cũng là mẫu để sửa rồi nhập lại).
 async function handleGET(request: Request, { params }: RouteProps) {
   const administrator = await getRequestAdministrator();
   if (!administrator) return fail("UNAUTHORIZED", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.", 401);
@@ -44,25 +43,7 @@ async function handleGET(request: Request, { params }: RouteProps) {
   if (ids && !ids.success) return fail("INVALID_INPUT", "Danh sách mục cần xuất không hợp lệ (tối đa 200 mục).", 400);
   const denied = denyUnless(administrator, `${transferDatasetModules[dataset.data]}.view` as CmsPermissionCode);
   if (denied) return denied;
-  try {
-    if (format.data === "word") {
-      // Bài viết/Hướng dẫn: gói .zip mỗi bài một file .docx.
-      const kind = dataset.data === "posts" || dataset.data === "guides" ? dataset.data : null;
-      if (!kind) return fail("INVALID_INPUT", "Chỉ bài viết và hướng dẫn xuất được file Word.", 400);
-      const file = await exportPostsWord(kind);
-      return new NextResponse(new Uint8Array(file.body), { headers: { "content-type": "application/zip", "content-disposition": `attachment; filename="${file.fileName}"`, "cache-control": "no-store" } });
-    }
-    const file = await exportDataset(dataset.data, format.data, ids?.data);
-    return new NextResponse(typeof file.body === "string" ? file.body : new Uint8Array(file.body), { headers: {
-      "content-type": file.contentType,
-      "content-disposition": `attachment; filename="${file.fileName}"`,
-      "cache-control": "no-store",
-    } });
-  } catch (error) {
-    if (error instanceof TabularFileError) return fail("INVALID_FILE", error.message, 400);
-    logger.error("Xuất dữ liệu ra file thất bại.", { request, error, dataset: dataset.data });
-    return fail("INTERNAL_ERROR", "Không thể xuất dữ liệu lúc này. Vui lòng thử lại.", 500);
-  }
+  return exportResponse(request, dataset.data, format.data, ids?.data);
 }
 
 // multipart: file (.xlsx/.csv), mode = preview | apply, expected (JSON slug → phiên bản lúc xem trước, chỉ khi apply).

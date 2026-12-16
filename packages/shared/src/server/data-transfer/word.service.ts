@@ -46,9 +46,9 @@ export async function exportPostWord(id: string) {
   return { body: await postDocx(post, { left: maxImageBytes }), fileName: `${post.slug}.docx`, type: post.type };
 }
 
-/** Gói .zip mỗi bài một file .docx (tên theo đường dẫn), cho Bài viết hoặc Hướng dẫn. */
-export async function exportPostsWord(kind: "posts" | "guides") {
-  const posts = (await getAdminPosts()).filter((post) => (post.type === "guide") === (kind === "guides"));
+/** Gói .zip mỗi bài một file .docx (tên theo đường dẫn), cho Bài viết hoặc Hướng dẫn; ids = chỉ các bài này. */
+export async function exportPostsWord(kind: "posts" | "guides", ids?: readonly string[]) {
+  const posts = (await getAdminPosts()).filter((post) => (post.type === "guide") === (kind === "guides") && (!ids || ids.includes(post.id)));
   const budget = { left: maxImageBytes };
   const files: [string, Buffer][] = [];
   for (const post of posts) files.push([`${post.slug}.docx`, await postDocx(post, budget)]);

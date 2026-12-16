@@ -20,7 +20,6 @@ import { AdminListHeader } from "./ui/admin-list-header";
 import { AdminListPage } from "./ui/admin-list-page";
 import { AdminRowEditIcon } from "./ui/admin-row-title";
 import { AdminSearchField } from "./ui/admin-search-field";
-import { AdminFileIcon } from "./ui/admin-file-icon";
 import { useAdminPermissions } from "./ui/admin-permissions";
 import { AdminSidePanel } from "./ui/admin-side-panel";
 import { useRowSelection } from "./ui/content-bulk-bar";
@@ -104,7 +103,6 @@ export function RedirectsManager({ initialRedirects }: { initialRedirects: Redir
   const bulkActions: AdminBulkMenuAction[] = [
     { key: "enable", label: "Bật", icon: <ToggleRight aria-hidden="true" />, count: disabledChosen.length, disabledReason: updateDenied, onSelect: setEnabled(disabledChosen, true) },
     { key: "disable", label: "Tắt", icon: <ToggleLeft aria-hidden="true" />, count: enabledChosen.length, disabledReason: updateDenied, onSelect: setEnabled(enabledChosen, false) },
-    { key: "export", label: "Xuất Excel", icon: <AdminFileIcon action="export" kind="excel" size="sm" />, count: chosen.length, href: `/api/v1/admin/data-transfer/redirects?format=xlsx&ids=${chosen.map((item) => item.id).join(",")}` },
     { key: "delete", label: "Xóa", icon: <Trash2 aria-hidden="true" />, count: chosen.length, tone: "danger", disabledReason: can("redirects.delete") ? undefined : "Cần quyền xóa chuyển hướng.", onSelect: () => void runBulk({ items: chosen, verb: "Xóa", noun: "chuyển hướng", confirmMessage: "Đường dẫn cũ của các mục này sẽ không còn tự chuyển hướng. Thao tác không thể hoàn tác.", tone: "danger", onDone: selection.clear, request: (item) => ({ method: "DELETE", url: `/api/v1/admin/redirects?id=${item.id}&expectedVersion=${item.version}` }) }) },
   ];
 
@@ -230,7 +228,7 @@ export function RedirectsManager({ initialRedirects }: { initialRedirects: Redir
 
   return <AdminListPage className="admin-list-manager" variant="dense">
     <AdminCard className="admin-list-manager__card">
-      <AdminListHeader actions={<><DataTransferActions dataset="redirects" label="Chuyển hướng URL" module="redirects" /><AdminButton hideWithoutPermission permission="redirects.create" leadingIcon={<Plus aria-hidden="true" size={16} />} onClick={() => select()}>Tạo chuyển hướng</AdminButton></>} description={`${rows.length} đường dẫn · ${enabledCount} đang bật`} headingLevel={1} title="Chuyển hướng URL" />
+      <AdminListHeader actions={<><DataTransferActions dataset="redirects" label="Chuyển hướng URL" module="redirects" scope={{ selectedIds: chosen.map((item) => item.id), total: rows.length, filtered: chips.length ? { count: visibleRows.length, ids: visibleRows.map((item) => item.id) } : null }} /><AdminButton hideWithoutPermission permission="redirects.create" leadingIcon={<Plus aria-hidden="true" size={16} />} onClick={() => select()}>Tạo chuyển hướng</AdminButton></>} description={`${rows.length} đường dẫn · ${enabledCount} đang bật`} headingLevel={1} title="Chuyển hướng URL" />
       <AdminFilterBar onSubmit={(event) => event.preventDefault()} chips={chips} onClearAll={() => { setQuery(""); setStatusFilter("all"); setCodeFilter("all"); }} search={<AdminSearchField id="redirect-search" label="Tìm chuyển hướng" onChange={(event) => setQuery(event.target.value)} placeholder="Tìm đường dẫn cũ hoặc đích đến" value={query} />}><select aria-label="Lọc trạng thái" id="redirect-status" onChange={(event) => setStatusFilter(event.target.value as RedirectStatusFilter)} value={statusFilter}><option value="all">Tất cả trạng thái</option><option value="enabled">Đang bật</option><option value="disabled">Đang tắt</option></select>{statusCodes.length > 1 ? <select aria-label="Lọc mã chuyển hướng" onChange={(event) => setCodeFilter(event.target.value)} value={codeFilter}><option value="all">Mọi mã</option>{statusCodes.map((code) => <option key={code} value={String(code)}>{code}</option>)}</select> : null}</AdminFilterBar>
       <AdminBulkBar count={chosen.length} onClear={selection.clear}><AdminBulkMenu actions={bulkActions} busy={bulkBusy} /></AdminBulkBar>
       <AdminDataTable columns={columns} emptyAction={query.trim() || statusFilter !== "all" || codeFilter !== "all" ? <AdminButton onClick={() => { setQuery(""); setStatusFilter("all"); setCodeFilter("all"); }} variant="secondary">Xóa bộ lọc</AdminButton> : undefined} emptyMessage={rows.length ? "Không có chuyển hướng phù hợp với bộ lọc." : "Chưa có chuyển hướng URL."} getRowId={(item) => item.id} getRowLabel={(item) => item.sourcePath} onRowClick={select} onSelectionChange={selection.setSelectedIds} onSettingsOpenChange={setIsColumnSettingsOpen} selectedIds={selection.selectedIds} rows={paged.rows} settingsOpen={isColumnSettingsOpen} tableId="cms-redirects" />

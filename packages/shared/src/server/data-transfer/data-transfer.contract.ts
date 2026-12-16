@@ -26,10 +26,19 @@ export const transferDatasetSchema = z.enum(Object.keys(transferDatasetModules) 
 export const transferFormatSchema = z.enum(["xlsx", "csv", "word"]);
 /** Xuất riêng các mục đã chọn trong bảng (?ids=a,b,c); bỏ trống là xuất cả bảng. */
 export const exportIdsSchema = z.array(z.string().uuid()).min(1).max(200);
+/**
+ * Xuất theo phạm vi (gửi bằng POST JSON nên không vướng độ dài địa chỉ): ids = các mục đã chọn, hoặc các mục đang lọc của danh sách
+ * lọc ngay trong trình duyệt; filter = bộ lọc của danh sách phân trang ở máy chủ, cùng tên tham số với API danh sách. Không có cả hai là xuất tất cả.
+ */
+export const exportRequestSchema = z.object({
+  format: transferFormatSchema,
+  ids: z.array(z.string().uuid()).min(1).max(5000).optional(),
+  filter: z.record(z.string().regex(/^[a-zA-Z]{1,30}$/), z.string().max(200)).optional(),
+}).strict();
 
 /** Phiên bản từng dòng lúc xem trước (khóa dòng → version; null = dòng tạo mới), gửi lại khi áp dụng. Khóa dài nhất là đường dẫn cũ của chuyển hướng (500). */
 export const importExpectedSchema = z.record(z.string().max(500), z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable());
-export const importGroupsSchema = z.array(z.object({ name: z.string().min(1).max(180), slug: z.string().min(1).max(180), isEnabled: z.boolean() }).strict()).max(2000);
+export const importGroupsSchema = z.array(z.object({ name: z.string().min(1).max(180), slug: z.string().min(1).max(180), isEnabled: z.boolean(), kind: z.enum(["category", "tag"]).optional() }).strict()).max(2000);
 
 export const importPlanSchema = z.object({
   dataset: z.string(),

@@ -35,6 +35,9 @@
     /* Số liệu phụ xuống dòng dưới tên trang thì bỏ dấu chấm ngăn, khỏi đứng mồ côi đầu dòng. */
     .admin-page-bar__meta:not(:empty, :has(> .admin-help-tip:only-child)) { flex-basis: 100%; }
     .admin-page-bar__meta:not(:empty)::before { content: none; }
+    /* Nút ⓘ và số liệu đi liền một dòng; khối tóm tắt (nhãn + giờ kiểm tra) tách ra từng phần để không rớt nguyên khối xuống dòng, bỏ lại ⓘ đứng một mình. */
+    .admin-page-bar__meta:has(> .admin-status-summary) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+    .admin-page-bar__meta > .admin-status-summary { display: contents; }
     /* Nút hành động luôn thấy được; hàng liên kết ngữ cảnh xuống dòng riêng và cuộn ngang nếu dài. */
     .admin-page-bar__actions { width: 100%; flex-wrap: wrap; gap: 8px; overflow: visible; }
     .admin-page-bar__actions > .admin-page-link { order: 2; flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; }
@@ -58,7 +61,10 @@
     .admin-page-bar:has(> .admin-page-bar__actions > :is(.admin-button, .admin-create-menu) ~ :is(.admin-button, .admin-create-menu)):has(> .admin-page-bar__actions > .admin-button--primary):not(:has(> .admin-page-bar__actions > .admin-button--primary ~ .admin-button--primary)) > .admin-page-bar__actions { display: contents; }
     .admin-page-bar:has(> .admin-page-bar__actions > :is(.admin-button, .admin-create-menu)):not(:has(> .admin-page-bar__actions > :is(.admin-button, .admin-create-menu) ~ :is(.admin-button, .admin-create-menu))) > .admin-page-bar__actions > :is(.admin-button, .admin-create-menu),
     .admin-page-bar:has(> .admin-page-bar__actions > :is(.admin-button, .admin-create-menu) ~ :is(.admin-button, .admin-create-menu)):has(> .admin-page-bar__actions > .admin-button--primary):not(:has(> .admin-page-bar__actions > .admin-button--primary ~ .admin-button--primary)) > .admin-page-bar__actions > .admin-button--primary { flex: 0 0 auto; margin-left: auto; }
-    .admin-page-bar:has(> .admin-page-bar__actions > :is(.admin-button, .admin-create-menu) ~ :is(.admin-button, .admin-create-menu)):has(> .admin-page-bar__actions > .admin-button--primary):not(:has(> .admin-page-bar__actions > .admin-button--primary ~ .admin-button--primary)) > .admin-page-bar__actions > :is(.admin-button, .admin-create-menu):not(.admin-button--primary, :has(.admin-button--export)) { order: 2; flex: 1 1 100%; }
+    .admin-page-bar:has(> .admin-page-bar__actions > :is(.admin-button, .admin-create-menu) ~ :is(.admin-button, .admin-create-menu)):has(> .admin-page-bar__actions > .admin-button--primary):not(:has(> .admin-page-bar__actions > .admin-button--primary ~ .admin-button--primary)) > .admin-page-bar__actions > :is(.admin-button, .admin-create-menu):not(.admin-button--primary, :has(.admin-button--export), :has(> svg + .admin-button__label)) { order: 2; flex: 1 1 100%; }
+    /* Nút phụ có biểu tượng (Sửa trang…) đứng cạnh nút chính thì thu thành nút biểu tượng cùng hàng, chữ vẫn còn cho trình đọc màn hình và hiện ở title. */
+    .admin-page-bar:has(.admin-button--primary) .admin-page-bar__actions > .admin-button.admin-button:not(.admin-button--primary):has(> svg + .admin-button__label) { width: var(--cms-control-height); flex: 0 0 auto; justify-content: center; padding: 0; }
+    .admin-page-bar:has(.admin-button--primary) .admin-page-bar__actions > .admin-button:not(.admin-button--primary) > svg + .admin-button__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     /* "Nhập / Xuất" đứng cạnh nút chính thì thu thành nút biểu tượng, không chiếm riêng một hàng. */
     .admin-page-bar .admin-page-bar__actions > .admin-create-menu.admin-create-menu:has(.admin-button--export):has(~ .admin-button--primary) { flex: 0 0 auto; }
     .admin-page-bar__actions > .admin-create-menu:has(~ .admin-button--primary) .admin-button--export > :is(.admin-button__label, svg:last-child) { display: none; }
@@ -434,16 +440,16 @@
     .admin-filter-bar__controls > *,
     .admin-filter-bar__controls select { width: 100%; max-width: none; flex: 1 1 100%; }
   }
-  /* Điện thoại: đang chọn dòng thì "Đã chọn · Thao tác · Bỏ chọn" trải hết một hàng dưới ô tìm kiếm. */
+  /* Đang chọn dòng: thanh chọn thay chỗ ô tìm kiếm, bộ lọc và nhãn lọc (đổi bộ lọc vốn bỏ chọn), hàng giữ một dòng, cao như cũ. */
+  .admin-filter-bar:has(> .admin-filter-bar__bulk-actions:not(:empty)) > :is(.admin-filter-bar__controls, .admin-filter-chips) { display: none; }
+  .admin-filter-bar__bulk-actions:not(:empty) { min-width: 0; flex: 1 1 auto; }
+  /* Điện thoại: số dòng đã chọn bên trái, menu "Thao tác" và ô riêng của màn (ví dụ "Chuyển vào nhóm…") chia đều phần còn lại. */
   @media (max-width: 680px) {
-    .admin-filter-bar__bulk-actions:not(:empty) { min-width: 0; flex: 1 1 100%; margin-left: 0; }
     .admin-filter-bar__bulk-actions .admin-bulk-bar--inline { width: 100%; }
-    .admin-filter-bar__bulk-actions .admin-bulk-bar__actions { order: 2; min-width: 0; flex: 1 1 100%; flex-wrap: nowrap; }
-    .admin-filter-bar__bulk-actions .admin-bulk-bar__actions > select { min-width: 0; max-width: none; flex: 1 1 0; }
-    .admin-filter-bar__bulk-actions .admin-bulk-bar--inline .admin-bulk-bar__clear { order: 1; margin-left: auto; }
-    .admin-filter-bar__bulk-actions .admin-bulk-bar__actions > .admin-button { flex: 1 1 auto; justify-content: center; }
-    .admin-filter-bar__bulk-actions .admin-bulk-menu { min-width: 0; flex: 1 1 0; }
-    .admin-filter-bar__bulk-actions .admin-bulk-menu > summary { display: flex; }
+    .admin-filter-bar__bulk-actions .admin-bulk-bar__actions { display: contents; }
+    .admin-filter-bar__bulk-actions .admin-bulk-menu { margin-left: auto; }
+    /* Ô riêng của màn (ví dụ "Chuyển vào chuyên mục…") xuống một hàng riêng, đủ rộng để đọc hết. */
+    .admin-filter-bar__bulk-actions .admin-bulk-bar__actions > select { min-width: 0; max-width: none; flex: 1 1 100%; }
     .admin-filter-bar__bulk-actions .admin-bulk-menu > summary .admin-button { width: 100%; justify-content: center; }
   }
 
@@ -464,17 +470,36 @@
   .admin-password-input > input { width: 100%; padding-right: 40px; font-weight: 400; }
   .admin-password-input__toggle { position: absolute; top: 50%; right: 4px; display: grid; width: 30px; height: 28px; place-items: center; border: 0; border-radius: var(--cms-radius-component); background: transparent; color: var(--cms-muted); cursor: pointer; transform: translateY(-50%); }
   .admin-password-input__toggle:hover, .admin-password-input__toggle:focus-visible { background: var(--cms-hover); color: var(--cms-text); }
-  .admin-bulk-bar { display: flex; min-height: 48px; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid var(--cms-border); background: var(--cms-primary-soft); padding: 6px var(--cms-card-padding); font-size: var(--cms-text-sm); }
-  .admin-bulk-bar > strong { margin-right: 4px; font-weight: 600; }
-  .admin-bulk-bar__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .admin-bulk-bar__clear { margin-left: auto; }
-  /* Thanh chọn nhiều nằm trong thanh lọc, cùng dòng ô tìm kiếm (bên phải). */
+  /* Thanh chọn nhiều (admin-bulk-bar.tsx): nhãn "5 đã chọn ×" (bấm × để bỏ chọn) rồi tới các nút thao tác nhanh. */
+  .admin-bulk-bar { display: flex; min-height: 52px; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px solid var(--cms-border); background: var(--cms-subtle); padding: 8px var(--cms-card-padding); font-size: var(--cms-text-sm); }
+  .admin-bulk-bar__count { display: inline-flex; height: var(--cms-control-height); flex: 0 0 auto; align-items: center; gap: 4px; border: 1px solid color-mix(in srgb, var(--cms-primary) 35%, var(--cms-border)); border-radius: 999px; background: var(--cms-primary-soft); padding: 0 4px 0 12px; color: var(--cms-primary); font-size: var(--cms-text-sm); font-weight: 500; white-space: nowrap; }
+  .admin-bulk-bar__count > strong { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .admin-bulk-bar__clear { display: grid; width: 26px; height: 26px; margin-left: 2px; place-items: center; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
+  .admin-bulk-bar__clear:hover { background: color-mix(in srgb, var(--cms-primary) 14%, transparent); }
+  .admin-bulk-bar__clear:focus-visible { box-shadow: var(--cms-focus-ring); outline: 0; }
+  .admin-bulk-bar__actions { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .admin-bulk-bar__none { color: var(--cms-muted); font-size: var(--cms-text-sm); }
+  .admin-bulk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .admin-bulk-actions[aria-busy="true"] { cursor: progress; }
+  /* Nằm trong thanh lọc: bỏ nền/viền riêng, cao đúng một hàng của thanh lọc. */
   .admin-filter-bar__bulk-actions:empty { display: none; }
-  .admin-filter-bar__bulk-actions { margin-left: auto; }
-  .admin-bulk-bar--inline { min-height: 0; border: 0; background: transparent; padding: 0; }
-  .admin-bulk-bar--inline .admin-bulk-bar__clear { margin-left: 0; }
+  .admin-bulk-bar--inline { min-height: var(--cms-control-height); border: 0; background: transparent; padding: 0; }
+  /* Máy tính: nút thao tác hiện thẳng, menu chỉ chứa phần dư ("Thêm"); điện thoại: mọi thao tác trong menu "Thao tác". */
+  .admin-bulk-menu__all { display: none; }
+  .admin-bulk-menu--always .admin-bulk-menu__all { display: inline-flex; align-items: center; gap: 6px; }
+  .admin-bulk-menu--always .admin-bulk-menu__more { display: none; }
+  .admin-bulk-menu__more { display: inline-flex; align-items: center; gap: 6px; }
+  .admin-bulk-menu--compact-only,
+  .admin-bulk-menu__item--inline { display: none; }
+  @media (max-width: 680px) {
+    .admin-bulk-actions { display: none; }
+    .admin-bulk-menu--compact-only { display: block; }
+    .admin-bulk-menu__item.admin-bulk-menu__item--inline { display: grid; }
+    .admin-bulk-menu__all { display: inline-flex; align-items: center; gap: 6px; }
+    .admin-bulk-menu__more { display: none; }
+  }
   /* Ô chọn riêng trong thanh thao tác (ví dụ "Chuyển vào nhóm…"): gọn theo nội dung, không chiếm hết dòng của thanh lọc. */
-  .admin-bulk-bar__actions > select, .admin-filter-bar__controls .admin-bulk-bar__actions > select { width: auto; min-width: 0; max-width: 200px; flex: 0 0 auto; }
+  .admin-bulk-bar__actions > select, .admin-filter-bar__controls .admin-bulk-bar__actions > select { width: auto; min-width: 0; max-width: 260px; flex: 0 0 auto; }
   /* Menu "Thao tác" của thanh chọn nhiều (admin-bulk-menu.tsx): mở sang phải, mục mờ kèm lý do khi không áp dụng được. */
   .admin-bulk-menu > summary { display: inline-flex; }
   .admin-bulk-menu > summary .admin-button { pointer-events: none; }
@@ -688,13 +713,16 @@
     .admin-data-table.admin-data-table tbody tr td { display: flex; position: static !important; width: auto !important; height: auto; min-width: 0; max-width: 100%; align-items: center; gap: 5px; border: 0; background: transparent; padding: 0 !important; box-shadow: none; text-align: left; white-space: normal; overflow-wrap: anywhere; }
     .admin-data-table.admin-data-table tbody tr td:empty { display: none; }
     .admin-data-table tbody td[data-label]:not(.admin-data-table__primary-cell)::before { content: attr(data-label) ":"; flex: 0 0 auto; color: var(--cms-muted); font-size: var(--cms-text-xs); }
-    .admin-data-table.admin-data-table tbody tr td.admin-data-table__primary-cell { flex: 1 0 100%; font-weight: 600; }
-    .admin-data-table.admin-data-table tbody tr td.admin-data-table__actions-cell { order: 3; flex: 0 0 auto; justify-content: flex-end; margin-left: auto; }
-    /* Hàng cuối của thẻ nào cũng như nhau: thông tin cuối bên trái, các nút thao tác bên phải.
-       ::after là chỗ ngắt dòng đứng trước hai ô đó. Thẻ chỉ có tên và nút thì nút đứng cạnh tên. */
-    .admin-data-table tbody tr:has(> td:not(.admin-data-table__primary-cell, .admin-data-table__select-cell) + .admin-data-table__actions-cell)::after { content: ""; order: 1; flex: 0 0 100%; margin-top: -4px; }
-    .admin-data-table.admin-data-table tbody tr td:not(.admin-data-table__primary-cell, .admin-data-table__select-cell):has(+ .admin-data-table__actions-cell) { order: 2; }
-    .admin-data-table.admin-data-table tbody tr td.admin-data-table__primary-cell:has(+ .admin-data-table__actions-cell) { flex: 1 1 0; }
+    /* Thẻ gọn, không có hàng trống: hàng đầu là tên và các nút thao tác (nút vẫn 40px để chạm, lề âm giữ cho hàng không cao lên);
+       các thông tin còn lại nối tiếp nhau thành một dòng bên dưới, hết chỗ mới xuống dòng. ::after là chỗ ngắt giữa hai phần. */
+    .admin-data-table.admin-data-table tbody tr td.admin-data-table__primary-cell { flex: 1 1 0; font-weight: 600; }
+    /* Tên dài cạnh các nút: cho xuống tối đa hai dòng thay vì cắt cụt sau vài chữ. */
+    .admin-data-table tbody .admin-row-title__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+    .admin-data-table.admin-data-table tbody tr td.admin-data-table__actions-cell { order: 1; flex: 0 0 auto; justify-content: flex-end; gap: 0; margin: -8px -8px -8px auto; }
+    .admin-data-table tbody tr:has(> td:not(.admin-data-table__primary-cell, .admin-data-table__select-cell, .admin-data-table__actions-cell):not(:empty))::after { content: ""; order: 2; flex: 0 0 100%; margin-top: -2px; }
+    .admin-data-table.admin-data-table tbody tr td:not(.admin-data-table__primary-cell, .admin-data-table__select-cell, .admin-data-table__actions-cell) { order: 3; }
+    /* Nhãn trạng thái đã tự nói lên ý nghĩa, bỏ chữ "Trạng thái:" đứng trước cho dòng thông tin ngắn lại. */
+    .admin-data-table tbody td[data-label]:has(> .admin-status-badge:only-child)::before { content: none; }
     .admin-data-table tbody tr:has(> .admin-data-table__select-cell) { padding-left: 48px; }
     .admin-data-table.admin-data-table tbody tr td.admin-data-table__select-cell { position: absolute !important; top: 0; left: 0; width: 44px !important; justify-content: center; }
     .admin-data-table__check { display: grid; width: 44px; height: 44px; place-items: center; cursor: pointer; }

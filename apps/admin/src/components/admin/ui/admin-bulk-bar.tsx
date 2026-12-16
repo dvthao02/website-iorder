@@ -1,9 +1,8 @@
 "use client";
 
-import { useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-
-import { AdminButton } from "./admin-button";
+import { X } from "lucide-react";
 
 
 const noSubscribe = () => () => undefined;
@@ -11,16 +10,19 @@ const noSubscribe = () => () => undefined;
 const filterBarSlot = () => document.querySelector<HTMLElement>(".admin-filter-bar__bulk-actions");
 const noSlot = () => null;
 
+/** Số dòng đang chọn, để nút thao tác chỉ ghi số khi thao tác áp dụng cho một phần các dòng (ví dụ "Khôi phục (2)"). */
+export const AdminBulkCount = createContext(0);
+
 /**
- * Thao tác hàng loạt chỉ hiện khi đã chọn dòng: "Đã chọn n · Thao tác · Bỏ chọn", nằm cùng dòng ô tìm kiếm.
+ * Thanh chọn nhiều dòng, chỉ hiện khi đã chọn: "[5 đã chọn ×] · thao tác". Nằm trong thanh lọc thì thay chỗ ô tìm kiếm và
+ * bộ lọc cho tới khi bỏ chọn (đổi bộ lọc vốn bỏ chọn), để hàng không xuống dòng và thao tác nằm ngay trên bảng.
  */
 export function AdminBulkBar({ count, children, onClear }: { count: number; children: ReactNode; onClear: () => void }) {
   const slot = useSyncExternalStore(noSubscribe, filterBarSlot, noSlot);
   if (count === 0) return null;
-  const bar = <div aria-live="polite" className={slot ? "admin-bulk-bar admin-bulk-bar--inline" : "admin-bulk-bar"} role="region" aria-label="Thao tác với các dòng đã chọn">
-    <strong>Đã chọn {count}</strong>
-    <div className="admin-bulk-bar__actions">{children}</div>
-    <AdminButton className="admin-bulk-bar__clear" onClick={onClear} variant="ghost">Bỏ chọn</AdminButton>
+  const bar = <div aria-label="Thao tác với các dòng đã chọn" className={slot ? "admin-bulk-bar admin-bulk-bar--inline" : "admin-bulk-bar"} role="region">
+    <span aria-live="polite" className="admin-bulk-bar__count"><strong>{count}</strong> đã chọn<button aria-label="Bỏ chọn tất cả" className="admin-bulk-bar__clear" onClick={onClear} title="Bỏ chọn tất cả" type="button"><X aria-hidden="true" size={14} /></button></span>
+    <div className="admin-bulk-bar__actions"><AdminBulkCount.Provider value={count}>{children}</AdminBulkCount.Provider></div>
   </div>;
   return slot ? createPortal(bar, slot) : bar;
 }

@@ -22,7 +22,6 @@ import { AdminDataTable, type AdminDataTableColumn } from "./ui/admin-data-table
 import { useAdminConfirm } from "./ui/admin-confirm-dialog";
 import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
 import { AdminEmptyState } from "./ui/admin-empty-state";
-import { AdminFileIcon } from "./ui/admin-file-icon";
 import { AdminRowEditIcon } from "./ui/admin-row-title";
 import { useAdminPermissions } from "./ui/admin-permissions";
 import { useRowSelection } from "./ui/content-bulk-bar";
@@ -195,7 +194,6 @@ export function SupportingManager({
   const bulkActions: AdminBulkMenuAction[] = [
     { key: "show", label: "Hiện trên website", icon: <Eye aria-hidden="true" />, count: hiddenChosen.length, disabledReason: visibilityDenied, onSelect: setVisibility(hiddenChosen, true) },
     { key: "hide", label: "Ẩn khỏi website", icon: <EyeOff aria-hidden="true" />, count: shownChosen.length, disabledReason: visibilityDenied, onSelect: setVisibility(shownChosen, false) },
-    { key: "export", label: "Xuất Excel", icon: <AdminFileIcon action="export" kind="excel" size="sm" />, count: chosen.length, href: `/api/v1/admin/data-transfer/${kind}?format=xlsx&ids=${chosen.map((item) => item.id).join(",")}` },
     { key: "delete", label: "Xóa", icon: <Trash2 aria-hidden="true" />, count: hiddenChosen.length, tone: "danger", disabledReason: !can("supporting.delete") ? "Cần quyền xóa." : hiddenChosen.length ? undefined : "Chỉ xóa được mục đang ẩn.", onSelect: () => void runBulk({ items: hiddenChosen, verb: "Xóa", noun: bulkNoun, confirmMessage: "Các mục đang ẩn sẽ bị xóa khỏi CMS. Thao tác không thể hoàn tác.", tone: "danger", onDone: selection.clear, request: (item) => ({ method: "DELETE", url: `/api/v1/admin/supporting?kind=${kind}&id=${item.id}` }) }) },
   ];
 
@@ -374,7 +372,7 @@ export function SupportingManager({
   return (
     <AdminListPage>
       <AdminCard>
-        <AdminListHeader actions={<><DataTransferActions dataset={kind} key={kind} label={kind === "testimonials" ? "Đánh giá" : "Đối tác & khách hàng"} module="supporting" /><AdminButton hideWithoutPermission permission="supporting.create" disabled={processing || loading || !ready} leadingIcon={<Plus aria-hidden="true" size={16} />} onClick={createCurrentKind}>{kind === "testimonials" ? "Thêm đánh giá" : partnerKindFilter === "customer" ? "Thêm khách hàng" : "Thêm đối tác"}</AdminButton></>} description={loading ? "Đang tải danh sách…" : `${pagination.total} ${kind === "testimonials" ? "đánh giá" : "mục"}`} title="Đối tác & Đánh giá" />
+        <AdminListHeader actions={<><DataTransferActions dataset={kind} key={kind} label={kind === "testimonials" ? "Đánh giá" : "Đối tác & khách hàng"} module="supporting" scope={{ selectedIds: chosen.map((item) => item.id), total: pagination.total, filtered: hasFilters ? { count: pagination.total, filter: { query: initialQuery.query, visibility: filter, partnerKind: kind === "partners" ? partnerKindFilter : undefined } } : null }} /><AdminButton hideWithoutPermission permission="supporting.create" disabled={processing || loading || !ready} leadingIcon={<Plus aria-hidden="true" size={16} />} onClick={createCurrentKind}>{kind === "testimonials" ? "Thêm đánh giá" : partnerKindFilter === "customer" ? "Thêm khách hàng" : "Thêm đối tác"}</AdminButton></>} description={loading ? "Đang tải danh sách…" : `${pagination.total} ${kind === "testimonials" ? "đánh giá" : "mục"}`} title="Đối tác & Đánh giá" />
         <AdminFilterTabs<SupportingKind> restoreNavigationFocus ariaLabel="Loại nội dung" disabled={processing || loading} items={[{ label: "Đối tác & khách hàng", value: "partners" }, { label: "Đánh giá", value: "testimonials" }]} value={kind} onValueChange={changeKind} />
         <AdminFilterBar onSubmit={(event) => { event.preventDefault(); navigate({ page: 1, query: search.trim() }); }} chips={chips} onClearAll={() => { setSearch(""); navigate({ page: 1, query: "", partnerKind: "all", visibility: "all" }); }} search={<AdminSearchField disabled={processing || loading} label="Tìm kiếm" onChange={event => setSearch(event.target.value)} placeholder="Tên, doanh nghiệp hoặc nội dung" value={search} />}>
 

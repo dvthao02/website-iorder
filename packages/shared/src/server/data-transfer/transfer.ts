@@ -54,10 +54,15 @@ export type TransferDataset<TItem extends TransferItem, TContext> = {
   /** Schema cuối cùng của service, để báo lỗi theo tên cột trước khi ghi. */
   schema: z.ZodType;
   write: (input: unknown, existing: TItem | undefined, actorId: string) => Promise<unknown>;
-  /** Các nhóm phụ thuộc sẽ tạo khi xác nhận, và kết quả thực tế sau khi ghi. */
-  newGroups?: () => { name: string; slug: string; isEnabled: boolean }[];
+  /** Không cho hai bản ghi trùng tên (trong file hoặc với bản ghi đã có); giá trị là danh từ dùng trong thông báo, ví dụ "bài viết". */
+  uniqueName?: string;
+  /** Các mục phụ thuộc (nhóm thiết bị, chuyên mục, thẻ) sẽ tạo khi xác nhận, và kết quả thực tế sau khi ghi. */
+  newGroups?: () => ImportNewGroup[];
   createdGroups?: () => string[];
 };
+
+/** Mục phụ thuộc sẽ tạo khi áp dụng. kind trống = nhóm thiết bị. */
+export type ImportNewGroup = { name: string; slug: string; isEnabled: boolean; kind?: "category" | "tag" };
 
 export type ImportChange = { field: string; header: string; before: string; after: string };
 export type ImportRow = {
@@ -79,7 +84,7 @@ export type ImportPlan = {
   /** Cột trong file không khớp cột nào (bị bỏ qua), để người dùng biết. */
   ignoredHeaders: string[];
   rows: ImportRow[];
-  newGroups?: { name: string; slug: string; isEnabled: boolean }[];
+  newGroups?: ImportNewGroup[];
 };
 
 type PlannedRow<TItem> = ImportRow & { input?: unknown; existing?: TItem };
@@ -128,6 +133,11 @@ export async function planImport<TItem extends TransferItem, TContext>(dataset: 
   const keyOf = dataset.matchKey ?? ((key: string) => key);
   const bySlug = new Map(items.map((item) => [keyOf(item.slug), item]));
   const seen = new Map<string, number>();
+  const nameField = dataset.fields.find((spec) => spec.key === "name");
+  const nameKey = (value: unknown) => typeof value === "string" ? normalizeHeader(value) : "";
+  // Tên đã có → bản ghi (chỉ khi bộ dữ liệu cấm trùng tên); tên trong file → số dòng đầu tiên.
+  const byName = new Map(dataset.uniqueName && nameField ? items.map((item) => [nameKey(nameField.get(item)), item] as const).filter(([key]) => key) : []);
+  const seenNames = new Map<string, number>();
   const can = (permission: string) => hasCmsPermission(actor, permission as CmsPermissionCode);
   const rows: PlannedRow<TItem>[] = [];
 
@@ -144,7 +154,6 @@ export async function planImport<TItem extends TransferItem, TContext>(dataset: 
       if (parsed.ok) { if (parsed.value !== undefined) values[spec.key] = parsed.value; }
       else errors.push(`Cột "${spec.header}": ${parsed.error}`);
     }
-    const nameField = dataset.fields.find((spec) => spec.key === "name");
     const name = typeof values.name === "string" ? values.name : "";
     let slug = typeof values[slugField.key] === "string" ? values[slugField.key] as string : "";
     if (!slug && name) slug = toSlug(name);
@@ -154,6 +163,15 @@ export async function planImport<TItem extends TransferItem, TContext>(dataset: 
     else if (seen.has(keyOf(slug))) errors.push(`Trùng "${slugField.header}" với dòng ${seen.get(keyOf(slug))}; mỗi bản ghi chỉ một dòng.`);
     else seen.set(keyOf(slug), rowNumber);
     values[slugField.key] = slug;
+    if (dataset.uniqueName && nameField && name) {
+      const key = nameKey(name);
+      const owner = byName.get(key);
+      // Chỉ báo khi tên mới hoặc đổi tên: dữ liệu cũ đã trùng sẵn thì không chặn các dòng giữ nguyên.
+      const renamed = !existing || nameKey(nameField.get(existing)) !== key;
+      if (renamed && owner && owner !== existing) errors.push(`Trùng ${nameField.header.toLocaleLowerCase("vi")} với ${dataset.uniqueName} đã có (đường dẫn "${owner.slug}"). Cùng một ${dataset.uniqueName} thì ghi đường dẫn đó để cập nhật; khác thì đổi ${nameField.header.toLocaleLowerCase("vi")}.`);
+      else if (seenNames.has(key)) errors.push(`Trùng ${nameField.header.toLocaleLowerCase("vi")} với dòng ${seenNames.get(key)}.`);
+      else seenNames.set(key, rowNumber);
+    }
 
     if (!existing) {
       for (const spec of dataset.fields) {
@@ -210,10 +228,10 @@ export type ImportResult = { created: number; updated: number; unchanged: number
  * phiên bản khác lúc xem (có người vừa sửa), rồi ghi từng dòng qua service (mỗi dòng có phiên bản + nhật ký riêng).
  * Dừng ở dòng lỗi đầu tiên; các dòng trước đó đã ghi và khôi phục được bằng lịch sử phiên bản.
  */
-export async function applyImport<TItem extends TransferItem, TContext>(dataset: TransferDataset<TItem, TContext>, table: string[][], expected: Record<string, number | null>, actor: CmsActor & { userId: string }, expectedGroups?: { name: string; slug: string; isEnabled: boolean }[]): Promise<ImportResult> {
+export async function applyImport<TItem extends TransferItem, TContext>(dataset: TransferDataset<TItem, TContext>, table: string[][], expected: Record<string, number | null>, actor: CmsActor & { userId: string }, expectedGroups?: ImportNewGroup[]): Promise<ImportResult> {
   const { plan, rows } = await planImport(dataset, table, actor);
   if (plan.fileErrors.length || plan.counts.error) throw new ImportBlockedError("File còn lỗi; hãy sửa và xem trước lại.", 400);
-  if (dataset.newGroups && JSON.stringify(plan.newGroups) !== JSON.stringify(expectedGroups ?? [])) throw new ImportBlockedError("Danh sách nhóm thiết bị đã thay đổi. Hãy kiểm tra lại file.", 409);
+  if (dataset.newGroups && JSON.stringify(plan.newGroups) !== JSON.stringify(expectedGroups ?? [])) throw new ImportBlockedError("Danh sách mục sẽ tạo mới (nhóm, chuyên mục, thẻ) đã thay đổi. Hãy kiểm tra lại file.", 409);
   const changed = rows.filter((row) => row.action === "create" || row.action === "update");
   if (Object.keys(expected).length !== changed.length) throw new ImportBlockedError("Danh sách thay đổi đã khác lúc kiểm tra. Hãy kiểm tra lại.", 409);
   for (const row of changed) {
@@ -278,10 +296,18 @@ export const yesNo = (raw: string): Parsed<boolean> => {
 export const contentStatuses = { draft: "Bản nháp", review: "Chờ duyệt", scheduled: "Hẹn giờ", published: "Đã xuất bản", archived: "Lưu trữ" } as const;
 export type ContentStatus = keyof typeof contentStatuses;
 
+// Cách ghi quen tay khác nhãn chuẩn (người vận hành tự gõ file): vẫn nhận, so không dấu.
+const statusAliases: Record<string, ContentStatus> = {
+  nhap: "draft", "ban nhap": "draft", "chua dang": "draft",
+  "cho duyet": "review",
+  "hen gio": "scheduled", "len lich": "scheduled",
+  "xuat ban": "published", "da xuat ban": "published", "dang hien thi": "published", "hien thi": "published", "da dang": "published", "cong khai": "published",
+  "luu tru": "archived", "da luu tru": "archived",
+};
+
 export const statusCell = (raw: string): Parsed<ContentStatus> => {
-  const value = raw.normalize("NFC").trim().toLocaleLowerCase("vi");
+  const value = raw.normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("vi");
   if (!value) return { ok: true, value: undefined };
-  const match = (Object.entries(contentStatuses) as [ContentStatus, string][]).find(([code, label]) => value === code || value === label.toLocaleLowerCase("vi"))
-    ?? (value === "đang hiển thị" || value === "xuất bản" ? ["published", ""] as [ContentStatus, string] : undefined);
-  return match ? { ok: true, value: match[0] } : { ok: false, error: `"${raw}" — dùng một trong: ${Object.values(contentStatuses).join(", ")}.` };
+  const match = (Object.keys(contentStatuses) as ContentStatus[]).find((code) => value === code) ?? statusAliases[toSlug(value).replace(/-/g, " ")];
+  return match ? { ok: true, value: match } : { ok: false, error: `"${raw}" — dùng một trong: ${Object.values(contentStatuses).join(", ")}.` };
 };

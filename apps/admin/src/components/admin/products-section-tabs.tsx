@@ -1,3 +1,5 @@
+import { PanelsTopLeft } from "lucide-react";
+
 import { hasCmsPermission, type CmsActor, type CmsPermissionCode } from "@iorder/shared/server/auth/permissions";
 
 import { AdminButton } from "./ui/admin-button";
@@ -28,6 +30,6 @@ export async function ProductsSectionTabs({ actor, value }: { actor: CmsActor; v
   const page = current?.page && hasCmsPermission(actor, "pages.view") ? await getAdminSystemPageBySlug(current.page.slug).catch(() => null) : null;
   return <>
     <AdminRouteTabs ariaLabel="Các phần của Sản phẩm" items={allowed.map(({ value: tab, label, href }) => ({ value: tab, label, href }))} value={value} />
-    {page && current?.page ? <AdminPageBarActions><AdminButton href={withEditorFrom(`/admin/pages/${page.id}`, "products")} title={`Banner, các khối và SEO của trang khách xem tại ${current.page.path}`} variant="secondary">Sửa trang {current.page.path}</AdminButton></AdminPageBarActions> : null}
+    {page && current?.page ? <AdminPageBarActions><AdminButton href={withEditorFrom(`/admin/pages/${page.id}`, "products")} title={`Banner, các khối và SEO của trang khách xem tại ${current.page.path}`} leadingIcon={<PanelsTopLeft aria-hidden="true" size={16} />} variant="secondary"><span className="admin-button__label">Sửa trang {current.page.path}</span></AdminButton></AdminPageBarActions> : null}
   </>;
 }

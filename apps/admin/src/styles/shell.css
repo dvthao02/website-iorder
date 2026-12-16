@@ -383,6 +383,18 @@
   .admin-header-popover--menu small { color: var(--cms-muted); font-size: var(--cms-text-xs); }
   /* Menu Nhập / Xuất: mục là liên kết tải file hoặc nút mở khung nhập. */
   .admin-transfer-menu { width: 300px; }
+  /* Phạm vi xuất (Đã chọn / Đang lọc / Tất cả): một hàng nút chọn một, số mục bên dưới tên. */
+  .admin-transfer-scope { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 2px; margin: 4px 6px 6px; border-radius: var(--cms-radius-component); background: var(--cms-subtle); padding: 3px; }
+  .admin-transfer-scope__option { display: grid; min-width: 0; justify-items: center; gap: 1px; border: 0; border-radius: calc(var(--cms-radius-component) - 2px); background: transparent; padding: 5px 4px; color: var(--cms-muted); font: inherit; font-size: var(--cms-text-xs); line-height: 1.25; cursor: pointer; }
+  .admin-transfer-scope__option > b { color: var(--cms-text); font-size: var(--cms-text-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .admin-transfer-scope__option:hover { color: var(--cms-text); }
+  .admin-transfer-scope__option[aria-checked="true"] { background: var(--cms-card); color: var(--cms-primary); box-shadow: 0 1px 2px rgb(16 24 40 / 10%); }
+  .admin-transfer-scope__option[aria-checked="true"] > b { color: var(--cms-primary); }
+  .admin-transfer-scope__option:focus-visible { box-shadow: var(--cms-focus-ring); outline: 0; }
+  .admin-transfer-menu__item:disabled { cursor: not-allowed; opacity: 0.55; }
+  .admin-transfer-menu__item[aria-busy="true"] { cursor: progress; opacity: 1; }
+  /* Số dòng đang chọn trên nút Nhập / Xuất: xuất sẽ mặc định lấy các dòng này. */
+  .admin-transfer-badge { display: grid; min-width: 18px; height: 18px; place-items: center; border-radius: 999px; background: var(--admin-file); padding: 0 5px; color: var(--cms-on-primary); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
   /* Mục có ô biểu tượng loại tệp bên trái (AdminFileIcon), chia nhóm "Xuất file" / "Nhập file". */
   .admin-transfer-menu > .admin-transfer-menu__item { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; border: 0; border-radius: var(--cms-radius-component); background: transparent; padding: 7px 10px; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .admin-transfer-menu__item > span:last-child { display: grid; min-width: 0; gap: 1px; }

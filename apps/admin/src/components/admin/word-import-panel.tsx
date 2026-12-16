@@ -27,15 +27,26 @@ type Outcome = { name: string; ok: boolean; message: string; href?: string };
 const liveStatuses = new Set(["published", "scheduled"]);
 const fileTitle = (name: string) => name.replace(/\.docx$/i, "").replace(/[_-]+/g, " ").trim();
 
+const sameText = (value: string) => value.normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("vi");
+
 async function findPostBySlug(slug: string): Promise<Existing | null> {
+  return findPost(slug, (item) => item.slug === slug);
+}
+
+/** Bài khác đường dẫn nhưng cùng tiêu đề (bỏ qua hoa thường, khoảng trắng): nhập sẽ thành bài trùng. */
+async function findPostByTitle(title: string) {
+  return findPost(title, (item) => sameText(item.title) === sameText(title));
+}
+
+async function findPost(query: string, match: (item: Existing & { slug: string; title: string }) => boolean) {
   let page = 1;
   while (true) {
-    const response = await fetch(`/api/v1/admin/posts?view=summary&pageSize=25&page=${page}&query=${encodeURIComponent(slug)}`);
+    const response = await fetch(`/api/v1/admin/posts?view=summary&pageSize=25&page=${page}&query=${encodeURIComponent(query)}`);
     const payload = await readAdminJson(response);
     if (!response.ok) throw adminApiError(payload, "Không kiểm tra được bài viết đã có.");
-    const parsed = z.object({ result: z.object({ items: z.array(z.object({ id: z.string(), slug: z.string(), type: z.string(), status: z.string(), draftVersion: z.number().int().nonnegative() })), totalPages: z.number().int().nonnegative() }) }).safeParse(payload);
+    const parsed = z.object({ result: z.object({ items: z.array(z.object({ id: z.string(), slug: z.string(), title: z.string(), type: z.string(), status: z.string(), draftVersion: z.number().int().nonnegative() })), totalPages: z.number().int().nonnegative() }) }).safeParse(payload);
     if (!parsed.success) throw new Error("Không kiểm tra được danh sách bài viết. Vui lòng thử lại.");
-    const found = parsed.data.result.items.find((item) => item.slug === slug);
+    const found = parsed.data.result.items.find(match);
     if (found) return found;
     if (page >= parsed.data.result.totalPages) return null;
     page++;
@@ -76,6 +87,7 @@ export function WordImportPanel({ kind, onClose }: { kind: "posts" | "guides"; o
     if (files.length > maxFiles) { setError(`Mỗi lần nhập tối đa ${maxFiles} file.`); return; }
     const next: Row[] = [];
     const seen = new Set<string>();
+    const seenTitles = new Set<string>();
     try {
       for (const [index, file] of files.entries()) {
         setBusy(`Đang đọc file ${index + 1}/${files.length}: ${file.name}`);
@@ -84,11 +96,14 @@ export function WordImportPanel({ kind, onClose }: { kind: "posts" | "guides"; o
           const converted = await convert(file, null);
           const slug = toSlug(converted.title);
           const existing = slug ? await findPostBySlug(slug) : null;
+          const sameTitle = slug && !existing ? await findPostByTitle(converted.title) : null;
           const rowError = !slug ? "Không lấy được tiêu đề (cần Heading 1 hoặc tên file có chữ)."
-            : seen.has(slug) ? "Trùng tiêu đề/đường dẫn với một file khác trong lần nhập này."
+            : seen.has(slug) || seenTitles.has(sameText(converted.title)) ? "Trùng tiêu đề/đường dẫn với một file khác trong lần nhập này."
+            : sameTitle ? `Trùng tiêu đề với ${sameTitle.type === "guide" ? "hướng dẫn" : "bài viết"} đã có (đường dẫn "${sameTitle.slug}"); đổi tiêu đề trong file, hoặc mở bài đó và dùng Nhập file trong trình soạn thảo.`
             : existing && (existing.type === "guide") !== guides ? `Đường dẫn "${slug}" đã dùng cho một ${guides ? "bài viết" : "hướng dẫn"}; hãy đổi tiêu đề trong file.`
             : !converted.words && !converted.images ? "File không có nội dung." : null;
           seen.add(slug);
+          seenTitles.add(sameText(converted.title));
           next.push({ file, title: converted.title, slug, words: converted.words, images: converted.images, warnings: converted.warnings.filter((warning) => !warning.startsWith("Đã tải")), existing, error: rowError });
         } catch (cause) {
           next.push({ file, title: file.name, slug: "", words: 0, images: 0, warnings: [], existing: null, error: cause instanceof Error ? cause.message : "Không đọc được file." });

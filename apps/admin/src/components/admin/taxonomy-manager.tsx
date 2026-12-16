@@ -13,7 +13,6 @@ import { AdminDataTable, type AdminDataTableColumn } from "./ui/admin-data-table
 import { AdminPagination } from "./ui/admin-pagination";
 import { useClientPagination } from "./ui/use-client-pagination";
 import { AdminEmptyState } from "./ui/admin-empty-state";
-import { AdminFileIcon } from "./ui/admin-file-icon";
 import { useAdminPermissions } from "./ui/admin-permissions";
 import { AdminRowEditIcon } from "./ui/admin-row-title";
 import { useRowSelection } from "./ui/content-bulk-bar";
@@ -126,7 +125,6 @@ export function TaxonomyManager({ categories, initialKind = "categories", tags }
   const chosen = paged.rows.filter((item) => selection.selectedIds.includes(item.id));
   const bulkNoun = kind === "categories" ? "chuyên mục" : "thẻ";
   const bulkActions: AdminBulkMenuAction[] = [
-    { key: "export", label: "Xuất Excel", icon: <AdminFileIcon action="export" kind="excel" size="sm" />, count: chosen.length, href: `/api/v1/admin/data-transfer/${kind}?format=xlsx&ids=${chosen.map((item) => item.id).join(",")}` },
     { key: "delete", label: "Xóa", icon: <Trash2 aria-hidden="true" />, count: chosen.length, tone: "danger", disabledReason: can("taxonomy.delete") ? undefined : "Cần quyền xóa phân loại.", onSelect: () => void runBulk({ items: chosen, verb: "Xóa", noun: bulkNoun, confirmMessage: "Các mục đã chọn sẽ bị xóa khỏi CMS. Thao tác không thể hoàn tác.", tone: "danger", onDone: selection.clear, request: (item) => ({ method: "DELETE", url: `/api/v1/admin/taxonomy?kind=${kind}&id=${item.id}` }) }) },
   ];
   const categoryColumns: AdminDataTableColumn<Category>[] = [
@@ -282,7 +280,7 @@ export function TaxonomyManager({ categories, initialKind = "categories", tags }
   return (
     <AdminListPage>
       <AdminCard>
-          <AdminListHeader actions={<><DataTransferActions dataset={kind} key={kind} label={kind === "categories" ? "Chuyên mục" : "Thẻ"} module="taxonomy" /><AdminButton hideWithoutPermission permission="taxonomy.create" disabled={busy || !ready} leadingIcon={<Plus aria-hidden="true" size={16} />} onClick={() => (kind === "categories" ? selectCategory() : selectTag())}>{kind === "categories" ? "Thêm chuyên mục" : "Thêm thẻ"}</AdminButton></>} description={`${categories.length} chuyên mục · ${tags.length} thẻ`} title="Chuyên mục & Thẻ" />
+          <AdminListHeader actions={<><DataTransferActions dataset={kind} key={kind} label={kind === "categories" ? "Chuyên mục" : "Thẻ"} module="taxonomy" scope={{ selectedIds: chosen.map((item) => item.id), total: (kind === "categories" ? categories : tags).length }} /><AdminButton hideWithoutPermission permission="taxonomy.create" disabled={busy || !ready} leadingIcon={<Plus aria-hidden="true" size={16} />} onClick={() => (kind === "categories" ? selectCategory() : selectTag())}>{kind === "categories" ? "Thêm chuyên mục" : "Thêm thẻ"}</AdminButton></>} description={`${categories.length} chuyên mục · ${tags.length} thẻ`} title="Chuyên mục & Thẻ" />
           <PostsSectionTabs active={kind} disabled={busy} localTabs={["categories", "tags"]} onLocalSelect={(tab) => changeKind(tab as TaxonomyKind)} />
 
         <AdminBulkBar count={chosen.length} onClear={selection.clear}><AdminBulkMenu actions={bulkActions} busy={bulkBusy} /></AdminBulkBar>

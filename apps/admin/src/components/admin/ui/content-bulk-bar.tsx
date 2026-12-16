@@ -4,11 +4,9 @@ import { Archive, ArchiveRestore, Send, Trash2, Undo2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { CmsModuleKey, CmsPermissionCode } from "@iorder/shared/server/auth/permissions";
-import type { TransferDatasetId } from "@iorder/shared/server/data-transfer/data-transfer.contract";
 import type { ContentStateAction } from "@iorder/shared/server/shared/content-version";
 import { AdminBulkBar } from "./admin-bulk-bar";
 import { AdminBulkMenu, type AdminBulkMenuAction } from "./admin-bulk-menu";
-import { AdminFileIcon } from "./admin-file-icon";
 import { useAdminPermissions } from "./admin-permissions";
 import { useBulkAction } from "./use-bulk-action";
 
@@ -21,9 +19,9 @@ export function useRowSelection(resetKey: string) {
   return { selectedIds, setSelectedIds: (ids: string[]) => setState({ key: resetKey, ids }), clear: () => setState({ key: resetKey, ids: [] }) };
 }
 
-/** Thao tác hàng loạt cho nội dung có vòng đời (bài viết, sản phẩm, thiết bị, trang): menu "Thao tác" gồm xuất bản,
- * chuyển về nháp, lưu trữ, khôi phục, xuất Excel các mục đã chọn và xóa mục đã lưu trữ. */
-export function ContentBulkBar<Item extends { id: string; status: string }>({ items, selectedIds, onClear, module, noun, request, deleteRequest, exportDataset, exportUnavailable, extra, canArchive, archiveBlockedReason }: {
+/** Thao tác hàng loạt cho nội dung có vòng đời (bài viết, sản phẩm, thiết bị, trang): xuất bản, chuyển về nháp, lưu trữ,
+ * khôi phục và xóa mục đã lưu trữ. Xuất file các mục đã chọn nằm ở nút "Nhập / Xuất" của màn (phạm vi "Đã chọn"). */
+export function ContentBulkBar<Item extends { id: string; status: string }>({ items, selectedIds, onClear, module, noun, request, deleteRequest, extra, canArchive, archiveBlockedReason }: {
   items: Item[];
   selectedIds: readonly string[];
   onClear: () => void;
@@ -32,10 +30,6 @@ export function ContentBulkBar<Item extends { id: string; status: string }>({ it
   request: (item: Item, action: ContentStateAction) => BulkRequest;
   /** Xóa vĩnh viễn (chỉ mục đã lưu trữ), như nút thùng rác trên từng dòng. */
   deleteRequest?: (item: Item) => BulkRequest;
-  /** Bảng xuất/nhập của màn này: thêm "Xuất Excel các mục đã chọn". */
-  exportDataset?: TransferDatasetId;
-  /** Khi màn trộn nhiều bảng (ví dụ tab "Tất cả" sản phẩm): lý do chưa xuất được. */
-  exportUnavailable?: string;
   /** Điều khiển riêng của màn đặt cạnh menu "Thao tác" (ví dụ "Chuyển vào nhóm…" của bài viết). */
   extra?: ReactNode;
   /** Mục nào lưu trữ/xóa được (mặc định: mọi mục). Ví dụ trang có sẵn của website chỉ xuất bản/chuyển về nháp. */
@@ -65,8 +59,7 @@ export function ContentBulkBar<Item extends { id: string; status: string }>({ it
     { key: "archive", label: "Lưu trữ", icon: <Archive aria-hidden="true" />, count: archivable.length, disabledReason: stateDenied ?? archiveBlocked, onSelect: state("archive", archivable, "Lưu trữ", "Nội dung lưu trữ sẽ ẩn khỏi website; có thể khôi phục lại bất cứ lúc nào.") },
     { key: "restore", label: "Khôi phục", icon: <ArchiveRestore aria-hidden="true" />, count: restorable.length, disabledReason: stateDenied, onSelect: state("restore", restorable, "Khôi phục") },
   ];
-  if (exportDataset || exportUnavailable) actions.push({ key: "export", label: "Xuất Excel", icon: <AdminFileIcon action="export" kind="excel" size="sm" />, count: selected.length, disabledReason: exportDataset ? undefined : exportUnavailable, href: exportDataset ? `/api/v1/admin/data-transfer/${exportDataset}?format=xlsx&ids=${selected.map((item) => item.id).join(",")}` : undefined });
   if (deleteRequest) actions.push({ key: "delete", label: "Xóa vĩnh viễn", icon: <Trash2 aria-hidden="true" />, count: deletable.length, disabledReason: deleteDenied ?? archiveBlocked ?? (deletable.length ? undefined : "Chỉ xóa được mục đã lưu trữ."), tone: "danger", onSelect: () => void run({ items: deletable, request: deleteRequest, verb: "Xóa vĩnh viễn", noun, confirmMessage: "Các mục đã lưu trữ sẽ bị xóa khỏi CMS. Thao tác không thể hoàn tác.", tone: "danger", onDone: onClear }) });
 
-  return <AdminBulkBar count={selected.length} onClear={onClear}>{extra}<AdminBulkMenu actions={actions} busy={busy} /></AdminBulkBar>;
+  return <AdminBulkBar count={selected.length} onClear={onClear}><AdminBulkMenu actions={actions} busy={busy} />{extra}</AdminBulkBar>;
 }
