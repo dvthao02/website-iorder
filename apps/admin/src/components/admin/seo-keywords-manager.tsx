@@ -1,13 +1,14 @@
 "use client";
 
-import { Check, KeyRound, RefreshCw } from "lucide-react";
+import { Check, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import type { KeywordSuggestionRow, KeywordUsage, TargetKeywordCoverage } from "@iorder/shared/server/seo-keywords/seo-keywords.service";
+import type { KeywordCandidate, KeywordSuggestionRow, TargetKeywordCoverage } from "@iorder/shared/server/seo-keywords/seo-keywords.service";
 import { keywordKey, type KeywordSuggestionBasis, type TargetKeywordGroup } from "@iorder/shared/server/seo-keywords/seo-keywords";
 
 import { requestAdminJson } from "../../lib/admin-api";
+import { SeoKeywordCoverage, type CoverageChange } from "./seo-keyword-coverage";
 import { AdminButton } from "./ui/admin-button";
 import { AdminCard } from "./ui/admin-card";
 import { AdminDataTable, type AdminDataTableColumn } from "./ui/admin-data-table";
@@ -37,8 +38,6 @@ const basisLabels: Record<KeywordSuggestionBasis, { label: string; tone: "succes
   model: { label: "Tên + model", tone: "info" },
   name: { label: "Theo tên", tone: "neutral" },
 };
-const usageKindLabels: Record<KeywordUsage["kind"], string> = { news: "Tin tức", guide: "Hướng dẫn", page: "Trang", software: "Phần mềm", solution: "Giải pháp", equipment: "Thiết bị" };
-const usageHref = (usage: KeywordUsage) => ({ news: "/admin/news/", guide: "/admin/guides/", page: "/admin/pages/", software: "/admin/products/", solution: "/admin/solutions/", equipment: "/admin/equipment/" })[usage.kind] + usage.id;
 
 type ApplyResult = { id: string; ok: boolean; message?: string };
 
@@ -47,8 +46,8 @@ type ApplyResult = { id: string; ok: boolean; message?: string };
  * chỉ khi đó mới ghi vào SEO của từng mục (có lịch sử). Không đổi trạng thái xuất bản, không đụng nội dung khách thấy.
  * Mặc định chỉ hiện mục đang hiện trên website (việc cần làm trước); mục nháp/lưu trữ ở tab riêng. Cuối màn là độ phủ của từng cụm mục tiêu.
  */
-export function SeoKeywordsManager({ coverage, initialRows, targets }: { coverage?: TargetKeywordCoverage[]; initialRows: KeywordSuggestionRow[]; targets: readonly TargetKeywordGroup[] }) {
-  const { can, canOpenPath } = useAdminPermissions();
+export function SeoKeywordsManager({ candidates = [], coverage, initialRows, targets }: { candidates?: KeywordCandidate[]; coverage?: TargetKeywordCoverage[]; initialRows: KeywordSuggestionRow[]; targets: readonly TargetKeywordGroup[] }) {
+  const { can } = useAdminPermissions();
   const { show: showToast } = useAdminToast();
   const [rows, setRows] = useState(initialRows);
   const [drafts, setDrafts] = useState<Record<string, string>>(() => Object.fromEntries(initialRows.map(row => [row.id, row.suggestion])));
@@ -80,7 +79,7 @@ export function SeoKeywordsManager({ coverage, initialRows, targets }: { coverag
   const invalid = chosen.filter(row => { const value = (drafts[row.id] ?? "").trim(); return value.length < 2 || value.length > 80; });
   const denied = chosen.filter(row => !canWrite(row));
   const published = rows.filter(row => row.status === "published").length;
-  const missingTargets = coverage?.reduce((sum, group) => sum + group.keywords.filter(item => !item.pages.length).length, 0) ?? 0;
+  const [missingTargets, setMissingTargets] = useState(() => coverage?.reduce((sum, group) => sum + group.keywords.filter(item => !item.pages.length).length, 0) ?? 0);
   const chips: AdminFilterChip[] = [
     ...(needle ? [{ key: "query", label: `Tìm: “${query.trim()}”`, onRemove: () => setQuery("") }] : []),
     ...(kind !== "all" ? [{ key: "kind", label: `Loại: ${kindLabels[kind]}`, onRemove: () => setKind("all") }] : []),
@@ -103,6 +102,12 @@ export function SeoKeywordsManager({ coverage, initialRows, targets }: { coverag
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Không kết nối được máy chủ.", "error");
     } finally { setBusy(false); }
+  }
+
+  // Gán trang đích ở phần cuối màn: mục vừa có từ khóa chính thì rời danh sách đề xuất (bỏ từ khóa thì tải lại mới hiện lại).
+  function coverageChanged(change: CoverageChange, missing: number) {
+    setMissingTargets(missing);
+    if (change.keyword) setRows(current => current.filter(row => !(row.id === change.id && row.kind === change.kind)));
   }
 
   function keywordNote(row: KeywordSuggestionRow) {
@@ -143,22 +148,9 @@ export function SeoKeywordsManager({ coverage, initialRows, targets }: { coverag
       <AdminDataTable columns={columns} emptyMessage={rows.length ? "Không có mục nào khớp bộ lọc." : "Không còn mục nào thiếu từ khóa chính."} getRowId={row => row.id} getRowLabel={row => row.name} onSelectionChange={selection.setSelectedIds} rows={paged.rows} selectedIds={selection.selectedIds} tableId="cms-seo-keywords" />
       <AdminPagination label="Phân trang từ khóa SEO" unit="mục" {...paged.pagination} />
     </AdminCard>
-    <AdminCard>
-      <header><div><h2><KeyRound aria-hidden="true" size={16} /> Từ khóa mục tiêu</h2><p>Mỗi cụm nên có đúng một trang đích (trang đặt cụm đó làm từ khóa chính). Chưa có trang đích: mở trang danh sách hoặc bài viết phù hợp và đặt từ khóa chính ở phần SEO.</p></div></header>
-      {coverage ? <div className="admin-keyword-coverage">{coverage.map(group => <section key={group.group}>
-        <h3>{group.label}<small>{group.keywords.filter(item => item.pages.length).length}/{group.keywords.length} cụm có trang đích</small></h3>
-        <ul>{group.keywords.map(item => <li key={item.keyword}>
-          <span className="admin-keyword-coverage__keyword">{item.keyword}</span>
-          <span className="admin-keyword-coverage__pages">
-            {item.pages.length === 0 ? <span className="admin-keyword-coverage__missing">Chưa có trang đích</span> : null}
-            {item.pages.length > 1 ? <AdminStatusBadge tone="warning">{item.pages.length} trang cùng nhắm: nên giữ một</AdminStatusBadge> : null}
-            {item.pages.map(usage => <span className="admin-keyword-coverage__page" key={`${usage.kind}:${usage.id}`}>
-              {canOpenPath(usageHref(usage)) ? <Link className="admin-link" href={usageHref(usage)}>{usage.name}</Link> : <span>{usage.name}</span>}
-              <small>{usageKindLabels[usage.kind]}{usage.status === "published" ? "" : ` · ${statusLabel(usage.status).toLocaleLowerCase("vi")}`}</small>
-            </span>)}
-          </span>
-        </li>)}</ul>
-      </section>)}</div> : <dl className="admin-keyword-targets">{targets.map(group => <div key={group.id}><dt>{group.label}</dt><dd>{group.keywords.join(" · ")}</dd></div>)}</dl>}
-    </AdminCard>
+    {coverage ? <SeoKeywordCoverage initialCandidates={candidates} initialCoverage={coverage} onChange={coverageChanged} /> : <AdminCard>
+      <header><div><h2>Từ khóa mục tiêu</h2><p>Mỗi cụm nên có đúng một trang đích (trang đặt cụm đó làm từ khóa chính).</p></div></header>
+      <dl className="admin-keyword-targets">{targets.map(group => <div key={group.id}><dt>{group.label}</dt><dd>{group.keywords.join(" · ")}</dd></div>)}</dl>
+    </AdminCard>}
   </AdminListPage>;
 }

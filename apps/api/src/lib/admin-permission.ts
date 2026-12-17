@@ -131,7 +131,7 @@ export function requiredAdminPermissions(pathname: string, method: string): CmsP
   }
 
   // Đề xuất từ khóa chính (CMS › Từ khóa SEO): xem cần quyền xem sản phẩm hoặc thiết bị; duyệt (POST) cần quyền sửa một trong hai, route kiểm đúng loại từng mục.
-  if (resource === "seo-keywords") return segments.length !== 1 ? [] : action === "view" ? [...permissionsFor("offerings", ["view"]), ...permissionsFor("equipment", ["view"])] : action === "create" ? [...permissionsFor("offerings", ["update"]), ...permissionsFor("equipment", ["update"])] : [];
+  if (resource === "seo-keywords") return segments.length !== 1 ? [] : action === "view" ? [...permissionsFor("offerings", ["view"]), ...permissionsFor("equipment", ["view"])] : action === "create" ? [...permissionsFor("offerings", ["update"]), ...permissionsFor("equipment", ["update"]), ...permissionsFor("pages", ["update"]), ...permissionsFor("posts", ["update"])] : [];
   // Sổ backlink là việc SEO cùng nhóm Cài đặt website: xem (kể cả xuất CSV) = settings.view; thêm, sửa, xóa, nhập file = settings.update (module settings không có create/delete riêng).
   if (resource === "backlinks") return action === "view" ? permissionsFor("settings", ["view"]) : permissionsFor("settings", ["update"]);
 

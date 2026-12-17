@@ -34,7 +34,7 @@ import type { getEquipmentPage as getEquipmentPageFromCore } from "@iorder/share
 import type { getLeadsPage as getLeadsPageFromCore } from "@iorder/shared/server/leads/leads.service";
 import { leadListItemSchema, leadListPageSchema, leadListQuerySchema, type LeadListQuery } from "@iorder/shared/server/leads/leads.contract";
 import { reviveDates } from "./revive-dates";
-import type { KeywordSuggestionRow, TargetKeywordCoverage } from "@iorder/shared/server/seo-keywords/seo-keywords.service";
+import type { KeywordCandidate, KeywordSuggestionRow, TargetKeywordCoverage } from "@iorder/shared/server/seo-keywords/seo-keywords.service";
 import type { TargetKeywordGroup } from "@iorder/shared/server/seo-keywords/seo-keywords";
 import type { Backlink } from "@iorder/shared/server/backlinks/backlinks.contract";
 import type { getAdminMedia as getAdminMediaFromCore } from "@iorder/shared/server/media/media.service";
@@ -231,7 +231,7 @@ export async function getSeoAudit(): Promise<SeoAuditResult | null> {
   return parsed.data;
 }
 /** Đề xuất từ khóa SEO cho phần mềm, giải pháp, thiết bị (chỉ đọc; duyệt ở màn Từ khóa SEO). */
-type SeoKeywordsOverview = { items: KeywordSuggestionRow[]; targets: TargetKeywordGroup[]; coverage?: TargetKeywordCoverage[] };
+type SeoKeywordsOverview = { items: KeywordSuggestionRow[]; targets: TargetKeywordGroup[]; coverage?: TargetKeywordCoverage[]; candidates?: KeywordCandidate[] };
 export async function getSeoKeywordSuggestions(): Promise<SeoKeywordsOverview | null> {
   return (await getData<SeoKeywordsOverview>("/api/v1/admin/seo-keywords")) ?? null;
 }

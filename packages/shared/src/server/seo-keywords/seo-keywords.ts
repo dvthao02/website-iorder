@@ -61,3 +61,20 @@ export function suggestFocusKeyword(input: KeywordSuggestionInput): KeywordSugge
   if (byName) return { keyword: byName.keyword, basis: "target", cluster: byName.keyword, reason: `Khớp từ khóa mục tiêu nhóm ${byName.group.label} theo tên sản phẩm.` };
   return { keyword: tidyKeyword(input.name.replace(/\biorder( ev)?\b/gi, " ")).slice(0, 80), basis: "name", cluster: null, reason: "Theo tên sản phẩm (không khớp cụm mục tiêu nào)." };
 }
+
+/** Một trang có thể làm trang đích cho cụm từ khóa (đang hiện trên website). */
+export type LandingCandidateInput = { name: string; path: string | null; kind: string };
+
+/**
+ * Điểm phù hợp của một trang với cụm từ khóa: tỉ lệ từ của cụm có trong tên + đường dẫn, cộng thưởng nhỏ cho trang danh sách/sản phẩm
+ * (trang đích của cụm chung nên là trang tổng, không phải một bài tin). 0 = không chung từ nào đáng kể.
+ */
+export function landingScore(keyword: string, candidate: LandingCandidateInput) {
+  const need = [...words(keyword)].filter(word => !["phan", "mem", "quan", "ly"].includes(word));
+  if (!need.length) return 0;
+  const have = words(`${candidate.name} ${(candidate.path ?? "").replace(/[/-]+/g, " ")}`);
+  const hit = need.filter(word => have.has(word)).length;
+  if (!hit) return 0;
+  const bonus = candidate.kind === "page" || candidate.kind === "software" || candidate.kind === "solution" ? 0.15 : 0;
+  return hit / need.length + bonus;
+}

@@ -6,9 +6,13 @@ import { equipmentInputSchema } from "../equipment/equipment.contract";
 import { getEquipmentById, writeEquipment } from "../equipment/equipment.service";
 import { adminOfferingInputSchema } from "../offerings/offering-content.contract";
 import { getAdminOfferingById, updateAdminOffering } from "../offerings/offerings.service";
+import { getAdminPageById, saveAdminPage } from "../pages/pages.service";
+import { adminPostInputSchema } from "../posts/posts.contract";
+import { findAdminPostById } from "../posts/posts.repository";
+import { updateAdminPost } from "../posts/posts.service";
 import { contentSeoSchema } from "../shared/content-seo";
-import { ContentVersionConflictError } from "../shared/content-version";
-import { equipmentPublicPath, offeringPublicPath } from "../shared/content-paths";
+import { ContentLockedError, ContentVersionConflictError } from "../shared/content-version";
+import { equipmentPublicPath, offeringPublicPath, pagePublicPath, postPublicPath } from "../shared/content-paths";
 import { keywordKey, suggestFocusKeyword, targetKeywordGroups, type KeywordSuggestionBasis, type TargetKeywordGroup } from "./seo-keywords";
 
 export type KeywordSuggestionKind = "equipment" | "software" | "solution";
@@ -21,37 +25,46 @@ export type KeywordSuggestionRow = {
 /** Loại nội dung đang nhắm một từ khóa (CMS dựng đường dẫn màn sửa từ loại + id). */
 export type KeywordTargetKind = "news" | "guide" | "page" | "software" | "solution" | "equipment";
 export type KeywordUsage = { kind: KeywordTargetKind; id: string; name: string; status: string };
+/** Nội dung đang hiện trên website, chọn được làm trang đích cho một cụm (kèm từ khóa chính hiện tại nếu có). */
+export type KeywordCandidate = KeywordUsage & { path: string; focusKeyword: string | null };
 /** Một cụm mục tiêu và các trang đang nhắm nó làm từ khóa chính: 0 = chưa có trang đích, >1 = các trang tự tranh nhau. */
 export type TargetKeywordCoverage = { group: TargetKeywordGroup["id"]; label: string; keywords: { keyword: string; pages: KeywordUsage[] }[] };
 
+// keyword null = bỏ từ khóa chính (gỡ trang khỏi cụm). replace = cho ghi đè từ khóa đang có (người vận hành đã xác nhận ở CMS); không gửi thì mục đã có từ khóa được bỏ qua.
 export const applyKeywordsRequestSchema = z.object({
-  items: z.array(z.object({ kind: z.enum(["equipment", "software", "solution"]), id: z.string().uuid(), keyword: z.string().trim().min(2).max(80) }).strict()).min(1).max(200),
+  items: z.array(z.object({
+    kind: z.enum(["equipment", "software", "solution", "news", "guide", "page"]), id: z.string().uuid(),
+    keyword: z.string().trim().min(2).max(80).nullable(), replace: z.boolean().optional(),
+  }).strict().refine(item => item.keyword !== null || item.replace === true, { message: "Bỏ từ khóa cần replace." })).min(1).max(200),
 }).strict();
 export type ApplyKeywordsRequest = z.infer<typeof applyKeywordsRequestSchema>;
 
 const focusOf = (seo: unknown) => contentSeoSchema.pick({ focusKeyword: true }).strip().safeParse(seo ?? {}).data?.focusKeyword?.trim() || null;
 
-/** Từ khóa chính đang dùng ở mọi nội dung (chưa xóa): khóa so khớp → các mục đang nhắm. */
+/** Từ khóa chính đang dùng ở mọi nội dung (chưa xóa): khóa so khớp → các mục đang nhắm; kèm danh sách nội dung đang hiện chọn được làm trang đích. */
 async function keywordUsages() {
   const db = getDb();
   const [postRows, pageRows, offeringRows, equipmentRows] = await Promise.all([
-    db.select({ id: posts.id, name: posts.title, type: posts.type, status: posts.status, seo: posts.seo }).from(posts).where(isNull(posts.deletedAt)),
-    db.select({ id: pages.id, name: pages.title, status: pages.status, seo: pages.seo }).from(pages).where(isNull(pages.deletedAt)),
-    db.select({ id: offerings.id, name: offerings.title, type: offerings.type, status: offerings.status, seo: offerings.seo }).from(offerings).where(isNull(offerings.deletedAt)),
-    db.select({ id: salesEquipment.id, name: salesEquipment.name, status: salesEquipment.status, seo: salesEquipment.seo }).from(salesEquipment).where(isNull(salesEquipment.deletedAt)),
+    db.select({ id: posts.id, name: posts.title, slug: posts.slug, type: posts.type, status: posts.status, seo: posts.seo }).from(posts).where(isNull(posts.deletedAt)),
+    db.select({ id: pages.id, name: pages.title, slug: pages.slug, status: pages.status, seo: pages.seo }).from(pages).where(isNull(pages.deletedAt)),
+    db.select({ id: offerings.id, name: offerings.title, slug: offerings.slug, type: offerings.type, status: offerings.status, seo: offerings.seo }).from(offerings).where(isNull(offerings.deletedAt)),
+    db.select({ id: salesEquipment.id, name: salesEquipment.name, slug: salesEquipment.slug, status: salesEquipment.status, seo: salesEquipment.seo }).from(salesEquipment).where(isNull(salesEquipment.deletedAt)),
   ]);
   const used = new Map<string, KeywordUsage[]>();
-  const add = (kind: KeywordTargetKind, row: { id: string; name: string; status: string; seo: unknown }) => {
+  const candidates: KeywordCandidate[] = [];
+  const add = (kind: KeywordTargetKind, row: { id: string; name: string; status: string; seo: unknown }, path: string | null) => {
     const keyword = focusOf(row.seo);
+    // Trang neo trong trang khác (#) không có URL riêng nên không làm trang đích được.
+    if (row.status === "published" && path && !path.includes("#")) candidates.push({ kind, id: row.id, name: row.name, status: row.status, path, focusKeyword: keyword });
     if (!keyword) return;
     const key = keywordKey(keyword);
     used.set(key, [...used.get(key) ?? [], { kind, id: row.id, name: row.name, status: row.status }]);
   };
-  for (const row of postRows) add(row.type === "guide" ? "guide" : "news", row);
-  for (const row of pageRows) add("page", row);
-  for (const row of offeringRows) if (row.type === "software" || row.type === "solution") add(row.type, row);
-  for (const row of equipmentRows) add("equipment", row);
-  return used;
+  for (const row of postRows) add(row.type === "guide" ? "guide" : "news", row, postPublicPath(row.slug, row.type));
+  for (const row of pageRows) add("page", row, pagePublicPath(row.slug));
+  for (const row of offeringRows) if (row.type === "software" || row.type === "solution") add(row.type, row, offeringPublicPath(row.slug, row.type));
+  for (const row of equipmentRows) add("equipment", row, equipmentPublicPath(row.slug));
+  return { used, candidates };
 }
 
 /** Mỗi cụm mục tiêu đang có trang nào nhắm làm từ khóa chính (đang hiện trước). */
@@ -64,9 +77,9 @@ function targetCoverage(used: Map<string, KeywordUsage[]>): TargetKeywordCoverag
 }
 
 /** Phần mềm, giải pháp và thiết bị (chưa xóa) chưa đặt từ khóa chính, kèm đề xuất. Không ghi gì. */
-export async function listKeywordSuggestions(scope: { equipment: boolean; offerings: boolean }, usages?: Promise<Map<string, KeywordUsage[]>>): Promise<KeywordSuggestionRow[]> {
+export async function listKeywordSuggestions(scope: { equipment: boolean; offerings: boolean }, usages?: ReturnType<typeof keywordUsages>): Promise<KeywordSuggestionRow[]> {
   const db = getDb();
-  const [used, equipmentRows, offeringRows] = await Promise.all([
+  const [{ used }, equipmentRows, offeringRows] = await Promise.all([
     usages ?? keywordUsages(),
     scope.equipment ? db.select({ id: salesEquipment.id, name: salesEquipment.name, slug: salesEquipment.slug, status: salesEquipment.status, seo: salesEquipment.seo, groupName: equipmentGroups.name })
       .from(salesEquipment).innerJoin(equipmentGroups, eq(equipmentGroups.id, salesEquipment.groupId)).where(isNull(salesEquipment.deletedAt)) : Promise.resolve([]),
@@ -90,41 +103,68 @@ export async function listKeywordSuggestions(scope: { equipment: boolean; offeri
   return rows.sort((a, b) => Number(b.status === "published") - Number(a.status === "published") || a.name.localeCompare(b.name, "vi"));
 }
 
-/** Màn CMS › Từ khóa SEO: mục chưa có từ khóa chính kèm đề xuất, và độ phủ của từng cụm mục tiêu. Đọc từ khóa đang dùng một lần cho cả hai. */
-export async function getKeywordOverview(scope: { equipment: boolean; offerings: boolean }) {
+const viewable = (kind: KeywordTargetKind, scope: KeywordScope) => kind === "equipment" ? scope.equipment : kind === "software" || kind === "solution" ? scope.offerings : kind === "page" ? scope.pages : scope.posts;
+export type KeywordScope = { equipment: boolean; offerings: boolean; pages: boolean; posts: boolean };
+
+/**
+ * Màn CMS › Từ khóa SEO: mục chưa có từ khóa chính kèm đề xuất, độ phủ của từng cụm mục tiêu, và nội dung đang hiện chọn được làm trang đích
+ * (chỉ loại người dùng được xem). Đọc từ khóa đang dùng một lần cho cả ba.
+ */
+export async function getKeywordOverview(scope: KeywordScope) {
   const usages = keywordUsages();
-  const [items, used] = await Promise.all([listKeywordSuggestions(scope, usages), usages]);
-  return { items, coverage: targetCoverage(used) };
+  const [items, { used, candidates }] = await Promise.all([listKeywordSuggestions(scope, usages), usages]);
+  return { items, coverage: targetCoverage(used), candidates: candidates.filter(item => viewable(item.kind, scope)).sort((a, b) => a.name.localeCompare(b.name, "vi")) };
 }
 
 export type ApplyKeywordResult = { id: string; ok: true } | { id: string; ok: false; message: string };
+type ApplyItem = ApplyKeywordsRequest["items"][number];
+const changeNote = (item: ApplyItem) => item.keyword === null ? "Bỏ từ khóa chính (màn Từ khóa SEO)" : item.replace ? "Đổi từ khóa chính (màn Từ khóa SEO)" : "Đặt từ khóa chính (duyệt từ đề xuất SEO)";
+const withFocus = (seo: unknown, keyword: string | null) => ({ ...(seo as Record<string, unknown> ?? {}), focusKeyword: keyword });
+const pick = (shape: Record<string, unknown>, current: object) => Object.fromEntries(Object.keys(shape).map(key => [key, Reflect.get(current, key)]));
+
+/** Ghi từ khóa chính cho một mục qua service sửa của mô-đun đó. Trả thông báo khi không ghi (không tìm thấy, đã có từ khóa mà không cho ghi đè). */
+async function writeFocusKeyword(item: ApplyItem, userId: string): Promise<string | null> {
+  const blocked = (seo: unknown) => Boolean(focusOf(seo)) && !item.replace;
+  if (item.kind === "equipment") {
+    const current = await getEquipmentById(item.id);
+    if (!current) return "Không tìm thấy thiết bị.";
+    if (blocked(current.seo)) return "Mục đã có từ khóa chính, không ghi đè.";
+    await writeEquipment("items", item.id, { ...pick(equipmentInputSchema.shape, current), seo: withFocus(current.seo, item.keyword) }, userId, changeNote(item), current.version);
+  } else if (item.kind === "software" || item.kind === "solution") {
+    const current = await getAdminOfferingById(item.id);
+    if (!current || current.type !== item.kind) return "Không tìm thấy sản phẩm.";
+    if (blocked(current.seo)) return "Mục đã có từ khóa chính, không ghi đè.";
+    await updateAdminOffering(item.id, adminOfferingInputSchema.parse({ ...pick(adminOfferingInputSchema.shape, current), seo: withFocus(current.seo, item.keyword) }), userId, changeNote(item), current.draftVersion);
+  } else if (item.kind === "page") {
+    const current = await getAdminPageById(item.id);
+    if (!current) return "Không tìm thấy trang.";
+    if (blocked(current.seo)) return "Mục đã có từ khóa chính, không ghi đè.";
+    const { title, slug, template, status, seoTitle, seoDescription, canonicalUrl, seo, scheduledAt, blocks } = current;
+    await saveAdminPage(item.id, { title, slug, template, status, seoTitle, seoDescription, canonicalUrl, seo: withFocus(seo, item.keyword), scheduledAt, blocks }, userId, { expectedVersion: current.draftVersion, changeNote: changeNote(item) });
+  } else {
+    const current = await findAdminPostById(item.id);
+    if (!current || (current.type === "guide") !== (item.kind === "guide")) return "Không tìm thấy bài viết.";
+    if (blocked(current.seo)) return "Mục đã có từ khóa chính, không ghi đè.";
+    await updateAdminPost(item.id, { ...pick(adminPostInputSchema.shape, current), seo: withFocus(current.seo, item.keyword) }, userId, changeNote(item), current.draftVersion);
+  }
+  return null;
+}
 
 /**
- * Ghi từ khóa chính người vận hành đã duyệt. Đi qua service sửa của từng mô-đun (có phiên bản, lịch sử, nhật ký), chỉ đổi seo.focusKeyword;
- * trạng thái xuất bản giữ nguyên (từ khóa chính không hiện trên website). Mục nào đã có từ khóa (người khác vừa đặt) thì bỏ qua, không ghi đè.
+ * Ghi từ khóa chính người vận hành đã duyệt (đặt, đổi, hoặc bỏ). Đi qua service sửa của từng mô-đun (có phiên bản, lịch sử, nhật ký), chỉ đổi seo.focusKeyword;
+ * trạng thái xuất bản giữ nguyên (từ khóa chính không hiện trên website). Không gửi replace thì mục đã có từ khóa (người khác vừa đặt) được bỏ qua, không ghi đè.
  */
-export async function applyKeywordSuggestions(request: ApplyKeywordsRequest, userId: string, can: (kind: KeywordSuggestionKind) => boolean, onUnexpected: (error: unknown, id: string) => void): Promise<ApplyKeywordResult[]> {
+export async function applyKeywordSuggestions(request: ApplyKeywordsRequest, userId: string, can: (kind: KeywordTargetKind) => boolean, onUnexpected: (error: unknown, id: string) => void): Promise<ApplyKeywordResult[]> {
   const results: ApplyKeywordResult[] = [];
   for (const item of request.items) {
     if (!can(item.kind)) { results.push({ id: item.id, ok: false, message: "Bạn không có quyền sửa mục này." }); continue; }
     try {
-      if (item.kind === "equipment") {
-        const current = await getEquipmentById(item.id);
-        if (!current) { results.push({ id: item.id, ok: false, message: "Không tìm thấy thiết bị." }); continue; }
-        if (focusOf(current.seo)) { results.push({ id: item.id, ok: false, message: "Mục đã có từ khóa chính, không ghi đè." }); continue; }
-        const input = Object.fromEntries(Object.keys(equipmentInputSchema.shape).map(key => [key, (current as Record<string, unknown>)[key]]));
-        await writeEquipment("items", item.id, { ...input, seo: { ...(current.seo ?? {}), focusKeyword: item.keyword } }, userId, "Đặt từ khóa chính (duyệt từ đề xuất SEO)", current.version);
-      } else {
-        const current = await getAdminOfferingById(item.id);
-        if (!current || current.type !== item.kind) { results.push({ id: item.id, ok: false, message: "Không tìm thấy sản phẩm." }); continue; }
-        if (focusOf(current.seo)) { results.push({ id: item.id, ok: false, message: "Mục đã có từ khóa chính, không ghi đè." }); continue; }
-        const input = Object.fromEntries(Object.keys(adminOfferingInputSchema.shape).map(key => [key, (current as Record<string, unknown>)[key]]));
-        await updateAdminOffering(item.id, adminOfferingInputSchema.parse({ ...input, seo: { ...(current.seo ?? {}), focusKeyword: item.keyword } }), userId, "Đặt từ khóa chính (duyệt từ đề xuất SEO)", current.draftVersion);
-      }
-      results.push({ id: item.id, ok: true });
+      const message = await writeFocusKeyword(item, userId);
+      results.push(message ? { id: item.id, ok: false, message } : { id: item.id, ok: true });
     } catch (error) {
       if (error instanceof z.ZodError) results.push({ id: item.id, ok: false, message: "Dữ liệu của mục chưa hợp lệ; mở màn sửa để kiểm tra." });
-      else if (error instanceof ContentVersionConflictError) results.push({ id: item.id, ok: false, message: "Mục vừa được người khác sửa; tải lại rồi duyệt lại." });
+      else if (error instanceof ContentVersionConflictError) results.push({ id: item.id, ok: false, message: "Mục vừa được người khác sửa; tải lại rồi thử lại." });
+      else if (error instanceof ContentLockedError) results.push({ id: item.id, ok: false, message: "Bài viết đang khóa; mở khóa rồi thử lại." });
       else { onUnexpected(error, item.id); results.push({ id: item.id, ok: false, message: "Không lưu được mục này (lỗi máy chủ, đã ghi Nhật ký lỗi)." }); }
     }
   }

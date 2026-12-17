@@ -2445,16 +2445,30 @@
   .admin-ai-access small { padding-left: 24px; color: var(--cms-muted); font-size: var(--cms-text-xs); line-height: 1.45; }
   .admin-ai-access > small { padding-left: 0; }
   .admin-keyword-basis { display: inline-flex; align-items: center; gap: 6px; }
-  .admin-keyword-coverage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 20px 32px; align-items: start; padding: 0 var(--cms-card-padding) var(--cms-card-padding); }
+  .admin-keyword-coverage { display: grid; gap: 20px; padding: 0 var(--cms-card-padding) var(--cms-card-padding); }
   .admin-keyword-coverage h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 6px; font-size: var(--cms-text-sm); font-weight: 600; }
   .admin-keyword-coverage h3 small { color: var(--cms-muted); font-size: var(--cms-text-xs); font-weight: 400; }
   .admin-keyword-coverage ul { display: grid; margin: 0; padding: 0; border-top: 1px solid var(--cms-border); list-style: none; }
-  .admin-keyword-coverage li { display: grid; grid-template-columns: minmax(0, 44%) 1fr; gap: 4px 16px; align-items: baseline; border-bottom: 1px solid var(--cms-border); padding: 7px 0; font-size: var(--cms-text-sm); }
-  .admin-keyword-coverage__missing { color: var(--cms-status-warning-text); font-size: var(--cms-text-xs); }
-  .admin-keyword-coverage__keyword { font-weight: 500; }
+  .admin-keyword-coverage li { display: grid; grid-template-columns: minmax(180px, 30%) 1fr; gap: 6px 20px; align-items: center; border-bottom: 1px solid var(--cms-border); padding: 8px 0; font-size: var(--cms-text-sm); }
+  .admin-keyword-coverage__missing { color: var(--cms-status-warning-text); font-size: var(--cms-text-xs); font-weight: 400; }
+  .admin-keyword-coverage__keyword { display: grid; justify-items: start; gap: 2px; font-weight: 500; }
   .admin-keyword-coverage__pages { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; }
-  .admin-keyword-coverage__page { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .admin-keyword-coverage__page { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .admin-keyword-coverage__page > svg { flex: none; color: var(--cms-status-success-text); }
   .admin-keyword-coverage__page small { color: var(--cms-muted); font-size: var(--cms-text-xs); white-space: nowrap; }
+  .admin-keyword-coverage__release, .admin-keyword-coverage__change { display: inline-flex; align-items: center; gap: 2px; border: 0; background: none; padding: 2px 4px; color: var(--cms-muted); font: inherit; font-size: var(--cms-text-xs); cursor: pointer; }
+  .admin-keyword-coverage__release:hover:not(:disabled) { color: var(--cms-status-error-text); }
+  .admin-keyword-coverage__change:hover:not(:disabled) { color: var(--cms-primary); text-decoration: underline; }
+  .admin-keyword-coverage__release:disabled, .admin-keyword-coverage__change:disabled { cursor: default; opacity: .5; }
+  .admin-keyword-coverage__picker { display: flex; flex: 1 1 22rem; align-items: center; gap: 8px; min-width: 0; }
+  .admin-keyword-coverage__picker select { flex: 1 1 auto; min-width: 0; max-width: 34rem; min-height: 34px; padding-block: 4px; }
+  .admin-keyword-coverage__hint { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--cms-muted); font-size: var(--cms-text-xs); }
+  .admin-keyword-coverage__hint a { display: inline-flex; align-items: center; gap: 4px; }
+  .admin-keyword-coverage-card > header { align-items: flex-start; }
+  .admin-keyword-coverage-card > header h2 { display: flex; align-items: center; gap: 8px; }
+  .admin-keyword-coverage-card__score { flex: none; color: var(--cms-muted); font-size: var(--cms-text-sm); }
+  .admin-keyword-coverage-card__score strong { color: var(--cms-text); font-size: 1.25rem; font-weight: 600; }
+  .admin-keyword-coverage-card__tabs { padding: 0 var(--cms-card-padding) 12px; }
   .admin-keyword-targets { display: grid; gap: 10px; margin: 0; padding: 0 var(--cms-card-padding) var(--cms-card-padding); }
   .admin-keyword-targets > div { display: grid; grid-template-columns: minmax(120px, 180px) 1fr; gap: 12px; }
   .admin-keyword-targets dt { font-weight: 600; }
@@ -2468,6 +2482,8 @@
   @media (max-width: 640px) {
     .admin-keyword-targets > div { grid-template-columns: 1fr; gap: 2px; }
     .admin-keyword-coverage li { grid-template-columns: 1fr; }
+    .admin-keyword-coverage__picker { flex-basis: 100%; flex-wrap: wrap; }
+    .admin-keyword-coverage__picker select { flex-basis: 100%; max-width: none; }
   }
 
   /* Màn Google Search Console: các bước CMS tự làm sau khi đăng nhập Google. */
