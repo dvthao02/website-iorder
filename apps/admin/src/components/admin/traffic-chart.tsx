@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { trendAxisLabel, trendFullLabel } from "@/lib/analytics-format";
+import { trendAxisLabel, trendFullLabel } from "../../lib/analytics-format";
 
 import { useChartTip } from "./chart-tip";
 import { useAdminToast } from "./ui/admin-feedback";

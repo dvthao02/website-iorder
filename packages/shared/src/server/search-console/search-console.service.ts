@@ -3,9 +3,11 @@ import { readFile as readFileFromDisk } from "node:fs/promises";
 import { logger } from "../shared/logger";
 import { createTokenProvider, GoogleAuthError, parseServiceAccountKey, type ServiceAccountKey } from "./google-auth";
 import {
-  searchAnalyticsResponseSchema, siteListResponseSchema,
-  type SearchConsoleDiagnosis, type SearchConsoleOpportunity, type SearchConsoleOverview, type SearchConsolePageQueries, type SearchConsoleQuery, type SearchConsoleTotals,
+  searchAnalyticsResponseSchema, searchConsoleIndexCheckGapMinutes, siteListResponseSchema, sitemapListResponseSchema,
+  type SearchConsoleDiagnosis, type SearchConsoleIndexItem, type SearchConsoleIndexReport, type SearchConsoleOpportunity, type SearchConsoleOverview, type SearchConsolePageQueries,
+  type SearchConsolePageRow, type SearchConsoleQuery, type SearchConsoleReport, type SearchConsoleSitemap, type SearchConsoleTotals,
 } from "./search-console.contract";
+import { mapWithLimit, pathOf, toIndexItem, urlInspectionEndpoint, urlInspectionResponseSchema } from "./search-console.index";
 
 // Chỉ đọc số liệu tìm kiếm của chính website (Search Analytics) bằng tài khoản dịch vụ được chủ website thêm vào Search Console.
 // Không có thao tác nào ghi ngược lên Google. Kết quả được nhớ trong bộ nhớ vài giờ vì Google chỉ cập nhật theo ngày.
@@ -16,6 +18,12 @@ const vietnamOffsetMilliseconds = 7 * 3_600_000;
 const requestTimeoutMilliseconds = 8_000;
 const cacheTtlMilliseconds = 6 * 3_600_000;
 const errorTtlMilliseconds = 60_000;
+/** Báo cáo ở màn Google Search Console: sơ đồ trang đổi trong ngày nên nhớ ngắn hơn số liệu tìm kiếm. */
+const reportTtlMilliseconds = 30 * 60_000;
+/** Hỏi tình trạng từng trang: tối đa chừng này trang mỗi lần, chừng này yêu cầu cùng lúc (Google cho 600 lượt/phút, 2.000 lượt/ngày). */
+const maxInspections = 200;
+const inspectionConcurrency = 6;
+const inspectionTimeoutMilliseconds = 20_000;
 /** Google trả dữ liệu trễ khoảng 2–3 ngày; lấy 28 ngày kết thúc cách hôm nay 3 ngày. */
 const dataLagDays = 3;
 const periodDays = 28;
@@ -43,6 +51,10 @@ export type SearchConsoleDependencies = {
    * biến môi trường của tài khoản dịch vụ vẫn thắng.
    */
   oauthSession?: () => Promise<{ email: string; token: () => Promise<string> } | undefined>;
+  /** Nơi lưu kết quả hỏi Google tình trạng từng trang (site_settings), để mở màn không phải hỏi lại. */
+  indexReportStore?: { read(): Promise<SearchConsoleIndexReport | null>; save(report: SearchConsoleIndexReport): Promise<void> };
+  /** Các địa chỉ trang trong sơ đồ trang của website. */
+  sitemapUrls?: (siteUrl: string) => Promise<string[]>;
 };
 
 export const defaultReadFile = (path: string) => readFileFromDisk(path, "utf8");
@@ -56,6 +68,29 @@ export function searchConsolePeriod(now: Date) {
   const end = now.getTime() - dataLagDays * dayMilliseconds;
   return { startDate: vietnamDate(end - (periodDays - 1) * dayMilliseconds), endDate: vietnamDate(end) };
 }
+
+/** Khoảng cùng độ dài liền trước (để so sánh). */
+export function previousPeriod(period: { startDate: string; endDate: string }) {
+  const shift = (date: string) => vietnamDate(Date.parse(`${date}T00:00:00Z`) - vietnamOffsetMilliseconds - periodDays * dayMilliseconds);
+  return { startDate: shift(period.startDate), endDate: shift(period.endDate) };
+}
+
+/** Mọi ngày trong khoảng, ngày Google không có dòng nào là 0. */
+export function fillDays(period: { startDate: string; endDate: string }, rows: ReadonlyArray<{ keys: string[]; clicks: number; impressions: number }>) {
+  const byDate = new Map(rows.map((row) => [row.keys[0], row]));
+  const days: Array<{ date: string; clicks: number; impressions: number }> = [];
+  for (let time = Date.parse(`${period.startDate}T00:00:00Z`); time <= Date.parse(`${period.endDate}T00:00:00Z`); time += dayMilliseconds) {
+    const date = new Date(time).toISOString().slice(0, 10);
+    const row = byDate.get(date);
+    days.push({ date, clicks: row?.clicks ?? 0, impressions: row?.impressions ?? 0 });
+  }
+  return days;
+}
+
+const totalsOf = (response: { rows?: Array<{ clicks: number; impressions: number; ctr: number; position: number }> }): SearchConsoleTotals => {
+  const row = response.rows?.[0];
+  return { clicks: row?.clicks ?? 0, impressions: row?.impressions ?? 0, ctr: row?.ctr ?? 0, position: row?.position ?? 0 };
+};
 
 /** Cụm có nhiều lượt hiện mà hạng 8–20 (gần trang đầu) hoặc đã ở trang đầu nhưng ít người bấm: sửa tiêu đề/mô tả/nội dung thường có lời nhất. */
 export function buildOpportunities(queries: readonly SearchConsoleQuery[]): SearchConsoleOpportunity[] {
@@ -102,6 +137,14 @@ export function explainError(error: unknown, serviceAccountEmail?: string) {
   return "Không lấy được dữ liệu từ Google Search Console. Thử lại sau.";
 }
 
+/** Không hỏi được Google tình trạng các trang; `message` viết cho người vận hành. */
+export class SearchConsoleCheckError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SearchConsoleCheckError";
+  }
+}
+
 class SearchConsoleSetupError extends Error {
   constructor(message: string) {
     super(message);
@@ -113,7 +156,7 @@ type Entry<T> = { value: T; at: number };
 
 type SessionInfo = { email: string; token: () => Promise<string>; source: "file" | "json" | "cms" | "oauth" };
 
-export function createSearchConsoleService({ fetch: fetcher, env, now, readFile, siteUrl, cmsSecret, oauthSession }: SearchConsoleDependencies) {
+export function createSearchConsoleService({ fetch: fetcher, env, now, readFile, siteUrl, cmsSecret, oauthSession, indexReportStore, sitemapUrls }: SearchConsoleDependencies) {
   let session: Promise<SessionInfo | undefined> | undefined;
   const cache = new Map<string, Entry<unknown>>();
   // Chữ ký của phần cấu hình đang lấy từ CMS: đổi khóa/thuộc tính ở CMS thì xóa số liệu đã nhớ để lần sau dùng khóa mới ngay.
@@ -167,15 +210,15 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
     return session;
   }
 
-  async function call<T>(token: string, path: string, init?: { body: unknown }): Promise<T> {
+  async function call<T>(token: string, path: string, init?: { body: unknown; timeout?: number }): Promise<T> {
     let response: Response;
     try {
-      response = await fetcher(`${apiBase}${path}`, {
+      response = await fetcher(path.startsWith("https://") ? path : `${apiBase}${path}`, {
         method: init ? "POST" : "GET",
         headers: { authorization: `Bearer ${token}`, accept: "application/json", ...(init ? { "content-type": "application/json" } : {}) },
         ...(init ? { body: JSON.stringify(init.body) } : {}),
         cache: "no-store",
-        signal: AbortSignal.timeout(requestTimeoutMilliseconds),
+        signal: AbortSignal.timeout(init?.timeout ?? requestTimeoutMilliseconds),
       });
     } catch {
       throw new Error("Không kết nối được Google Search Console.");
@@ -278,6 +321,101 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
     }
   }
 
+  async function listSitemaps(token: string, property: string): Promise<SearchConsoleSitemap[]> {
+    const response = sitemapListResponseSchema.parse(await call(token, `/sites/${encodeURIComponent(property)}/sitemaps`));
+    return (response.sitemap ?? []).map((item) => ({
+      path: item.path, lastSubmitted: item.lastSubmitted ?? null, lastDownloaded: item.lastDownloaded ?? null, isPending: Boolean(item.isPending),
+      errors: item.errors ?? 0, warnings: item.warnings ?? 0, submitted: (item.contents ?? []).reduce((sum, content) => sum + (content.submitted ?? 0), 0),
+    }));
+  }
+
+  /** Báo cáo đầy đủ cho màn Google Search Console: số liệu 28 ngày (so với 28 ngày trước), theo ngày, cụm và trang hàng đầu, sơ đồ trang. */
+  async function getReport(): Promise<SearchConsoleReport> {
+    await syncCmsSource();
+    const cached = fresh<SearchConsoleReport>("report", reportTtlMilliseconds) ?? fresh<SearchConsoleReport>("report:error", errorTtlMilliseconds);
+    if (cached) return cached;
+    try {
+      const current = await loadSession();
+      if (!current) return { connection: "not_configured" };
+      const token = await current.token();
+      const property = await resolveProperty(token, current.email);
+      const site = await siteUrl().catch(() => null);
+      const origin = site ? new URL(site).origin : "";
+      const period = searchConsolePeriod(now());
+      const [totals, previous, daily, queries, pages, sitemaps] = await Promise.all([
+        searchAnalytics(token, property, period),
+        searchAnalytics(token, property, previousPeriod(period)),
+        searchAnalytics(token, property, { ...period, dimensions: ["date"], rowLimit: 100 }),
+        searchAnalytics(token, property, { ...period, dimensions: ["query"], rowLimit: 250 }),
+        searchAnalytics(token, property, { ...period, dimensions: ["page"], rowLimit: 10 }),
+        listSitemaps(token, property).then((items) => ({ items }), (error: unknown) => ({ problem: explainError(error, current.email) })),
+      ]);
+      const queryRows = toQueries(queries);
+      const topPages: SearchConsolePageRow[] = (pages.rows ?? []).filter((row) => row.keys[0]).map((row) => ({ path: pathOf(row.keys[0], origin), clicks: row.clicks, impressions: row.impressions, ctr: row.ctr, position: row.position }));
+      const result: SearchConsoleReport = {
+        connection: "connected", property, period, totals: totalsOf(totals), previous: totalsOf(previous), daily: fillDays(period, daily.rows ?? []),
+        topQueries: [...queryRows].sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions).slice(0, 10),
+        topPages, opportunities: buildOpportunities(queryRows),
+        sitemaps: "items" in sitemaps ? sitemaps.items : [], ...("problem" in sitemaps ? { sitemapProblem: sitemaps.problem } : {}),
+      };
+      remember("report", result);
+      return result;
+    } catch (error) {
+      const stale = staleFallback<SearchConsoleReport>("report");
+      if (stale) return stale;
+      return failure(error, "không lấy được báo cáo.", "report");
+    }
+  }
+
+  const readIndexReport = async () => (await indexReportStore?.read().catch(() => null)) ?? null;
+
+  /**
+   * Hỏi Google tình trạng từng trang trong sơ đồ trang (đã có trên Google chưa, vì sao chưa) rồi lưu lại. Hai lần cách nhau ít nhất
+   * searchConsoleIndexCheckGapMinutes phút: bấm sớm hơn thì trả kết quả đã lưu. Lỗi chung (chưa nối, Google từ chối) ném SearchConsoleCheckError.
+   */
+  async function checkIndex(): Promise<SearchConsoleIndexReport> {
+    const previousReport = await readIndexReport();
+    if (previousReport && now().getTime() - Date.parse(previousReport.checkedAt) < searchConsoleIndexCheckGapMinutes * 60_000) return previousReport;
+    const current = await loadSession().catch((error: unknown) => { throw new SearchConsoleCheckError(explainError(error)); });
+    if (!current) throw new SearchConsoleCheckError("Chưa nối Google Search Console.");
+    const site = await siteUrl().catch(() => null);
+    if (!site || !sitemapUrls) throw new SearchConsoleCheckError("Chưa đặt địa chỉ website trong Cài đặt “Tên miền & SEO”.");
+    let token: string;
+    let property: string;
+    try {
+      token = await current.token();
+      property = await resolveProperty(token, current.email);
+    } catch (error) {
+      throw new SearchConsoleCheckError(explainError(error, current.email));
+    }
+    const urls = await sitemapUrls(site).catch(() => { throw new SearchConsoleCheckError("Không đọc được sơ đồ trang (sitemap.xml) của website."); });
+    if (!urls.length) throw new SearchConsoleCheckError("Sơ đồ trang của website chưa có trang nào.");
+    const origin = new URL(site).origin;
+    let firstError: unknown;
+    const results = await mapWithLimit(urls.slice(0, maxInspections), inspectionConcurrency, async (url): Promise<SearchConsoleIndexItem | null> => {
+      try {
+        const response = urlInspectionResponseSchema.parse(await call(token, urlInspectionEndpoint, { body: { inspectionUrl: url, siteUrl: property, languageCode: "en-US" }, timeout: inspectionTimeoutMilliseconds }));
+        return toIndexItem(url, origin, response);
+      } catch (error) {
+        firstError ??= error;
+        return null;
+      }
+    });
+    const items = results.filter((item): item is SearchConsoleIndexItem => item !== null);
+    if (!items.length) throw new SearchConsoleCheckError(explainError(firstError, current.email));
+    const report: SearchConsoleIndexReport = { checkedAt: now().toISOString(), property, total: urls.length, items, failed: results.length - items.length };
+    if (firstError) logger.warn("Search Console: một số trang không hỏi được tình trạng.", { failed: report.failed, message: explainError(firstError) });
+    await indexReportStore?.save(report);
+    return report;
+  }
+
+  /** Tình trạng trên Google của một trang (từ lần hỏi gần nhất), cho khung SEO ở màn sửa nội dung. */
+  async function getPageIndex(path: string) {
+    const report = await readIndexReport();
+    const item = report?.items.find((entry) => entry.path === path || entry.path === `${path}/`);
+    return item && report ? { ...item, checkedAt: report.checkedAt } : null;
+  }
+
   const keySource = (current?: SessionInfo): SessionInfo["source"] => current?.source ?? (env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim() ? "json" : env.GOOGLE_SERVICE_ACCOUNT_FILE?.trim() ? "file" : "cms");
   const propertyFromSetting = async () => Boolean(await propertyOverride());
 
@@ -311,5 +449,5 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
     return pendingDiagnosis;
   }
 
-  return { getOverview, getPageQueries, diagnose };
+  return { getOverview, getPageQueries, diagnose, getReport, checkIndex, getIndexReport: readIndexReport, getPageIndex };
 }

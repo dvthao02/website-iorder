@@ -4,7 +4,7 @@ import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 
 import type { AnalyticsBreakdownItem, AnalyticsOverview, AnalyticsTotals } from "@iorder/shared/server/analytics/analytics.service";
 
-import { analyticsPageLabel } from "@/lib/analytics-page-label";
+import { analyticsPageLabel } from "../../lib/analytics-page-label";
 
 import { TrafficChart } from "./traffic-chart";
 

@@ -67,3 +67,86 @@ export type SearchConsoleDiagnosis =
 
 /** Đường dẫn trang trên website (bắt đầu bằng /, không chứa địa chỉ đầy đủ) — dùng khi hỏi Google về một trang. */
 export const searchConsolePagePathSchema = z.string().min(1).max(300).regex(/^\/[A-Za-z0-9\-._~%/]*$/, "Đường dẫn trang không hợp lệ.").refine((value) => !value.includes("//") && !value.includes(".."), "Đường dẫn trang không hợp lệ.");
+
+// ── Báo cáo ở màn Google Search Console ─────────────────────────────────────
+
+/** Một sơ đồ trang (sitemap) đã gửi: Google đọc lúc nào, bao nhiêu trang, có lỗi không. */
+export type SearchConsoleSitemap = {
+  path: string;
+  lastSubmitted: string | null;
+  lastDownloaded: string | null;
+  isPending: boolean;
+  errors: number;
+  warnings: number;
+  /** Số trang có trong sơ đồ (Google đếm). */
+  submitted: number;
+};
+
+const count = z.coerce.number().int().catch(0);
+export const sitemapListResponseSchema = z.object({
+  sitemap: z.array(z.object({
+    path: z.string(),
+    lastSubmitted: z.string().optional(),
+    lastDownloaded: z.string().optional(),
+    isPending: z.boolean().optional(),
+    errors: count.optional(),
+    warnings: count.optional(),
+    contents: z.array(z.object({ type: z.string().optional(), submitted: count.optional() })).optional(),
+  })).optional(),
+});
+
+/** Một trang trong bảng "trang được thấy nhiều nhất": `path` là đường dẫn trên website (hoặc địa chỉ đầy đủ nếu khác tên miền). */
+export type SearchConsolePageRow = { path: string; clicks: number; impressions: number; ctr: number; position: number };
+
+export type SearchConsoleReport =
+  | { connection: "not_configured" }
+  | { connection: "error"; message: string }
+  | {
+    connection: "connected";
+    property: string;
+    period: { startDate: string; endDate: string };
+    totals: SearchConsoleTotals;
+    /** 28 ngày liền trước để so sánh. */
+    previous: SearchConsoleTotals;
+    /** Mỗi ngày trong khoảng (ngày không có dữ liệu là 0). */
+    daily: Array<{ date: string; clicks: number; impressions: number }>;
+    topQueries: SearchConsoleQuery[];
+    topPages: SearchConsolePageRow[];
+    opportunities: SearchConsoleOpportunity[];
+    sitemaps: SearchConsoleSitemap[];
+    /** Không đọc được danh sách sơ đồ trang (phần còn lại vẫn có). */
+    sitemapProblem?: string;
+  };
+
+/**
+ * Tình trạng một trang trên Google (URL Inspection API), gom về 6 nhóm dễ hiểu:
+ * đã có trên Google · Google đã đọc nhưng chưa đưa lên · Google biết nhưng chưa đọc · Google chưa biết · Google không đưa lên (noindex, trùng, chuyển hướng…) · đọc bị lỗi.
+ */
+export const searchConsoleIndexStatuses = ["indexed", "crawled_not_indexed", "discovered_not_indexed", "unknown", "excluded", "error"] as const;
+export type SearchConsoleIndexStatus = (typeof searchConsoleIndexStatuses)[number];
+
+export const searchConsoleIndexItemSchema = z.object({
+  url: z.string(),
+  path: z.string(),
+  status: z.enum(searchConsoleIndexStatuses),
+  /** Lời Google (đã dịch nếu biết), ví dụ "Trang có thẻ noindex". */
+  coverage: z.string(),
+  lastCrawlAt: z.string().nullable(),
+  /** Google chọn trang khác làm bản chính (canonical) thay cho trang này. */
+  googleCanonical: z.string().nullable(),
+});
+export type SearchConsoleIndexItem = z.infer<typeof searchConsoleIndexItemSchema>;
+
+export const searchConsoleIndexReportSchema = z.object({
+  checkedAt: z.string(),
+  property: z.string(),
+  /** Số trang trong sơ đồ trang (có thể nhiều hơn số đã hỏi nếu vượt giới hạn mỗi lần). */
+  total: z.number().int().nonnegative(),
+  items: z.array(searchConsoleIndexItemSchema),
+  /** Số trang hỏi Google không được (lỗi mạng, giới hạn lượt gọi). */
+  failed: z.number().int().nonnegative().default(0),
+});
+export type SearchConsoleIndexReport = z.infer<typeof searchConsoleIndexReportSchema>;
+
+/** Hai lần hỏi Google tình trạng từng trang cách nhau ít nhất chừng này phút (Google giới hạn 2.000 lượt mỗi ngày). */
+export const searchConsoleIndexCheckGapMinutes = 30;

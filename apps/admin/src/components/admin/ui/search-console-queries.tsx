@@ -4,11 +4,24 @@ import React, { useEffect, useState } from "react";
 
 import { requestAdminJson } from "../../../lib/admin-api";
 
-import type { SearchConsolePageQueries } from "@iorder/shared/server/search-console/search-console.contract";
+import type { SearchConsoleIndexItem, SearchConsolePageQueries } from "@iorder/shared/server/search-console/search-console.contract";
+import { indexStatusMeta } from "../search-console-report";
 import { AdminButton } from "./admin-button";
+import { AdminStatusBadge } from "./admin-feedback";
 
 const numberFormat = new Intl.NumberFormat("vi-VN");
 const decimalFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
+const dateTime = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
+
+type PageIndex = SearchConsoleIndexItem & { checkedAt: string };
+
+/** Tình trạng trang trên Google từ lần kiểm tra gần nhất ở màn Google Search Console. */
+export function PageIndexLine({ index }: { index: PageIndex }) {
+  const meta = indexStatusMeta[index.status];
+  return <p className="admin-help admin-seo__gsc-index">
+    <AdminStatusBadge tone={meta.tone}>{meta.label}</AdminStatusBadge> {index.status === "indexed" ? "" : `${index.coverage}. `}<small>Kiểm tra lúc {dateTime.format(new Date(index.checkedAt))}{index.lastCrawlAt ? `, Google đọc lần cuối ${dateTime.format(new Date(index.lastCrawlAt))}` : ""}.</small>
+  </p>;
+}
 
 /** Phần hiển thị thuần (tách khỏi việc tải dữ liệu để kiểm thử được). */
 export function SearchConsoleQueriesList({ result, onUse, disabled }: { result: SearchConsolePageQueries; onUse?: (query: string) => void; disabled?: boolean }) {
@@ -27,20 +40,21 @@ export function SearchConsoleQueriesList({ result, onUse, disabled }: { result: 
  * ẩn hẳn để khỏi làm rối người soạn bài (lỗi nối đã hiện ở thẻ "Cơ hội trên Google" ở Tổng quan). Bấm "Dùng làm từ khóa chính" để điền vào ô từ khóa.
  */
 export function SearchConsoleQueries({ path, onUse, disabled }: { path: string; onUse?: (query: string) => void; disabled?: boolean }) {
-  const [loaded, setLoaded] = useState<{ path: string; result: SearchConsolePageQueries } | undefined>(undefined);
+  const [loaded, setLoaded] = useState<{ path: string; result: SearchConsolePageQueries; index: PageIndex | null } | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
     // Lỗi (chưa nối, không có quyền, mất mạng) thì ẩn mục này, không báo gì: xem ghi chú ở trên.
     requestAdminJson(`/api/v1/admin/search-console?path=${encodeURIComponent(path)}`, "GET", undefined, "Không lấy được từ khóa của trang này.")
-      .then((body) => { const page = (body as { page?: SearchConsolePageQueries } | null)?.page; if (!cancelled && page) setLoaded({ path, result: page }); })
+      .then((body) => { const value = body as { page?: SearchConsolePageQueries; index?: PageIndex | null } | null; if (!cancelled && value?.page) setLoaded({ path, result: value.page, index: value.index ?? null }); })
       .catch(() => undefined);
     return () => { cancelled = true; };
   }, [path]);
 
   if (!loaded || loaded.path !== path || loaded.result.connection !== "connected") return null;
   return <details className="admin-seo__gsc">
-    <summary>Khách đang tìm gì để thấy trang này</summary>
+    <summary>Trang này trên Google</summary>
+    {loaded.index ? <PageIndexLine index={loaded.index} /> : null}
     <SearchConsoleQueriesList disabled={disabled} onUse={onUse} result={loaded.result} />
   </details>;
 }

@@ -13,6 +13,7 @@ import { AdminCard } from "./ui/admin-card";
 import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
 import { useOptionalAdminPermissions } from "./ui/admin-permissions";
 import { SearchConsoleGoogleCard } from "./search-console-google-card";
+import { SearchConsoleReportSection } from "./search-console-report";
 
 type Configured = Extract<SearchConsoleDiagnosis, { configured: true }>;
 
@@ -44,7 +45,14 @@ function Sites({ sites }: { sites: Configured["sites"] }) {
   return <ul className="m-0 grid list-none gap-0.5 p-0">{sites.map((site) => <li key={site.siteUrl}>{site.siteUrl}{site.permissionLevel ? <small className="admin-text-muted whitespace-nowrap"> · {permissionLabels[site.permissionLevel] ?? site.permissionLevel}</small> : null}</li>)}</ul>;
 }
 
-function ConnectionDetails({ configured, emailBlock, viaGoogleLogin }: { configured: Configured; emailBlock: ReactNode; viaGoogleLogin: boolean }) {
+function ConnectedNotice({ configured }: { configured: Configured }) {
+  return <div className="mb-3"><AdminNotice tone="success">{configured.sampleQueries
+    ? <>Đã nối được: Google trả về {configured.sampleQueries} cụm tìm kiếm mẫu{configured.period ? ` (${dateFormat(configured.period.startDate)} – ${dateFormat(configured.period.endDate)})` : ""}. Số liệu chi tiết ở phần trên của màn này.</>
+    : <>Đã nối được, nhưng Google chưa có cụm tìm kiếm nào trong khoảng ngày này. Website mới thường cần vài ngày đến vài tuần.</>}</AdminNotice></div>;
+}
+
+function ConnectionDetails({ configured, emailBlock }: { configured: Configured; emailBlock: ReactNode }) {
+  const viaGoogleLogin = configured.source === "oauth";
   return <dl className="admin-description-list">
     <div><dt>{viaGoogleLogin ? "Tài khoản Google" : "Tài khoản dịch vụ"}</dt><dd>{emailBlock ?? "—"}</dd></div>
     <div><dt>Website khai trong CMS</dt><dd>{configured.websiteUrl ?? "Chưa đặt"}<span className="block"><Link className="admin-link" href="/admin/seo">Sửa ở Tên miền &amp; SEO</Link></span></dd></div>
@@ -55,13 +63,15 @@ function ConnectionDetails({ configured, emailBlock, viaGoogleLogin }: { configu
 }
 
 /** Phần hiển thị thuần của màn (tách khỏi việc tải dữ liệu để kiểm thử được). */
-export function SearchConsoleSettingsView({ diagnosis, checking = false, onCheck, onCopyEmail, googleCard }: {
+export function SearchConsoleSettingsView({ diagnosis, checking = false, onCheck, onCopyEmail, googleCard, report }: {
   diagnosis: SearchConsoleDiagnosis;
   checking?: boolean;
   onCheck?: () => void;
   onCopyEmail?: (email: string) => void;
   /** Khung "Kết nối bằng tài khoản Google" (cách dễ nhất), đứng đầu màn. */
   googleCard?: ReactNode;
+  /** Báo cáo khi đã nối được (search-console-report.tsx). */
+  report?: ReactNode;
 }) {
   const { canOpenPath } = useOptionalAdminPermissions();
   const status = searchConsoleStatus(diagnosis);
@@ -73,7 +83,7 @@ export function SearchConsoleSettingsView({ diagnosis, checking = false, onCheck
     ? <span className="inline-flex flex-wrap items-center gap-2"><code>{email}</code>{onCopyEmail ? <AdminButton leadingIcon={<Copy aria-hidden="true" />} onClick={() => onCopyEmail(email)} size="sm" variant="secondary">Sao chép</AdminButton> : null}</span>
     : null;
 
-  return <div className="grid gap-4">
+  const body = <>
     {googleCard}
     <AdminCard>
       <header>
@@ -84,11 +94,9 @@ export function SearchConsoleSettingsView({ diagnosis, checking = false, onCheck
 
       {!configured ? <AdminNotice tone="info">Chưa nối. Cách dễ nhất là bấm “Đăng nhập Google” ở khung trên.</AdminNotice> : null}
       {configured?.problem ? <div className="mb-3"><AdminNotice tone="error">{configured.problem}</AdminNotice></div> : null}
-      {connected && configured ? <div className="mb-3"><AdminNotice tone="success">{configured.sampleQueries
-        ? <>Đã nối được: Google trả về {configured.sampleQueries} cụm tìm kiếm mẫu{configured.period ? ` (${dateFormat(configured.period.startDate)} – ${dateFormat(configured.period.endDate)})` : ""}. Xem số liệu ở thẻ “Cơ hội trên Google” trong <Link className="admin-link" href="/admin">Bảng điều khiển</Link>.</>
-        : <>Đã nối được, nhưng Google chưa có cụm tìm kiếm nào trong khoảng ngày này. Website mới thường cần vài ngày đến vài tuần.</>}</AdminNotice></div> : null}
+      {connected && configured ? <ConnectedNotice configured={configured} /> : null}
 
-      {configured ? <ConnectionDetails configured={configured} emailBlock={emailBlock} viaGoogleLogin={viaGoogleLogin} /> : null}
+      {configured ? <ConnectionDetails configured={configured} emailBlock={emailBlock} /> : null}
     </AdminCard>
 
     {viaGoogleLogin ? null : <AdminCard>
@@ -104,6 +112,18 @@ export function SearchConsoleSettingsView({ diagnosis, checking = false, onCheck
       </ol>
       </details>
     </AdminCard>}
+  </>;
+  // Đã nối được: báo cáo lên đầu, phần kết nối thu gọn bên dưới (mở ra khi cần đăng nhập lại hay kiểm tra).
+  return connected && report ? <ConnectedLayout email={email} report={report}>{body}</ConnectedLayout> : <div className="grid gap-4">{body}</div>;
+}
+
+function ConnectedLayout({ email, report, children }: { email?: string; report: ReactNode; children: ReactNode }) {
+  return <div className="grid gap-4">
+    {report}
+    <details className="admin-gsc-connection">
+      <summary className="admin-link">Kết nối Google Search Console{email ? ` (${email})` : ""}</summary>
+      <div className="grid gap-4">{children}</div>
+    </details>
   </div>;
 }
 
@@ -157,5 +177,5 @@ export function SearchConsoleSettings() {
 
   if (state.status === "loading") return <p aria-busy="true" className="admin-dashboard__empty">Đang kiểm tra kết nối…</p>;
   if (state.status === "error") return <div className="grid gap-4"><SearchConsoleGoogleCard onChanged={() => void recheck()} /><div className="grid gap-3"><AdminNotice tone="error">{state.message}</AdminNotice><div><AdminButton disabled={checking} onClick={() => void check()} variant="secondary">Thử lại</AdminButton></div></div></div>;
-  return <SearchConsoleSettingsView checking={checking} diagnosis={state.diagnosis} googleCard={<SearchConsoleGoogleCard onChanged={() => void recheck()} />} onCheck={() => void check()} onCopyEmail={(email) => void copyEmail(email)} />;
+  return <SearchConsoleSettingsView checking={checking} diagnosis={state.diagnosis} googleCard={<SearchConsoleGoogleCard onChanged={() => void recheck()} />} onCheck={() => void check()} onCopyEmail={(email) => void copyEmail(email)} report={<SearchConsoleReportSection />} />;
 }
