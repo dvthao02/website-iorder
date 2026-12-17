@@ -3,6 +3,7 @@
 import { ArrowRight, ChevronDown, Clock, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
 import React, { useEffect, useState, type FormEvent, type ReactNode } from "react";
 // Đường dẫn tương đối (không dùng "@/"): bài kiểm thử chạy từ thư mục gốc, nơi bí danh "@/" chưa được khai báo.
+import { DismissibleMessage } from "../ui/dismissible-message";
 import { addressLines } from "../../lib/address-lines";
 import { submitLead, warmLeadToken } from "../../lib/submit-lead";
 import { useT } from "./messages-provider";
@@ -79,7 +80,8 @@ export function LeadForm({ title, description, submitLabel, needOptions, trialTi
       <div className="grid gap-3 sm:col-span-2">
         <button data-testid="lead-submit" className="button button--primary w-full disabled:opacity-60" disabled={busy} type="submit"><span data-builder-field="submitLabel">{busy ? t("form.sending") : submitLabel}</span></button>
         <p className="mb-0 flex items-center gap-1.5 text-caption text-faint"><ShieldCheck aria-hidden="true" size={14} />{t("form.privacy")}</p>
-        <p className={`mb-0 text-small font-medium ${success ? "text-accent-green" : "text-accent-rose"}`} role="status">{message}</p>
+        {/* Vùng thông báo luôn có sẵn để trình đọc màn hình đọc kết quả gửi; đóng được, gửi lại thì hiện lại (key theo nội dung). */}
+        <div role="status">{message ? <DismissibleMessage closeLabel={t("form.close")} key={message} severity={success ? "success" : "error"} size="small" variant="simple">{message}</DismissibleMessage> : null}</div>
       </div>
     </form>
   </div>;

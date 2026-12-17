@@ -19,7 +19,7 @@ export type RichNode =
   | { type: "tableHeader" | "tableCell"; attrs: { colspan: number; rowspan: number }; content?: RichNode[] }
   | { type: "codeBlock"; content?: RichNode[] }
   | { type: "image"; attrs: { src: string; alt: string | null; title: string | null; width: number; align: ImageAlign } }
-  | { type: "imageBanner"; attrs: { src: string; overlay: BannerOverlay; height: BannerHeight }; content?: RichNode[] }
+  | { type: "imageBanner"; attrs: { src: string; overlay: BannerOverlay; height: BannerHeight; opacity?: number | null }; content?: RichNode[] }
   | { type: "youtube"; attrs: { videoId: string; caption: string | null; width: number } }
   | { type: "horizontalRule" | "hardBreak" };
 
@@ -34,6 +34,9 @@ const legacyImageWidths: Record<string, number> = { small: 33, medium: 50, large
 export const imageAligns = ["center", "left", "right"] as const;
 export const bannerOverlays = ["dark", "light", "none"] as const;
 export const bannerHeights = ["short", "medium", "tall"] as const;
+// Độ đậm lớp phủ của khối ảnh nền (%); null = mặc định theo kiểu lớp phủ (bannerOverlayDefaults).
+export const bannerOpacityLimits = { min: 0, max: 95 } as const;
+export const bannerOverlayDefaults = { dark: 55, light: 70 } as const;
 export type ImageAlign = typeof imageAligns[number];
 export type BannerOverlay = typeof bannerOverlays[number];
 export type BannerHeight = typeof bannerHeights[number];
@@ -113,7 +116,8 @@ export function sanitizeRichDocument(input: unknown): RichDocument {
       const attrs = record(item.attrs ?? {});
       const src = typeof attrs.src === "string" ? attrs.src.trim() : "";
       if (!mediaSrc.test(src)) throw new RichTextError("Ảnh nền phải nằm trong Thư viện media.");
-      return { type, attrs: { src, overlay: pick(bannerOverlays, attrs.overlay, "dark"), height: pick(bannerHeights, attrs.height, "medium") }, content: children(true) };
+      const opacity = typeof attrs.opacity === "number" && Number.isFinite(attrs.opacity) ? clampInt(Math.round(attrs.opacity), bannerOpacityLimits.min, bannerOpacityLimits.max, bannerOverlayDefaults.dark) : null;
+      return { type, attrs: { src, overlay: pick(bannerOverlays, attrs.overlay, "dark"), height: pick(bannerHeights, attrs.height, "medium"), ...(opacity === null ? {} : { opacity }) }, content: children(true) };
     }
     if (type === "youtube") {
       const attrs = record(item.attrs ?? {});

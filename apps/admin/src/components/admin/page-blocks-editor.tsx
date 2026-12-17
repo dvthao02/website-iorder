@@ -59,12 +59,12 @@ const blockOptions: ReadonlyArray<{ value: BlockType; label: string; description
   { value: "ecosystem", label: "Hệ sinh thái (cũ)", description: "", group: "", legacy: true },
   { value: "columns", label: "Nhiều cột", description: "Tự dựng bố cục 2–4 cột: mỗi cột xếp tiêu đề, đoạn văn, ảnh, nút hoặc danh sách ✓.", group: "Bố cục" },
   { value: "process", label: "Quy trình", description: "Các bước thực hiện theo thứ tự.", group: "Giới thiệu" },
-  { value: "grouped_list", label: "Danh sách theo nhóm", description: "Thẻ theo nhóm (nhóm ngành, nhóm thiết bị…), mỗi thẻ là danh sách mục ngắn có biểu tượng, liên kết và một nút.", group: "Giới thiệu" },
-  { value: "stats", label: "Số liệu nổi bật", description: "Các con số kèm nhãn ngắn.", group: "Giới thiệu" },
-  { value: "collection_list", label: "Danh sách nội dung", description: "Bài viết, sản phẩm, thiết bị… tự cập nhật khi có nội dung mới; giới hạn số mục thì có nút “Xem tất cả”.", group: "Sản phẩm & nội dung" },
-  { value: "pricing", label: "Bảng giá", description: "1–4 gói: giá, danh sách tính năng, nút; gói nổi bật được làm to.", group: "Sản phẩm & nội dung" },
+  { value: "grouped_list", label: "Danh sách theo nhóm", description: "Thẻ theo nhóm (nhóm ngành, nhóm thiết bị…), mỗi thẻ là danh sách mục ngắn có biểu tượng, liên kết và một nút.", group: "Sản phẩm & giải pháp" },
+  { value: "stats", label: "Số liệu nổi bật", description: "Các con số kèm nhãn ngắn.", group: "Tạo niềm tin" },
+  { value: "collection_list", label: "Danh sách nội dung", description: "Bài viết, sản phẩm, thiết bị… tự cập nhật khi có nội dung mới; giới hạn số mục thì có nút “Xem tất cả”.", group: "Sản phẩm & giải pháp" },
+  { value: "pricing", label: "Bảng giá", description: "1–4 gói: giá, danh sách tính năng, nút; gói nổi bật được làm to.", group: "Sản phẩm & giải pháp" },
   { value: "testimonials", label: "Cảm nhận khách hàng", description: "Lấy từ mục Đối tác & Đánh giá.", group: "Tạo niềm tin" },
-  { value: "bank_accounts", label: "Tài khoản ngân hàng", description: "Hiện tài khoản công ty (nhập ở Thông tin website), có nút sao chép số tài khoản.", group: "Tạo niềm tin" },
+  { value: "bank_accounts", label: "Tài khoản ngân hàng", description: "Hiện tài khoản công ty (nhập ở Thông tin website), có nút sao chép số tài khoản.", group: "Chuyển đổi" },
   { value: "partners", label: "Logo đối tác, khách hàng", description: "Lấy từ mục Đối tác & Đánh giá; từ 8 logo tự chạy thành dải ngang.", group: "Tạo niềm tin" },
   { value: "cta", label: "Kêu gọi hành động", description: "Một dòng tiêu đề và một nút.", group: "Chuyển đổi" },
   { value: "lead_form", label: "Biểu mẫu nhận tư vấn", description: "Form ngắn gửi về Khách hàng tiềm năng, kèm hotline/email từ Cài đặt và lối tắt Đăng ký dùng thử.", group: "Chuyển đổi" },
@@ -932,7 +932,7 @@ export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange
   // Phần cố định đã xóa khỏi bố cục quay lại qua "Thêm thành phần" (nhóm "Phần đã xóa"), giữ nguyên nội dung và giao diện cũ.
   const fixedThumbnail = (label: string) => /tư vấn/i.test(label) ? "cta" : /thông số/i.test(label) ? "grouped_list" : "collection_list";
   const removedItems = removedFixed.map((section) => ({ value: `fixed:${section.label}`, label: section.label, description: "Thêm lại phần đã xóa, giữ nội dung và giao diện cũ.", group: "Phần đã xóa", thumbnail: fixedThumbnail(section.label) }));
-  const libraryItems = [...libraryBlockOptions.filter((option) => canAddType(option.type)).map((option) => ({ value: option.id, label: option.label, description: option.description, group: option.group, thumbnail: option.id, disabledReason: option.type === "hero" && hasHero ? "Trang đã có phần đầu trang." : undefined })), ...removedItems];
+  const libraryItems = [...libraryBlockOptions.filter((option) => canAddType(option.type)).map((option) => ({ value: option.id, label: option.label, description: option.description, group: option.group, thumbnail: option.id, disabledReason: option.type === "hero" && hasHero ? "Trang đã có phần đầu trang (mỗi trang một phần). Muốn đổi kiểu: mở phần đầu trang trong danh sách, chọn tab “Bố cục”." : undefined })), ...removedItems];
 
   function reportUploading(key: string, pending: boolean) {
     if (pending) uploads.current.add(key);

@@ -7,8 +7,8 @@ import { useEffect } from "react";
 // bấm lại đúng nút. Một bộ xử lý chung trong khung CMS cho mọi menu đó, kể cả menu vẽ từ Server Component:
 // bấm ra ngoài, Esc (đóng menu trong cùng, trả focus về nút), mở menu khác, hoặc chuyển trang thì đóng.
 // Khung bung trong trang (lịch sử phiên bản, tùy chọn hiển thị…) không thuộc danh sách này.
-const floatingSelector = "details.admin-popover, details.admin-rte__menu";
-const openFloating = () => Array.from(document.querySelectorAll<HTMLDetailsElement>(`details.admin-popover[open], details.admin-rte__menu[open]`));
+const floatingSelector = "details.admin-popover";
+const openFloating = () => Array.from(document.querySelectorAll<HTMLDetailsElement>("details.admin-popover[open]"));
 
 export function usePopoverDismiss() {
   const pathname = usePathname();

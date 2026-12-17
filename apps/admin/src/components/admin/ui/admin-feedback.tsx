@@ -23,6 +23,11 @@ export function AdminNotice({ children, tone = "info", silent = false }: { child
   return <div className={`admin-notice admin-notice--${tone}`} role={silent ? undefined : tone === "error" ? "alert" : "status"}><Icon aria-hidden="true" size={18} /><span>{children}</span></div>;
 }
 
+function ToastIcon({ tone }: { tone: Exclude<AdminFeedbackTone, "neutral"> }) {
+  const Icon = toneIcon[tone];
+  return <Icon aria-hidden="true" className="admin-toast__icon" />;
+}
+
 type Toast = { id: number; message: string; tone: Exclude<AdminFeedbackTone, "neutral"> };
 type ToastContextValue = { dismiss: (id: number) => void; show: (message: string, tone?: Toast["tone"]) => void };
 const AdminToastContext = createContext<ToastContextValue | undefined>(undefined);
@@ -41,7 +46,8 @@ const hoverGraceMs = 2_500;
 const maxVisibleToasts = 4;
 
 /**
- * Thông báo nổi ở giữa đầu màn hình. Cùng một câu đang hiện thì chỉ làm mới thời gian (không xếp thêm bản sao khi bấm liên tiếp);
+ * Thông báo nổi ở giữa đầu màn hình, kiểu Message của PrimeVue: nền màu theo mức độ (thành công, lỗi, cảnh báo, thông tin),
+ * biểu tượng bên trái, nút đóng nằm cùng hàng bên phải. Cùng một câu đang hiện thì chỉ làm mới thời gian (không xếp thêm bản sao khi bấm liên tiếp);
  * rê chuột hoặc focus vào thì tạm dừng đếm giờ để kịp đọc hay bấm đóng; tối đa 4 thông báo cùng lúc (cũ nhất bị thay).
  */
 export function AdminToastProvider({ children }: { children: ReactNode }) {
@@ -77,7 +83,7 @@ export function AdminToastProvider({ children }: { children: ReactNode }) {
     onBlur={() => schedule(toast.id, hoverGraceMs)} onFocus={() => stop(toast.id)}
     onMouseEnter={() => stop(toast.id)} onMouseLeave={() => schedule(toast.id, hoverGraceMs)}
     role={toast.tone === "error" ? "alert" : "status"}
-  ><span><AdminNotice silent tone={toast.tone}>{toast.message}</AdminNotice></span><button aria-label="Đóng thông báo" onClick={() => dismiss(toast.id)} type="button"><X aria-hidden="true" size={16} /></button></div>)}</div></AdminToastContext.Provider>;
+  ><ToastIcon tone={toast.tone} /><span className="admin-toast__text">{toast.message}</span><button aria-label="Đóng thông báo" className="admin-toast__close" onClick={() => dismiss(toast.id)} type="button"><X aria-hidden="true" size={16} /></button></div>)}</div></AdminToastContext.Provider>;
 }
 
 export function useAdminToast() {

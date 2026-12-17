@@ -1,11 +1,10 @@
 import type { Metadata, ResolvingMetadata } from "next";
-import Image from "next/image";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, ChevronRight, Headset, MessageSquareText, Phone } from "lucide-react";
+import { ArrowLeft, ArrowRight, Headset, MessageSquareText, Phone } from "lucide-react";
 
 import { ArticleToc } from "@/components/site/article-toc";
 import { GuideDocsLayout } from "@/components/site/guide-docs";
-import { AuthorByline } from "@/components/site/author-byline";
+import { ArticleHeader } from "@/components/site/article-header";
 import { authorMetaUrl, resolvePostAuthor } from "@/lib/author";
 import { ContentJsonLd } from "@/components/site/content-json-ld";
 import { PostContent } from "@/components/site/post-content";
@@ -20,6 +19,7 @@ import { articleOutline } from "@/lib/article-outline";
 import { getBuilderPreviewContext } from "@/lib/builder-preview";
 import { getPublishedPage, getPublishedPostBySlug, getPublishingConfig, getSiteProfile } from "@/lib/backend";
 import { getGuideIndex } from "@/lib/guides";
+import { readingMinutes } from "@/lib/news";
 import { contentMetadata } from "@/lib/page-metadata";
 import { articleJsonLd, breadcrumbJsonLd } from "@/lib/structured-data";
 import { seoTitleLimit, suggestSeoDescription } from "@iorder/shared/server/shared/seo";
@@ -27,7 +27,6 @@ import { seoTitleLimit, suggestSeoDescription } from "@iorder/shared/server/shar
 export const revalidate = 0;
 
 type SupportGuideDetailPageProps = { params: Promise<{ slug: string }> };
-const dateFormatter = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" });
 
 // Bài nhập từ Word đặt tên theo tính năng ("Bán hàng", "Kết ca") nên tiêu đề Google quá ngắn và không nói đây là hướng dẫn.
 // Khi người vận hành chưa đặt tiêu đề SEO: "Hướng dẫn Bán hàng trên phần mềm iOrder"; quá 60 ký tự thì dùng dạng ngắn "… | Hướng dẫn iOrder".
@@ -75,17 +74,8 @@ export default async function SupportGuideDetailPage({ params }: SupportGuideDet
       <main id="noi-dung">
         <GuideDocsLayout t={t} activeHref={href} groups={index.groups} toc={toc.length >= 2 ? <ArticleToc entries={toc} /> : null}>
           <article className="guide-article" data-builder-block={builderBlock}>
-            <nav aria-label={t("article.breadcrumb")}><ol className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0 text-small text-muted">
-              <li><Link className="transition hover:text-brand-700" href="/support">{t("crumb.support")}</Link></li>
-              <li className="flex items-center gap-1.5"><ChevronRight aria-hidden="true" size={14} /><Link className="transition hover:text-brand-700" href="/support/guides">{t("guide.title")}</Link></li>
-              {category ? <li className="flex items-center gap-1.5"><ChevronRight aria-hidden="true" size={14} />{category.name}</li> : null}
-              <li className="flex min-w-0 items-center gap-1.5"><ChevronRight aria-hidden="true" size={14} /><span aria-current="page" className="truncate font-semibold text-ink">{post.title}</span></li>
-            </ol></nav>
-            <h1 className="mt-5 mb-0 text-[1.85rem] leading-[1.2] font-bold tracking-tight text-balance text-ink sm:text-[2.25rem]" data-builder-field="title">{post.title}</h1>
-            {post.publishedAt || author ? <p className="mt-3 mb-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted">{post.publishedAt ? <span>{t("guide.publishedOn")} <time dateTime={post.publishedAt.toISOString()}>{dateFormatter.format(post.publishedAt)}</time></span> : null}{updatedAt ? <span>{t("article.updated")} <time dateTime={updatedAt.toISOString()}>{dateFormatter.format(updatedAt)}</time></span> : null}<AuthorByline author={author} t={t} /></p> : null}
-            {post.excerpt ? <p className="mt-4 mb-0 text-lead text-muted" data-builder-field="excerpt">{post.excerpt}</p> : null}
-            {post.cover ? <Image alt={post.cover.altText ?? post.title} className="mt-7 h-auto w-full rounded-xl border border-line" data-builder-field="cover" height={630} preload fetchPriority="high" sizes="(min-width: 1280px) 48rem, (min-width: 1024px) 60vw, 100vw" src={post.cover.url} width={1200} /> : null}
-            <div className="mt-8" data-builder-field="content"><PostContent altSubject={post.title} document={document} t={t} tocClassName="xl:hidden" /></div>
+            <ArticleHeader author={author} cover={post.cover} coverSizes="(min-width: 1280px) 48rem, (min-width: 1024px) 60vw, 100vw" crumbs={[{ name: t("crumb.support"), path: "/support" }, { name: t("guide.title"), path: "/support/guides" }]} excerpt={post.excerpt} minutes={readingMinutes(post.content)} publishedAt={post.publishedAt} share={false} t={t} title={post.title} topic={category ? { name: category.name } : null} updatedAt={updatedAt} />
+            <div className="article-body" data-builder-field="content"><PostContent altSubject={post.title} document={document} t={t} tocClassName="xl:hidden" /></div>
             {previous || next ? <nav aria-label={t("guide.otherLabel")} className="mt-12 grid gap-3 border-t border-line pt-8 sm:grid-cols-2">
               {previous ? <Link className="guide-pager group" href={previous.href}><span className="guide-pager__label"><ArrowLeft aria-hidden="true" size={16} />{t("guide.previous")}</span><span className="guide-pager__title">{previous.title}</span></Link> : <span aria-hidden="true" className="hidden sm:block" />}
               {next ? <Link className="guide-pager guide-pager--next group" href={next.href}><span className="guide-pager__label">{t("guide.next")}<ArrowRight aria-hidden="true" size={16} /></span><span className="guide-pager__title">{next.title}</span></Link> : null}

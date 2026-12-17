@@ -124,6 +124,8 @@ export type AppearanceEditorOptions = {
   image?: boolean;
   /** Lý do không có ảnh nền (hiện thay cho ô chọn ảnh). */
   imageNote?: string;
+  /** Khi ẩn ô ảnh nền: vẫn cho kéo độ phủ màu lên ảnh của chính phần đó (phần đầu trang kiểu ảnh nền). */
+  overlay?: boolean;
   width?: boolean;
 };
 
@@ -174,6 +176,9 @@ export function AppearanceEditor({ value, onChange, disabled, onUploadingChange,
   const showImage = options.image !== false;
   const showTone = options.toneSelect !== false;
   const showWidth = options.width !== false;
+  const overlaySlider = <AdminHintedField hint="Càng cao ảnh càng mờ, chữ càng dễ đọc. Khoảng 70–85% hợp với phần nhiều chữ; 80% là mặc định." label="Độ phủ màu nền lên ảnh"><label className="admin-field">Độ phủ màu nền lên ảnh: {appearance.backgroundOverlay}%
+    <input className="admin-range" disabled={disabled} max={blockOverlayLimits.max} min={blockOverlayLimits.min} onChange={(event) => onChange({ backgroundOverlay: Number(event.target.value) })} step={5} type="range" value={appearance.backgroundOverlay} />
+  </label></AdminHintedField>;
 
   return <div className="admin-block-look">
     <div className="admin-block-look__controls">
@@ -195,10 +200,11 @@ export function AppearanceEditor({ value, onChange, disabled, onUploadingChange,
 
       {showImage ? <>
         <MediaPicker disabled={disabled} hint="Ảnh phủ kín nền, bên trên là một lớp màu nền để chữ luôn đọc được. Nên dùng ảnh ngang, ít chi tiết." label="Ảnh nền (tùy chọn)" onChange={(backgroundMediaId) => onChange({ backgroundMediaId })} onUploadingChange={onUploadingChange} preview value={appearance.backgroundMediaId} />
-        {appearance.backgroundMediaId ? <AdminHintedField hint="Càng cao ảnh càng mờ, chữ càng dễ đọc. Khoảng 70–85% hợp với phần nhiều chữ." label="Độ phủ màu nền lên ảnh"><label className="admin-field">Độ phủ màu nền lên ảnh: {appearance.backgroundOverlay}%
-          <input className="admin-range" disabled={disabled} max={blockOverlayLimits.max} min={blockOverlayLimits.min} onChange={(event) => onChange({ backgroundOverlay: Number(event.target.value) })} step={5} type="range" value={appearance.backgroundOverlay} />
-        </label></AdminHintedField> : null}
-      </> : options.imageNote ? <p className="admin-help">{options.imageNote}</p> : null}
+        {appearance.backgroundMediaId ? overlaySlider : null}
+      </> : <>
+        {options.imageNote ? <p className="admin-help">{options.imageNote}</p> : null}
+        {options.overlay ? overlaySlider : null}
+      </>}
 
       {showWidth ? <div className="admin-field">
         <span>Độ rộng nội dung: <strong>{appearance.width ? `${width}%` : "Mặc định (100%)"}</strong></span>
@@ -245,7 +251,8 @@ export function BlockAppearanceFields({ block, onChange, disabled, onUploadingCh
     toneSelect: false,
     spacing: false,
     image: hero.data.layout !== "background",
-    imageNote: "Kiểu ảnh nền đã dùng ảnh chính làm nền; màu tự chọn thay cho lớp phủ màu trên ảnh.",
+    imageNote: "Kiểu ảnh nền đã dùng ảnh chính làm nền. Lớp phủ trên ảnh mang màu nền đã chọn (hoặc màu tự chọn); kéo độ phủ để ảnh rõ hơn hay chữ dễ đọc hơn.",
+    overlay: hero.data.layout === "background",
     width: true,
     height: true,
   } : { darkAllowed: blockSupportsDarkTone(block.type), height: true };

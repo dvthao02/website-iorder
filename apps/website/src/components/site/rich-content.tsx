@@ -5,7 +5,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { getT } from "@/lib/messages";
 
 import {
-  richPlainText, richTableOfContents, type BannerHeight, type BannerOverlay, type ImageAlign, type RichDocument, type RichMark, type RichNode,
+  bannerOverlayDefaults, richPlainText, richTableOfContents, type BannerHeight, type BannerOverlay, type ImageAlign, type RichDocument, type RichMark, type RichNode,
 } from "@iorder/shared/server/shared/rich-text";
 
 // Render nội dung soạn thảo bằng React (không chèn HTML thô). Dữ liệu đã được Backend làm sạch,
@@ -35,11 +35,13 @@ const imageAlign: Record<ImageAlign, string> = {
   left: "w-full md:float-left md:mb-3 md:mr-6 md:w-[var(--image-width)]",
   right: "w-full md:float-right md:mb-3 md:ml-6 md:w-[var(--image-width)]",
 };
-const bannerOverlay: Record<BannerOverlay, { layer: string; text: string }> = {
-  dark: { layer: "bg-slate-950/55", text: "text-white" },
-  light: { layer: "bg-white/70", text: "text-slate-950" },
-  none: { layer: "", text: "text-white [text-shadow:0_1px_4px_rgb(0_0_0/0.6)]" },
+// Lớp phủ khối ảnh nền: màu theo kiểu, độ đậm do người soạn kéo (attrs.opacity, %); chưa kéo thì theo mặc định của kiểu.
+const bannerOverlay: Record<BannerOverlay, { layer: string | null; text: string }> = {
+  dark: { layer: "#020617", text: "text-white" },
+  light: { layer: "#ffffff", text: "text-slate-950" },
+  none: { layer: null, text: "text-white [text-shadow:0_1px_4px_rgb(0_0_0/0.6)]" },
 };
+const bannerOpacity = (overlay: BannerOverlay, opacity: number | null | undefined) => (opacity ?? (overlay === "light" ? bannerOverlayDefaults.light : bannerOverlayDefaults.dark)) / 100;
 const bannerHeight: Record<BannerHeight, string> = { short: "min-h-48", medium: "min-h-72", tall: "min-h-[26rem]" };
 
 function children(nodes: RichNode[] | undefined, key: string) {
@@ -72,7 +74,7 @@ function RichNodeView({ node, path, headingId }: { node: RichNode; path: string;
       const overlay = bannerOverlay[node.attrs.overlay] ?? bannerOverlay.dark;
       return <section className={`relative isolate clear-both grid content-center gap-3 overflow-hidden rounded-2xl bg-slate-700 px-6 py-10 text-center md:px-12 ${bannerHeight[node.attrs.height] ?? bannerHeight.medium} ${overlay.text} [&>*]:m-0 [&>*]:pt-0! [&_:is(h2,h3,h4)]:text-current [&_h2]:text-3xl md:[&_h2]:text-4xl [&_blockquote]:border-current [&_blockquote]:bg-transparent [&_blockquote]:text-current`}>
         <Image alt="" className="-z-20 object-cover" fill sizes="(min-width: 768px) 760px, 100vw" src={node.attrs.src} />
-        {overlay.layer ? <span aria-hidden className={`absolute inset-0 -z-10 ${overlay.layer}`} /> : null}
+        {overlay.layer ? <span aria-hidden className="absolute inset-0 -z-10" style={{ background: overlay.layer, opacity: bannerOpacity(node.attrs.overlay, node.attrs.opacity) }} /> : null}
         {children(node.content, path)}
       </section>;
     }

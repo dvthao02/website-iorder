@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 // Đường dẫn tương đối (không dùng "@/"): bài kiểm thử chạy từ thư mục gốc, nơi bí danh "@/" chưa được khai báo.
 import { submitLead, warmLeadToken } from "../../lib/submit-lead";
 import { Field, controlClassName, inputClassName } from "./lead-form";
+import { Message } from "../ui/message";
 import { useT } from "./messages-provider";
 import { PhoneInput } from "./phone-input";
 
@@ -96,7 +97,7 @@ export function InquiryDialog({ equipment, hotline, close }: { equipment: Inquir
             <label aria-hidden="true" className="hidden">Website<input autoComplete="off" name="website" tabIndex={-1} /></label>
             <button className="button button--primary w-full disabled:opacity-60" data-testid="equipment-inquiry-submit" disabled={busy} type="submit">{busy ? t("form.sending") : t("inquiry.submit")}</button>
             <p className="mb-0 flex items-center gap-1.5 text-caption text-faint"><ShieldCheck aria-hidden="true" size={14} />{t("form.privacy")}</p>
-            {message ? <p className="mb-0 text-small font-medium text-accent-rose" role="alert">{message}</p> : null}
+            {message ? <Message role="alert" severity="error" size="small" variant="simple">{message}</Message> : null}
           </form>
           {hotline ? <p className="mb-0 flex flex-wrap items-center gap-x-2 border-t border-line pt-4 text-small text-muted"><Phone aria-hidden="true" size={16} />{t("form.callDirect")} <a className="font-bold text-ink hover:underline" href={`tel:${hotline.replace(/[^\d+]/g, "")}`}>{hotline}</a></p> : null}
         </>}

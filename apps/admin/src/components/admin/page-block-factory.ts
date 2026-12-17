@@ -7,55 +7,67 @@ type BlockType = PageBlock["type"];
 // Khối có loại `Type`; lưới thẻ, quy trình, lĩnh vực và hệ sinh thái chung một dạng dữ liệu nên `type` của dạng đó là cả bốn giá trị.
 type BlockOf<Type extends BlockType> = PageBlock extends infer Block ? Block extends { type: infer Types } ? Type extends Types ? Block : never : never : never;
 
-export const blockGroups = ["Mở đầu", "Giới thiệu", "Bố cục", "Sản phẩm & nội dung", "Tạo niềm tin", "Chuyển đổi", "Văn bản & hình ảnh"] as const;
+// Nhóm xếp theo mạch đọc của một trang từ trên xuống: mở đầu → giới thiệu → sản phẩm → tạo niềm tin → bài viết → chuyển đổi;
+// hai nhóm cuối là công cụ tự do (chữ, ảnh, video và khung nhiều cột) dùng ở bất kỳ đâu.
+export const blockGroups = ["Mở đầu", "Giới thiệu", "Sản phẩm & giải pháp", "Tạo niềm tin", "Tin tức & tài liệu", "Chuyển đổi", "Văn bản & hình ảnh", "Bố cục"] as const;
 export type BlockGroup = (typeof blockGroups)[number];
 export type LibraryBlockOption = { id: string; type: BlockType; label: string; description: string; group: BlockGroup };
 
-// Mỗi nhóm giữ 3–5 lựa chọn. Một vài lựa chọn là biến thể khởi tạo của cùng loại khối,
-// để người soạn chọn đúng kiểu hiển thị ngay từ đầu thay vì thêm rồi tự dò trong phần thiết lập.
+// Mỗi lựa chọn là một kiểu hiển thị website có thật: tên trùng tên kiểu ở tab "Bố cục" của thành phần (đổi kiểu sau khi thêm vẫn nhận ra),
+// mô tả ngắn vừa hai dòng của thẻ trong hộp thoại. Thêm kiểu hiển thị mới (bố cục đầu trang, kiểu thẻ, nguồn danh sách) thì thêm lựa chọn ở đây,
+// biến thể ở `libraryVariants` bên dưới và hình minh họa ở `ui/block-library.tsx`.
 export const libraryBlockOptions: ReadonlyArray<LibraryBlockOption> = [
-  { id: "hero-split", type: "hero", label: "Tiêu đề + ảnh", description: "Chữ trái, ảnh phải; hợp giới thiệu sản phẩm hoặc dịch vụ.", group: "Mở đầu" },
-  { id: "hero-background", type: "hero", label: "Ảnh nền tràn màn hình", description: "Ảnh phủ khung với chữ bên trên; hợp ảnh không gian hoặc công trình.", group: "Mở đầu" },
-  { id: "hero-centered", type: "hero", label: "Tiêu đề căn giữa", description: "Trang ngắn hoặc thông điệp thương hiệu, ảnh nằm phía dưới.", group: "Mở đầu" },
+  { id: "hero-split", type: "hero", label: "Chữ trái, ảnh phải", description: "Tiêu đề, mô tả và nút bên trái, ảnh sản phẩm bên phải.", group: "Mở đầu" },
+  { id: "hero-split-reverse", type: "hero", label: "Ảnh trái, chữ phải", description: "Như trên nhưng ảnh nằm bên trái, chữ bên phải.", group: "Mở đầu" },
+  { id: "hero-background", type: "hero", label: "Ảnh nền tràn màn hình", description: "Ảnh phủ kín khung, chữ đè lên lớp phủ chỉnh được độ đậm.", group: "Mở đầu" },
+  { id: "hero-slider", type: "hero", label: "Trượt nhiều ảnh", description: "Nhiều ảnh banner tự chuyển, có mũi tên và chấm; mỗi ảnh có chữ riêng.", group: "Mở đầu" },
+  { id: "hero-centered", type: "hero", label: "Chữ ở giữa", description: "Tiêu đề căn giữa, ảnh (nếu có) bên dưới; hợp trang ngắn.", group: "Mở đầu" },
 
-  { id: "media-right", type: "media_text", label: "Chữ trái · ảnh phải", description: "Ảnh minh họa nằm bên phải; tiêu đề, mô tả và nút nằm bên trái.", group: "Giới thiệu" },
-  { id: "media-auto", type: "media_text", label: "Ảnh + chữ xen kẽ (ảnh thêm sau)", description: "Thêm nhiều khối liền nhau: ảnh tự đổi bên trái/phải lần lượt; chưa có ảnh vẫn hiện ô giữ chỗ. Mỗi khối đủ tiêu đề, mô tả, danh sách ✓ và hai nút.", group: "Giới thiệu" },
-  { id: "media-left", type: "media_text", label: "Ảnh trái · chữ phải", description: "Ảnh minh họa nằm bên trái; tiêu đề, mô tả và nút nằm bên phải.", group: "Giới thiệu" },
-  { id: "features-compact", type: "features", label: "Lưới lợi ích", description: "Thẻ gọn có biểu tượng, tiêu đề và mô tả ngắn.", group: "Giới thiệu" },
-  { id: "features-visual", type: "features", label: "Lưới thẻ ảnh", description: "Thẻ ảnh phù hợp giới thiệu các mảng sản phẩm hoặc dịch vụ.", group: "Giới thiệu" },
-  { id: "features-gallery", type: "features", label: "Ảnh cửa hàng thực tế", description: "Lưới ảnh các cửa hàng đang dùng iOrder, kèm tên và loại hình; thay cho phần đánh giá.", group: "Tạo niềm tin" },
-  { id: "features-orbit", type: "features", label: "Hệ sinh thái quỹ đạo", description: "Vòng tròn thương hiệu ở giữa, các nhóm giải pháp xếp quanh kèm ảnh sản phẩm.", group: "Giới thiệu" },
-  { id: "features-slider", type: "features", label: "Dải ảnh cửa hàng trượt tự động", description: "Hàng ảnh cửa hàng tự trượt, rê chuột vào ảnh mới hiện tên và mô tả; thay cho phần đánh giá khách hàng.", group: "Tạo niềm tin" },
-  { id: "features-mosaic", type: "features", label: "Hệ sinh thái ảnh ghép", description: "Các ô ảnh lớn xếp hai hàng, tiêu đề đè lên ảnh; rê chuột hiện mô tả và các mục con.", group: "Giới thiệu" },
-  { id: "features-document-slider", type: "features", label: "Giấy tờ trượt (ảnh lớn)", description: "Giấy chứng nhận khổ lớn, tự trượt từng tờ kèm tiêu đề đậm bên dưới; bấm để xem ảnh đầy đủ.", group: "Tạo niềm tin" },
-  { id: "features-document", type: "features", label: "Giấy tờ & chứng nhận", description: "Ảnh bản chụp giấy chứng nhận, giấy phép, công văn trong khung; bấm vào thẻ để xem ảnh lớn.", group: "Tạo niềm tin" },
-  { id: "columns-two", type: "columns", label: "2 cột", description: "Hai cột đều nhau; mỗi cột tự xếp tiêu đề, đoạn văn, ảnh, nút hoặc danh sách.", group: "Bố cục" },
+  { id: "media-right", type: "media_text", label: "Chữ trái · ảnh phải", description: "Tiêu đề, mô tả, danh sách ✓ và nút bên trái, ảnh bên phải.", group: "Giới thiệu" },
+  { id: "media-left", type: "media_text", label: "Ảnh trái · chữ phải", description: "Ảnh bên trái; tiêu đề, mô tả, danh sách ✓ và nút bên phải.", group: "Giới thiệu" },
+  { id: "media-auto", type: "media_text", label: "Ảnh + chữ xen kẽ", description: "Thêm nhiều khối liền nhau, ảnh tự đổi bên; chưa có ảnh vẫn giữ chỗ.", group: "Giới thiệu" },
+  { id: "features-compact", type: "features", label: "Thẻ gọn", description: "Biểu tượng, tiêu đề, mô tả ngắn: lợi ích, tính năng. Nền tối thành hai cột.", group: "Giới thiệu" },
+  { id: "features-visual", type: "features", label: "Thẻ ảnh", description: "Ảnh ngang trên mỗi thẻ; hợp giới thiệu các mảng sản phẩm, dịch vụ.", group: "Giới thiệu" },
+  { id: "features-bento", type: "features", label: "Thẻ lớn nổi bật", description: "Một thẻ ảnh lớn bên trái, bốn thẻ nhỏ bên phải (đúng 5 thẻ).", group: "Giới thiệu" },
+  { id: "process", type: "process", label: "Quy trình ngang", description: "Các bước nối nhau thành một hàng; hợp 3–5 bước ngắn.", group: "Giới thiệu" },
+  { id: "process-stepper", type: "process", label: "Quy trình trượt từng bước", description: "Danh sách bước bên trái, ảnh và mô tả từng bước bên phải.", group: "Giới thiệu" },
+
+  { id: "features-orbit", type: "features", label: "Hệ sinh thái quỹ đạo", description: "Logo ở giữa, các nhóm giải pháp xếp quanh kèm ảnh sản phẩm (3–6 thẻ).", group: "Sản phẩm & giải pháp" },
+  { id: "features-mosaic", type: "features", label: "Ảnh ghép", description: "Ô ảnh lớn xếp hai hàng, tiêu đề đè lên ảnh; rê chuột hiện các mục con.", group: "Sản phẩm & giải pháp" },
+  { id: "features-network", type: "features", label: "Sơ đồ kết nối", description: "Nút iOrder ở giữa nối tới từng thẻ: các phần liên thông dữ liệu.", group: "Sản phẩm & giải pháp" },
+  { id: "collection-software", type: "collection_list", label: "Danh sách phần mềm", description: "Tự lấy phần mềm đã xuất bản; chọn lưới thẻ, catalogue hoặc trình chiếu.", group: "Sản phẩm & giải pháp" },
+  { id: "collection-solution", type: "collection_list", label: "Danh sách giải pháp", description: "Tự lấy giải pháp đã xuất bản; chọn lưới thẻ, catalogue hoặc trình chiếu.", group: "Sản phẩm & giải pháp" },
+  { id: "collection-equipment", type: "collection_list", label: "Danh sách thiết bị", description: "Tự lấy thiết bị đã xuất bản; lưới thiết bị, catalogue hoặc trình chiếu.", group: "Sản phẩm & giải pháp" },
+  { id: "grouped-list", type: "grouped_list", label: "Danh sách theo nhóm", description: "Thẻ theo nhóm ngành, nhóm thiết bị; mỗi thẻ vài mục ngắn và một nút.", group: "Sản phẩm & giải pháp" },
+  { id: "pricing", type: "pricing", label: "Bảng giá", description: "So sánh 1–4 gói: giá, tính năng và nút đăng ký; gói nổi bật được làm to.", group: "Sản phẩm & giải pháp" },
+
+  { id: "stats", type: "stats", label: "Số liệu nổi bật", description: "Con số lớn kèm nhãn: số cửa hàng, đơn hàng, năm kinh nghiệm.", group: "Tạo niềm tin" },
+  { id: "testimonials", type: "testimonials", label: "Cảm nhận khách hàng", description: "Thẻ đánh giá có số sao, lấy từ mục Đối tác & đánh giá.", group: "Tạo niềm tin" },
+  { id: "partners", type: "partners", label: "Logo đối tác", description: "Dải logo đối tác trong CMS; từ 8 logo tự chạy ngang.", group: "Tạo niềm tin" },
+  { id: "customers", type: "partners", label: "Logo khách hàng", description: "Dải logo khách hàng trong CMS; từ 8 logo tự chạy ngang.", group: "Tạo niềm tin" },
+  { id: "features-gallery", type: "features", label: "Ảnh cửa hàng thực tế", description: "Lưới ảnh cửa hàng đang dùng iOrder, tên đè ở chân ảnh.", group: "Tạo niềm tin" },
+  { id: "features-slider", type: "features", label: "Dải ảnh trượt tự động", description: "Hàng ảnh cửa hàng tự trượt, rê chuột hiện tên và mô tả (từ 4 ảnh).", group: "Tạo niềm tin" },
+  { id: "features-document", type: "features", label: "Giấy tờ & chứng nhận", description: "Bản chụp giấy phép, chứng nhận trong khung; bấm xem ảnh lớn.", group: "Tạo niềm tin" },
+  { id: "features-document-slider", type: "features", label: "Giấy tờ trượt (ảnh lớn)", description: "Tờ giấy khổ lớn tự trượt kèm tiêu đề đậm; bấm để xem toàn màn hình.", group: "Tạo niềm tin" },
+
+  { id: "collection-posts", type: "collection_list", label: "Bài viết mới nhất", description: "Tự lấy tin tức mới; lưới thẻ, nổi bật + danh sách hoặc danh sách ngang.", group: "Tin tức & tài liệu" },
+  { id: "collection-guides", type: "collection_list", label: "Hướng dẫn sử dụng", description: "Thẻ gọn các bài hướng dẫn đã xuất bản, kèm ngày cập nhật.", group: "Tin tức & tài liệu" },
+  { id: "collection-downloads", type: "collection_list", label: "Tệp cài đặt", description: "Danh sách tệp tải về, mỗi tệp một dòng, tự gom theo nhóm.", group: "Tin tức & tài liệu" },
+
+  { id: "cta-contact", type: "cta", label: "Kêu gọi liên hệ", description: "Dải màu thương hiệu: một câu ngắn và nút tới trang Liên hệ.", group: "Chuyển đổi" },
+  { id: "cta-trial", type: "cta", label: "Kêu gọi dùng thử", description: "Như trên, nút dẫn tới địa chỉ Đăng ký dùng thử trong Cài đặt.", group: "Chuyển đổi" },
+  { id: "lead-form", type: "lead_form", label: "Biểu mẫu nhận tư vấn", description: "Hotline, email bên trái, form bên phải; gửi về Khách hàng tiềm năng.", group: "Chuyển đổi" },
+  { id: "faq", type: "faq", label: "Câu hỏi thường gặp", description: "Câu hỏi bấm mở câu trả lời; giải đáp băn khoăn trước khi liên hệ.", group: "Chuyển đổi" },
+  { id: "bank-accounts", type: "bank_accounts", label: "Tài khoản ngân hàng", description: "Tài khoản công ty (nhập ở Thông tin website), có nút sao chép số.", group: "Chuyển đổi" },
+
+  { id: "rich-text", type: "rich_text", label: "Đoạn văn bản", description: "Nội dung chữ tự do với tiêu đề tùy chọn, khung đọc vừa mắt.", group: "Văn bản & hình ảnh" },
+  { id: "image", type: "image", label: "Hình ảnh", description: "Ảnh từ thư viện media, có chú thích; nhiều ảnh thì tự chuyển.", group: "Văn bản & hình ảnh" },
+  { id: "video", type: "video", label: "Video YouTube", description: "Dán link YouTube: khung 16:9, tiêu đề và chú thích tùy chọn.", group: "Văn bản & hình ảnh" },
+
+  { id: "columns-two", type: "columns", label: "2 cột", description: "Hai cột đều nhau; mỗi cột tự xếp tiêu đề, đoạn văn, ảnh, nút.", group: "Bố cục" },
   { id: "columns-two-wide", type: "columns", label: "2 cột 60/40", description: "Cột trái rộng hơn: chữ nhiều bên trái, ảnh hoặc nút bên phải.", group: "Bố cục" },
   { id: "columns-three", type: "columns", label: "3 cột", description: "Ba cột đều nhau cho ba ý ngắn song song.", group: "Bố cục" },
-  { id: "columns-four", type: "columns", label: "4 cột", description: "Bốn cột đều nhau; trên máy tính bảng tự xếp hai hàng.", group: "Bố cục" },
-  { id: "process", type: "process", label: "Quy trình ngang", description: "Các bước nối nhau thành một hàng; hợp 3–5 bước ngắn.", group: "Giới thiệu" },
-  { id: "process-stepper", type: "process", label: "Quy trình trượt từng bước", description: "Danh sách bước bên trái, ảnh và mô tả từng bước trượt bên phải.", group: "Giới thiệu" },
-
-  { id: "grouped-list", type: "grouped_list", label: "Danh sách theo nhóm", description: "Nhóm ngành, nhóm thiết bị hoặc các nhu cầu thường gặp.", group: "Sản phẩm & nội dung" },
-  { id: "collection-software", type: "collection_list", label: "Danh sách phần mềm", description: "Tự lấy các phần mềm đã xuất bản từ mục Sản phẩm & Giải pháp.", group: "Sản phẩm & nội dung" },
-  { id: "collection-solution", type: "collection_list", label: "Danh sách giải pháp", description: "Tự lấy các giải pháp đã xuất bản từ mục Sản phẩm & Giải pháp.", group: "Sản phẩm & nội dung" },
-  { id: "pricing", type: "pricing", label: "Bảng giá", description: "So sánh 1–4 gói với tính năng, giá và nút đăng ký.", group: "Sản phẩm & nội dung" },
-
-  { id: "stats", type: "stats", label: "Số liệu nổi bật", description: "Các con số tạo điểm nhấn: cửa hàng, đơn hàng, năm kinh nghiệm…", group: "Tạo niềm tin" },
-  { id: "partners", type: "partners", label: "Logo đối tác", description: "Hiển thị logo đối tác đã quản lý trong CMS.", group: "Tạo niềm tin" },
-  { id: "customers", type: "partners", label: "Logo khách hàng", description: "Hiển thị riêng logo khách hàng đã quản lý trong CMS.", group: "Tạo niềm tin" },
-  { id: "testimonials", type: "testimonials", label: "Cảm nhận khách hàng", description: "Hiển thị đánh giá đã quản lý trong CMS.", group: "Tạo niềm tin" },
-  { id: "bank-accounts", type: "bank_accounts", label: "Tài khoản ngân hàng", description: "Hiện số tài khoản công ty nhập ở Cài đặt website › Thông tin website, có nút sao chép.", group: "Tạo niềm tin" },
-
-  { id: "cta-contact", type: "cta", label: "Kêu gọi liên hệ", description: "Một thông điệp ngắn với nút dẫn tới trang Liên hệ.", group: "Chuyển đổi" },
-  { id: "cta-trial", type: "cta", label: "Kêu gọi dùng thử", description: "Nút dùng địa chỉ Đăng ký dùng thử trong Cài đặt.", group: "Chuyển đổi" },
-  { id: "lead-form", type: "lead_form", label: "Biểu mẫu nhận tư vấn", description: "Khách để lại thông tin, CMS chuyển vào Khách hàng tiềm năng.", group: "Chuyển đổi" },
-  { id: "faq", type: "faq", label: "Câu hỏi thường gặp", description: "Giải đáp các băn khoăn trước khi khách liên hệ.", group: "Chuyển đổi" },
-
-  { id: "rich-text", type: "rich_text", label: "Đoạn văn bản", description: "Nội dung chữ tự do với tiêu đề tùy chọn.", group: "Văn bản & hình ảnh" },
-  { id: "image", type: "image", label: "Hình ảnh", description: "Một ảnh từ thư viện media, có mô tả và chú thích.", group: "Văn bản & hình ảnh" },
-  { id: "video", type: "video", label: "Video YouTube", description: "Video 16:9, tiêu đề và chú thích tùy chọn.", group: "Văn bản & hình ảnh" },
-  { id: "media-story", type: "media_text", label: "Câu chuyện bằng ảnh", description: "Ảnh trái + chữ phải, phù hợp câu chuyện thương hiệu hoặc dự án.", group: "Văn bản & hình ảnh" },
+  { id: "columns-four", type: "columns", label: "4 cột", description: "Bốn cột đều nhau; máy tính bảng hai hàng, điện thoại một cột.", group: "Bố cục" },
 ];
 
 /** Khối mới ở trạng thái bật; `data` được TypeScript kiểm theo đúng loại khối. */
@@ -138,12 +150,13 @@ const libraryVariants: Record<string, () => PageBlock> = {
   "columns-three": () => variant("columns", { columns: [0, 1, 2].map(textColumn) }),
   "columns-four": () => variant("columns", { columns: [0, 1, 2, 3].map(textColumn) }),
   "process-stepper": () => variant("process", { cardStyle: "stepper" }),
+  "hero-split-reverse": () => variant("hero", { layout: "split_reverse" }),
   "hero-background": () => variant("hero", { layout: "background", tone: "dark" }),
+  "hero-slider": () => variant("hero", { layout: "slider" }),
   "hero-centered": () => variant("hero", { layout: "centered" }),
   "media-right": () => variant("media_text", { layout: "image_right" }),
   "media-auto": () => variant("media_text", { layout: "auto", imagePlaceholder: true }),
   "media-left": () => variant("media_text", { layout: "image_left" }),
-  "media-story": () => variant("media_text", { layout: "image_left" }),
   "features-compact": () => variant("features", { cardStyle: "compact" }),
   "features-gallery": () => variant("features", { cardStyle: "gallery", eyebrow: "Khách hàng chia sẻ", title: "Cửa hàng thực tế đang dùng iOrder", items: storeCards(5) }),
   "features-orbit": () => variant("features", { cardStyle: "orbit", title: solutionTitle, items: solutionCards.map(card => ({ ...card, href: null })) }),
@@ -152,8 +165,14 @@ const libraryVariants: Record<string, () => PageBlock> = {
   "features-document": () => variant("features", { cardStyle: "document", eyebrow: "Pháp lý", title: "Giấy tờ và chứng nhận", description: "Các giấy chứng nhận, giấy phép và công văn của công ty.", items: sampleCards([["Giấy chứng nhận 1", "Xem giấy chứng nhận"], ["Giấy chứng nhận 2", "Xem giấy chứng nhận"], ["Giấy chứng nhận 3", "Xem giấy chứng nhận"]]) }),
   "features-mosaic": () => variant("features", { cardStyle: "mosaic", title: solutionTitle, items: mosaicCards.map(card => ({ ...card, href: null })) }),
   "features-visual": () => variant("features", { cardStyle: "visual" }),
+  "features-bento": () => variant("features", { cardStyle: "bento", title: solutionTitle, items: solutionCards.map(({ title, description }) => ({ title, description, href: null })) }),
+  "features-network": () => variant("features", { cardStyle: "network", title: "Mọi phần kết nối trên một nền tảng", items: solutionCards.slice(0, 3).map(card => ({ ...card, href: null })) }),
   "collection-software": () => variant("collection_list", { source: "software", title: "Phần mềm nổi bật" }),
   "collection-solution": () => variant("collection_list", { source: "solution", title: "Giải pháp nổi bật" }),
+  "collection-equipment": () => variant("collection_list", { source: "equipment", title: "Thiết bị bán hàng" }),
+  "collection-posts": () => variant("collection_list", { source: "posts", title: "Bài viết mới nhất", limit: 3 }),
+  "collection-guides": () => variant("collection_list", { source: "guides", title: "Hướng dẫn sử dụng" }),
+  "collection-downloads": () => variant("collection_list", { source: "downloads", title: "Tệp cài đặt" }),
   partners: () => variant("partners", { kind: "partner", title: "Đối tác" }),
   customers: () => variant("partners", { kind: "customer", title: "Khách hàng" }),
   "cta-trial": () => variant("cta", { title: "Sẵn sàng dùng thử?", action: { label: "Đăng ký dùng thử", href: settingLinkHref("trial") } }),

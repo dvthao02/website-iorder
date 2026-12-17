@@ -3,17 +3,19 @@
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { Placeholder } from "@tiptap/extensions";
 import {
-  Bold, Columns3, FileUp, Heading2, Heading3, Heading4, ImagePlus, Italic, LayoutTemplate, Link2, List, ListOrdered,
-  Minus, Pilcrow, Quote, Redo2, RemoveFormatting, Rows3, SquarePlay, Strikethrough, Table as TableIcon,
+  Bold, Columns3, FileUp, Heading2, Heading3, Heading4, ImagePlus, Italic, Link2, List, ListOrdered,
+  Minus, Pilcrow, Plus, Quote, Redo2, RemoveFormatting, Rows3, SquarePlay, Strikethrough, Table as TableIcon,
   Trash2, Underline, Undo2, Unlink, Wallpaper,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { imageMediaAccept } from "@iorder/shared/server/media/media-types";
 
-import type { BannerHeight, BannerOverlay, ImageAlign, RichDocument } from "@iorder/shared/server/shared/rich-text";
+import { bannerOpacityLimits, bannerOverlayDefaults, type BannerHeight, type BannerOverlay, type ImageAlign, type RichDocument } from "@iorder/shared/server/shared/rich-text";
 import { youtubeVideoId, youtubeWatchUrl } from "@iorder/shared/server/shared/youtube";
 import { useAdminConfirm } from "../ui/admin-confirm-dialog";
 import { useAdminToast } from "../ui/admin-feedback";
+import { BlockLibrary } from "../ui/block-library";
+import { contentLibraryGroups, contentLibraryItems, contentLibraryThumbnails, type ContentLibraryValue } from "./content-library";
 import { imageWraps } from "./image-view";
 import { importAccept, importFile } from "./import-content";
 import { richTextExtensions, uploadContentImage as uploadImage } from "./schema";
@@ -60,7 +62,6 @@ export function RichTextEditor({ value, onChange, onImportTitle, placeholder = "
   const imageInput = useRef<HTMLInputElement>(null);
   const bannerInput = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const templateMenu = useRef<HTMLDetailsElement>(null);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -90,7 +91,8 @@ export function RichTextEditor({ value, onChange, onImportTitle, placeholder = "
   };
   const chain = () => editor.chain().focus();
   const imageAttrs = state.image ? editor.getAttributes("image") as { alt: string | null; title: string | null; width: number; align: ImageAlign } : null;
-  const bannerAttrs = state.banner ? editor.getAttributes("imageBanner") as { overlay: BannerOverlay; height: BannerHeight } : null;
+  const bannerAttrs = state.banner ? editor.getAttributes("imageBanner") as { overlay: BannerOverlay; height: BannerHeight; opacity: number | null } : null;
+  const bannerOpacity = bannerAttrs ? bannerAttrs.opacity ?? (bannerAttrs.overlay === "light" ? bannerOverlayDefaults.light : bannerOverlayDefaults.dark) : 0;
   // Ô nhập mô tả/chú thích giữ focus, nên cập nhật thuộc tính ảnh mà không kéo focus về editor.
   const setImageAttrs = (attrs: Record<string, unknown>, focus = true) => (focus ? chain() : editor.chain()).updateAttributes("image", attrs).run();
   const setBannerAttrs = (attrs: Record<string, unknown>) => chain().updateAttributes("imageBanner", attrs).run();
@@ -174,11 +176,20 @@ export function RichTextEditor({ value, onChange, onImportTitle, placeholder = "
   }
 
   async function insertTemplate(id: string) {
-    if (templateMenu.current) templateMenu.current.open = false;
     const template = contentTemplates.find((item) => item.id === id);
     if (!editor || !template) return;
     if (isEmptyDoc(editor)) editor.chain().focus().setContent(template.html, { emitUpdate: true }).run();
     else chain().insertContent(template.html).run();
+  }
+
+  function pickFromLibrary(value: ContentLibraryValue) {
+    if (value.startsWith("template:")) void insertTemplate(value.slice("template:".length));
+    else if (value === "image") imageInput.current?.click();
+    else if (value === "banner") bannerInput.current?.click();
+    else if (value === "video") setVideoDraft("");
+    else if (value === "table") chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+    else if (value === "quote") chain().toggleBlockquote().run();
+    else if (value === "divider") chain().setHorizontalRule().run();
   }
 
   return <div className={disabled ? "admin-rte admin-rte--disabled" : "admin-rte"}>
@@ -214,10 +225,7 @@ export function RichTextEditor({ value, onChange, onImportTitle, placeholder = "
         <ToolButton disabled={locked} label="Xóa bảng" onClick={() => chain().deleteTable().run()}><Trash2 className="admin-rte__danger" size={16} /></ToolButton>
       </> : null}
       <span className="admin-rte__spacer" />
-      {showTemplates ? <details className="admin-rte__menu" ref={templateMenu}>
-        <summary className="admin-rte__tool admin-rte__tool--text" title="Chèn khung bài mẫu"><LayoutTemplate size={16} />Mẫu bài</summary>
-        <div className="admin-rte__menu-list" role="menu">{contentTemplates.map((template) => <button className="admin-rte__menu-item" disabled={locked} key={template.id} onClick={() => void insertTemplate(template.id)} role="menuitem" type="button"><strong>{template.label}</strong><small>{template.description}</small></button>)}</div>
-      </details> : null}
+      <BlockLibrary disabled={locked} groups={showTemplates ? contentLibraryGroups : contentLibraryGroups.filter((group) => group !== "Mẫu bài")} items={contentLibraryItems(showTemplates)} onPick={pickFromLibrary} trigger={{ className: "admin-rte__tool admin-rte__tool--text", icon: <Plus size={16} />, title: "Chèn mẫu bài, hình ảnh, video, bảng hoặc trích dẫn" }} searchPlaceholder="Tìm: mẫu bài, ảnh nền, video…" thumbnails={contentLibraryThumbnails} />
       <ToolButton disabled={locked} label="Nhập từ file Word (.docx), Markdown (.md) hoặc HTML" onClick={() => fileInput.current?.click()}><FileUp size={16} /><span>Nhập file</span></ToolButton>
     </div>
     {linkDraft !== null ? <div className="admin-rte__linkbar">
@@ -248,6 +256,7 @@ export function RichTextEditor({ value, onChange, onImportTitle, placeholder = "
     </div> : null}
     {bannerAttrs ? <div aria-label="Tùy chỉnh khối ảnh nền" className="admin-rte__contextbar" role="group">
       <Segmented disabled={locked} label="Lớp phủ" onChange={(overlay) => setBannerAttrs({ overlay })} options={overlayOptions} value={bannerAttrs.overlay ?? "dark"} />
+      {bannerAttrs.overlay !== "none" ? <label className="admin-rte__field admin-rte__field--range">Độ đậm lớp phủ {bannerOpacity}%<input aria-valuetext={`${bannerOpacity}%`} disabled={locked} max={bannerOpacityLimits.max} min={bannerOpacityLimits.min} onChange={(event) => setBannerAttrs({ opacity: Number(event.target.value) })} step={5} type="range" value={bannerOpacity} /></label> : null}
       <Segmented disabled={locked} label="Chiều cao" onChange={(height) => setBannerAttrs({ height })} options={heightOptions} value={bannerAttrs.height ?? "medium"} />
       <button className="admin-button admin-button--ghost admin-button--sm" disabled={locked} onClick={() => bannerInput.current?.click()} type="button"><Wallpaper size={14} />Đổi ảnh nền</button>
       <button className="admin-button admin-button--ghost admin-button--sm admin-rte__danger" disabled={locked} onClick={() => chain().deleteNode("imageBanner").run()} type="button"><Trash2 size={14} />Xóa khối</button>

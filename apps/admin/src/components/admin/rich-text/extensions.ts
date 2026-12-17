@@ -3,7 +3,7 @@ import type { DOMOutputSpec } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
 import { mergeAttributes, Node, ReactNodeViewRenderer } from "@tiptap/react";
 
-import { imageWidthLimits, videoWidthLimits, type BannerHeight, type BannerOverlay, type ImageAlign } from "@iorder/shared/server/shared/rich-text";
+import { bannerOpacityLimits, imageWidthLimits, videoWidthLimits, type BannerHeight, type BannerOverlay, type ImageAlign } from "@iorder/shared/server/shared/rich-text";
 import { isYoutubeVideoId, youtubeLineVideoId, youtubeThumbnailUrl, youtubeVideoId } from "@iorder/shared/server/shared/youtube";
 import { ImageView } from "./image-view";
 
@@ -105,20 +105,29 @@ export const ImageBanner = Node.create({
       src: { default: null, parseHTML: (element) => element.getAttribute("data-src"), renderHTML: () => ({}) },
       overlay: { default: "dark" satisfies BannerOverlay, parseHTML: (element) => element.getAttribute("data-overlay") ?? "dark", renderHTML: () => ({}) },
       height: { default: "medium" satisfies BannerHeight, parseHTML: (element) => element.getAttribute("data-height") ?? "medium", renderHTML: () => ({}) },
+      // Độ đậm lớp phủ (%); null = mặc định của kiểu lớp phủ.
+      opacity: { default: null, parseHTML: (element) => clampOpacity(element.getAttribute("data-opacity")), renderHTML: () => ({}) },
     };
   },
   parseHTML() {
     return [{ tag: "section[data-image-banner]" }];
   },
   renderHTML({ node, HTMLAttributes }) {
-    const { src, overlay, height } = node.attrs as { src: string | null; overlay: string; height: string };
+    const { src, overlay, height, opacity } = node.attrs as { src: string | null; overlay: string; height: string; opacity: number | null };
     return ["section", mergeAttributes(HTMLAttributes, {
       "data-image-banner": "",
       "data-src": src ?? "",
       "data-overlay": overlay,
       "data-height": height,
       class: `admin-rte-banner admin-rte-banner--${overlay} admin-rte-banner--${height}`,
-      style: src ? `background-image: url("${src}")` : "",
+      ...(opacity === null ? {} : { "data-opacity": opacity }),
+      style: [src ? `background-image: url("${src}")` : "", opacity === null ? "" : `--banner-opacity: ${opacity / 100}`].filter(Boolean).join("; "),
     }), 0];
   },
 });
+
+function clampOpacity(value: string | null) {
+  if (value === null || value.trim() === "" || !Number.isFinite(Number(value))) return null;
+  return Math.min(bannerOpacityLimits.max, Math.max(bannerOpacityLimits.min, Math.round(Number(value))));
+}
+

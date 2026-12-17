@@ -26,4 +26,10 @@ export const contentTemplates: ContentTemplate[] = [
     description: "Ưu đãi, thời gian, điều kiện, cách đăng ký.",
     html: "<p><strong>Ưu đãi:</strong> mô tả ngắn gọn mức giảm/quà tặng.</p><h2>Thời gian áp dụng</h2><p>Từ … đến …</p><h2>Điều kiện</h2><ul><li><p>Đối tượng áp dụng</p></li><li><p>Sản phẩm/gói áp dụng</p></li></ul><h2>Cách đăng ký</h2><ol><li><p>Bước 1</p></li><li><p>Bước 2</p></li></ol>",
   },
+  {
+    id: "announcement",
+    label: "Thông báo",
+    description: "Nội dung, đối tượng áp dụng, thời gian hiệu lực, liên hệ.",
+    html: "<p><strong>Tóm tắt:</strong> thông báo về việc gì, áp dụng từ ngày nào.</p><h2>Nội dung thông báo</h2><p>Nội dung chi tiết của thông báo.</p><h2>Đối tượng áp dụng</h2><ul><li><p>…</p></li></ul><h2>Thời gian hiệu lực</h2><p>Từ … đến …</p><h2>Thông tin liên hệ</h2><p>Hotline, email hoặc bộ phận phụ trách.</p>",
+  },
 ];

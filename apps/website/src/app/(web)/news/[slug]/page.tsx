@@ -1,12 +1,12 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import Image from "next/image";
 import { notFound, permanentRedirect } from "next/navigation";
-import { ChevronRight, Phone } from "lucide-react";
+import { Phone } from "lucide-react";
 
 import { suggestSeoDescription } from "@iorder/shared/server/shared/seo";
 import { ArticleAuthorBox, ArticlePager, ArticleSummary } from "@/components/site/article-extras";
 import { ArticleToc } from "@/components/site/article-toc";
-import { AuthorByline } from "@/components/site/author-byline";
+import { ArticleHeader } from "@/components/site/article-header";
 import { ReadingProgress } from "@/components/site/reading-progress";
 import { articleSummary } from "@/lib/article-summary";
 import { authorMetaUrl, resolvePostAuthor } from "@/lib/author";
@@ -81,20 +81,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
     <main id="noi-dung">
       <div className={`site-container article-page${hasAside ? "" : " article-page--single"}`}>
         <article className="article-main" data-builder-block={builderBlock}>
-          <nav aria-label={t("article.breadcrumb")}><ol className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0 text-small text-muted">
-            {crumbs.slice(0, -1).map((crumb, position) => <li className="flex items-center gap-1.5" key={crumb.path}>{position ? <ChevronRight aria-hidden="true" size={14} /> : null}<Link className="transition hover:text-brand-700" href={crumb.path}>{crumb.name}</Link></li>)}
-          </ol></nav>
-          <h1 className="article-title" data-builder-field="title">{post.title}</h1>
-          <p className="news-meta article-meta">
-            {topic ? <Link className="news-meta__topic hover:underline" href={newsTopicPath(topic.slug)}>{topic.name}</Link> : null}
-            {post.publishedAt ? <time dateTime={post.publishedAt.toISOString()}>{dateFormatter.format(post.publishedAt)}</time> : null}
-            {updatedAt ? <span>{t("article.updated")} <time dateTime={updatedAt.toISOString()}>{dateFormatter.format(updatedAt)}</time></span> : null}
-            <AuthorByline author={author} t={t} />
-            <span>{t("article.readMinutes", { minutes: readingMinutes(post.content) })}</span>
-          </p>
-          {post.excerpt ? <p className="article-lead" data-builder-field="excerpt">{post.excerpt}</p> : null}
-          <ShareLinks />
-          {post.cover ? <Image alt={post.cover.altText ?? post.title} className="article-cover" data-builder-field="cover" height={630} preload fetchPriority="high" sizes="(min-width: 1024px) 760px, 100vw" src={post.cover.url} width={1200} /> : null}
+          <ArticleHeader author={author} cover={post.cover} coverSizes="(min-width: 1024px) 760px, 100vw" crumbs={crumbs.slice(0, -1)} excerpt={post.excerpt} minutes={readingMinutes(post.content)} publishedAt={post.publishedAt} t={t} title={post.title} topic={topic ? { name: topic.name, path: newsTopicPath(topic.slug) } : null} updatedAt={updatedAt} />
           <ArticleSummary points={summary} t={t} />
           {/* Mục lục: máy tính nằm ở cột bên và bám theo khi cuộn; điện thoại là hộp đầu bài. */}
           <div className="article-body" data-builder-field="content"><PostContent altSubject={post.title} document={document} t={t} tocClassName="lg:hidden" /></div>

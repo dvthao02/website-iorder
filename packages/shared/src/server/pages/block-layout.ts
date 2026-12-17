@@ -10,7 +10,7 @@ export type SectionSpacing = "sm" | "md" | "lg";
 // Nền riêng của khối: màu tự chọn và/hoặc ảnh nền (mediaId; website điền imageUrl) phủ lớp màu overlay %.
 export type BlockBackground = { color: string | null; mediaId: string | null; overlay: number; imageUrl?: string | null };
 // `tone` luôn là sắc thái chữ của khối (dark = chữ trắng), kể cả khi khối có nền riêng; `width`: % độ rộng nội dung.
-export type BlockFrame = { tone: SectionSurface; spacing: SectionSpacing; anchor: string | null; width?: number | null; background?: BlockBackground | null; height?: BlockHeight; minHeight?: number; minHeightUnit?: BlockMinHeightUnit; align?: BlockVerticalAlign; hidden?: boolean };
+export type BlockFrame = { overlay?: number; tone: SectionSurface; spacing: SectionSpacing; anchor: string | null; width?: number | null; background?: BlockBackground | null; height?: BlockHeight; minHeight?: number; minHeightUnit?: BlockMinHeightUnit; align?: BlockVerticalAlign; hidden?: boolean };
 
 // Khối mang sẵn nền riêng khi để "Tự động" (số liệu nổi bật là dải nền tối).
 const fixedTone: Partial<Record<PageBlock["type"], SectionSurface>> = { stats: "dark" };
@@ -65,6 +65,8 @@ export function sectionFrame(appearance: Partial<BlockAppearance> | null | undef
     ...(appearance?.hidden ? { hidden: true } : {}),
     width: appearance?.width ?? null,
     background: color || mediaId ? { color, mediaId, overlay: appearance?.backgroundOverlay ?? 80 } : null,
+    // Độ phủ khác mặc định khi khối không có nền riêng: phần đầu trang kiểu "Ảnh nền tràn màn hình" phủ ảnh của chính nó theo độ phủ này.
+    ...(!color && !mediaId && typeof appearance?.backgroundOverlay === "number" && appearance.backgroundOverlay !== 80 ? { overlay: appearance.backgroundOverlay } : {}),
     ...(appearance?.height && appearance.height !== "default" ? { height: appearance.height, ...(appearance.height === "custom" ? (({ value, unit }) => ({ minHeight: value, minHeightUnit: unit }))(resolveCustomHeight(appearance)) : {}), align: appearance.verticalAlign ?? "center" } : {}),
   };
 }

@@ -345,7 +345,6 @@ export const uiMessages = {
   "author.description": "Các bài viết và hướng dẫn của {name} trên iOrder.",
   // Hướng dẫn sử dụng
   "guide.title": "Hướng dẫn sử dụng",
-  "guide.publishedOn": "Đăng ngày",
   "guide.otherLabel": "Bài hướng dẫn khác",
   "guide.previous": "Bài trước",
   "guide.next": "Bài tiếp theo",
