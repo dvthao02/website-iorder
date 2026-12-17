@@ -1,4 +1,5 @@
 import type { PostContentDocument, PublicPostSummary } from "@iorder/shared/server/posts/posts.contract";
+import { keywordKey } from "@iorder/shared/server/seo-keywords/seo-keywords";
 import { richPlainText } from "@iorder/shared/server/shared/rich-text";
 
 import { getPublishedPostSummaries, getTaxonomy } from "@/lib/backend";
@@ -59,4 +60,26 @@ export function relatedNews(posts: PublicPostSummary[], current: { id: string; c
   const topic = current.categories[0]?.slug;
   const same = topic ? others.filter((post) => post.categories.some((category) => category.slug === topic)) : [];
   return [...same, ...others.filter((post) => !same.includes(post))].slice(0, limit);
+}
+
+// Từ quá chung (có trong hầu hết tên sản phẩm/bài viết) không dùng để đoán liên quan.
+const readingStopWords = new Set(["phan", "mem", "quan", "ly", "iorder", "cho", "va", "cua", "cac", "voi", "la", "mot", "nhung", "tu", "tai", "trong", "he", "thong", "giai", "phap", "dich", "vu", "ev"]);
+const readingWords = (text: string) => new Set(keywordKey(text).split(" ").filter((word) => word.length > 1 && !readingStopWords.has(word)));
+
+/**
+ * Bài nên đọc thêm cho một chủ đề (trang sản phẩm, giải pháp, danh sách): chấm theo số từ chung với tiêu đề, thẻ, chuyên mục (tóm tắt tính nửa),
+ * cần ít nhất 2 điểm mới coi là liên quan; mới hơn đứng trước khi bằng điểm. Không đủ bài liên quan thì `related` = false và trả bài mới nhất,
+ * để trang nào cũng có liên kết tới bài viết (Google hay theo liên kết từ trang đã đọc để tìm bài mới).
+ */
+export function pickRelatedReading(posts: PublicPostSummary[], topic: string, limit = 4): { posts: PublicPostSummary[]; related: boolean } {
+  const want = readingWords(topic);
+  const scored = posts.map((post) => {
+    const strong = readingWords([post.title, ...post.tags.map((term) => term.name), ...post.categories.map((term) => term.name)].join(" "));
+    const weak = readingWords(post.excerpt ?? "");
+    let score = 0;
+    for (const word of want) score += strong.has(word) ? 1 : weak.has(word) ? 0.5 : 0;
+    return { post, score };
+  });
+  const related = scored.filter((entry) => entry.score >= 2).sort((a, b) => b.score - a.score).map((entry) => entry.post).slice(0, limit);
+  return related.length >= 2 ? { posts: related, related: true } : { posts: posts.slice(0, limit), related: false };
 }

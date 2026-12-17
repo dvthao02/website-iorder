@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { SiteLink as Link } from "@/components/site/site-link";
 import { ArrowRight, Check, Sparkles, UsersRound } from "lucide-react";
 import type { OfferingContent, OfferingSectionKey } from "@iorder/shared/server/offerings/offering-content.contract";
@@ -19,7 +20,8 @@ type Closing = { title: string; hotline: string | null };
 // tổng quan + tính năng (hai cột) → lợi ích (thẻ) → bảng giá → nội dung liên quan + hỏi đáp (hai cột) → dải tư vấn cuối trang.
 // Mỗi phần một bố cục khác nhau thay vì chuỗi "tiêu đề giữa + hàng thẻ" giống hệt; nền trắng / xanh nhạt xen kẽ.
 // Nền, màu tự chọn, ảnh nền, độ rộng, khoảng cách của từng phần chỉnh ở CMS › Sản phẩm › Giao diện các phần (cùng vỏ chung với khối trang).
-export async function OfferingContent({ content, closing = null }: { content: OfferingContent; closing?: Closing | null }) {
+// `reading`: phần "Đọc thêm" (bài viết liên quan) đặt ngay trước dải tư vấn.
+export async function OfferingContent({ content, closing = null, reading = null }: { content: OfferingContent; closing?: Closing | null; reading?: ReactNode }) {
   const t = await getT();
   const inBuilder = Boolean(await getBuilderPreviewContext());
   const pricing = content.pricing ? resolveSettingLinks(content.pricing, await getExternalLinks()) : null;
@@ -51,6 +53,7 @@ export async function OfferingContent({ content, closing = null }: { content: Of
           : <Link className="feature-card group flex h-full items-center justify-between gap-3 rounded-card border border-line bg-white px-5 py-4 font-semibold text-ink shadow-card hover:text-brand-700" href={item.href}>{item.title}<ArrowRight aria-hidden="true" className="shrink-0 text-brand-600 transition group-hover:translate-x-0.5" size={18} /></Link>}</li>)}</ul>
       </div>
     </FrameSection></BuilderAnchor> : null}
+    {reading}
     {closing && !consultFrame.hidden ? <BuilderAnchor active={inBuilder} index={-12}><ConsultBand description={t("offering.consultText")} frame={consultFrame} hotline={closing.hotline} title={t("offering.consultTitle", { name: closing.title })} /></BuilderAnchor> : null}
   </>;
   return <>
@@ -110,6 +113,7 @@ export async function OfferingContent({ content, closing = null }: { content: Of
     </FrameSection> : null}
 
     {/* Dải tư vấn cuối trang: người đọc hết trang có lối đi tiếp ngay (tư vấn hoặc gọi), hotline lấy từ Cài đặt. */}
+    {reading}
     {closing && !consultFrame.hidden ? <BuilderAnchor active={inBuilder} index={-12}><ConsultBand description={t("offering.consultText")} frame={consultFrame} hotline={closing.hotline} title={t("offering.consultTitle", { name: closing.title })} /></BuilderAnchor> : null}
   </>;
 }

@@ -219,6 +219,12 @@ export const uiMessages = {
   // Phần mềm / giải pháp
   "offering.relatedEyebrow": "Xem thêm",
   "offering.relatedTitle": "Nội dung liên quan",
+  // Phần "Đọc thêm" cuối trang sản phẩm, giải pháp và trang danh sách: bài viết, hướng dẫn liên quan (không đủ thì bài mới nhất).
+  "reading.eyebrow": "Kiến thức & hướng dẫn",
+  "reading.relatedTitle": "Bài viết liên quan",
+  "reading.latestTitle": "Bài viết mới",
+  "reading.allNews": "Tất cả tin tức",
+  "reading.allGuides": "Tất cả hướng dẫn",
   "offering.consultText": "Cho biết mô hình đang vận hành và nội dung cần triển khai; iOrder sẽ trao đổi phương án phù hợp.",
   "offering.consultTitle": "Trao đổi về {name}",
   "offering.overview": "Tổng quan",
