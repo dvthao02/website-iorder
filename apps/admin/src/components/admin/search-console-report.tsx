@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, ExternalLink, RefreshCw } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ExternalLink, RefreshCw, Trash2 } from "lucide-react";
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
@@ -14,6 +14,7 @@ import { DayBars } from "./dashboard-charts";
 import { AdminButton } from "./ui/admin-button";
 import { AdminCard } from "./ui/admin-card";
 import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
+import { useAdminConfirm } from "./ui/admin-confirm-dialog";
 import { useOptionalAdminPermissions } from "./ui/admin-permissions";
 
 // Màn Google Search Console sau khi đã nối: Google thấy website thế nào (lượt hiện/bấm, cụm khách gõ, trang được thấy), trang nào đã có
@@ -130,7 +131,7 @@ function TopPages({ report }: { report: Connected }) {
   </AdminCard>;
 }
 
-function Sitemaps({ report }: { report: Connected }) {
+function Sitemaps({ report, canManage, removing, onRemove }: { report: Connected; canManage: boolean; removing: string | null; onRemove?: (path: string) => void }) {
   return <AdminCard>
     <header><div><h2>Sơ đồ trang đã gửi</h2><p>Danh sách trang website báo cho Google</p></div></header>
     {report.sitemapProblem ? <AdminNotice tone="warning">{report.sitemapProblem}</AdminNotice> : null}
@@ -138,7 +139,12 @@ function Sitemaps({ report }: { report: Connected }) {
       const tone: Tone = item.errors ? "error" : item.warnings ? "warning" : item.lastDownloaded ? "success" : "info";
       const label = item.errors ? `${number.format(item.errors)} lỗi` : item.warnings ? `${number.format(item.warnings)} cảnh báo` : item.lastDownloaded ? "Google đã đọc" : "Chờ Google đọc";
       return <li key={item.path}>
-        <div><a className="admin-link" href={item.path} rel="noreferrer" target="_blank">{item.path}</a><AdminStatusBadge tone={tone}>{label}</AdminStatusBadge></div>
+        <div>
+          <a className="admin-link" href={item.path} rel="noreferrer" target="_blank">{item.path}</a><AdminStatusBadge tone={tone}>{label}</AdminStatusBadge>
+          {!item.current ? <AdminStatusBadge tone="neutral">Sơ đồ cũ</AdminStatusBadge> : null}
+          {!item.current && canManage ? <AdminButton disabled={removing !== null} leadingIcon={<Trash2 aria-hidden="true" />} onClick={() => onRemove?.(item.path)} size="sm" variant="secondary">{removing === item.path ? "Đang gỡ…" : "Gỡ khỏi Google"}</AdminButton> : null}
+        </div>
+        {!item.current ? <small>Không phải sơ đồ trang của website hiện tại (thường còn lại từ website cũ). Gỡ đi để Google khỏi đọc địa chỉ cũ và báo lỗi.</small> : null}
         <small>{item.submitted ? `${number.format(item.submitted)} trang · ` : ""}Gửi lúc {when(item.lastSubmitted) ?? "—"} · {item.lastDownloaded ? `Google đọc lúc ${when(item.lastDownloaded)}` : "Google chưa đọc (thường trong 1–2 ngày)"}</small>
       </li>;
     })}</ul> : !report.sitemapProblem ? <p className="admin-dashboard__empty">Chưa gửi sơ đồ trang nào. Bấm “Làm lại” ở khung Kết nối bằng tài khoản Google để gửi.</p> : null}
@@ -146,7 +152,7 @@ function Sitemaps({ report }: { report: Connected }) {
 }
 
 /** Phần hiển thị thuần của báo cáo (tách để kiểm thử và xem thử không cần Backend). */
-export function SearchConsoleReportView({ report, index, canCheck, checking = false, onCheck, now }: { report: SearchConsoleReport; index: SearchConsoleIndexReport | null; canCheck: boolean; checking?: boolean; onCheck?: () => void; now?: number }) {
+export function SearchConsoleReportView({ report, index, canCheck, checking = false, onCheck, now, removing = null, onRemoveSitemap }: { report: SearchConsoleReport; index: SearchConsoleIndexReport | null; canCheck: boolean; checking?: boolean; onCheck?: () => void; now?: number; removing?: string | null; onRemoveSitemap?: (path: string) => void }) {
   if (report.connection !== "connected") return null;
   return <div className="grid gap-4">
     <AdminCard>
@@ -162,7 +168,7 @@ export function SearchConsoleReportView({ report, index, canCheck, checking = fa
       <TopQueries report={report} />
       <TopPages report={report} />
     </div>
-    <Sitemaps report={report} />
+    <Sitemaps canManage={canCheck} onRemove={onRemoveSitemap} removing={removing} report={report} />
   </div>;
 }
 
@@ -170,6 +176,8 @@ export function SearchConsoleReportView({ report, index, canCheck, checking = fa
 export function SearchConsoleReportSection() {
   const [state, setState] = useState<{ report: SearchConsoleReport; index: SearchConsoleIndexReport | null } | null>(null);
   const [checking, setChecking] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const { confirm } = useAdminConfirm();
   // Mốc thời gian để biết đã được kiểm tra lại chưa (Google giới hạn lượt hỏi); cập nhật sau mỗi lần tải/kiểm tra.
   const [now, setNow] = useState(() => Date.now());
   const autoChecked = useRef(false);
@@ -209,7 +217,21 @@ export function SearchConsoleReportSection() {
     return () => { cancelled = true; };
   }, [canCheck, check]);
 
+  async function removeSitemap(path: string) {
+    if (!await confirm({ title: "Gỡ sơ đồ trang cũ khỏi Google?", message: `Google sẽ thôi đọc ${path}. Website không thay đổi; sơ đồ trang hiện tại vẫn giữ.`, confirmLabel: "Gỡ khỏi Google", tone: "danger" })) return;
+    setRemoving(path);
+    try {
+      await requestAdminJson(`/api/v1/admin/search-console/sitemaps?path=${encodeURIComponent(path)}`, "DELETE", undefined, "Không gỡ được sơ đồ trang.", { cache: "no-store" });
+      setState((current) => current && current.report.connection === "connected" ? { ...current, report: { ...current.report, sitemaps: current.report.sitemaps.filter((item) => item.path !== path) } } : current);
+      show("Đã gỡ sơ đồ trang cũ khỏi Google.", "success");
+    } catch (error) {
+      show(error instanceof AdminApiError ? error.message : "Không kết nối được máy chủ.", "error");
+    } finally {
+      setRemoving(null);
+    }
+  }
+
   if (!state) return <p aria-busy="true" className="admin-dashboard__empty">Đang lấy số liệu từ Google…</p>;
   if (state.report.connection === "error") return <AdminNotice tone="error">{state.report.message}</AdminNotice>;
-  return <SearchConsoleReportView canCheck={canCheck} checking={checking} index={state.index} now={now} onCheck={() => void check()} report={state.report} />;
+  return <SearchConsoleReportView canCheck={canCheck} checking={checking} index={state.index} now={now} onCheck={() => void check()} onRemoveSitemap={(path) => void removeSitemap(path)} removing={removing} report={state.report} />;
 }

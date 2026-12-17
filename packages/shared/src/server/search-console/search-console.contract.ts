@@ -78,8 +78,10 @@ export type SearchConsoleSitemap = {
   isPending: boolean;
   errors: number;
   warnings: number;
-  /** Số trang có trong sơ đồ (Google đếm). */
+  /** Số trang có trong sơ đồ (Google đếm, không tính ảnh). */
   submitted: number;
+  /** Đây là sơ đồ trang hiện tại của website (siteUrl/sitemap.xml); sơ đồ khác thường là của website cũ. */
+  current: boolean;
 };
 
 const count = z.coerce.number().int().catch(0);

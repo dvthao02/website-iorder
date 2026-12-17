@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 
 import { getDb } from "@iorder/shared/db/client";
-import { siteSettings } from "@iorder/shared/db/schema";
+import { auditLogs, siteSettings } from "@iorder/shared/db/schema";
 
 import { parseStoredSetting } from "../settings/stored-setting";
 import { searchConsoleIndexReportSchema, type SearchConsoleIndexReport } from "./search-console.contract";
@@ -21,3 +21,8 @@ export const searchConsoleIndexReportStore = {
       .onConflictDoUpdate({ target: siteSettings.key, set: { value, updatedAt: new Date() } });
   },
 };
+
+/** Ghi nhật ký khi gỡ sơ đồ trang cũ khỏi Search Console (thao tác trên tài khoản Google của chủ website). */
+export async function recordSitemapRemoval(userId: string, path: string) {
+  await getDb().insert(auditLogs).values({ userId, action: "search_console.sitemap_remove", entityType: "site_setting", beforeData: { sitemap: path } });
+}

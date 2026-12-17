@@ -91,6 +91,7 @@ export function requiredAdminPermissions(pathname: string, method: string): CmsP
   if (resource === "builder-preview") return method.toUpperCase() === "POST" ? [...permissionsFor("pages", ["view", "create"]), ...permissionsFor("offerings", ["view", "create"]), ...permissionsFor("equipment", ["view", "create"]), ...permissionsFor("posts", ["view", "create"]), ...listingPageOwnerModules.flatMap(module => permissionsFor(module, ["view"]))] : [];
   // Xem trước bản nháp: route tự kiểm quyền xem đúng module của nội dung; ở đây chỉ cần có quyền xem một trong các module đó.
   // Hỏi Google tình trạng từng trang (màn Google Search Console): chỉ đọc trên Google nhưng tốn lượt gọi, nên cần quyền sửa cài đặt.
+  if (resource === "search-console" && segments[1] === "sitemaps") return method.toUpperCase() === "DELETE" ? permissionsFor("settings", ["update"]) : [];
   if (resource === "search-console" && segments[1] === "index-status") return method.toUpperCase() === "POST" ? permissionsFor("settings", ["update"]) : permissionsFor("settings", ["view"]);
   if (resource === "preview") return method.toUpperCase() === "POST" ? [...permissionsFor("posts", ["view"]), ...permissionsFor("pages", ["view"]), ...permissionsFor("offerings", ["view"]), ...listingPageOwnerModules.flatMap((module) => permissionsFor(module, ["view"]))] : [];
 

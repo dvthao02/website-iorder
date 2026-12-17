@@ -69,6 +69,12 @@ export function searchConsolePeriod(now: Date) {
   return { startDate: vietnamDate(end - (periodDays - 1) * dayMilliseconds), endDate: vietnamDate(end) };
 }
 
+/** Số trang của sơ đồ trang: Google đếm riêng trang (web) và ảnh, video; chỉ lấy trang. */
+export function sitemapPageCount(contents: ReadonlyArray<{ type?: string; submitted?: number }>) {
+  const web = contents.filter((content) => content.type === "web");
+  return (web.length ? web : contents.filter((content) => !content.type)).reduce((sum, content) => sum + (content.submitted ?? 0), 0);
+}
+
 /** Khoảng cùng độ dài liền trước (để so sánh). */
 export function previousPeriod(period: { startDate: string; endDate: string }) {
   const shift = (date: string) => vietnamDate(Date.parse(`${date}T00:00:00Z`) - vietnamOffsetMilliseconds - periodDays * dayMilliseconds);
@@ -210,13 +216,13 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
     return session;
   }
 
-  async function call<T>(token: string, path: string, init?: { body: unknown; timeout?: number }): Promise<T> {
+  async function call<T>(token: string, path: string, init?: { body?: unknown; timeout?: number; method?: "DELETE" }): Promise<T> {
     let response: Response;
     try {
       response = await fetcher(path.startsWith("https://") ? path : `${apiBase}${path}`, {
-        method: init ? "POST" : "GET",
-        headers: { authorization: `Bearer ${token}`, accept: "application/json", ...(init ? { "content-type": "application/json" } : {}) },
-        ...(init ? { body: JSON.stringify(init.body) } : {}),
+        method: init?.method ?? (init?.body !== undefined ? "POST" : "GET"),
+        headers: { authorization: `Bearer ${token}`, accept: "application/json", ...(init?.body !== undefined ? { "content-type": "application/json" } : {}) },
+        ...(init?.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
         cache: "no-store",
         signal: AbortSignal.timeout(init?.timeout ?? requestTimeoutMilliseconds),
       });
@@ -224,7 +230,8 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
       throw new Error("Không kết nối được Google Search Console.");
     }
     if (!response.ok) throw new GoogleApiError(response.status);
-    return await response.json() as T;
+    const text = await response.text();
+    return (text ? JSON.parse(text) : {}) as T;
   }
 
   async function resolveProperty(token: string, email: string) {
@@ -325,8 +332,35 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
     const response = sitemapListResponseSchema.parse(await call(token, `/sites/${encodeURIComponent(property)}/sitemaps`));
     return (response.sitemap ?? []).map((item) => ({
       path: item.path, lastSubmitted: item.lastSubmitted ?? null, lastDownloaded: item.lastDownloaded ?? null, isPending: Boolean(item.isPending),
-      errors: item.errors ?? 0, warnings: item.warnings ?? 0, submitted: (item.contents ?? []).reduce((sum, content) => sum + (content.submitted ?? 0), 0),
+      errors: item.errors ?? 0, warnings: item.warnings ?? 0, submitted: sitemapPageCount(item.contents ?? []),
+      current: Boolean(currentSitemap && item.path === currentSitemap),
     }));
+  }
+
+  let currentSitemap: string | undefined;
+
+  /**
+   * Gỡ một sơ đồ trang cũ khỏi Search Console (ví dụ sitemap của website trước khi làm lại). Chỉ gỡ được sơ đồ đang có trong danh sách
+   * và không phải sơ đồ hiện tại của website. Chỉ bỏ đăng ký trên Google, không đụng tới website.
+   */
+  async function removeSitemap(path: string) {
+    const current = await loadSession().catch((error: unknown) => { throw new SearchConsoleCheckError(explainError(error)); });
+    if (!current) throw new SearchConsoleCheckError("Chưa nối Google Search Console.");
+    try {
+      const token = await current.token();
+      const property = await resolveProperty(token, current.email);
+      const site = await siteUrl().catch(() => null);
+      currentSitemap = site ? new URL("/sitemap.xml", site).toString() : undefined;
+      const listed = await listSitemaps(token, property);
+      const target = listed.find((item) => item.path === path);
+      if (!target) throw new SearchConsoleCheckError("Không thấy sơ đồ trang này trong Search Console.");
+      if (target.current) throw new SearchConsoleCheckError("Đây là sơ đồ trang đang dùng của website, không gỡ.");
+      await call(token, `/sites/${encodeURIComponent(property)}/sitemaps/${encodeURIComponent(path)}`, { method: "DELETE" });
+      cache.delete("report");
+    } catch (error) {
+      if (error instanceof SearchConsoleCheckError) throw error;
+      throw new SearchConsoleCheckError(explainError(error, current.email));
+    }
   }
 
   /** Báo cáo đầy đủ cho màn Google Search Console: số liệu 28 ngày (so với 28 ngày trước), theo ngày, cụm và trang hàng đầu, sơ đồ trang. */
@@ -341,6 +375,7 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
       const property = await resolveProperty(token, current.email);
       const site = await siteUrl().catch(() => null);
       const origin = site ? new URL(site).origin : "";
+      currentSitemap = site ? new URL("/sitemap.xml", site).toString() : undefined;
       const period = searchConsolePeriod(now());
       const [totals, previous, daily, queries, pages, sitemaps] = await Promise.all([
         searchAnalytics(token, property, period),
@@ -449,5 +484,5 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
     return pendingDiagnosis;
   }
 
-  return { getOverview, getPageQueries, diagnose, getReport, checkIndex, getIndexReport: readIndexReport, getPageIndex };
+  return { getOverview, getPageQueries, diagnose, getReport, checkIndex, getIndexReport: readIndexReport, getPageIndex, removeSitemap };
 }

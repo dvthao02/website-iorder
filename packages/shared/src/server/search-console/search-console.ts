@@ -2,7 +2,7 @@ import { getCmsSecret } from "../secrets/secrets";
 import { getPublishingConfig } from "../settings/publishing.service";
 import { searchConsoleOAuthSession } from "./search-console.connect";
 import { parseSitemapXml } from "./search-console.index";
-import { searchConsoleIndexReportStore } from "./search-console.report.repository";
+import { recordSitemapRemoval, searchConsoleIndexReportStore } from "./search-console.report.repository";
 import { createSearchConsoleService, defaultReadFile } from "./search-console.service";
 
 export { SearchConsoleCheckError } from "./search-console.service";
@@ -52,3 +52,8 @@ export const checkSearchConsoleIndex = service.checkIndex;
 export const getSearchConsoleIndexReport = service.getIndexReport;
 /** Tình trạng trên Google của một trang (từ lần hỏi gần nhất). */
 export const getSearchConsolePageIndex = service.getPageIndex;
+/** Gỡ sơ đồ trang cũ (không phải sitemap.xml hiện tại) khỏi Search Console. */
+export async function removeSearchConsoleSitemap(path: string, userId: string) {
+  await service.removeSitemap(path);
+  await recordSitemapRemoval(userId, path);
+}
