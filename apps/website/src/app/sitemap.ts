@@ -14,6 +14,8 @@ import { isSitemapEligible } from "@iorder/shared/server/shared/content-seo";
 export const revalidate = 0;
 
 const catalogByType = { software: "software", solution: "solutions" } as const;
+// Trang thẻ không vào sitemap (danh sách bài trùng với chuyên mục, Google hay coi là nội dung mỏng); vẫn mở được và Google vẫn gặp qua liên kết trong bài.
+const sitemapCategoryMinPosts = 3;
 // Mọi URL public là một Trang: chỉ liệt kê trang đã xuất bản. Trang hệ thống dùng route riêng
 // (publicPath), trang website nhánh dưới đường dẫn của nhánh (vd. /ev), trang tự tạo khác dưới /pages/{slug}; phần neo trong trang khác (#) không có URL riêng.
 function pagePath(slug: string) { const path = pagePublicPath(slug); return path.includes("#") ? null : path; }
@@ -34,11 +36,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Danh sách sản phẩm của website nhánh là route riêng; có Trang CMS <tiền tố>products (vd. ev-products) thì trang đó đã nằm trong phần Trang ở trên.
     ...branchSites.filter(site => site.hasProducts && equipment.some(item => branchOfEquipmentSlug(item.slug)?.id === site.id) && !pages.some(page => page.slug === branchProductsPageSlug(site))).map(site => ({ url: url(branchProductsPath(site), siteUrl) })),
     ...equipment.filter(item => isSitemapEligible(item.seo)).map(item => ({ url: url(equipmentPublicPath(item.slug), siteUrl), lastModified: item.updatedAt, ...withImage(item.coverUrl, siteUrl) })),
-    // Chuyên mục/thẻ chưa có bài nào là trang mỏng (và đã đặt noindex): không đưa vào sitemap.
-    ...taxonomy.categories.filter(category => posts.some(post => post.categories.some(term => term.slug === category.slug))).map(category => ({ url: url(`/news/category/${category.slug}`, siteUrl), lastModified: category.updatedAt })),
+    // Chuyên mục ít bài là trang mỏng (chủ yếu lặp lại tiêu đề, mô tả của bài): chỉ đưa chuyên mục đủ bài vào sitemap để Google dồn sức đọc bài thật.
+    ...taxonomy.categories.filter(category => posts.filter(post => post.categories.some(term => term.slug === category.slug)).length >= sitemapCategoryMinPosts).map(category => ({ url: url(`/news/category/${category.slug}`, siteUrl), lastModified: category.updatedAt })),
     // Trang tác giả: chỉ tác giả đã bật trang và có bài đang hiển thị (cùng điều kiện với chính trang).
     ...authors.map(author => ({ url: url(`/author/${author.slug}`, siteUrl), lastModified: author.updatedAt })),
-    ...taxonomy.tags.filter(tag => posts.some(post => post.tags.some(term => term.slug === tag.slug))).map(tag => ({ url: url(`/news/tag/${tag.slug}`, siteUrl), lastModified: tag.updatedAt })),
     ...offeringLists.flatMap((items, index) => items.filter(item => isSitemapEligible(item.seo)).map(item => ({ url: url(`/${Object.values(catalogByType)[index]}/${item.slug}`, siteUrl), lastModified: item.publishedAt ?? undefined, ...withImage(item.cover?.url, siteUrl) }))),
   ];
 }
