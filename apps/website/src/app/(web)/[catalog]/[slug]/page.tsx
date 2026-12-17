@@ -112,7 +112,7 @@ export default async function OfferingDetailPage({ params }: OfferingDetailPageP
           <ChipList items={offering.content.tags.map(tag => ({ key: tag, text: tag }))} field="tags" label={t("offering.relatedTopics")} />
         </DetailHero>
         </BuilderAnchor>}
-        <OfferingContent closing={{ title: offering.title, hotline: profile?.hotline ?? null }} content={offering.content} reading={inBuilder ? null : <RelatedReading topic={[offering.title, offering.content.category, ...offering.content.tags, offering.summary].filter(Boolean).join(" ")} />} />
+        <OfferingContent closing={{ title: offering.title, hotline: profile?.hotline ?? null }} content={offering.content} reading={inBuilder ? null : <RelatedReading topic={[offering.title, offering.content.category, ...offering.content.tags].filter(Boolean).join(" ")} />} />
       </main>
     </>
   );

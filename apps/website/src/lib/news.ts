@@ -63,7 +63,7 @@ export function relatedNews(posts: PublicPostSummary[], current: { id: string; c
 }
 
 // Từ quá chung (có trong hầu hết tên sản phẩm/bài viết) không dùng để đoán liên quan.
-const readingStopWords = new Set(["phan", "mem", "quan", "ly", "iorder", "cho", "va", "cua", "cac", "voi", "la", "mot", "nhung", "tu", "tai", "trong", "he", "thong", "giai", "phap", "dich", "vu", "ev"]);
+const readingStopWords = new Set(["phan", "mem", "quan", "ly", "iorder", "cho", "va", "cua", "cac", "voi", "la", "mot", "nhung", "tu", "tai", "trong", "he", "thong", "giai", "phap", "dich", "vu", "ev", "doanh", "nghiep", "moi", "ngay"]);
 const readingWords = (text: string) => new Set(keywordKey(text).split(" ").filter((word) => word.length > 1 && !readingStopWords.has(word)));
 
 /**
