@@ -4,7 +4,7 @@ import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, ExternalLink, Refresh
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
-  searchConsoleIndexCheckGapMinutes, searchConsoleIndexReportSchema, searchConsoleIndexStatuses,
+  searchConsoleIndexCheckGapMinutes, searchConsoleIndexReportSchema, searchConsoleIndexStatuses, searchConsoleRangeDays,
   type SearchConsoleIndexItem, type SearchConsoleIndexReport, type SearchConsoleIndexStatus, type SearchConsoleRangeDays, type SearchConsoleReport, type SearchConsoleTotals,
 } from "@iorder/shared/server/search-console/search-console.contract";
 
@@ -12,6 +12,7 @@ import { AdminApiError, requestAdminJson } from "../../lib/admin-api";
 import { trendAxisLabel, trendFullLabel } from "../../lib/analytics-format";
 import { BarRow } from "./analytics-status";
 import { SeriesPanels, type ChartPoint, type ChartSeries } from "./search-console-chart";
+import { rangeLabels, SearchConsoleConnectionStrip, SearchConsolePageHeader, SearchConsoleRangeMenu, type SearchConsoleConnectionInfo } from "./search-console-header";
 import { AdminButton } from "./ui/admin-button";
 import { AdminCard } from "./ui/admin-card";
 import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
@@ -32,8 +33,8 @@ const dateTime = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeSty
 const shortDate = (value: string) => value.split("-").reverse().join("/");
 const when = (value: string | null) => value ? dateTime.format(new Date(value)) : null;
 
-export const rangeLabels: Record<SearchConsoleRangeDays, string> = { 7: "7 ngày", 28: "28 ngày", 90: "3 tháng", 180: "6 tháng", 365: "12 tháng" };
-const ranges = Object.keys(rangeLabels).map(Number) as SearchConsoleRangeDays[];
+export { rangeLabels };
+const ranges = searchConsoleRangeDays;
 
 const metricMeta: Record<MetricKey, { label: string; format: (value: number) => string; lowerIsBetter?: boolean }> = {
   clicks: { label: "Lượt nhấp", format: (value) => number.format(Math.round(value)) },
@@ -101,10 +102,7 @@ function PerformanceCard({ report, days, loading, onRange }: { report: Connected
     <header>
       <div>
         <h2>Hiệu suất trên Google Tìm kiếm</h2>
-        <p>{shortDate(report.period.startDate)} – {shortDate(report.period.endDate)} · Google cập nhật chậm 2–3 ngày · {report.property}</p>
-      </div>
-      <div aria-label="Khoảng thời gian" className="admin-range-filter" role="group">
-        {ranges.map((value) => <button aria-pressed={value === days} className="admin-range-filter__item" disabled={loading} key={value} onClick={() => onRange(value)} type="button">{rangeLabels[value]}</button>)}
+        <p>{rangeLabels[days]} qua: {shortDate(report.period.startDate)} – {shortDate(report.period.endDate)} · {report.property}</p>
       </div>
     </header>
     <div aria-busy={loading} className="admin-gsc-performance__body" data-loading={loading || undefined}>
@@ -280,9 +278,21 @@ export function SearchConsoleReportView({ report, index, canCheck, checking = fa
   </div>;
 }
 
-/** Tải báo cáo theo khoảng đã chọn; lần đầu chưa hỏi tình trạng trang thì tự hỏi (nếu có quyền) để màn không trống. */
-export function SearchConsoleReportSection() {
-  const [state, setState] = useState<{ report: SearchConsoleReport; index: SearchConsoleIndexReport | null } | null>(null);
+type Loaded = { report: SearchConsoleReport; index: SearchConsoleIndexReport | null };
+
+async function loadReport(days: SearchConsoleRangeDays, refresh = false): Promise<Loaded> {
+  const body = await requestAdminJson(`/api/v1/admin/search-console?report=1&days=${days}${refresh ? "&refresh=1" : ""}`, "GET", undefined, "Không lấy được báo cáo Google Search Console.", { cache: "no-store" }) as { report?: SearchConsoleReport; index?: unknown } | null;
+  const index = searchConsoleIndexReportSchema.safeParse(body?.index);
+  return { report: body?.report ?? { connection: "error", message: "Không lấy được báo cáo Google Search Console." }, index: index.success ? index.data : null };
+}
+
+/**
+ * Tải báo cáo theo khoảng đã chọn; lần đầu chưa hỏi tình trạng trang thì tự hỏi (nếu có quyền) để màn không trống.
+ * Vẽ luôn phần đầu màn (khoảng thời gian áp cho mọi số liệu) và dải "Đã kết nối" kèm nút đồng bộ lại.
+ */
+export function SearchConsoleReportSection({ connection }: { connection: SearchConsoleConnectionInfo }) {
+  const [state, setState] = useState<Loaded | null>(null);
+  const [syncing, setSyncing] = useState(false);
   const [days, setDays] = useState<SearchConsoleRangeDays>(28);
   // Khoảng của báo cáo đang hiện; khác khoảng vừa chọn nghĩa là đang tải (giữ báo cáo cũ mờ đi, không nháy trống).
   const [loadedDays, setLoadedDays] = useState<SearchConsoleRangeDays | null>(null);
@@ -319,18 +329,15 @@ export function SearchConsoleReportSection() {
 
   useEffect(() => {
     let cancelled = false;
-    requestAdminJson(`/api/v1/admin/search-console?report=1&days=${days}`, "GET", undefined, "Không lấy được báo cáo Google Search Console.", { cache: "no-store" })
-      .then((body) => {
+    loadReport(days)
+      .then(({ report, index }) => {
         if (cancelled) return;
-        const value = body as { report?: SearchConsoleReport; index?: unknown } | null;
-        const index = searchConsoleIndexReportSchema.safeParse(value?.index);
-        const report = value?.report ?? { connection: "error" as const, message: "Không lấy được báo cáo Google Search Console." };
         // Đổi khoảng mà Google lỗi thì giữ báo cáo đang xem và báo bằng thông báo nổi, không xóa cả màn.
         if (report.connection === "error" && shown.current) { show(report.message, "error"); setDays(lastDays.current); return; }
         shown.current = report.connection === "connected";
         lastDays.current = days;
-        setState({ report, index: index.success ? index.data : null });
-        if (report.connection === "connected" && !index.success && canCheck && !autoChecked.current) { autoChecked.current = true; void check(true); }
+        setState({ report, index });
+        if (report.connection === "connected" && !index && canCheck && !autoChecked.current) { autoChecked.current = true; void check(true); }
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -341,6 +348,22 @@ export function SearchConsoleReportSection() {
       .finally(() => { if (!cancelled) setLoadedDays(lastDays.current); });
     return () => { cancelled = true; };
   }, [canCheck, check, days, show]);
+
+  // Lấy mới số liệu của khoảng đang xem từ Google (bỏ bản nhớ tạm); lỗi thì giữ số liệu đang hiện.
+  async function sync() {
+    setSyncing(true);
+    try {
+      const loaded = await loadReport(days, true);
+      if (loaded.report.connection === "error") { show(loaded.report.message, "error"); return; }
+      setState((current) => ({ report: loaded.report, index: loaded.index ?? current?.index ?? null }));
+      show("Đã đồng bộ số liệu mới nhất từ Google.", "success");
+    } catch (error) {
+      show(error instanceof AdminApiError ? error.message : "Không kết nối được máy chủ.", "error");
+    } finally {
+      setSyncing(false);
+      setNow(Date.now());
+    }
+  }
 
   async function removeSitemap(path: string) {
     if (!await confirm({ title: "Gỡ sơ đồ trang cũ khỏi Google?", message: `Google sẽ thôi đọc ${path}. Website không thay đổi; sơ đồ trang hiện tại vẫn giữ.`, confirmLabel: "Gỡ khỏi Google", tone: "danger" })) return;
@@ -356,7 +379,13 @@ export function SearchConsoleReportSection() {
     }
   }
 
-  if (!state) return <p aria-busy="true" className="admin-dashboard__empty">Đang lấy số liệu từ Google…</p>;
-  if (state.report.connection === "error") return <AdminNotice tone="error">{state.report.message}</AdminNotice>;
-  return <SearchConsoleReportView canCheck={canCheck} checking={checking} days={days} index={state.index} loading={loading} now={now} onCheck={() => void check()} onRange={setDays} onRemoveSitemap={(path) => void removeSitemap(path)} removing={removing} report={state.report} />;
+  const report = state?.report.connection === "connected" ? state.report : null;
+  const sitemap = report?.sitemaps.find((item) => item.current)?.path ?? connection.sitemap;
+  return <div className="grid gap-4">
+    <SearchConsolePageHeader actions={report ? <SearchConsoleRangeMenu days={days} disabled={loading || syncing} onChange={setDays} period={report.days === days ? report.period : undefined} /> : null} />
+    <SearchConsoleConnectionStrip connection={{ ...connection, sitemap }} onSync={report ? () => void sync() : undefined} syncedAt={report?.fetchedAt ?? null} syncing={syncing || loading} />
+    {!state ? <p aria-busy="true" className="admin-dashboard__empty">Đang lấy số liệu từ Google…</p>
+      : state.report.connection === "error" ? <AdminNotice tone="error">{state.report.message}</AdminNotice>
+      : <SearchConsoleReportView canCheck={canCheck} checking={checking} days={days} index={state.index} loading={loading} now={now} onCheck={() => void check()} onRange={setDays} onRemoveSitemap={(path) => void removeSitemap(path)} removing={removing} report={state.report} />}
+  </div>;
 }

@@ -10,7 +10,8 @@ export const runtime = "nodejs";
 
 // Chỉ đọc số liệu tìm kiếm từ Google Search Console. Cùng quyền với màn "Kiểm tra xuất bản" (settings.view); proxy đã kiểm
 // quyền theo đường dẫn, ở đây kiểm lại cho chắc. Không có tham số: tổng quan 28 ngày. ?path=/news/ten-bai: cụm khách gõ để thấy trang đó.
-// ?report=1: báo cáo của màn Google Search Console (số liệu 28 ngày, theo ngày, cụm/trang hàng đầu, sơ đồ trang) kèm lần hỏi tình trạng từng trang gần nhất.
+// ?report=1: báo cáo của màn Google Search Console (số liệu 28 ngày, theo ngày, cụm/trang hàng đầu, sơ đồ trang) kèm lần hỏi tình trạng từng trang gần nhất;
+// thêm &refresh=1 (nút "Đồng bộ lại") để lấy mới từ Google thay vì bản nhớ tạm.
 // ?diagnose=1: "Kiểm tra kết nối" của màn Cài đặt Google Search Console (email tài khoản dịch vụ, website nó thấy, thuộc tính, lý do chưa nối được).
 // Khóa tài khoản dịch vụ chỉ nằm ở tiến trình này, không bao giờ có trong phản hồi.
 async function handleGET(request: Request) {
@@ -25,7 +26,7 @@ async function handleGET(request: Request) {
     // ?days=7|28|90|180|365: khoảng xem (mặc định 28 như Google).
     const days = searchConsoleRangeSchema.safeParse(params.get("days") ?? 28);
     if (!days.success) return NextResponse.json({ error: { code: "INVALID_INPUT", message: "Khoảng ngày không hợp lệ." } }, { status: 400 });
-    const [report, index] = await Promise.all([getSearchConsoleReport(days.data), getSearchConsoleIndexReport()]);
+    const [report, index] = await Promise.all([getSearchConsoleReport(days.data, { refresh: params.get("refresh") === "1" }), getSearchConsoleIndexReport()]);
     return NextResponse.json({ report, index });
   }
   const path = params.get("path");

@@ -20,6 +20,8 @@ const cacheTtlMilliseconds = 6 * 3_600_000;
 const errorTtlMilliseconds = 60_000;
 /** Báo cáo ở màn Google Search Console: sơ đồ trang đổi trong ngày nên nhớ ngắn hơn số liệu tìm kiếm. */
 const reportTtlMilliseconds = 30 * 60_000;
+/** "Đồng bộ lại" bỏ qua bộ nhớ tạm, trừ khi vừa lấy trong chừng này (bấm liên tục không gọi Google liên tục). */
+const reportRefreshGapMilliseconds = 60_000;
 /** Hỏi tình trạng từng trang: tối đa chừng này trang mỗi lần, chừng này yêu cầu cùng lúc (Google cho 600 lượt/phút, 2.000 lượt/ngày). */
 const maxInspections = 200;
 const inspectionConcurrency = 6;
@@ -365,10 +367,10 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
   }
 
   /** Báo cáo đầy đủ cho màn Google Search Console: số liệu `days` ngày (so với khoảng cùng độ dài liền trước), theo ngày, cụm và trang hàng đầu, sơ đồ trang. */
-  async function getReport(days: number = periodDays): Promise<SearchConsoleReport> {
+  async function getReport(days: number = periodDays, options: { refresh?: boolean } = {}): Promise<SearchConsoleReport> {
     await syncCmsSource();
     const cacheKey = days === periodDays ? "report" : `report:${days}`;
-    const cached = fresh<SearchConsoleReport>(cacheKey, reportTtlMilliseconds) ?? fresh<SearchConsoleReport>(`${cacheKey}:error`, errorTtlMilliseconds);
+    const cached = fresh<SearchConsoleReport>(cacheKey, options.refresh ? reportRefreshGapMilliseconds : reportTtlMilliseconds) ?? fresh<SearchConsoleReport>(`${cacheKey}:error`, errorTtlMilliseconds);
     if (cached) return cached;
     try {
       const current = await loadSession();
@@ -394,6 +396,7 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
         topQueries: [...queryRows].sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions).slice(0, 10),
         topPages, opportunities: buildOpportunities(queryRows),
         sitemaps: "items" in sitemaps ? sitemaps.items : [], ...("problem" in sitemaps ? { sitemapProblem: sitemaps.problem } : {}),
+        fetchedAt: now().toISOString(),
       };
       remember(cacheKey, result);
       return result;

@@ -13,6 +13,7 @@ import { AdminCard } from "./ui/admin-card";
 import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
 import { useOptionalAdminPermissions } from "./ui/admin-permissions";
 import { SearchConsoleGoogleCard } from "./search-console-google-card";
+import { SearchConsolePageHeader, type SearchConsoleConnectionInfo } from "./search-console-header";
 import { SearchConsoleReportSection } from "./search-console-report";
 
 type Configured = Extract<SearchConsoleDiagnosis, { configured: true }>;
@@ -70,7 +71,7 @@ export function SearchConsoleSettingsView({ diagnosis, checking = false, onCheck
   onCopyEmail?: (email: string) => void;
   /** Khung "Kết nối bằng tài khoản Google" (cách dễ nhất), đứng đầu màn. */
   googleCard?: ReactNode;
-  /** Báo cáo khi đã nối được (search-console-report.tsx). */
+  /** Báo cáo khi đã nối được (search-console-report.tsx), tự vẽ phần đầu màn kèm khoảng thời gian và dải trạng thái kết nối. */
   report?: ReactNode;
 }) {
   const { canOpenPath } = useOptionalAdminPermissions();
@@ -114,7 +115,7 @@ export function SearchConsoleSettingsView({ diagnosis, checking = false, onCheck
     </AdminCard>}
   </>;
   // Đã nối được: báo cáo lên đầu, phần kết nối thu gọn bên dưới (mở ra khi cần đăng nhập lại hay kiểm tra).
-  return connected && report ? <ConnectedLayout email={email} report={report}>{body}</ConnectedLayout> : <div className="grid gap-4">{body}</div>;
+  return connected && report ? <ConnectedLayout email={email} report={report}>{body}</ConnectedLayout> : <div className="grid gap-4"><SearchConsolePageHeader />{body}</div>;
 }
 
 function ConnectedLayout({ email, report, children }: { email?: string; report: ReactNode; children: ReactNode }) {
@@ -125,6 +126,12 @@ function ConnectedLayout({ email, report, children }: { email?: string; report: 
       <div className="grid gap-4">{children}</div>
     </details>
   </div>;
+}
+
+/** Website, tài khoản và sơ đồ trang cho dải "Đã kết nối" (sơ đồ trang đúng như Google đọc thì báo cáo thay sau khi tải). */
+function connectionInfo(configured: Configured): SearchConsoleConnectionInfo {
+  const website = configured.websiteUrl ?? null;
+  return { website, email: configured.email ?? null, sitemap: website && URL.canParse(website) ? new URL("/sitemap.xml", website).toString() : null };
 }
 
 type CheckResult = { ok: true; diagnosis: SearchConsoleDiagnosis } | { ok: false; message: string };
@@ -175,7 +182,7 @@ export function SearchConsoleSettings() {
     try { await navigator.clipboard.writeText(email); show("Đã sao chép email tài khoản dịch vụ.", "success"); } catch { show("Không sao chép được. Hãy bôi đen email rồi sao chép thủ công.", "error"); }
   }, [show]);
 
-  if (state.status === "loading") return <p aria-busy="true" className="admin-dashboard__empty">Đang kiểm tra kết nối…</p>;
-  if (state.status === "error") return <div className="grid gap-4"><SearchConsoleGoogleCard onChanged={() => void recheck()} /><div className="grid gap-3"><AdminNotice tone="error">{state.message}</AdminNotice><div><AdminButton disabled={checking} onClick={() => void check()} variant="secondary">Thử lại</AdminButton></div></div></div>;
-  return <SearchConsoleSettingsView checking={checking} diagnosis={state.diagnosis} googleCard={<SearchConsoleGoogleCard onChanged={() => void recheck()} />} onCheck={() => void check()} onCopyEmail={(email) => void copyEmail(email)} report={<SearchConsoleReportSection />} />;
+  if (state.status === "loading") return <div className="grid gap-4"><SearchConsolePageHeader /><p aria-busy="true" className="admin-dashboard__empty">Đang kiểm tra kết nối…</p></div>;
+  if (state.status === "error") return <div className="grid gap-4"><SearchConsolePageHeader /><SearchConsoleGoogleCard onChanged={() => void recheck()} /><div className="grid gap-3"><AdminNotice tone="error">{state.message}</AdminNotice><div><AdminButton disabled={checking} onClick={() => void check()} variant="secondary">Thử lại</AdminButton></div></div></div>;
+  return <SearchConsoleSettingsView checking={checking} diagnosis={state.diagnosis} googleCard={<SearchConsoleGoogleCard onChanged={() => void recheck()} />} onCheck={() => void check()} onCopyEmail={(email) => void copyEmail(email)} report={state.diagnosis.configured ? <SearchConsoleReportSection connection={connectionInfo(state.diagnosis)} /> : undefined} />;
 }

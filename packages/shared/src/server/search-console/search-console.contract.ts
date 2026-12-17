@@ -127,6 +127,8 @@ export type SearchConsoleReport =
     sitemaps: SearchConsoleSitemap[];
     /** Không đọc được danh sách sơ đồ trang (phần còn lại vẫn có). */
     sitemapProblem?: string;
+    /** Lúc lấy số liệu này từ Google (ISO); báo cáo được nhớ tạm nên có thể sớm hơn lúc mở màn. */
+    fetchedAt?: string;
   };
 
 /**
