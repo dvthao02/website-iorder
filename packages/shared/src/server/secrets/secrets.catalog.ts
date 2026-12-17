@@ -63,6 +63,11 @@ const normalizers: Record<SecretKey, (raw: string) => NormalizedSecret> = {
     if (value.length < 20 || value.length > 2000 || /\s/.test(value)) throw new SecretValidationError("Token làm mới không hợp lệ.");
     return { value, hint: "Đã kết nối" };
   },
+  search_console_refresh_token(raw) {
+    const value = raw.trim();
+    if (value.length < 20 || value.length > 2000 || /\s/.test(value)) throw new SecretValidationError("Token làm mới không hợp lệ.");
+    return { value, hint: "Đã kết nối" };
+  },
 };
 
 export function normalizeSecret(key: SecretKey, raw: string) {

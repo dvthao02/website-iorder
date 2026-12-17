@@ -38,6 +38,11 @@ export type SearchConsoleDependencies = {
    * Không truyền thì chỉ đọc biến môi trường như trước.
    */
   cmsSecret?: (key: "google_service_account" | "search_console_property") => Promise<string | undefined>;
+  /**
+   * Kết nối bằng "Đăng nhập Google" ở màn Google Search Console (search-console.connect.ts). Có thì dùng trước khóa nhập ở CMS;
+   * biến môi trường của tài khoản dịch vụ vẫn thắng.
+   */
+  oauthSession?: () => Promise<{ email: string; token: () => Promise<string> } | undefined>;
 };
 
 export const defaultReadFile = (path: string) => readFileFromDisk(path, "utf8");
@@ -106,9 +111,9 @@ class SearchConsoleSetupError extends Error {
 
 type Entry<T> = { value: T; at: number };
 
-type SessionInfo = { key: ServiceAccountKey; token: () => Promise<string>; source: "file" | "json" | "cms" };
+type SessionInfo = { email: string; token: () => Promise<string>; source: "file" | "json" | "cms" | "oauth" };
 
-export function createSearchConsoleService({ fetch: fetcher, env, now, readFile, siteUrl, cmsSecret }: SearchConsoleDependencies) {
+export function createSearchConsoleService({ fetch: fetcher, env, now, readFile, siteUrl, cmsSecret, oauthSession }: SearchConsoleDependencies) {
   let session: Promise<SessionInfo | undefined> | undefined;
   const cache = new Map<string, Entry<unknown>>();
   // Chữ ký của phần cấu hình đang lấy từ CMS: đổi khóa/thuộc tính ở CMS thì xóa số liệu đã nhớ để lần sau dùng khóa mới ngay.
@@ -120,7 +125,8 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
 
   async function syncCmsSource() {
     if (!cmsSecret) return;
-    const signature = envKeyConfigured() ? "env" : `${(await cmsSecret("google_service_account")) ?? ""}|${(await cmsSecret("search_console_property")) ?? ""}`;
+    const oauth = await oauthSession?.().catch(() => undefined);
+    const signature = envKeyConfigured() ? "env" : `${oauth ? `oauth:${oauth.email}` : (await cmsSecret("google_service_account")) ?? ""}|${(await cmsSecret("search_console_property")) ?? ""}`;
     if (cmsSignature !== undefined && cmsSignature !== signature) cache.clear();
     cmsSignature = signature;
   }
@@ -128,7 +134,7 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
   function buildSession(raw: string, source: SessionInfo["source"]): SessionInfo {
     let key: ServiceAccountKey;
     try { key = parseServiceAccountKey(raw); } catch (error) { throw new SearchConsoleSetupError(error instanceof Error ? error.message : "Khóa tài khoản dịch vụ không hợp lệ."); }
-    return { key, token: createTokenProvider({ fetch: fetcher, now, key }), source };
+    return { email: key.clientEmail, token: createTokenProvider({ fetch: fetcher, now, key }), source };
   }
 
   async function loadCmsSession(): Promise<SessionInfo | undefined> {
@@ -138,9 +144,15 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
     return cmsSession.info;
   }
 
+  async function loadOAuthOrCmsSession(): Promise<SessionInfo | undefined> {
+    const oauth = await oauthSession?.();
+    if (oauth) return { email: oauth.email, token: oauth.token, source: "oauth" };
+    return loadCmsSession();
+  }
+
   function loadSession() {
-    // Biến môi trường luôn thắng; chưa đặt thì dùng khóa nhập ở CMS (xét lại mỗi lần vì Super Admin có thể vừa đổi khóa).
-    if (!envKeyConfigured()) return loadCmsSession();
+    // Biến môi trường luôn thắng; chưa đặt thì dùng kết nối "Đăng nhập Google", rồi tới khóa nhập ở CMS (xét lại mỗi lần vì Super Admin có thể vừa đổi).
+    if (!envKeyConfigured()) return loadOAuthOrCmsSession();
     session ??= (async () => {
       const inline = env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim();
       const file = env.GOOGLE_SERVICE_ACCOUNT_FILE?.trim();
@@ -200,7 +212,7 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
   }
 
   async function failure(error: unknown, context: string, key: string) {
-    const email = await loadSession().then((current) => current?.key.clientEmail, () => undefined);
+    const email = await loadSession().then((current) => current?.email, () => undefined);
     const message = explainError(error, email);
     logger.warn(`Search Console: ${context}`, { message });
     remember(`${key}:error`, { connection: "error", message });
@@ -215,7 +227,7 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
       const current = await loadSession();
       if (!current) return { connection: "not_configured" };
       const token = await current.token();
-      const property = await resolveProperty(token, current.key.clientEmail);
+      const property = await resolveProperty(token, current.email);
       const period = searchConsolePeriod(now());
       const [totalsResponse, queriesResponse] = await Promise.all([
         searchAnalytics(token, property, period),
@@ -250,7 +262,7 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
       const site = await siteUrl();
       if (!site) throw new SearchConsoleSetupError("Chưa đặt địa chỉ website trong Cài đặt “Tên miền & SEO” nên chưa hỏi Google về từng trang được.");
       const token = await current.token();
-      const property = await resolveProperty(token, current.key.clientEmail);
+      const property = await resolveProperty(token, current.email);
       const period = searchConsolePeriod(now());
       const response = await searchAnalytics(token, property, {
         ...period, dimensions: ["query"], rowLimit: 10,
@@ -266,7 +278,7 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
     }
   }
 
-  const keySource = (current?: SessionInfo): "file" | "json" | "cms" => current?.source ?? (env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim() ? "json" : env.GOOGLE_SERVICE_ACCOUNT_FILE?.trim() ? "file" : "cms");
+  const keySource = (current?: SessionInfo): SessionInfo["source"] => current?.source ?? (env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim() ? "json" : env.GOOGLE_SERVICE_ACCOUNT_FILE?.trim() ? "file" : "cms");
   const propertyFromSetting = async () => Boolean(await propertyOverride());
 
   /** Cho màn Cài đặt Google Search Console và lệnh `pnpm gsc:check`: cấu hình đã đủ chưa, tài khoản thấy những website nào, thuộc tính nào được chọn. Không đọc từ bộ nhớ đệm. */
@@ -274,7 +286,7 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
     try {
       const current = await loadSession();
       if (!current) return { configured: false };
-      const email = current.key.clientEmail;
+      const email = current.email;
       const site = await siteUrl().catch(() => null);
       try {
         const token = await current.token();

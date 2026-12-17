@@ -1,5 +1,6 @@
 import { getCmsSecret } from "../secrets/secrets";
 import { getPublishingConfig } from "../settings/publishing.service";
+import { searchConsoleOAuthSession } from "./search-console.connect";
 import { createSearchConsoleService, defaultReadFile } from "./search-console.service";
 
 export type { SearchConsoleOverview, SearchConsolePageQueries, SearchConsoleQuery, SearchConsoleOpportunity } from "./search-console.contract";
@@ -14,6 +15,8 @@ const service = createSearchConsoleService({
   siteUrl: async () => (await getPublishingConfig()).siteUrl,
   // Khóa nhập ở CMS (đã mã hóa trong database); chỉ dùng khi biến môi trường chưa đặt.
   cmsSecret: getCmsSecret,
+  // Kết nối bằng "Đăng nhập Google" ở màn Google Search Console: dùng trước khóa nhập ở CMS.
+  oauthSession: searchConsoleOAuthSession,
 });
 
 /** Tổng quan 28 ngày: tổng lượt hiện/bấm, cụm hay gõ nhất và cơ hội cải thiện. Chỉ đọc. */

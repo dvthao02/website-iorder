@@ -4,7 +4,7 @@ import { z } from "zod";
 // schema, không import gì của Node. Giá trị khóa KHÔNG bao giờ nằm trong kiểu nào ở đây: trạng thái chỉ có "đã đặt/chưa đặt" và gợi ý không bí mật.
 
 // `gmail_refresh_token` do luồng "Kết nối Gmail" tự ghi sau khi Google cấp quyền (không có ô nhập, không thuộc thẻ công cụ nào).
-export const secretKeys = ["google_service_account", "search_console_property", "umami_api_url", "umami_website_id", "umami_api_key", "google_oauth_client_id", "google_oauth_client_secret", "gmail_refresh_token"] as const;
+export const secretKeys = ["google_service_account", "search_console_property", "umami_api_url", "umami_website_id", "umami_api_key", "google_oauth_client_id", "google_oauth_client_secret", "gmail_refresh_token", "search_console_refresh_token"] as const;
 export type SecretKey = (typeof secretKeys)[number];
 
 /** Mỗi công cụ ngoài là một thẻ ở CMS gồm nhiều biến kết nối. Thêm công cụ mới = thêm khóa vào secretKeys, secretMetas, bộ kiểm tra ở secrets.catalog.ts và một dòng ở đây. */
@@ -93,6 +93,14 @@ export const secretMetas: Record<SecretKey, SecretMeta> = {
     key: "gmail_refresh_token",
     label: "Gmail: token làm mới",
     description: "Do CMS tự lưu khi bấm Kết nối Gmail; không nhập tay.",
+    input: "text",
+    exposeValue: false,
+    envNames: [],
+  },
+  search_console_refresh_token: {
+    key: "search_console_refresh_token",
+    label: "Google Search Console: token làm mới",
+    description: "Do CMS tự lưu khi bấm Đăng nhập Google ở màn Google Search Console; không nhập tay.",
     input: "text",
     exposeValue: false,
     envNames: [],

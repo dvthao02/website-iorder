@@ -63,6 +63,12 @@ async function sendScheduledNotification() {
   try { await submitPublishedUrls(paths); } catch (error) { logger.warn("Không báo được IndexNow.", { error }); }
 }
 
+/** Làm mới cache website ngay trong yêu cầu đang chạy (không đợi `after`), cho việc cần thấy thay đổi trên website trước khi làm bước tiếp. */
+export async function refreshPublicWebsiteNow() {
+  revalidateNextPath("/", "layout");
+  return notifyPublishWeb();
+}
+
 export function revalidatePath(path: string, type?: "page" | "layout") {
   revalidateNextPath(path, type);
   if (!type) refreshedPaths.add(path);

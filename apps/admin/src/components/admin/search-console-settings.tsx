@@ -2,7 +2,7 @@
 
 import { Copy, RefreshCw } from "lucide-react";
 import Link from "next/link";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { AdminApiError, requestAdminJson } from "../../lib/admin-api";
 
@@ -12,6 +12,7 @@ import { AdminButton } from "./ui/admin-button";
 import { AdminCard } from "./ui/admin-card";
 import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
 import { useOptionalAdminPermissions } from "./ui/admin-permissions";
+import { SearchConsoleGoogleCard } from "./search-console-google-card";
 
 type Configured = Extract<SearchConsoleDiagnosis, { configured: true }>;
 
@@ -43,55 +44,66 @@ function Sites({ sites }: { sites: Configured["sites"] }) {
   return <ul className="m-0 grid list-none gap-0.5 p-0">{sites.map((site) => <li key={site.siteUrl}>{site.siteUrl}{site.permissionLevel ? <small className="admin-text-muted whitespace-nowrap"> · {permissionLabels[site.permissionLevel] ?? site.permissionLevel}</small> : null}</li>)}</ul>;
 }
 
+function ConnectionDetails({ configured, emailBlock, viaGoogleLogin }: { configured: Configured; emailBlock: ReactNode; viaGoogleLogin: boolean }) {
+  return <dl className="admin-description-list">
+    <div><dt>{viaGoogleLogin ? "Tài khoản Google" : "Tài khoản dịch vụ"}</dt><dd>{emailBlock ?? "—"}</dd></div>
+    <div><dt>Website khai trong CMS</dt><dd>{configured.websiteUrl ?? "Chưa đặt"}<span className="block"><Link className="admin-link" href="/admin/seo">Sửa ở Tên miền &amp; SEO</Link></span></dd></div>
+    <div><dt>Thuộc tính đang dùng</dt><dd>{configured.property ?? "—"}{configured.propertyFromSetting ? <small className="admin-text-muted block">Đặt cố định bằng SEARCH_CONSOLE_PROPERTY</small> : null}</dd></div>
+    <div><dt>Nối bằng</dt><dd>{configured.source === "oauth" ? "Đăng nhập Google (khung trên)" : configured.source === "file" ? "Tệp trên máy chủ (GOOGLE_SERVICE_ACCOUNT_FILE)" : configured.source === "cms" ? "CMS (đã mã hóa, nhập ở Kết nối ngoài & API)" : "Biến GOOGLE_SERVICE_ACCOUNT_JSON"}</dd></div>
+    <div><dt>Website tài khoản này thấy</dt><dd><Sites sites={configured.sites} /></dd></div>
+  </dl>;
+}
+
 /** Phần hiển thị thuần của màn (tách khỏi việc tải dữ liệu để kiểm thử được). */
-export function SearchConsoleSettingsView({ diagnosis, checking = false, onCheck, onCopyEmail }: {
+export function SearchConsoleSettingsView({ diagnosis, checking = false, onCheck, onCopyEmail, googleCard }: {
   diagnosis: SearchConsoleDiagnosis;
   checking?: boolean;
   onCheck?: () => void;
   onCopyEmail?: (email: string) => void;
+  /** Khung "Kết nối bằng tài khoản Google" (cách dễ nhất), đứng đầu màn. */
+  googleCard?: ReactNode;
 }) {
   const { canOpenPath } = useOptionalAdminPermissions();
   const status = searchConsoleStatus(diagnosis);
   const configured = diagnosis.configured ? diagnosis : undefined;
   const email = configured?.email;
   const connected = Boolean(configured && !configured.problem);
+  const viaGoogleLogin = configured?.source === "oauth";
   const emailBlock = email
     ? <span className="inline-flex flex-wrap items-center gap-2"><code>{email}</code>{onCopyEmail ? <AdminButton leadingIcon={<Copy aria-hidden="true" />} onClick={() => onCopyEmail(email)} size="sm" variant="secondary">Sao chép</AdminButton> : null}</span>
     : null;
 
   return <div className="grid gap-4">
+    {googleCard}
     <AdminCard>
       <header>
-        <div><h2>Kết nối Google Search Console</h2><p>Chỉ đọc: CMS không thay đổi gì trên Google.</p></div>
+        <div><h2>Kiểm tra đọc số liệu</h2><p>CMS chỉ đọc số liệu tìm kiếm; không sửa gì trên Google ngoài các bước ở khung trên.</p></div>
         <span className="inline-flex items-center gap-2"><AdminStatusBadge tone={status.tone}>{status.label}</AdminStatusBadge>
           <AdminButton disabled={checking} leadingIcon={<RefreshCw aria-hidden="true" />} onClick={onCheck} variant="secondary">{checking ? "Đang kiểm tra…" : "Kiểm tra kết nối"}</AdminButton></span>
       </header>
 
-      {!configured ? <AdminNotice tone="info">Chưa nối. Làm 5 bước bên dưới rồi bấm “Kiểm tra kết nối”. Khóa là bí mật, Super Admin nhập ở <IntegrationsLink canOpen={canOpenPath("/admin/integrations")} />.</AdminNotice> : null}
+      {!configured ? <AdminNotice tone="info">Chưa nối. Cách dễ nhất là bấm “Đăng nhập Google” ở khung trên.</AdminNotice> : null}
       {configured?.problem ? <div className="mb-3"><AdminNotice tone="error">{configured.problem}</AdminNotice></div> : null}
       {connected && configured ? <div className="mb-3"><AdminNotice tone="success">{configured.sampleQueries
         ? <>Đã nối được: Google trả về {configured.sampleQueries} cụm tìm kiếm mẫu{configured.period ? ` (${dateFormat(configured.period.startDate)} – ${dateFormat(configured.period.endDate)})` : ""}. Xem số liệu ở thẻ “Cơ hội trên Google” trong <Link className="admin-link" href="/admin">Bảng điều khiển</Link>.</>
         : <>Đã nối được, nhưng Google chưa có cụm tìm kiếm nào trong khoảng ngày này. Website mới thường cần vài ngày đến vài tuần.</>}</AdminNotice></div> : null}
 
-      {configured ? <dl className="admin-description-list">
-        <div><dt>Tài khoản dịch vụ</dt><dd>{emailBlock ?? "—"}</dd></div>
-        <div><dt>Website khai trong CMS</dt><dd>{configured.websiteUrl ?? "Chưa đặt"}<span className="block"><Link className="admin-link" href="/admin/seo">Sửa ở Tên miền &amp; SEO</Link></span></dd></div>
-        <div><dt>Thuộc tính đang dùng</dt><dd>{configured.property ?? "—"}{configured.propertyFromSetting ? <small className="admin-text-muted block">Đặt cố định bằng SEARCH_CONSOLE_PROPERTY</small> : null}</dd></div>
-        <div><dt>Khóa được đặt bằng</dt><dd>{configured.source === "file" ? "Tệp trên máy chủ (GOOGLE_SERVICE_ACCOUNT_FILE)" : configured.source === "cms" ? "CMS (đã mã hóa, nhập ở Kết nối ngoài & API)" : "Biến GOOGLE_SERVICE_ACCOUNT_JSON"}</dd></div>
-        <div><dt>Website tài khoản này thấy</dt><dd><Sites sites={configured.sites} /></dd></div>
-      </dl> : null}
+      {configured ? <ConnectionDetails configured={configured} emailBlock={emailBlock} viaGoogleLogin={viaGoogleLogin} /> : null}
     </AdminCard>
 
-    <AdminCard>
-      <header><div><h2>Cách nối (làm một lần)</h2><p>Bước 1–3 làm trên Google; bước 4 nhờ Super Admin hoặc người quản trị máy chủ.</p></div></header>
-      <ol className="m-0 grid max-w-[90ch] list-decimal gap-2.5 pl-5 text-[13px]">
+    {viaGoogleLogin ? null : <AdminCard>
+      <details>
+      <summary className="admin-link">Cách khác cho người kỹ thuật: tài khoản dịch vụ (khóa JSON)</summary>
+      <p className="admin-text-muted mt-2 text-[13px]">Chỉ cần khi không muốn dùng “Đăng nhập Google”. Bước 1–3 làm trên Google; bước 4 nhờ Super Admin hoặc người quản trị máy chủ.</p>
+      <ol className="m-0 mt-2 grid max-w-[90ch] list-decimal gap-2.5 pl-5 text-[13px]">
         <li><strong>Thêm website vào Search Console.</strong> Vào Google Search Console, thêm website, chọn loại “Tên miền” và xác minh bằng bản ghi TXT trong DNS (đừng xóa bản ghi sau đó). Gửi sơ đồ <code>sitemap.xml</code>.</li>
         <li><strong>Tạo tài khoản dịch vụ.</strong> Vào Google Cloud Console, tạo project, bật “Google Search Console API”, tạo Service Account rồi tạo khóa dạng JSON và tải về.</li>
         <li><strong>Cho tài khoản đó xem dữ liệu.</strong> Trong Search Console: Cài đặt → Người dùng và quyền → Thêm người dùng. Dán email của tài khoản dịch vụ {emailBlock ?? <>(dạng <code>…@….iam.gserviceaccount.com</code>)</>}, chọn quyền <strong>Hạn chế</strong>. Nếu sau này báo lỗi 403 mới nâng lên Đầy đủ.</li>
-        <li><strong>Đặt khóa.</strong> Cách dễ nhất: Super Admin vào <IntegrationsLink canOpen={canOpenPath("/admin/integrations")} />, chọn tệp JSON và nhập lại mật khẩu của mình (cần máy chủ đã đặt <code>SECRETS_MASTER_KEY</code>). Hoặc người quản trị máy chủ đặt <code>GOOGLE_SERVICE_ACCOUNT_FILE</code> (đường dẫn tới tệp JSON, để ngoài thư mục dự án) hay <code>GOOGLE_SERVICE_ACCOUNT_JSON</code> (nội dung tệp trên một dòng, dùng cho Docker) rồi khởi động lại Backend; biến môi trường luôn thắng. Khóa là bí mật: không gửi qua chat hay đưa lên git.</li>
+        <li><strong>Đặt khóa.</strong> Super Admin vào <IntegrationsLink canOpen={canOpenPath("/admin/integrations")} />, chọn tệp JSON và nhập lại mật khẩu của mình (cần máy chủ đã đặt <code>SECRETS_MASTER_KEY</code>). Hoặc người quản trị máy chủ đặt <code>GOOGLE_SERVICE_ACCOUNT_FILE</code> (đường dẫn tới tệp JSON, để ngoài thư mục dự án) hay <code>GOOGLE_SERVICE_ACCOUNT_JSON</code> (nội dung tệp trên một dòng, dùng cho Docker) rồi khởi động lại Backend; biến môi trường luôn thắng. Khóa là bí mật: không gửi qua chat hay đưa lên git.</li>
         <li><strong>Kiểm tra.</strong> Bấm “Kiểm tra kết nối” ở trên. Thiếu gì màn này sẽ nói cách sửa. Số liệu thật thường có sau 2–3 ngày.</li>
       </ol>
-    </AdminCard>
+      </details>
+    </AdminCard>}
   </div>;
 }
 
@@ -122,6 +134,12 @@ export function SearchConsoleSettings() {
     return () => { cancelled = true; };
   }, []);
 
+  // Sau khi đăng nhập/ngắt Google: kiểm lại phần đọc số liệu, không báo toast (khung Google đã báo).
+  const recheck = useCallback(async () => {
+    const result = await requestDiagnosis();
+    if (result.ok) setState({ status: "ready", diagnosis: result.diagnosis });
+  }, []);
+
   const check = useCallback(async () => {
     setChecking(true);
     const result = await requestDiagnosis();
@@ -138,6 +156,6 @@ export function SearchConsoleSettings() {
   }, [show]);
 
   if (state.status === "loading") return <p aria-busy="true" className="admin-dashboard__empty">Đang kiểm tra kết nối…</p>;
-  if (state.status === "error") return <div className="grid gap-3"><AdminNotice tone="error">{state.message}</AdminNotice><div><AdminButton disabled={checking} onClick={() => void check()} variant="secondary">Thử lại</AdminButton></div></div>;
-  return <SearchConsoleSettingsView checking={checking} diagnosis={state.diagnosis} onCheck={() => void check()} onCopyEmail={(email) => void copyEmail(email)} />;
+  if (state.status === "error") return <div className="grid gap-4"><SearchConsoleGoogleCard onChanged={() => void recheck()} /><div className="grid gap-3"><AdminNotice tone="error">{state.message}</AdminNotice><div><AdminButton disabled={checking} onClick={() => void check()} variant="secondary">Thử lại</AdminButton></div></div></div>;
+  return <SearchConsoleSettingsView checking={checking} diagnosis={state.diagnosis} googleCard={<SearchConsoleGoogleCard onChanged={() => void recheck()} />} onCheck={() => void check()} onCopyEmail={(email) => void copyEmail(email)} />;
 }

@@ -48,7 +48,7 @@ export type SearchConsoleDiagnosis =
   | {
     configured: true;
     /** Khóa được đặt bằng tệp (GOOGLE_SERVICE_ACCOUNT_FILE), nội dung JSON (GOOGLE_SERVICE_ACCOUNT_JSON) hay do Super Admin nhập ở CMS (đã mã hóa). */
-    source: "file" | "json" | "cms";
+    source: "file" | "json" | "cms" | "oauth";
     email?: string;
     /** Địa chỉ website đã khai ở Cài đặt "Tên miền & SEO". */
     websiteUrl: string | null;

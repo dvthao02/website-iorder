@@ -29,13 +29,13 @@ export function createPkcePair() {
   return { verifier, challenge: createHash("sha256").update(verifier).digest("base64url") };
 }
 
-export function buildAuthorizationUrl(input: { clientId: string; redirectUri: string; state: string; challenge: string; loginHint?: string }) {
+export function buildAuthorizationUrl(input: { clientId: string; redirectUri: string; state: string; challenge: string; loginHint?: string; scopes?: readonly string[] }) {
   const url = new URL(googleAuthUrl);
   url.search = new URLSearchParams({
     client_id: input.clientId,
     redirect_uri: input.redirectUri,
     response_type: "code",
-    scope: gmailScopes.join(" "),
+    scope: (input.scopes ?? gmailScopes).join(" "),
     // offline + consent: luôn nhận token làm mới (không có consent thì lần kết nối lại có thể không trả token).
     access_type: "offline",
     prompt: "consent",
@@ -73,13 +73,17 @@ async function postForm(fetchFn: FetchFunction, url: string, form: Record<string
   return payload ?? {};
 }
 
-export async function exchangeAuthorizationCode(fetchFn: FetchFunction, input: { clientId: string; clientSecret: string; redirectUri: string; code: string; verifier: string }) {
+/** Quyền bắt buộc phải được tích ở màn cấp quyền của Google (mặc định: gửi thư Gmail) và lời nhắc khi thiếu. */
+export type RequiredGoogleScopes = { scopes: readonly string[]; message: string };
+const gmailRequiredScopes: RequiredGoogleScopes = { scopes: [gmailSendScope], message: "Bạn chưa cấp quyền gửi thư. Bấm Kết nối lại và giữ nguyên ô “Gửi email thay mặt bạn”." };
+
+export async function exchangeAuthorizationCode(fetchFn: FetchFunction, input: { clientId: string; clientSecret: string; redirectUri: string; code: string; verifier: string }, required: RequiredGoogleScopes = gmailRequiredScopes) {
   const payload = await postForm(fetchFn, googleTokenUrl, {
     grant_type: "authorization_code", code: input.code, redirect_uri: input.redirectUri, client_id: input.clientId, client_secret: input.clientSecret, code_verifier: input.verifier,
   });
   const scopes = typeof payload.scope === "string" ? payload.scope.split(/\s+/) : [];
-  // Màn cấp quyền của Google cho bỏ tick từng quyền: thiếu quyền gửi thư thì kết nối không có ích.
-  if (!scopes.includes(gmailSendScope)) throw new GoogleOAuthError("Bạn chưa cấp quyền gửi thư. Bấm Kết nối lại và giữ nguyên ô “Gửi email thay mặt bạn”.", "SCOPE_MISSING");
+  // Màn cấp quyền của Google cho bỏ tick từng quyền: thiếu quyền bắt buộc thì kết nối không có ích.
+  if (!required.scopes.every((scope) => scopes.includes(scope))) throw new GoogleOAuthError(required.message, "SCOPE_MISSING");
   if (typeof payload.refresh_token !== "string" || !payload.refresh_token) throw new GoogleOAuthError("Google không trả token làm mới. Thu hồi quyền của ứng dụng ở myaccount.google.com/permissions rồi kết nối lại.", "NO_REFRESH_TOKEN");
   const email = emailFromIdToken(payload.id_token);
   if (!email) throw new GoogleOAuthError("Google không trả địa chỉ email của tài khoản.", "BAD_RESPONSE");

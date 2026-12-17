@@ -2468,4 +2468,12 @@
     .admin-keyword-targets > div { grid-template-columns: 1fr; gap: 2px; }
     .admin-keyword-coverage li { grid-template-columns: 1fr; }
   }
+
+  /* Màn Google Search Console: các bước CMS tự làm sau khi đăng nhập Google. */
+  .admin-gsc-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .admin-gsc-steps li { display: flex; align-items: flex-start; gap: 10px; }
+  .admin-gsc-steps li > svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--cms-muted); }
+  .admin-gsc-steps li[data-done] > svg { color: var(--cms-status-success-text); }
+  .admin-gsc-steps li > div { display: grid; gap: 2px; }
+  .admin-gsc-steps small { color: var(--cms-muted); font-size: var(--cms-text-sm); }
 }
