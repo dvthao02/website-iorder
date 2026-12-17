@@ -39,16 +39,17 @@ async function handlePUT(request: Request, { params }: BranchSiteRouteProps) {
   }
 }
 
-// Xóa hẳn nội dung của nhánh: module settings không có quyền xóa nên chỉ Super Admin (admin-permission.ts).
+// Xóa hẳn nội dung của nhánh, hoặc gỡ nhánh đã xóa khỏi danh sách (mode "list"): module settings không có quyền xóa nên chỉ Super Admin (admin-permission.ts).
 async function handleDELETE(request: Request, { params }: BranchSiteRouteProps) {
   const user = await getRequestAdministrator();
   if (!user) return fail("UNAUTHORIZED", "Vui lòng đăng nhập lại.", 401);
   const id = branchSiteIdSchema.safeParse((await params).id);
   if (!id.success || !findBranchSite(id.data)) return fail("NOT_FOUND", "Không tìm thấy website nhánh.", 404);
   try {
-    const result = await deleteBranchSiteContent(id.data, await request.json(), user.userId);
+    const outcome = await deleteBranchSiteContent(id.data, await request.json(), user.userId);
+    if (outcome.removed) return NextResponse.json({ version: outcome.version });
     revalidatePath("/", "layout");
-    return NextResponse.json({ result });
+    return NextResponse.json({ result: outcome.result });
   } catch (error) {
     const response = knownError(error);
     if (response) return response;

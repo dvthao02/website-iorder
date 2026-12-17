@@ -19,6 +19,6 @@ export default async function BranchSitesPage() {
     {overview
       ? <BranchSitesManager initialVersion={overview.version} key={overview.version} lastBackupAt={overview.lastBackupAt} sites={overview.sites} />
       : <AdminNotice tone="error">Không tải được danh sách website nhánh. Thử tải lại trang sau ít phút.</AdminNotice>}
-    {overview ? <BranchSiteCreateForm canCreate={hasCmsPermission(administrator, "settings.update")} existingIds={overview.sites.map((site) => site.id)} key={`new-${overview.version}`} version={overview.version} /> : null}
+    {overview ? <BranchSiteCreateForm canCreate={hasCmsPermission(administrator, "settings.update")} existingIds={[...overview.sites.map((site) => site.id), ...overview.removedIds ?? []]} key={`new-${overview.version}`} version={overview.version} /> : null}
   </AdminPage>;
 }

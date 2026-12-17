@@ -14,6 +14,11 @@ export const publishingConfigSchema = z.object({
   // Mã xác minh quyền sở hữu của Google Search Console (phần content của thẻ meta google-site-verification). Không phải khóa bí mật:
   // Google đọc nó công khai trên trang chủ. Khác với khóa tài khoản dịch vụ dùng để đọc số liệu qua API (CMS › Google Search Console).
   googleSiteVerification: z.string().trim().regex(/^[A-Za-z0-9_-]{20,120}$/, "Mã xác minh chỉ gồm chữ, số, dấu gạch và dài 20–120 ký tự.").nullable().default(null),
+  // GEO: robot của trợ lý AI (robots.txt, danh sách ở publishing/ai-crawlers.ts). Mặc định cho phép như trước khi có tùy chọn.
+  /** Trợ lý AI đọc trang để trả lời và trích dẫn kèm liên kết (ChatGPT Search, Perplexity, Claude…). Chặn thì website không được AI nhắc tới. */
+  aiSearchAccess: z.boolean().default(true),
+  /** Công ty AI thu thập nội dung để huấn luyện mô hình (GPTBot, ClaudeBot, Google-Extended…). Không ảnh hưởng Google Tìm kiếm. */
+  aiTrainingAccess: z.boolean().default(true),
 }).strict();
 
 export type PublishingConfig = z.infer<typeof publishingConfigSchema>;

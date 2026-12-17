@@ -29,7 +29,7 @@ const statusTone: Record<BranchSiteStatus, string> = { active: "success", disabl
  * CMS › Website nhánh (nút “+” cạnh nhóm trên thanh bên): mỗi nhánh một thẻ có trạng thái, số liệu và thao tác.
  * - Bật/Tắt (settings.update): tắt thì khách không xem được nhánh, dữ liệu giữ nguyên.
  * - Xóa hẳn (chỉ Super Admin, nhánh phải đang tắt): gõ xác nhận; nội dung vào thùng rác, URL cũ chuyển 301 về trang chủ.
- * - Nhánh đã xóa: tạo lại thành nhánh trống.
+ * - Nhánh đã xóa: tạo lại thành nhánh trống, hoặc (Super Admin, nhánh tạo ở CMS) gỡ hẳn khỏi danh sách.
  */
 export function BranchSitesManager({ initialVersion, lastBackupAt, sites }: { initialVersion: number; lastBackupAt: string | null; sites: BranchSiteSummary[] }) {
   const router = useRouter();
@@ -69,6 +69,26 @@ export function BranchSitesManager({ initialVersion, lastBackupAt, sites }: { in
     }
   }
 
+  async function removeSite(site: BranchSiteSummary) {
+    const accepted = await confirm({
+      title: `Gỡ ${site.name} khỏi danh sách?`,
+      message: `Thẻ ${site.name} biến khỏi màn này và không tạo lại được nữa. Đường dẫn cũ ${site.path}… vẫn chuyển 301 về trang chủ (sửa hoặc xóa ở Chuyển hướng URL); mã ${site.id} không dùng lại được cho nhánh mới.`,
+      confirmLabel: "Gỡ khỏi danh sách",
+      tone: "danger",
+    });
+    if (!accepted) return;
+    setBusy(site.id);
+    try {
+      statusResponseSchema.parse(await requestAdminJson(`/api/v1/admin/branch-sites/${site.id}`, "DELETE", { confirm: site.id, expectedVersion: version, mode: "list" }, "Không thể gỡ website nhánh khỏi danh sách."));
+      show(`Đã gỡ ${site.name} khỏi danh sách.`, "success");
+      router.refresh();
+    } catch (error) {
+      report(error, "Không thể gỡ website nhánh khỏi danh sách.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function deleteSite(site: BranchSiteSummary) {
     setBusy(site.id);
     try {
@@ -84,7 +104,7 @@ export function BranchSitesManager({ initialVersion, lastBackupAt, sites }: { in
   }
 
   return <>
-    {sites.map((site) => <BranchSiteCard canOpenPath={canOpenPath} canUpdate={canUpdate} isSuperAdmin={isSuperAdmin} key={site.id} onDelete={() => setDeleting(site)} onStatus={(status) => void changeStatus(site, status)} pending={busy === site.id} site={site} />)}
+    {sites.map((site) => <BranchSiteCard canOpenPath={canOpenPath} canUpdate={canUpdate} isSuperAdmin={isSuperAdmin} key={site.id} onDelete={() => setDeleting(site)} onRemove={() => void removeSite(site)} onStatus={(status) => void changeStatus(site, status)} pending={busy === site.id} site={site} />)}
     {deleting ? <AdminTypedConfirmDialog busy={busy === deleting.id} confirmLabel="Xóa hẳn" onClose={() => setDeleting(null)} onConfirm={() => void deleteSite(deleting)} title={`Xóa hẳn ${deleting.name}?`} word={`xóa ${deleting.id}`}>
       <p>Sẽ xóa {deleting.pages.total} trang, {deleting.products.total} sản phẩm, {deleting.groups} danh mục sản phẩm, {deleting.menuItems} mục menu và khung (logo, liên hệ) của {deleting.name}. Trang và sản phẩm vào thùng rác cho tới lần dọn thùng rác; ảnh trong Thư viện giữ nguyên.</p>
       <p>Mọi đường dẫn {deleting.path}… đã xuất bản sẽ chuyển 301 về trang chủ iOrder.vn để không mất khách từ Google.</p>
@@ -110,11 +130,12 @@ type CardProps = {
   canOpenPath: (href: string) => boolean;
   onStatus: (status: "active" | "disabled") => void;
   onDelete: () => void;
+  onRemove: () => void;
 };
 
 // Thẻ một nhánh: tên, đường dẫn, trạng thái và nút mở. Bật/tắt, xóa hẳn là việc hiếm nên nằm trong menu “⋯”;
 // các phần của nhánh (trang, sản phẩm, giao diện…) đã có trên thanh bên và trong màn Quản lý.
-function BranchSiteCard({ canOpenPath, canUpdate, isSuperAdmin, onDelete, onStatus, pending, site }: CardProps) {
+function BranchSiteCard({ canOpenPath, canUpdate, isSuperAdmin, onDelete, onRemove, onStatus, pending, site }: CardProps) {
   const dateText = useDateText();
   const meta = branchSiteNavigationList().find((candidate) => candidate.id === site.id);
   const Icon = meta?.icon;
@@ -132,7 +153,7 @@ function BranchSiteCard({ canOpenPath, canUpdate, isSuperAdmin, onDelete, onStat
       <div className="admin-branch-card__actions">
         {site.status === "active" ? <WebsiteLinkButton path={site.path}>Xem website</WebsiteLinkButton> : null}
         {!deleted && meta && canOpenPath(meta.href) ? <AdminButton href={meta.href} leadingIcon={<ArrowRight aria-hidden="true" size={16} />}>Quản lý</AdminButton> : null}
-        {deleted && canUpdate ? <AdminButton disabled={pending} leadingIcon={<RotateCcw aria-hidden="true" size={16} />} onClick={() => onStatus("active")}>Tạo lại nhánh trống</AdminButton> : null}
+        {deleted ? <DeletedBranchActions canUpdate={canUpdate} isSuperAdmin={isSuperAdmin} onRemove={onRemove} onStatus={onStatus} pending={pending} site={site} /> : null}
         {!deleted && ((canUpdate && site.status === "active") || isSuperAdmin) ? <BranchSiteMenu canUpdate={canUpdate} isSuperAdmin={isSuperAdmin} onDelete={onDelete} onStatus={onStatus} pending={pending} site={site} /> : null}
       </div>
     </div>
@@ -141,6 +162,14 @@ function BranchSiteCard({ canOpenPath, canUpdate, isSuperAdmin, onDelete, onStat
       {canUpdate ? <AdminButton disabled={pending} leadingIcon={<Power aria-hidden="true" size={16} />} onClick={() => onStatus("active")} size="sm">Bật lại website</AdminButton> : null}
     </div> : null}
   </AdminCard>;
+}
+
+// Nhánh đã xóa: tạo lại thành nhánh trống, hoặc gỡ hẳn khỏi danh sách (Super Admin, chỉ nhánh tạo ở CMS).
+function DeletedBranchActions({ canUpdate, isSuperAdmin, onRemove, onStatus, pending, site }: Pick<CardProps, "canUpdate" | "isSuperAdmin" | "onRemove" | "onStatus" | "pending" | "site">) {
+  return <>
+    {isSuperAdmin && !site.builtIn ? <AdminButton disabled={pending} leadingIcon={<Trash2 aria-hidden="true" size={16} />} onClick={onRemove} variant="secondary">Gỡ khỏi danh sách</AdminButton> : null}
+    {canUpdate ? <AdminButton disabled={pending} leadingIcon={<RotateCcw aria-hidden="true" size={16} />} onClick={() => onStatus("active")}>Tạo lại nhánh trống</AdminButton> : null}
+  </>;
 }
 
 function BranchSiteMenu({ canUpdate, isSuperAdmin, onDelete, onStatus, pending, site }: Pick<CardProps, "canUpdate" | "isSuperAdmin" | "onDelete" | "onStatus" | "pending" | "site">) {

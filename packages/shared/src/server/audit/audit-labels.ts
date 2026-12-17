@@ -19,7 +19,7 @@ const verbs: Record<string, string> = {
 // Thao tác tự nói đủ nghĩa, không cần ghép "· Tài khoản".
 const actionOverrides: Record<string, string> = {
   "secret.set": "Lưu khóa API", "secret.clear": "Xóa khóa API", "secret.reauth_failed": "Xác nhận mật khẩu thất bại khi đổi khóa API", "secret.master_key_created": "Tạo khóa chủ mã hóa",
-  "branch_site.create": "Tạo website nhánh", "branch_site.enable": "Bật website nhánh", "branch_site.disable": "Tắt website nhánh", "branch_site.recreate": "Tạo lại website nhánh", "branch_site.delete": "Xóa website nhánh",
+  "branch_site.create": "Tạo website nhánh", "branch_site.enable": "Bật website nhánh", "branch_site.disable": "Tắt website nhánh", "branch_site.recreate": "Tạo lại website nhánh", "branch_site.delete": "Xóa website nhánh", "branch_site.remove": "Gỡ website nhánh đã xóa khỏi danh sách",
   "gmail.connect": "Kết nối Gmail", "gmail.disconnect": "Ngắt kết nối Gmail", "gmail.settings_update": "Đổi cài đặt Gmail báo liên hệ mới", "gmail.test_send": "Gửi thư thử qua Gmail",
   "user.login": "Đăng nhập", "user.login_failed": "Đăng nhập thất bại (sai mật khẩu)", "user.logout": "Đăng xuất",
   "backup.run": "Chạy sao lưu", "backup.restore": "Phục hồi dữ liệu", "backup.delete": "Xóa bản sao lưu", "backup.export": "Tải bản sao lưu về", "backup.upload": "Tải bản sao lưu lên",

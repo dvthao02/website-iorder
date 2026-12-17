@@ -46,6 +46,7 @@ export function saveBranchSiteStatus(id: BranchSiteId, status: Extract<BranchSit
     const { before, states, stateOf } = await lockStates(tx, expectedVersion);
     const previous = stateOf(id).status;
     if (previous === "deleted" && status === "disabled") throw new BranchSiteStateError("Website nhánh đã xóa; hãy tạo lại trước.");
+    if (stateOf(id).removedAt) throw new BranchSiteStateError("Website nhánh đã gỡ khỏi danh sách, không tạo lại được.");
     const value = { ...states, [id]: { ...stateOf(id), status, changedAt: new Date().toISOString() } };
     const after = await writeStates(tx, before, value, userId);
     const action = status === "disabled" ? "branch_site.disable" : previous === "deleted" ? "branch_site.recreate" : "branch_site.enable";
@@ -138,6 +139,23 @@ export function deleteBranchSite(site: BranchSiteConfig, userId: string, expecte
 }
 
 /**
+ * Gỡ một nhánh tạo ở CMS đã xóa khỏi danh sách ở CMS › Website nhánh. Chỉ ghi dấu `removedAt`: bản ghi (và mã nhánh) vẫn giữ để URL cũ còn chuyển 301
+ * về trang chủ và trang/sản phẩm trong thùng rác vẫn nhận ra thuộc nhánh nào. Nhánh có sẵn trong mã (iOrder EV) không gỡ được.
+ */
+export function removeDeletedBranchSite(site: BranchSiteConfig, userId: string, expectedVersion: number) {
+  return getDb().transaction(async (tx) => {
+    const { before, states, stateOf } = await lockStates(tx, expectedVersion);
+    const id = site.id as BranchSiteId;
+    if (site.builtIn) throw new BranchSiteStateError("Website nhánh có sẵn không gỡ khỏi danh sách được; hãy tạo lại nhánh trống nếu cần.");
+    if (stateOf(id).status !== "deleted") throw new BranchSiteStateError("Chỉ gỡ được website nhánh đã xóa.");
+    const removedAt = new Date().toISOString();
+    const after = await writeStates(tx, before, { ...states, [id]: { ...stateOf(id), removedAt } }, userId);
+    await tx.insert(auditLogs).values({ userId, action: "branch_site.remove", entityType: "site_setting", entityId: after.id, beforeData: { site: site.id, status: "deleted" }, afterData: { site: site.id, removedAt } });
+    return { version: after.version };
+  });
+}
+
+/**
  * Tạo website nhánh mới (trống, đang bật). Mã nhánh là đường dẫn /<mã> và tiền tố slug <mã>-, nên không được trùng: nhánh khác (kể cả đã xóa,
  * vì URL cũ của nó đang chuyển hướng), route có sẵn của website, trang/sản phẩm/danh mục đang có slug <mã> hoặc <mã>-…, chuyển hướng URL đang có
  * từ /<mã> hoặc /<mã>/…. Nội dung (trang, menu, khung) người vận hành tạo sau ở màn của nhánh.
@@ -146,6 +164,7 @@ export function createBranchSite(input: CustomBranchSiteInput, userId: string, e
   const site = customBranchSiteConfig(input);
   return getDb().transaction(async (tx) => {
     const { before, states } = await lockStates(tx, expectedVersion);
+    if (states[site.id]?.removedAt) throw new BranchSitePathError(`Mã ${site.id} thuộc một website nhánh đã xóa trước đây (đường dẫn cũ vẫn đang chuyển hướng); chọn mã khác.`);
     if (states[site.id]) throw new BranchSitePathError(`Mã ${site.id} đã dùng cho một website nhánh khác (kể cả nhánh đã xóa).`);
     const reserved = reservedBranchPathProblem(site.id);
     if (reserved) throw new BranchSitePathError(reserved);

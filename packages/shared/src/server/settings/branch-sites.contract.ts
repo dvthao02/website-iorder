@@ -24,6 +24,7 @@ export function branchSitePublicPaths(site: BranchSiteConfig) {
  * - `active`: đang chạy, khách xem được.
  * - `disabled`: tạm tắt; dữ liệu giữ nguyên, website chuyển khách về trang chủ (307), bỏ khỏi sitemap và danh sách nội dung công khai; bật lại là chạy như cũ.
  * - `deleted`: đã xóa hẳn nội dung; URL cũ chuyển 301 về trang chủ, nhánh biến khỏi thanh bên CMS; tạo lại thì thành nhánh trống.
+ *   Nhánh tạo ở CMS đã xóa có thể gỡ hẳn khỏi danh sách (`removedAt`), khi đó không tạo lại được nữa.
  */
 export const branchSiteStatuses = ["active", "disabled", "deleted"] as const;
 export const branchSiteStatusSchema = z.enum(branchSiteStatuses);
@@ -43,6 +44,8 @@ const branchSiteStateSchema = z.object({
   status: branchSiteStatusSchema,
   changedAt: z.iso.datetime({ offset: true }).nullable(),
   site: customBranchSiteSchema.optional(),
+  /** Nhánh đã xóa được gỡ khỏi danh sách ở CMS › Website nhánh (chỉ nhánh tạo ở CMS). Bản ghi vẫn giữ để mã không bị dùng lại khi URL cũ còn chuyển hướng. */
+  removedAt: z.iso.datetime({ offset: true }).optional(),
 }).strict();
 export type BranchSiteState = z.infer<typeof branchSiteStateSchema>;
 
@@ -130,10 +133,12 @@ export const branchSiteCreateRequestSchema = z.object({
 }).strict();
 export type BranchSiteCreateRequest = z.input<typeof branchSiteCreateRequestSchema>;
 
-// Xóa hẳn: phải gửi lại đúng mã nhánh (chống gọi nhầm), và nhánh phải đang tắt trước.
+// Xóa hẳn: phải gửi lại đúng mã nhánh (chống gọi nhầm), và nhánh phải đang tắt trước. Gửi cho nhánh đã xóa thì gỡ nhánh khỏi danh sách.
 export const branchSiteDeleteRequestSchema = z.object({
   confirm: z.string(),
   expectedVersion: expectedVersionSchema,
+  /** `content` (mặc định): xóa hẳn nội dung nhánh đang tắt. `list`: gỡ nhánh đã xóa khỏi danh sách. */
+  mode: z.enum(["content", "list"]).default("content"),
 }).strict();
 
 const countSchema = z.object({ total: z.number().int().nonnegative(), published: z.number().int().nonnegative() });
@@ -161,6 +166,8 @@ export const branchSitesResponseSchema = z.object({
   version: expectedVersionSchema,
   /** Lần sao lưu thành công gần nhất (để nhắc trước khi xóa hẳn). */
   lastBackupAt: z.string().nullable(),
+  /** Mã của nhánh đã xóa và đã gỡ khỏi danh sách: không còn thẻ nhưng mã vẫn không dùng lại được. */
+  removedIds: z.array(z.string()).default([]),
 });
 export type BranchSitesResponse = z.infer<typeof branchSitesResponseSchema>;
 

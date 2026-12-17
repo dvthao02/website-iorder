@@ -18,6 +18,8 @@ export const issueLabels: Record<SeoIssueCode, string> = {
   content_short: "Bài ngắn",
   no_headings: "Thiếu đề mục",
   answer_not_first: "Mở bài chưa trả lời thẳng",
+  no_internal_links: "Chưa có liên kết nội bộ",
+  stale_content: "Lâu chưa cập nhật",
   body_image_alt: "Ảnh trong bài thiếu mô tả",
   keyword_weak: "Từ khóa chưa đủ",
 };

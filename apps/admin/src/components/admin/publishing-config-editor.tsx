@@ -37,6 +37,8 @@ export function PublishingConfigEditor({ initial, initialVersion }: { initial: P
     defaultOgMediaId: { label: "Ảnh chia sẻ mặc định", message: "Chọn ảnh hợp lệ từ thư viện." },
     allowSearchIndexing: { label: "Hiển thị trên công cụ tìm kiếm", message: "Chọn trạng thái cho phép công cụ tìm kiếm hiển thị website." },
     googleSiteVerification: { label: "Mã xác minh Google Search Console", message: "Dán mã (hoặc cả thẻ meta) Google đưa ở bước xác minh bằng thẻ HTML." },
+    aiSearchAccess: { label: "Trợ lý AI trích dẫn website", message: "Chọn có cho trợ lý AI đọc và trích dẫn website hay không." },
+    aiTrainingAccess: { label: "AI dùng nội dung để huấn luyện", message: "Chọn có cho AI dùng nội dung để huấn luyện hay không." },
   });
   useNavigationGuard(dirty);
   useNavigationGuard(busy || isUploading, () => showToast("Đang xử lý cấu hình. Vui lòng chờ trước khi rời trang.", "info"));
@@ -75,6 +77,10 @@ export function PublishingConfigEditor({ initial, initialVersion }: { initial: P
       row("siteUrl", "Địa chỉ website chính thức", savedConfig.siteUrl ? <a className="admin-link" href={savedConfig.siteUrl} rel="noreferrer" target="_blank">{savedConfig.siteUrl}</a> : null, "Chưa nhập tên miền"),
       row("allowSearchIndexing", "Hiển thị trên Google", <AdminStatusBadge tone={savedConfig.allowSearchIndexing ? "success" : "warning"}>{savedConfig.allowSearchIndexing ? "Đang cho phép" : "Đang chặn"}</AdminStatusBadge>),
       row("googleSiteVerification", "Xác minh Search Console", savedConfig.googleSiteVerification ? <AdminStatusBadge tone="success">Đã gắn thẻ xác minh</AdminStatusBadge> : null, "Chưa gắn (không cần nếu đã xác minh bằng DNS)"),
+    ] },
+    { title: "Trợ lý AI", description: "ChatGPT, Perplexity, Claude, Gemini… đọc website theo robots.txt. Không ảnh hưởng Google Tìm kiếm.", rows: [
+      row("aiSearchAccess", "Trả lời và trích dẫn website", <AdminStatusBadge tone={savedConfig.aiSearchAccess ? "success" : "warning"}>{savedConfig.aiSearchAccess ? "Đang cho phép" : "Đang chặn"}</AdminStatusBadge>),
+      row("aiTrainingAccess", "Dùng nội dung để huấn luyện", <AdminStatusBadge tone={savedConfig.aiTrainingAccess ? "success" : "neutral"}>{savedConfig.aiTrainingAccess ? "Đang cho phép" : "Đang chặn"}</AdminStatusBadge>),
     ] },
     { title: "Mặc định khi chia sẻ", description: "Chỉ dùng cho trang chưa có tiêu đề, mô tả hoặc ảnh riêng.", rows: [
       row("defaultTitle", "Tiêu đề", savedConfig.defaultTitle),
@@ -123,6 +129,12 @@ export function PublishingConfigEditor({ initial, initialVersion }: { initial: P
           <input {...validation.props("googleSiteVerification")} className="block w-full" onChange={event => setConfig(current => ({ ...current, googleSiteVerification: extractGoogleSiteVerification(event.target.value) || null }))} placeholder='<meta name="google-site-verification" content="…" />' value={config.googleSiteVerification ?? ""} />
         </AdminFormField>
         <div><label className="admin-check" htmlFor="publishing-allowSearchIndexing"><input {...validation.props("allowSearchIndexing")} checked={config.allowSearchIndexing} onChange={event => setConfig(current => ({ ...current, allowSearchIndexing: event.target.checked }))} type="checkbox" />Cho phép Google và các công cụ tìm kiếm hiển thị website</label>{validation.message("allowSearchIndexing")}</div>
+        <fieldset className="admin-ai-access">
+          <legend>Trợ lý AI</legend>
+          <div><label className="admin-check" htmlFor="publishing-aiSearchAccess"><input {...validation.props("aiSearchAccess")} checked={config.aiSearchAccess} disabled={!config.allowSearchIndexing} onChange={event => setConfig(current => ({ ...current, aiSearchAccess: event.target.checked }))} type="checkbox" />Cho trợ lý AI đọc website để trả lời và trích dẫn kèm liên kết</label><small>ChatGPT Search, Perplexity, Claude… Nên bật: đây là nguồn khách mới từ câu trả lời của AI. Tắt thì website gần như không được AI nhắc tới.</small></div>
+          <div><label className="admin-check" htmlFor="publishing-aiTrainingAccess"><input {...validation.props("aiTrainingAccess")} checked={config.aiTrainingAccess} disabled={!config.allowSearchIndexing} onChange={event => setConfig(current => ({ ...current, aiTrainingAccess: event.target.checked }))} type="checkbox" />Cho AI dùng nội dung để huấn luyện mô hình</label><small>GPTBot, ClaudeBot, Google-Extended (Gemini)… Bật giúp mô hình AI biết đến iOrder lâu dài; tắt nếu không muốn nội dung bị sao chép vào dữ liệu huấn luyện. Không ảnh hưởng Google Tìm kiếm.</small></div>
+          {!config.allowSearchIndexing ? <small>Đang chặn mọi công cụ tìm kiếm nên AI cũng bị chặn.</small> : null}
+        </fieldset>
         <div {...validation.props("defaultOgMediaId")} tabIndex={-1}><MediaPicker disabled={busy} social hint="Hiện khi chia sẻ liên kết lên Facebook/Zalo nếu trang không có ảnh riêng. Nên dùng ảnh ngang 1200×630." label="Ảnh chia sẻ mặc định" value={config.defaultOgMediaId} onUploadingChange={handleUploadingChange} onChange={defaultOgMediaId => setConfig(current => ({ ...current, defaultOgMediaId }))} />{validation.message("defaultOgMediaId")}</div>
       </fieldset>
     </AdminEditPanel>

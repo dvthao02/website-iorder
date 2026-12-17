@@ -193,6 +193,26 @@ function richImages(nodes: readonly RichNode[] | undefined): Array<{ alt: string
   return (nodes ?? []).flatMap((node) => node.type === "image" ? [{ alt: node.attrs.alt }] : "content" in node ? richImages(node.content) : []);
 }
 
+/**
+ * Liên kết nội bộ trong bài: đường dẫn của chính website (bắt đầu bằng "/"), không tính liên kết neo "#…" và liên kết ra website khác.
+ * Trả đường dẫn đã bỏ "#…"/"?…", không trùng nhau (cùng một trang dẫn hai lần chỉ tính một).
+ */
+export function richInternalLinks(nodes: readonly RichNode[] | undefined): string[] {
+  const found = new Set<string>();
+  const walk = (list: readonly RichNode[] | undefined) => {
+    for (const node of list ?? []) {
+      if (node.type === "text") {
+        for (const mark of node.marks ?? []) {
+          const href = mark.type === "link" ? mark.attrs.href.trim() : "";
+          if (href.startsWith("/") && !href.startsWith("//")) found.add(href.replace(/[?#].*$/, "").replace(/\/+$/, "") || "/");
+        }
+      } else if ("content" in node) walk(node.content);
+    }
+  };
+  walk(nodes);
+  return [...found];
+}
+
 // Mật độ từ khóa hợp lý theo Yoast/Rank Math: 0,5–2,5% số từ; cần đủ chữ mới đo.
 const densityMin = 0.5;
 const densityMax = 2.5;
@@ -309,6 +329,13 @@ function answerChecks(rich: RichDocument): SeoCheck[] {
   return checks;
 }
 
+function internalLinkCheck(rich: RichDocument): SeoCheck {
+  const links = richInternalLinks(rich.content).length;
+  return { id: "internal_links", ok: links > 0, message: links > 0
+    ? `Có liên kết tới ${links} trang khác của website.`
+    : "Bài chưa dẫn tới trang nào khác của website: thêm 1–3 liên kết (sản phẩm, hướng dẫn liên quan) để Google và trợ lý AI hiểu bài thuộc chủ đề nào, người đọc có chỗ đi tiếp." };
+}
+
 export function seoChecks(input: { title: string; seoTitle: string; seoDescription: string; excerpt: string; slug: string; hasCover: boolean; content?: PostLikeContent | null; focusKeyword?: string | null; relatedKeywords?: readonly string[] | null }): SeoCheck[] {
   const effectiveTitle = collapse(input.seoTitle) || collapse(input.title);
   const effectiveDescription = collapse(input.seoDescription) || suggestSeoDescription(input.excerpt, input.content) || "";
@@ -330,6 +357,8 @@ export function seoChecks(input: { title: string; seoTitle: string; seoDescripti
     ...images.length ? [{ id: "images_alt", ok: missingAlt === 0, message: missingAlt === 0 ? `${images.length} ảnh trong bài đều có mô tả ảnh (alt).` : `${missingAlt}/${images.length} ảnh trong bài chưa có mô tả ảnh (alt): thêm để Google Hình ảnh và người đọc màn hình hiểu ảnh.` }] : [],
     ...rich && words >= 300 ? [{ id: "headings", ok: headingCount > 0, message: headingCount > 0 ? `Có ${headingCount} đề mục (H2/H3) chia nhỏ bài.` : "Bài dài nhưng chưa có đề mục (tiêu đề nhỏ H2/H3); thêm đề mục giúp người đọc và Google nắm cấu trúc." }] : [],
     ...rich && words >= 300 ? answerChecks(rich) : [],
+    // Liên kết nội bộ: Google và trợ lý AI dựa vào đó để biết bài thuộc chủ đề nào, trang nào là trang chính của chủ đề; người đọc có đường đi tiếp.
+    ...rich && words >= 300 ? [internalLinkCheck(rich)] : [],
     ...keyword ? keywordChecks(input, keyword, effectiveTitle, effectiveDescription, words) : [],
     ...input.content ? relatedKeywordChecks(input.content, normalizeRelatedKeywords(input.relatedKeywords, keyword), words) : [],
   ];
@@ -365,7 +394,7 @@ export type SeoGuide = {
 };
 
 // Thứ tự nên làm cho người không rành SEO: thứ Google hiện ra trước (mô tả, tiêu đề), rồi từ khóa, ảnh chia sẻ, cấu trúc bài.
-const guidePriority = ["description", "title", "kw_title", "kw_description", "cover", "excerpt", "kw_slug", "kw_intro", "aeo_answer", "images_alt", "length", "headings", "aeo_questions", "kw_heading", "kw_density", "kw_related_1", "kw_related_2", "kw_related_3", "kw_related_4", "slug"];
+const guidePriority = ["description", "title", "kw_title", "kw_description", "cover", "excerpt", "kw_slug", "kw_intro", "aeo_answer", "images_alt", "length", "headings", "internal_links", "aeo_questions", "kw_heading", "kw_density", "kw_related_1", "kw_related_2", "kw_related_3", "kw_related_4", "slug"];
 const guideReadyShare = 0.75;
 
 // Chỉ đề xuất cách sửa khi máy làm đúng được: rút gọn tiêu đề/mô tả quá dài. Viết lại tiêu đề, thêm từ khóa, viết thêm mô tả… cần người viết

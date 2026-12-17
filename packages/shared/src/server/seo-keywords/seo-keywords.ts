@@ -47,15 +47,17 @@ export function productNameKeyword(name: string) {
 }
 
 export type KeywordSuggestionInput = { kind: "equipment" | "software" | "solution"; name: string; summary?: string | null; groupName?: string | null };
-export type KeywordSuggestion = { keyword: string; reason: string };
+/** Căn cứ của đề xuất: tên + model thiết bị, khớp cụm mục tiêu, hoặc chỉ theo tên. `cluster`: cụm mục tiêu liên quan (cụm chung của nhóm thiết bị, hoặc cụm khớp). */
+export type KeywordSuggestionBasis = "model" | "target" | "name";
+export type KeywordSuggestion = { keyword: string; reason: string; basis: KeywordSuggestionBasis; cluster: string | null };
 
 export function suggestFocusKeyword(input: KeywordSuggestionInput): KeywordSuggestion {
   if (input.kind === "equipment") {
     const keyword = productNameKeyword(input.name);
     const generic = matchTargetKeyword(`${input.groupName ?? ""} ${input.name}`);
-    return { keyword, reason: generic ? `Tên và model của thiết bị (khách tìm đúng máy). Cụm chung "${generic.keyword}" để cho trang danh sách thiết bị.` : "Tên và model của thiết bị (khách tìm đúng máy)." };
+    return { keyword, basis: "model", cluster: generic?.keyword ?? null, reason: generic ? `Tên và model của thiết bị (khách tìm đúng máy). Cụm chung "${generic.keyword}" để cho trang danh sách thiết bị.` : "Tên và model của thiết bị (khách tìm đúng máy)." };
   }
   const byName = matchTargetKeyword(input.name);
-  if (byName) return { keyword: byName.keyword, reason: `Khớp từ khóa mục tiêu nhóm ${byName.group.label} theo tên sản phẩm.` };
-  return { keyword: tidyKeyword(input.name.replace(/\biorder( ev)?\b/gi, " ")).slice(0, 80), reason: "Theo tên sản phẩm (không khớp cụm mục tiêu nào)." };
+  if (byName) return { keyword: byName.keyword, basis: "target", cluster: byName.keyword, reason: `Khớp từ khóa mục tiêu nhóm ${byName.group.label} theo tên sản phẩm.` };
+  return { keyword: tidyKeyword(input.name.replace(/\biorder( ev)?\b/gi, " ")).slice(0, 80), basis: "name", cluster: null, reason: "Theo tên sản phẩm (không khớp cụm mục tiêu nào)." };
 }

@@ -26,7 +26,7 @@ function liveCondition(table: typeof pages | typeof posts | typeof offerings | t
 }
 
 async function pageEntries(now: Date): Promise<SeoAuditEntry[]> {
-  const rows = await getDb().select({ id: pages.id, title: pages.title, slug: pages.slug, seoTitle: pages.seoTitle, seoDescription: pages.seoDescription, canonicalUrl: pages.canonicalUrl, seo: pages.seo })
+  const rows = await getDb().select({ id: pages.id, title: pages.title, slug: pages.slug, seoTitle: pages.seoTitle, seoDescription: pages.seoDescription, canonicalUrl: pages.canonicalUrl, seo: pages.seo, updatedAt: pages.updatedAt })
     .from(pages).where(liveCondition(pages, now));
   if (!rows.length) return [];
   // Trang danh sách lấy tiêu đề/mô tả dự phòng từ khối "Phần đầu trang" đầu tiên đang bật (listing-page.ts); mọi Trang tự lấy
@@ -49,12 +49,14 @@ async function pageEntries(now: Date): Promise<SeoAuditEntry[]> {
       title: withBrand(row.seoTitle || hero?.title || row.title),
       description: row.seoDescription || hero?.description || suggestPageSeoDescription(textBlocks.get(row.id)),
       hasImage: null, imageHasAlt: null, ...seoSignals(row.seo), canonicalUrl: row.canonicalUrl,
+      // Trang danh sách tự cập nhật theo nội dung con nên không nhắc độ mới.
+      modifiedAt: row.updatedAt.toISOString(), evergreen: !listing,
     };
   });
 }
 
 async function postEntries(now: Date): Promise<SeoAuditEntry[]> {
-  const rows = await getDb().select({ id: posts.id, title: posts.title, slug: posts.slug, type: posts.type, excerpt: posts.excerpt, content: posts.content, seoTitle: posts.seoTitle, seoDescription: posts.seoDescription, coverMediaId: posts.coverMediaId, canonicalUrl: posts.canonicalUrl, seo: posts.seo, coverAlt: mediaAssets.altText })
+  const rows = await getDb().select({ id: posts.id, title: posts.title, slug: posts.slug, type: posts.type, excerpt: posts.excerpt, content: posts.content, seoTitle: posts.seoTitle, seoDescription: posts.seoDescription, coverMediaId: posts.coverMediaId, canonicalUrl: posts.canonicalUrl, seo: posts.seo, updatedAt: posts.updatedAt, coverAlt: mediaAssets.altText })
     .from(posts).leftJoin(mediaAssets, eq(posts.coverMediaId, mediaAssets.id)).where(liveCondition(posts, now));
   return rows.map((row) => {
     const content = postContentDocumentSchema.safeParse(row.content);
@@ -63,13 +65,14 @@ async function postEntries(now: Date): Promise<SeoAuditEntry[]> {
       title: withBrand(row.seoTitle ?? row.title),
       description: row.seoDescription ?? suggestSeoDescription(row.excerpt, content.success ? content.data : null),
       hasImage: Boolean(row.coverMediaId), imageHasAlt: imageAlt(row.coverMediaId, row.coverAlt), ...seoSignals(row.seo), canonicalUrl: row.canonicalUrl,
+      modifiedAt: row.updatedAt.toISOString(), evergreen: row.type === "guide",
       body: { content: content.success ? content.data : null },
     };
   });
 }
 
 async function offeringEntries(now: Date): Promise<SeoAuditEntry[]> {
-  const rows = await getDb().select({ id: offerings.id, title: offerings.title, slug: offerings.slug, type: offerings.type, summary: offerings.summary, seoTitle: offerings.seoTitle, seoDescription: offerings.seoDescription, coverMediaId: offerings.coverMediaId, canonicalUrl: offerings.canonicalUrl, seo: offerings.seo, coverAlt: mediaAssets.altText })
+  const rows = await getDb().select({ id: offerings.id, title: offerings.title, slug: offerings.slug, type: offerings.type, summary: offerings.summary, seoTitle: offerings.seoTitle, seoDescription: offerings.seoDescription, coverMediaId: offerings.coverMediaId, canonicalUrl: offerings.canonicalUrl, seo: offerings.seo, updatedAt: offerings.updatedAt, coverAlt: mediaAssets.altText })
     .from(offerings).leftJoin(mediaAssets, eq(offerings.coverMediaId, mediaAssets.id)).where(liveCondition(offerings, now));
   return rows.flatMap((row) => {
     const path = offeringPublicPath(row.slug, row.type);
@@ -78,6 +81,7 @@ async function offeringEntries(now: Date): Promise<SeoAuditEntry[]> {
       title: withBrand(row.seoTitle ?? row.title),
       description: row.seoDescription ?? row.summary ?? null,
       hasImage: Boolean(row.coverMediaId), imageHasAlt: imageAlt(row.coverMediaId, row.coverAlt), ...seoSignals(row.seo), canonicalUrl: row.canonicalUrl,
+      modifiedAt: row.updatedAt.toISOString(), evergreen: true,
     }] : [];
   });
 }
