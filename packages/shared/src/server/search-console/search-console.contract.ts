@@ -100,18 +100,27 @@ export const sitemapListResponseSchema = z.object({
 /** Một trang trong bảng "trang được thấy nhiều nhất": `path` là đường dẫn trên website (hoặc địa chỉ đầy đủ nếu khác tên miền). */
 export type SearchConsolePageRow = { path: string; clicks: number; impressions: number; ctr: number; position: number };
 
+/** Khoảng xem báo cáo ở màn Google Search Console (ngày); mặc định 28 như Google. */
+export const searchConsoleRangeDays = [7, 28, 90, 180, 365] as const;
+export type SearchConsoleRangeDays = (typeof searchConsoleRangeDays)[number];
+export const searchConsoleRangeSchema = z.coerce.number().int().refine((value): value is SearchConsoleRangeDays => (searchConsoleRangeDays as readonly number[]).includes(value));
+/** Một ngày trong biểu đồ: lượt bấm, lượt hiện, tỉ lệ bấm (0–1), hạng trung bình (0 = ngày không có lượt hiện). */
+export type SearchConsoleDay = { date: string; clicks: number; impressions: number; ctr: number; position: number };
+
 export type SearchConsoleReport =
   | { connection: "not_configured" }
   | { connection: "error"; message: string }
   | {
     connection: "connected";
     property: string;
+    /** Số ngày của khoảng (searchConsoleRangeDays). */
+    days: number;
     period: { startDate: string; endDate: string };
     totals: SearchConsoleTotals;
-    /** 28 ngày liền trước để so sánh. */
+    /** Khoảng cùng độ dài liền trước để so sánh. */
     previous: SearchConsoleTotals;
     /** Mỗi ngày trong khoảng (ngày không có dữ liệu là 0). */
-    daily: Array<{ date: string; clicks: number; impressions: number }>;
+    daily: SearchConsoleDay[];
     topQueries: SearchConsoleQuery[];
     topPages: SearchConsolePageRow[];
     opportunities: SearchConsoleOpportunity[];
@@ -147,7 +156,10 @@ export const searchConsoleIndexReportSchema = z.object({
   items: z.array(searchConsoleIndexItemSchema),
   /** Số trang hỏi Google không được (lỗi mạng, giới hạn lượt gọi). */
   failed: z.number().int().nonnegative().default(0),
+  /** Các lần hỏi trước (cả lần này), cũ trước: số trang theo nhóm, để vẽ diễn biến theo thời gian. Tối đa searchConsoleIndexHistoryLimit lần. */
+  history: z.array(z.object({ checkedAt: z.string(), counts: z.record(z.string(), z.number().int().nonnegative()) })).default([]),
 });
+export const searchConsoleIndexHistoryLimit = 120;
 export type SearchConsoleIndexReport = z.infer<typeof searchConsoleIndexReportSchema>;
 
 /** Hai lần hỏi Google tình trạng từng trang cách nhau ít nhất chừng này phút (Google giới hạn 2.000 lượt mỗi ngày). */

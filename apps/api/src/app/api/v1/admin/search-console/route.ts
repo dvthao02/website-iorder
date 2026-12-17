@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getRequestAdministrator } from "@iorder/shared/server/auth/request-administrator";
-import { searchConsolePagePathSchema } from "@iorder/shared/server/search-console/search-console.contract";
+import { searchConsolePagePathSchema, searchConsoleRangeSchema } from "@iorder/shared/server/search-console/search-console.contract";
 import { diagnoseSearchConsole, getSearchConsoleIndexReport, getSearchConsoleOverview, getSearchConsolePageIndex, getSearchConsolePageQueries, getSearchConsoleReport } from "@iorder/shared/server/search-console/search-console";
 import { denyUnless } from "@/lib/admin-access";
 import { withRequestContext } from "@/lib/request-context";
@@ -22,7 +22,10 @@ async function handleGET(request: Request) {
   const params = new URL(request.url).searchParams;
   if (params.get("diagnose") === "1") return NextResponse.json({ diagnosis: await diagnoseSearchConsole() });
   if (params.get("report") === "1") {
-    const [report, index] = await Promise.all([getSearchConsoleReport(), getSearchConsoleIndexReport()]);
+    // ?days=7|28|90|180|365: khoảng xem (mặc định 28 như Google).
+    const days = searchConsoleRangeSchema.safeParse(params.get("days") ?? 28);
+    if (!days.success) return NextResponse.json({ error: { code: "INVALID_INPUT", message: "Khoảng ngày không hợp lệ." } }, { status: 400 });
+    const [report, index] = await Promise.all([getSearchConsoleReport(days.data), getSearchConsoleIndexReport()]);
     return NextResponse.json({ report, index });
   }
   const path = params.get("path");

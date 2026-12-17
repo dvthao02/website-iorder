@@ -1,27 +1,29 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, ExternalLink, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, ExternalLink, RefreshCw, Trash2 } from "lucide-react";
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
   searchConsoleIndexCheckGapMinutes, searchConsoleIndexReportSchema, searchConsoleIndexStatuses,
-  type SearchConsoleIndexItem, type SearchConsoleIndexReport, type SearchConsoleIndexStatus, type SearchConsoleReport, type SearchConsoleTotals,
+  type SearchConsoleIndexItem, type SearchConsoleIndexReport, type SearchConsoleIndexStatus, type SearchConsoleRangeDays, type SearchConsoleReport, type SearchConsoleTotals,
 } from "@iorder/shared/server/search-console/search-console.contract";
 
 import { AdminApiError, requestAdminJson } from "../../lib/admin-api";
+import { trendAxisLabel, trendFullLabel } from "../../lib/analytics-format";
 import { BarRow } from "./analytics-status";
-import { DayBars } from "./dashboard-charts";
+import { SeriesPanels, type ChartPoint, type ChartSeries } from "./search-console-chart";
 import { AdminButton } from "./ui/admin-button";
 import { AdminCard } from "./ui/admin-card";
 import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
 import { useAdminConfirm } from "./ui/admin-confirm-dialog";
 import { useOptionalAdminPermissions } from "./ui/admin-permissions";
 
-// Màn Google Search Console sau khi đã nối: Google thấy website thế nào (lượt hiện/bấm, cụm khách gõ, trang được thấy), trang nào đã có
-// trên Google và vì sao trang khác chưa có, sơ đồ trang Google đã đọc chưa. Website mới nối thì số liệu tìm kiếm còn trống vài ngày,
-// nhưng tình trạng từng trang và sơ đồ trang có ngay.
+// Màn Google Search Console sau khi đã nối, theo hai phần như chính Google: Hiệu suất (lượt nhấp, lượt hiển thị, tỉ lệ nhấp, vị trí theo ngày,
+// đổi khoảng 7 ngày – 12 tháng, cụm khách gõ và trang được thấy) và Lập chỉ mục (trang nào đã có trên Google, lý do trang khác chưa có, diễn biến
+// qua các lần kiểm tra), cuối cùng là sơ đồ trang. Tên chỉ số giữ đúng chữ Google dùng để so hai màn với nhau dễ.
 
 type Connected = Extract<SearchConsoleReport, { connection: "connected" }>;
+type MetricKey = keyof SearchConsoleTotals;
 
 const number = new Intl.NumberFormat("vi-VN");
 const decimal = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
@@ -29,6 +31,17 @@ const percent = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFracti
 const dateTime = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 const shortDate = (value: string) => value.split("-").reverse().join("/");
 const when = (value: string | null) => value ? dateTime.format(new Date(value)) : null;
+
+export const rangeLabels: Record<SearchConsoleRangeDays, string> = { 7: "7 ngày", 28: "28 ngày", 90: "3 tháng", 180: "6 tháng", 365: "12 tháng" };
+const ranges = Object.keys(rangeLabels).map(Number) as SearchConsoleRangeDays[];
+
+const metricMeta: Record<MetricKey, { label: string; format: (value: number) => string; lowerIsBetter?: boolean }> = {
+  clicks: { label: "Lượt nhấp", format: (value) => number.format(Math.round(value)) },
+  impressions: { label: "Lượt hiển thị", format: (value) => number.format(Math.round(value)) },
+  ctr: { label: "Tỉ lệ nhấp (CTR)", format: (value) => percent.format(value) },
+  position: { label: "Vị trí trung bình", format: (value) => decimal.format(value), lowerIsBetter: true },
+};
+const metricOrder: MetricKey[] = ["clicks", "impressions", "ctr", "position"];
 
 type Tone = "success" | "warning" | "info" | "neutral" | "error";
 export const indexStatusMeta: Record<SearchConsoleIndexStatus, { label: string; tone: Tone; hint: string }> = {
@@ -39,85 +52,186 @@ export const indexStatusMeta: Record<SearchConsoleIndexStatus, { label: string; 
   excluded: { label: "Google không đưa lên", tone: "warning", hint: "Trang bị loại vì lý do ghi bên cạnh (noindex, trùng nội dung, chuyển hướng…). Sửa nếu trang này cần lên Google." },
   error: { label: "Google đọc bị lỗi", tone: "error", hint: "Google mở trang bị lỗi. Mở thử trang; sửa xong thì bấm Kiểm tra lại." },
 };
+// Nguồn của lý do, như cột "Nguồn" của Google: website tự gây ra (sửa được ngay) hay do Google chưa xếp lịch.
+const sourceOf = (status: SearchConsoleIndexStatus) => status === "excluded" || status === "error" ? "Website" : "Google";
 
-/** Thay đổi so với 28 ngày trước. `lowerIsBetter` cho hạng trung bình (số nhỏ là tốt). */
-function change(current: number, previous: number, lowerIsBetter = false): ReactNode {
-  if (!previous || !current) return "Chưa đủ dữ liệu để so sánh";
+/** Thay đổi so với khoảng liền trước cùng độ dài. Mũi tên chỉ hướng; "tốt hơn/kém hơn" chỉ ghi cho vị trí (số nhỏ là tốt). */
+function change(current: number, previous: number, days: number, lowerIsBetter = false): ReactNode {
+  const span = rangeLabels[days as SearchConsoleRangeDays] ?? `${days} ngày`;
+  if (!previous || !current) return `Chưa đủ dữ liệu để so với ${span} trước`;
   const ratio = (current - previous) / previous;
-  if (Math.abs(ratio) < 0.005) return "Không đổi so với 28 ngày trước";
+  if (Math.abs(ratio) < 0.005) return `Không đổi so với ${span} trước`;
   const better = lowerIsBetter ? ratio < 0 : ratio > 0;
-  return <>{ratio > 0 ? <ArrowUpRight aria-hidden="true" size={12} /> : <ArrowDownRight aria-hidden="true" size={12} />}{ratio > 0 ? "+" : "−"}{percent.format(Math.abs(ratio))} so với 28 ngày trước{lowerIsBetter ? (better ? " (tốt hơn)" : " (kém hơn)") : ""}</>;
+  return <>{ratio > 0 ? <ArrowUpRight aria-hidden="true" size={12} /> : <ArrowDownRight aria-hidden="true" size={12} />}{ratio > 0 ? "+" : "−"}{percent.format(Math.abs(ratio))} so với {span} trước{lowerIsBetter ? (better ? " (tốt hơn)" : " (kém hơn)") : ""}</>;
 }
 
-function MetricTiles({ totals, previous }: { totals: SearchConsoleTotals; previous: SearchConsoleTotals }) {
-  const items = [
-    { label: "Lượt hiện trên Google", value: number.format(totals.impressions), note: change(totals.impressions, previous.impressions) },
-    { label: "Lượt bấm vào website", value: number.format(totals.clicks), note: change(totals.clicks, previous.clicks) },
-    { label: "Tỉ lệ bấm", value: totals.impressions ? percent.format(totals.ctr) : "—", note: change(totals.ctr, previous.ctr) },
-    { label: "Hạng trung bình", value: totals.impressions ? decimal.format(totals.position) : "—", note: change(totals.position, previous.position, true) },
-  ];
-  return <section aria-label="Số liệu 28 ngày" className="admin-metric-grid"><div>
-    {items.map((item) => <div className="admin-metric-card" key={item.label}><small>{item.label}</small><strong>{item.value}</strong><span className="admin-metric-card__note">{item.note}</span></div>)}
-  </div></section>;
+/** Bốn ô chỉ số kiêm công tắc: bấm để hiện/ẩn dải của chỉ số đó trong biểu đồ (luôn giữ ít nhất một). */
+function MetricToggles({ report, selected, onToggle }: { report: Connected; selected: MetricKey[]; onToggle: (key: MetricKey) => void }) {
+  return <div aria-label="Chọn chỉ số hiện trong biểu đồ" className="admin-gsc-metrics" role="group">
+    {metricOrder.map((key) => {
+      const meta = metricMeta[key];
+      const on = selected.includes(key);
+      const empty = (key === "ctr" || key === "position") && !report.totals.impressions;
+      return <button aria-pressed={on} className="admin-gsc-metric" disabled={on && selected.length === 1} key={key} onClick={() => onToggle(key)} title={on && selected.length === 1 ? "Biểu đồ cần ít nhất một chỉ số" : undefined} type="button">
+        <span className="admin-gsc-metric__label"><span aria-hidden="true" className="admin-gsc-metric__check">{on ? <Check size={12} strokeWidth={3} /> : null}</span>{meta.label}</span>
+        <strong>{empty ? "—" : meta.format(report.totals[key])}</strong>
+        <small>{change(report.totals[key], report.previous[key], report.days, meta.lowerIsBetter)}</small>
+      </button>;
+    })}
+  </div>;
+}
+
+function dailySeries(report: Connected, selected: MetricKey[]): { points: ChartPoint[]; series: ChartSeries[] } {
+  const points = report.daily.map((day) => ({ key: day.date, axisLabel: trendAxisLabel(day.date, "day"), fullLabel: trendFullLabel(day.date, day.date, "day") }));
+  const series = metricOrder.filter((key) => selected.includes(key)).map((key): ChartSeries => ({
+    key, label: metricMeta[key].label, format: metricMeta[key].format,
+    // Tỉ lệ nhấp và vị trí không có nghĩa ở ngày không ai thấy website: để trống thay vì vẽ số 0.
+    values: report.daily.map((day) => (key === "ctr" || key === "position") && !day.impressions ? null : day[key]),
+    ...(key === "position" ? { invert: true, floor: 1 } : {}),
+  }));
+  return { points, series };
+}
+
+function PerformanceCard({ report, days, loading, onRange }: { report: Connected; days: SearchConsoleRangeDays; loading: boolean; onRange: (days: SearchConsoleRangeDays) => void }) {
+  const [selected, setSelected] = useState<MetricKey[]>(["clicks", "impressions"]);
+  const toggle = (key: MetricKey) => setSelected((current) => current.includes(key) ? current.length > 1 ? current.filter((item) => item !== key) : current : [...current, key]);
+  const longer = ranges.find((value) => value > days);
+  const { points, series } = dailySeries(report, selected);
+  return <AdminCard className="admin-gsc-performance">
+    <header>
+      <div>
+        <h2>Hiệu suất trên Google Tìm kiếm</h2>
+        <p>{shortDate(report.period.startDate)} – {shortDate(report.period.endDate)} · Google cập nhật chậm 2–3 ngày · {report.property}</p>
+      </div>
+      <div aria-label="Khoảng thời gian" className="admin-range-filter" role="group">
+        {ranges.map((value) => <button aria-pressed={value === days} className="admin-range-filter__item" disabled={loading} key={value} onClick={() => onRange(value)} type="button">{rangeLabels[value]}</button>)}
+      </div>
+    </header>
+    <div aria-busy={loading} className="admin-gsc-performance__body" data-loading={loading || undefined}>
+      <MetricToggles onToggle={toggle} report={report} selected={selected} />
+      {report.totals.impressions
+        ? <SeriesPanels label={`Biểu đồ ${series.map((item) => item.label.toLocaleLowerCase("vi")).join(", ")} theo ngày, ${rangeLabels[days]}`} points={points} series={series} />
+        : <div className="admin-gsc-empty">
+          <p>Google chưa ghi nhận lượt hiển thị nào trong {rangeLabels[days]} này. Website vừa nối hoặc vừa đổi địa chỉ thường cần vài ngày đến vài tuần mới có số liệu; trong lúc chờ, xem tình trạng từng trang ở phần Lập chỉ mục.</p>
+          {longer ? <AdminButton disabled={loading} onClick={() => onRange(longer)} size="sm" variant="secondary">Xem {rangeLabels[longer]}</AdminButton> : null}
+        </div>}
+    </div>
+  </AdminCard>;
 }
 
 // Nhóm có nhiều lý do khác nhau (noindex, trùng, chuyển hướng, 404…) mới cần ghi lời Google cho từng trang; nhóm khác thì tên nhóm đã đủ.
 const detailed = new Set<SearchConsoleIndexStatus>(["excluded", "error"]);
 
-function IndexItemRow({ item }: { item: SearchConsoleIndexItem }) {
+function IndexItemRow({ item, showReason = true }: { item: SearchConsoleIndexItem; /** Trong bảng lý do, dòng nhóm đã ghi lý do nên không lặp lại. */ showReason?: boolean }) {
   const crawled = when(item.lastCrawlAt);
   return <li>
     <a className="admin-link" href={item.url} rel="noreferrer" target="_blank">{item.path}<ExternalLink aria-hidden="true" size={12} /></a>
-    <small>{[detailed.has(item.status) ? item.coverage : null, crawled ? `Google đọc lần cuối ${crawled}` : null, item.googleCanonical ? `Google chọn bản chính: ${item.googleCanonical}` : null].filter(Boolean).join(" · ") || "Google chưa đọc trang này"}</small>
+    <small>{[showReason && detailed.has(item.status) ? item.coverage : null, crawled ? `Google đọc lần cuối ${crawled}` : null, item.googleCanonical ? `Google chọn bản chính: ${item.googleCanonical}` : null].filter(Boolean).join(" · ") || "Google chưa đọc trang này"}</small>
   </li>;
 }
 
-/** Khung "Trang trên Google": đếm theo nhóm, liệt kê trang chưa có trên Google kèm lý do và cách xử lý. */
+/** Thanh chia phần: mỗi nhóm tình trạng một khúc theo số trang; chú thích ghi tên và số (màu không phải kênh duy nhất). */
+function StatusBar({ groups, total }: { groups: Array<{ status: SearchConsoleIndexStatus; items: SearchConsoleIndexItem[] }>; total: number }) {
+  const present = groups.filter((group) => group.items.length);
+  return <div className="admin-gsc-status">
+    <div aria-label={present.map((group) => `${indexStatusMeta[group.status].label}: ${group.items.length} trang`).join(", ")} className="admin-gsc-status__bar" role="img">
+      {present.map((group) => <span data-status={group.status} key={group.status} style={{ flexGrow: group.items.length }} title={`${indexStatusMeta[group.status].label}: ${number.format(group.items.length)} trang`} />)}
+    </div>
+    <ul className="admin-gsc-status__legend">
+      {present.map((group) => <li key={group.status}><span aria-hidden="true" data-status={group.status} /><strong>{number.format(group.items.length)}</strong>{indexStatusMeta[group.status].label}<small>{percent.format(group.items.length / Math.max(1, total))}</small></li>)}
+    </ul>
+  </div>;
+}
+
+/** Bảng "Lý do trang chưa có trên Google" như Google: lý do · nguồn · số trang; mở một dòng để xem cách xử lý và từng trang. */
+function ReasonTable({ items }: { items: SearchConsoleIndexItem[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const reasons = [...items.reduce((map, item) => {
+    const key = `${item.status}|${item.coverage}`;
+    const entry = map.get(key) ?? { key, status: item.status, label: item.status === "excluded" || item.status === "error" ? item.coverage : indexStatusMeta[item.status].label, items: [] as SearchConsoleIndexItem[] };
+    entry.items.push(item);
+    return map.set(key, entry);
+  }, new Map<string, { key: string; status: SearchConsoleIndexStatus; label: string; items: SearchConsoleIndexItem[] }>()).values()]
+    // Lý do website tự sửa được lên trước, rồi nhiều trang trước.
+    .sort((a, b) => Number(sourceOf(b.status) === "Website") - Number(sourceOf(a.status) === "Website") || b.items.length - a.items.length);
+  if (!reasons.length) return <p className="admin-dashboard__empty">Mọi trang đã kiểm tra đều đã có trên Google.</p>;
+  return <div className="admin-gsc-reasons">
+    <h3>Lý do trang chưa có trên Google</h3>
+    <table>
+      <thead><tr><th scope="col">Lý do</th><th scope="col">Nguồn</th><th className="admin-gsc-reasons__count" scope="col">Trang</th></tr></thead>
+      <tbody>{reasons.flatMap((reason) => {
+        const expanded = open === reason.key;
+        const rows = [<tr data-open={expanded || undefined} key={reason.key}>
+          <th scope="row"><button aria-expanded={expanded} onClick={() => setOpen(expanded ? null : reason.key)} type="button"><ChevronDown aria-hidden="true" size={16} /><AdminStatusBadge tone={indexStatusMeta[reason.status].tone}>{indexStatusMeta[reason.status].label}</AdminStatusBadge><span>{reason.label === indexStatusMeta[reason.status].label ? null : reason.label}</span></button></th>
+          <td>{sourceOf(reason.status)}</td>
+          <td className="admin-gsc-reasons__count">{number.format(reason.items.length)}</td>
+        </tr>];
+        if (expanded) rows.push(<tr className="admin-gsc-reasons__detail" key={`${reason.key}:detail`}><td colSpan={3}>
+          <p>{indexStatusMeta[reason.status].hint}</p>
+          <ul className="admin-gsc-index__list">{reason.items.map((item) => <IndexItemRow item={item} key={item.url} showReason={false} />)}</ul>
+        </td></tr>);
+        return rows;
+      })}</tbody>
+    </table>
+  </div>;
+}
+
+/** Diễn biến số trang qua các lần kiểm tra (từ lần thứ hai trở đi mới thành đường). */
+function IndexHistory({ history }: { history: SearchConsoleIndexReport["history"] }) {
+  // Ngày theo giờ Việt Nam (UTC+7) cho nhãn trục; khung nổi và bảng ghi đủ giờ kiểm tra.
+  const points = history.map((entry) => ({ key: entry.checkedAt, axisLabel: trendAxisLabel(new Date(Date.parse(entry.checkedAt) + 7 * 3_600_000).toISOString().slice(0, 10), "day"), fullLabel: `Kiểm tra lúc ${dateTime.format(new Date(entry.checkedAt))}` }));
+  const count = (entry: SearchConsoleIndexReport["history"][number], indexed: boolean) => Object.entries(entry.counts).reduce((sum, [status, value]) => (status === "indexed") === indexed ? sum + value : sum, 0);
+  const pages = (value: number) => number.format(value);
+  return <div className="admin-gsc-history">
+    <h3>Diễn biến qua các lần kiểm tra</h3>
+    <SeriesPanels label="Số trang đã có và chưa có trên Google qua các lần kiểm tra" panelHeight={96} points={points} series={[
+      { key: "indexed", label: "Đã có trên Google", values: history.map((entry) => count(entry, true)), format: pages },
+      { key: "pending", label: "Chưa có trên Google", values: history.map((entry) => count(entry, false)), format: pages },
+    ]} />
+  </div>;
+}
+
+/** Phần "Lập chỉ mục trang": tỉ lệ đã có trên Google, lý do trang khác chưa có (bảng), diễn biến qua các lần kiểm tra. */
 export function IndexStatusView({ index, canCheck, checking, onCheck, now }: { index: SearchConsoleIndexReport | null; canCheck: boolean; checking: boolean; onCheck?: () => void; now?: number }) {
   const nextAllowed = index ? Date.parse(index.checkedAt) + searchConsoleIndexCheckGapMinutes * 60_000 : 0;
   const tooSoon = now !== undefined && nextAllowed > now;
   const groups = searchConsoleIndexStatuses.map((status) => ({ status, items: index?.items.filter((item) => item.status === status) ?? [] }));
-  const indexed = groups[0].items.length;
-  const pending = groups.filter((group) => group.status !== "indexed" && group.items.length);
+  const indexed = groups[0].items;
 
   return <AdminCard className="admin-gsc-index">
     <header>
       <div>
-        <h2>Trang trên Google</h2>
-        <p>{index ? `${number.format(indexed)}/${number.format(index.items.length)} trang đã có trên Google · kiểm tra lúc ${dateTime.format(new Date(index.checkedAt))}` : "Hỏi Google từng trang trong sơ đồ trang: đã có trên Google chưa, chưa thì vì sao."}</p>
+        <h2>Lập chỉ mục trang</h2>
+        <p>{index ? `${number.format(indexed.length)}/${number.format(index.items.length)} trang trong sơ đồ trang đã có trên Google · kiểm tra lúc ${dateTime.format(new Date(index.checkedAt))}` : "Hỏi Google từng trang trong sơ đồ trang: đã có trên Google chưa, chưa thì vì sao."}</p>
       </div>
       {canCheck ? <AdminButton disabled={checking || tooSoon} leadingIcon={<RefreshCw aria-hidden="true" />} onClick={onCheck} title={tooSoon ? `Google giới hạn số lần hỏi: kiểm tra lại được sau ${dateTime.format(new Date(nextAllowed))}` : undefined} variant={index ? "secondary" : "primary"}>{checking ? "Đang hỏi Google…" : index ? "Kiểm tra lại" : "Kiểm tra ngay"}</AdminButton> : null}
     </header>
     {checking ? <p aria-busy="true" className="admin-dashboard__empty">Đang hỏi Google từng trang, khoảng 20–40 giây…</p> : null}
     {!index && !checking ? <p className="admin-dashboard__empty">{canCheck ? "Chưa kiểm tra lần nào." : "Chưa kiểm tra lần nào. Người có quyền sửa cài đặt bấm Kiểm tra ngay."}</p> : null}
-    {index ? <>
-      <ul aria-label="Số trang theo tình trạng" className="admin-gsc-index__counts">
-        {groups.filter((group) => group.items.length).map((group) => <li key={group.status}><AdminStatusBadge tone={indexStatusMeta[group.status].tone}>{indexStatusMeta[group.status].label}</AdminStatusBadge><strong>{number.format(group.items.length)}</strong></li>)}
-      </ul>
+    {index ? <div className="admin-gsc-index__body">
+      <StatusBar groups={groups} total={index.items.length} />
       {index.total > index.items.length + index.failed ? <small className="admin-status-note">Sơ đồ trang có {number.format(index.total)} trang; mỗi lần chỉ hỏi {number.format(index.items.length + index.failed)} trang đầu.</small> : null}
       {index.failed ? <small className="admin-status-note">{number.format(index.failed)} trang Google chưa trả lời lần này; bấm Kiểm tra lại sau.</small> : null}
-      {pending.map((group) => <section className="admin-gsc-index__group" key={group.status}>
-        <h3><AdminStatusBadge tone={indexStatusMeta[group.status].tone}>{indexStatusMeta[group.status].label}</AdminStatusBadge> {number.format(group.items.length)} trang</h3>
-        <p>{indexStatusMeta[group.status].hint}</p>
-        <ul className="admin-gsc-index__list">{group.items.map((item) => <IndexItemRow item={item} key={item.url} />)}</ul>
-      </section>)}
-      {indexed ? <details className="admin-gsc-index__group">
-        <summary className="admin-link">Xem {number.format(indexed)} trang đã có trên Google</summary>
-        <ul className="admin-gsc-index__list">{groups[0].items.map((item) => <IndexItemRow item={item} key={item.url} />)}</ul>
+      <ReasonTable items={index.items.filter((item) => item.status !== "indexed")} />
+      {index.history.length > 1 ? <IndexHistory history={index.history} /> : <small className="admin-status-note">Mỗi lần bấm Kiểm tra lại, CMS lưu số trang để vẽ diễn biến theo thời gian (cần từ hai lần).</small>}
+      {indexed.length ? <details className="admin-gsc-index__indexed">
+        <summary className="admin-link">Xem {number.format(indexed.length)} trang đã có trên Google</summary>
+        <ul className="admin-gsc-index__list">{indexed.map((item) => <IndexItemRow item={item} key={item.url} />)}</ul>
       </details> : null}
-    </> : null}
+      <small className="admin-status-note">Chỉ tính trang trong sơ đồ trang của website. Báo cáo Trang của Google còn đếm địa chỉ cũ, địa chỉ ngoài sơ đồ trang và cập nhật chậm vài ngày, nên số có thể lệch.</small>
+    </div> : null}
   </AdminCard>;
 }
 
 function TopQueries({ report }: { report: Connected }) {
   const max = Math.max(1, ...report.topQueries.map((item) => item.impressions));
   return <AdminCard>
-    <header><div><h2>Khách gõ gì trên Google</h2><p>Cụm tìm kiếm làm website hiện ra, nhiều lượt bấm nhất trước</p></div></header>
-    {report.topQueries.length ? <ol className="admin-bar-list">{report.topQueries.map((item) => <BarRow fraction={item.impressions / max} key={item.query} title={`${item.query}: ${number.format(item.impressions)} lượt hiện, ${number.format(item.clicks)} lượt bấm, hạng ${decimal.format(item.position)}`} value={`${number.format(item.clicks)} bấm · ${number.format(item.impressions)} hiện`}>{item.query}<span className="admin-text-muted ml-2 text-xs">hạng {decimal.format(item.position)}</span></BarRow>)}</ol>
-      : <p className="admin-dashboard__empty">Chưa có cụm nào. Google cần trang đã lên kết quả và có người thấy, thường vài ngày đến vài tuần sau khi nối.</p>}
+    <header><div><h2>Khách gõ gì trên Google</h2><p>Cụm tìm kiếm làm website hiện ra trong {rangeLabels[report.days as SearchConsoleRangeDays] ?? `${report.days} ngày`}, nhiều lượt nhấp nhất trước</p></div></header>
+    {report.topQueries.length ? <ol className="admin-bar-list">{report.topQueries.map((item) => <BarRow fraction={item.impressions / max} key={item.query} title={`${item.query}: ${number.format(item.impressions)} lượt hiển thị, ${number.format(item.clicks)} lượt nhấp, vị trí ${decimal.format(item.position)}`} value={`${number.format(item.clicks)} nhấp · ${number.format(item.impressions)} hiển thị`}>{item.query}<span className="admin-text-muted ml-2 text-xs">vị trí {decimal.format(item.position)}</span></BarRow>)}</ol>
+      : <p className="admin-dashboard__empty">Chưa có cụm nào trong khoảng này. Google cần trang đã lên kết quả và có người thấy.</p>}
     {report.opportunities.length ? <div className="admin-gsc-opportunities">
       <h3>Nên sửa trước</h3>
-      <ul>{report.opportunities.slice(0, 5).map((item) => <li key={`${item.reason}-${item.query}`}><strong>{item.query}</strong><small>{item.reason === "near_page_one" ? "Đang ở trang 2 (hạng " + decimal.format(item.position) + "): cải thiện tiêu đề, mô tả, nội dung để lên trang đầu." : `Ở trang đầu nhưng chỉ ${percent.format(item.ctr)} người bấm: viết lại tiêu đề và mô tả hấp dẫn hơn.`}</small></li>)}</ul>
+      <ul>{report.opportunities.slice(0, 5).map((item) => <li key={`${item.reason}-${item.query}`}><strong>{item.query}</strong><small>{item.reason === "near_page_one" ? "Đang ở trang 2 (vị trí " + decimal.format(item.position) + "): cải thiện tiêu đề, mô tả, nội dung để lên trang đầu." : `Ở trang đầu nhưng chỉ ${percent.format(item.ctr)} người nhấp: viết lại tiêu đề và mô tả hấp dẫn hơn.`}</small></li>)}</ul>
     </div> : null}
   </AdminCard>;
 }
@@ -125,9 +239,9 @@ function TopQueries({ report }: { report: Connected }) {
 function TopPages({ report }: { report: Connected }) {
   const max = Math.max(1, ...report.topPages.map((item) => item.impressions));
   return <AdminCard>
-    <header><div><h2>Trang được thấy nhiều nhất</h2><p>Theo lượt hiện trên Google trong 28 ngày</p></div></header>
-    {report.topPages.length ? <ol className="admin-bar-list">{report.topPages.map((item) => <BarRow fraction={item.impressions / max} key={item.path} title={`${item.path}: ${number.format(item.impressions)} lượt hiện, ${number.format(item.clicks)} lượt bấm`} value={`${number.format(item.clicks)} bấm · ${number.format(item.impressions)} hiện`}>{item.path}</BarRow>)}</ol>
-      : <p className="admin-dashboard__empty">Chưa có trang nào được Google ghi nhận lượt hiện.</p>}
+    <header><div><h2>Trang được thấy nhiều nhất</h2><p>Theo lượt hiển thị trên Google trong {rangeLabels[report.days as SearchConsoleRangeDays] ?? `${report.days} ngày`}</p></div></header>
+    {report.topPages.length ? <ol className="admin-bar-list">{report.topPages.map((item) => <BarRow fraction={item.impressions / max} key={item.path} title={`${item.path}: ${number.format(item.impressions)} lượt hiển thị, ${number.format(item.clicks)} lượt nhấp`} value={`${number.format(item.clicks)} nhấp · ${number.format(item.impressions)} hiển thị`}>{item.path}</BarRow>)}</ol>
+      : <p className="admin-dashboard__empty">Chưa có trang nào được Google ghi nhận lượt hiển thị trong khoảng này.</p>}
   </AdminCard>;
 }
 
@@ -152,35 +266,36 @@ function Sitemaps({ report, canManage, removing, onRemove }: { report: Connected
 }
 
 /** Phần hiển thị thuần của báo cáo (tách để kiểm thử và xem thử không cần Backend). */
-export function SearchConsoleReportView({ report, index, canCheck, checking = false, onCheck, now, removing = null, onRemoveSitemap }: { report: SearchConsoleReport; index: SearchConsoleIndexReport | null; canCheck: boolean; checking?: boolean; onCheck?: () => void; now?: number; removing?: string | null; onRemoveSitemap?: (path: string) => void }) {
+export function SearchConsoleReportView({ report, index, canCheck, checking = false, onCheck, now, removing = null, onRemoveSitemap, days, loading = false, onRange }: { report: SearchConsoleReport; index: SearchConsoleIndexReport | null; canCheck: boolean; checking?: boolean; onCheck?: () => void; now?: number; removing?: string | null; onRemoveSitemap?: (path: string) => void; days?: SearchConsoleRangeDays; loading?: boolean; onRange?: (days: SearchConsoleRangeDays) => void }) {
   if (report.connection !== "connected") return null;
+  const range = days ?? (report.days as SearchConsoleRangeDays) ?? 28;
   return <div className="grid gap-4">
-    <AdminCard>
-      <header><div><h2>Google thấy website thế nào</h2><p>28 ngày, {shortDate(report.period.startDate)} – {shortDate(report.period.endDate)} (Google chậm 2–3 ngày) · thuộc tính {report.property}</p></div></header>
-      <div className="grid gap-4">
-        <MetricTiles previous={report.previous} totals={report.totals} />
-        {report.totals.impressions ? <DayBars days={report.daily.map((day) => ({ date: day.date, count: day.impressions }))} emptyText="" unit="lượt hiện" />
-          : <p className="admin-dashboard__empty">Google chưa ghi nhận lượt hiện nào trong 28 ngày này. Website vừa nối thường cần vài ngày đến vài tuần mới có số liệu; trong lúc chờ, xem tình trạng từng trang ở khung dưới.</p>}
-      </div>
-    </AdminCard>
-    <IndexStatusView canCheck={canCheck} checking={checking} index={index} now={now} onCheck={onCheck} />
-    <div className="admin-gsc-columns">
+    <PerformanceCard days={range} loading={loading} onRange={(value) => onRange?.(value)} report={report} />
+    <div className="admin-gsc-columns" data-loading={loading || undefined}>
       <TopQueries report={report} />
       <TopPages report={report} />
     </div>
+    <IndexStatusView canCheck={canCheck} checking={checking} index={index} now={now} onCheck={onCheck} />
     <Sitemaps canManage={canCheck} onRemove={onRemoveSitemap} removing={removing} report={report} />
   </div>;
 }
 
-/** Tải báo cáo; lần đầu chưa hỏi tình trạng trang thì tự hỏi (nếu có quyền) để màn không trống. */
+/** Tải báo cáo theo khoảng đã chọn; lần đầu chưa hỏi tình trạng trang thì tự hỏi (nếu có quyền) để màn không trống. */
 export function SearchConsoleReportSection() {
   const [state, setState] = useState<{ report: SearchConsoleReport; index: SearchConsoleIndexReport | null } | null>(null);
+  const [days, setDays] = useState<SearchConsoleRangeDays>(28);
+  // Khoảng của báo cáo đang hiện; khác khoảng vừa chọn nghĩa là đang tải (giữ báo cáo cũ mờ đi, không nháy trống).
+  const [loadedDays, setLoadedDays] = useState<SearchConsoleRangeDays | null>(null);
+  const loading = loadedDays !== null && loadedDays !== days;
+  const lastDays = useRef<SearchConsoleRangeDays>(28);
   const [checking, setChecking] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const { confirm } = useAdminConfirm();
   // Mốc thời gian để biết đã được kiểm tra lại chưa (Google giới hạn lượt hỏi); cập nhật sau mỗi lần tải/kiểm tra.
   const [now, setNow] = useState(() => Date.now());
   const autoChecked = useRef(false);
+  // Đã có báo cáo đang hiện: lỗi khi đổi khoảng chỉ báo nổi, giữ nguyên màn.
+  const shown = useRef(false);
   const { can } = useOptionalAdminPermissions();
   const canCheck = can("settings.update");
   const { show } = useAdminToast();
@@ -204,18 +319,28 @@ export function SearchConsoleReportSection() {
 
   useEffect(() => {
     let cancelled = false;
-    requestAdminJson("/api/v1/admin/search-console?report=1", "GET", undefined, "Không lấy được báo cáo Google Search Console.", { cache: "no-store" })
+    requestAdminJson(`/api/v1/admin/search-console?report=1&days=${days}`, "GET", undefined, "Không lấy được báo cáo Google Search Console.", { cache: "no-store" })
       .then((body) => {
         if (cancelled) return;
         const value = body as { report?: SearchConsoleReport; index?: unknown } | null;
         const index = searchConsoleIndexReportSchema.safeParse(value?.index);
         const report = value?.report ?? { connection: "error" as const, message: "Không lấy được báo cáo Google Search Console." };
+        // Đổi khoảng mà Google lỗi thì giữ báo cáo đang xem và báo bằng thông báo nổi, không xóa cả màn.
+        if (report.connection === "error" && shown.current) { show(report.message, "error"); setDays(lastDays.current); return; }
+        shown.current = report.connection === "connected";
+        lastDays.current = days;
         setState({ report, index: index.success ? index.data : null });
         if (report.connection === "connected" && !index.success && canCheck && !autoChecked.current) { autoChecked.current = true; void check(true); }
       })
-      .catch((error: unknown) => { if (!cancelled) setState({ report: { connection: "error", message: error instanceof AdminApiError ? error.message : "Không lấy được báo cáo Google Search Console." }, index: null }); });
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        const message = error instanceof AdminApiError ? error.message : "Không lấy được báo cáo Google Search Console.";
+        if (shown.current) { show(message, "error"); setDays(lastDays.current); }
+        else setState({ report: { connection: "error", message }, index: null });
+      })
+      .finally(() => { if (!cancelled) setLoadedDays(lastDays.current); });
     return () => { cancelled = true; };
-  }, [canCheck, check]);
+  }, [canCheck, check, days, show]);
 
   async function removeSitemap(path: string) {
     if (!await confirm({ title: "Gỡ sơ đồ trang cũ khỏi Google?", message: `Google sẽ thôi đọc ${path}. Website không thay đổi; sơ đồ trang hiện tại vẫn giữ.`, confirmLabel: "Gỡ khỏi Google", tone: "danger" })) return;
@@ -233,5 +358,5 @@ export function SearchConsoleReportSection() {
 
   if (!state) return <p aria-busy="true" className="admin-dashboard__empty">Đang lấy số liệu từ Google…</p>;
   if (state.report.connection === "error") return <AdminNotice tone="error">{state.report.message}</AdminNotice>;
-  return <SearchConsoleReportView canCheck={canCheck} checking={checking} index={state.index} now={now} onCheck={() => void check()} onRemoveSitemap={(path) => void removeSitemap(path)} removing={removing} report={state.report} />;
+  return <SearchConsoleReportView canCheck={canCheck} checking={checking} days={days} index={state.index} loading={loading} now={now} onCheck={() => void check()} onRange={setDays} onRemoveSitemap={(path) => void removeSitemap(path)} removing={removing} report={state.report} />;
 }

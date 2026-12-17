@@ -3,8 +3,8 @@ import { readFile as readFileFromDisk } from "node:fs/promises";
 import { logger } from "../shared/logger";
 import { createTokenProvider, GoogleAuthError, parseServiceAccountKey, type ServiceAccountKey } from "./google-auth";
 import {
-  searchAnalyticsResponseSchema, searchConsoleIndexCheckGapMinutes, siteListResponseSchema, sitemapListResponseSchema,
-  type SearchConsoleDiagnosis, type SearchConsoleIndexItem, type SearchConsoleIndexReport, type SearchConsoleOpportunity, type SearchConsoleOverview, type SearchConsolePageQueries,
+  searchAnalyticsResponseSchema, searchConsoleIndexCheckGapMinutes, searchConsoleIndexHistoryLimit, searchConsoleIndexStatuses, siteListResponseSchema, sitemapListResponseSchema,
+  type SearchConsoleDay, type SearchConsoleDiagnosis, type SearchConsoleIndexItem, type SearchConsoleIndexReport, type SearchConsoleOpportunity, type SearchConsoleOverview, type SearchConsolePageQueries,
   type SearchConsolePageRow, type SearchConsoleQuery, type SearchConsoleReport, type SearchConsoleSitemap, type SearchConsoleTotals,
 } from "./search-console.contract";
 import { mapWithLimit, pathOf, toIndexItem, urlInspectionEndpoint, urlInspectionResponseSchema } from "./search-console.index";
@@ -24,7 +24,7 @@ const reportTtlMilliseconds = 30 * 60_000;
 const maxInspections = 200;
 const inspectionConcurrency = 6;
 const inspectionTimeoutMilliseconds = 20_000;
-/** Google trả dữ liệu trễ khoảng 2–3 ngày; lấy 28 ngày kết thúc cách hôm nay 3 ngày. */
+/** Google trả dữ liệu trễ khoảng 2–3 ngày; khoảng xem (mặc định 28 ngày) kết thúc cách hôm nay 3 ngày. */
 const dataLagDays = 3;
 const periodDays = 28;
 
@@ -63,10 +63,10 @@ function vietnamDate(instant: number) {
   return new Date(instant + vietnamOffsetMilliseconds).toISOString().slice(0, 10);
 }
 
-/** 28 ngày gần nhất có dữ liệu ổn định (kết thúc cách hôm nay 3 ngày). */
-export function searchConsolePeriod(now: Date) {
+/** `days` ngày gần nhất có dữ liệu ổn định (kết thúc cách hôm nay 3 ngày). */
+export function searchConsolePeriod(now: Date, days = periodDays) {
   const end = now.getTime() - dataLagDays * dayMilliseconds;
-  return { startDate: vietnamDate(end - (periodDays - 1) * dayMilliseconds), endDate: vietnamDate(end) };
+  return { startDate: vietnamDate(end - (days - 1) * dayMilliseconds), endDate: vietnamDate(end) };
 }
 
 /** Số trang của sơ đồ trang: Google đếm riêng trang (web) và ảnh, video; chỉ lấy trang. */
@@ -77,18 +77,19 @@ export function sitemapPageCount(contents: ReadonlyArray<{ type?: string; submit
 
 /** Khoảng cùng độ dài liền trước (để so sánh). */
 export function previousPeriod(period: { startDate: string; endDate: string }) {
-  const shift = (date: string) => vietnamDate(Date.parse(`${date}T00:00:00Z`) - vietnamOffsetMilliseconds - periodDays * dayMilliseconds);
+  const days = Math.round((Date.parse(`${period.endDate}T00:00:00Z`) - Date.parse(`${period.startDate}T00:00:00Z`)) / dayMilliseconds) + 1;
+  const shift = (date: string) => vietnamDate(Date.parse(`${date}T00:00:00Z`) - vietnamOffsetMilliseconds - days * dayMilliseconds);
   return { startDate: shift(period.startDate), endDate: shift(period.endDate) };
 }
 
 /** Mọi ngày trong khoảng, ngày Google không có dòng nào là 0. */
-export function fillDays(period: { startDate: string; endDate: string }, rows: ReadonlyArray<{ keys: string[]; clicks: number; impressions: number }>) {
+export function fillDays(period: { startDate: string; endDate: string }, rows: ReadonlyArray<{ keys: string[]; clicks: number; impressions: number; ctr?: number; position?: number }>) {
   const byDate = new Map(rows.map((row) => [row.keys[0], row]));
-  const days: Array<{ date: string; clicks: number; impressions: number }> = [];
+  const days: SearchConsoleDay[] = [];
   for (let time = Date.parse(`${period.startDate}T00:00:00Z`); time <= Date.parse(`${period.endDate}T00:00:00Z`); time += dayMilliseconds) {
     const date = new Date(time).toISOString().slice(0, 10);
     const row = byDate.get(date);
-    days.push({ date, clicks: row?.clicks ?? 0, impressions: row?.impressions ?? 0 });
+    days.push({ date, clicks: row?.clicks ?? 0, impressions: row?.impressions ?? 0, ctr: row?.ctr ?? 0, position: row?.impressions ? row.position ?? 0 : 0 });
   }
   return days;
 }
@@ -356,17 +357,18 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
       if (!target) throw new SearchConsoleCheckError("Không thấy sơ đồ trang này trong Search Console.");
       if (target.current) throw new SearchConsoleCheckError("Đây là sơ đồ trang đang dùng của website, không gỡ.");
       await call(token, `/sites/${encodeURIComponent(property)}/sitemaps/${encodeURIComponent(path)}`, { method: "DELETE" });
-      cache.delete("report");
+      for (const key of [...cache.keys()]) if (key.startsWith("report")) cache.delete(key);
     } catch (error) {
       if (error instanceof SearchConsoleCheckError) throw error;
       throw new SearchConsoleCheckError(explainError(error, current.email));
     }
   }
 
-  /** Báo cáo đầy đủ cho màn Google Search Console: số liệu 28 ngày (so với 28 ngày trước), theo ngày, cụm và trang hàng đầu, sơ đồ trang. */
-  async function getReport(): Promise<SearchConsoleReport> {
+  /** Báo cáo đầy đủ cho màn Google Search Console: số liệu `days` ngày (so với khoảng cùng độ dài liền trước), theo ngày, cụm và trang hàng đầu, sơ đồ trang. */
+  async function getReport(days: number = periodDays): Promise<SearchConsoleReport> {
     await syncCmsSource();
-    const cached = fresh<SearchConsoleReport>("report", reportTtlMilliseconds) ?? fresh<SearchConsoleReport>("report:error", errorTtlMilliseconds);
+    const cacheKey = days === periodDays ? "report" : `report:${days}`;
+    const cached = fresh<SearchConsoleReport>(cacheKey, reportTtlMilliseconds) ?? fresh<SearchConsoleReport>(`${cacheKey}:error`, errorTtlMilliseconds);
     if (cached) return cached;
     try {
       const current = await loadSession();
@@ -376,11 +378,11 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
       const site = await siteUrl().catch(() => null);
       const origin = site ? new URL(site).origin : "";
       currentSitemap = site ? new URL("/sitemap.xml", site).toString() : undefined;
-      const period = searchConsolePeriod(now());
+      const period = searchConsolePeriod(now(), days);
       const [totals, previous, daily, queries, pages, sitemaps] = await Promise.all([
         searchAnalytics(token, property, period),
         searchAnalytics(token, property, previousPeriod(period)),
-        searchAnalytics(token, property, { ...period, dimensions: ["date"], rowLimit: 100 }),
+        searchAnalytics(token, property, { ...period, dimensions: ["date"], rowLimit: days + 10 }),
         searchAnalytics(token, property, { ...period, dimensions: ["query"], rowLimit: 250 }),
         searchAnalytics(token, property, { ...period, dimensions: ["page"], rowLimit: 10 }),
         listSitemaps(token, property).then((items) => ({ items }), (error: unknown) => ({ problem: explainError(error, current.email) })),
@@ -388,17 +390,17 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
       const queryRows = toQueries(queries);
       const topPages: SearchConsolePageRow[] = (pages.rows ?? []).filter((row) => row.keys[0]).map((row) => ({ path: pathOf(row.keys[0], origin), clicks: row.clicks, impressions: row.impressions, ctr: row.ctr, position: row.position }));
       const result: SearchConsoleReport = {
-        connection: "connected", property, period, totals: totalsOf(totals), previous: totalsOf(previous), daily: fillDays(period, daily.rows ?? []),
+        connection: "connected", property, days, period, totals: totalsOf(totals), previous: totalsOf(previous), daily: fillDays(period, daily.rows ?? []),
         topQueries: [...queryRows].sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions).slice(0, 10),
         topPages, opportunities: buildOpportunities(queryRows),
         sitemaps: "items" in sitemaps ? sitemaps.items : [], ...("problem" in sitemaps ? { sitemapProblem: sitemaps.problem } : {}),
       };
-      remember("report", result);
+      remember(cacheKey, result);
       return result;
     } catch (error) {
-      const stale = staleFallback<SearchConsoleReport>("report");
+      const stale = staleFallback<SearchConsoleReport>(cacheKey);
       if (stale) return stale;
-      return failure(error, "không lấy được báo cáo.", "report");
+      return failure(error, "không lấy được báo cáo.", cacheKey);
     }
   }
 
@@ -438,7 +440,11 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
     });
     const items = results.filter((item): item is SearchConsoleIndexItem => item !== null);
     if (!items.length) throw new SearchConsoleCheckError(explainError(firstError, current.email));
-    const report: SearchConsoleIndexReport = { checkedAt: now().toISOString(), property, total: urls.length, items, failed: results.length - items.length };
+    const checkedAt = now().toISOString();
+    const counts = Object.fromEntries(searchConsoleIndexStatuses.map((status) => [status, items.filter((item) => item.status === status).length]));
+    // Diễn biến qua các lần hỏi; đổi thuộc tính (website khác) thì bắt đầu lại.
+    const history = [...(previousReport?.property === property ? previousReport.history : []), { checkedAt, counts }].slice(-searchConsoleIndexHistoryLimit);
+    const report: SearchConsoleIndexReport = { checkedAt, property, total: urls.length, items, failed: results.length - items.length, history };
     if (firstError) logger.warn("Search Console: một số trang không hỏi được tình trạng.", { failed: report.failed, message: explainError(firstError) });
     await indexReportStore?.save(report);
     return report;
