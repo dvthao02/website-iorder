@@ -336,15 +336,18 @@
   /* Thông báo: nằm trên thanh đầu trang (căn giữa theo chiều dọc), giữa toàn màn hình; nền theo chủ đề, viền và biểu tượng theo loại. */
   .admin-toast-stack { position: fixed; top: calc((var(--cms-topbar-height) - 38px) / 2); left: 50%; z-index: 110; display: grid; width: max-content; max-width: calc(100vw - 24px); gap: 14px; pointer-events: none; transform: translateX(-50%); }
   /* Thông báo nổi kiểu Message (PrimeVue): nền, viền và chữ theo mức độ (token --cms-status-*), biểu tượng trái, nút đóng cùng hàng bên phải. */
-  .admin-toast { --toast-background: var(--cms-status-info-background); --toast-border: var(--cms-status-info-border); --toast-text: var(--cms-status-info-text); display: flex; max-width: min(560px, calc(100vw - 24px)); align-items: flex-start; gap: 10px; border: 1px solid var(--toast-border); border-radius: var(--cms-radius-card); background: var(--toast-background); padding: 9px 8px 9px 12px; box-shadow: 0 6px 18px -8px rgb(15 23 42 / .28), 0 2px 4px -2px rgb(15 23 42 / .12); color: var(--toast-text); font-size: var(--cms-text-sm); font-weight: 500; line-height: 1.45; pointer-events: auto; animation: admin-toast-in 160ms ease-out; }
+  .admin-toast { --toast-background: var(--cms-status-info-background); --toast-border: var(--cms-status-info-border); --toast-text: var(--cms-status-info-text); position: relative; display: flex; max-width: min(560px, calc(100vw - 24px)); align-items: center; gap: 10px; border: 1px solid var(--toast-border); border-radius: var(--cms-radius-card); background: var(--toast-background); padding: 9px 16px 9px 12px; box-shadow: 0 6px 18px -8px rgb(15 23 42 / .28), 0 2px 4px -2px rgb(15 23 42 / .12); color: var(--toast-text); font-size: var(--cms-text-sm); font-weight: 500; line-height: 1.45; pointer-events: auto; animation: admin-toast-in 160ms ease-out; }
   .admin-toast--success { --toast-background: var(--cms-status-success-background); --toast-border: var(--cms-status-success-border); --toast-text: var(--cms-status-success-text); }
   .admin-toast--warning { --toast-background: var(--cms-status-warning-background); --toast-border: var(--cms-status-warning-border); --toast-text: var(--cms-status-warning-text); }
   .admin-toast--error { --toast-background: var(--cms-status-error-background); --toast-border: var(--cms-status-error-border); --toast-text: var(--cms-status-error-text); }
-  .admin-toast__icon { width: 18px; height: 18px; flex: 0 0 auto; margin-top: 1px; stroke-width: 2.3; }
-  .admin-toast__text { min-width: 0; flex: 1 1 auto; padding-top: 1px; overflow-wrap: anywhere; }
-  .admin-toast__close { display: grid; width: 26px; height: 26px; flex: 0 0 auto; place-items: center; margin: -3px 0 -3px 2px; border: 0; border-radius: 999px; background: transparent; padding: 0; color: inherit; cursor: pointer; opacity: .7; transition: background-color 120ms ease, opacity 120ms ease; }
-  .admin-toast__close > svg { width: 15px; height: 15px; stroke-width: 2.3; }
-  .admin-toast__close:hover { background: color-mix(in srgb, currentColor 12%, transparent); opacity: 1; }
+  /* Biểu tượng căn giữa theo chiều cao thông báo, vạch dọc mờ ngăn biểu tượng với chữ. */
+  .admin-toast__icon { width: 18px; height: 18px; flex: 0 0 auto; stroke-width: 2.3; }
+  .admin-toast__text { min-width: 0; flex: 1 1 auto; border-left: 1px solid color-mix(in srgb, currentColor 28%, transparent); padding-left: 10px; overflow-wrap: anywhere; }
+  /* Nút đóng nằm trên góc phải của thông báo (viên tròn nhỏ đè lên viền), không chiếm chỗ của dòng chữ. Vùng bấm nới ra 6px mỗi phía cho dễ trúng. */
+  .admin-toast__close { position: absolute; top: -9px; right: -9px; display: grid; width: 22px; height: 22px; place-items: center; border: 1px solid var(--toast-border); border-radius: 999px; background: var(--cms-card); padding: 0; box-shadow: 0 2px 6px -2px rgb(15 23 42 / .25); color: var(--toast-text); cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
+  .admin-toast__close::after { position: absolute; inset: -6px; content: ""; }
+  .admin-toast__close > svg { width: 12px; height: 12px; stroke-width: 2.6; }
+  .admin-toast__close:hover { background: var(--toast-background); }
   .admin-toast__close:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; opacity: 1; }
 
   .admin-empty-state { display: grid; min-height: 160px; place-items: center; padding: 24px 16px; text-align: center; }
