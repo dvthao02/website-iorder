@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { cookies } from "next/headers";
 import Image from "next/image";
+import { redirect } from "next/navigation";
 
 import { SantaHat } from "@/components/admin/login/christmas-art";
 import { ChristmasEffects } from "@/components/admin/login/christmas-effects";
@@ -10,6 +11,7 @@ import { ChristmasSnow } from "@/components/admin/login/christmas-snow";
 import { ChristmasStage } from "@/components/admin/login/christmas-stage";
 import { LoginIllustration } from "@/components/admin/login/login-illustration";
 import { AdminToastProvider } from "@/components/admin/ui/admin-feedback";
+import { administratorSessionCookieName, getCurrentAdministrator } from "@/lib/backend";
 import { colorThemeCookie } from "@/lib/cms-theme";
 import { resolveLoginTheme } from "@/lib/login-theme";
 
@@ -36,6 +38,9 @@ export default async function AdministratorLoginPage({
 }) {
   const { error, theme } = await searchParams;
   const cookieStore = await cookies();
+  // Đã đăng nhập (phiên còn hạn) mà mở lại /admin/login thì vào thẳng CMS thay vì hiện lại form.
+  // Chỉ hỏi Backend khi có cookie phiên; phiên hết hạn hoặc Backend không trả lời thì vẫn hiện form đăng nhập.
+  if (cookieStore.get(administratorSessionCookieName)?.value && await getCurrentAdministrator()) redirect("/admin");
   const loginTheme = resolveLoginTheme({ query: typeof theme === "string" ? theme : undefined, env: process.env.CMS_LOGIN_THEME, cookie: cookieStore.get(colorThemeCookie)?.value, now: new Date() });
   const form = <LoginForm initialError={error ? thongBaoLoiDangNhap[error] : undefined} theme={loginTheme} />;
 
