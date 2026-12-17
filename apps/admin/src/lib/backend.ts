@@ -222,8 +222,12 @@ export async function getPublishingReadiness(days?: number): Promise<PublishingR
 export async function getSeoAudit(): Promise<SeoAuditResult | null> {
   const payload = await getData<{ audit: unknown }>("/api/v1/admin/seo-audit");
   if (!payload) return null;
-  const parsed = seoAuditResultSchema.safeParse(payload.audit);
-  if (!parsed.success) throw new Error("Phản hồi kiểm tra SEO không hợp lệ. Vui lòng tải lại.");
+  // getData đổi chuỗi ngày (khóa kết thúc bằng At, ví dụ modifiedAt) thành Date; schema cần chuỗi nên đưa về JSON trước khi kiểm.
+  const parsed = seoAuditResultSchema.safeParse(JSON.parse(JSON.stringify(payload.audit)));
+  if (!parsed.success) {
+    logger.error("Phản hồi kiểm tra SEO không khớp schema.", { issue: parsed.error.issues[0] ? `${parsed.error.issues[0].path.join(".")}: ${parsed.error.issues[0].message}` : undefined });
+    throw new Error("Phản hồi kiểm tra SEO không hợp lệ. Vui lòng tải lại.");
+  }
   return parsed.data;
 }
 /** Đề xuất từ khóa SEO cho phần mềm, giải pháp, thiết bị (chỉ đọc; duyệt ở màn Từ khóa SEO). */
