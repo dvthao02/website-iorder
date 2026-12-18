@@ -6,10 +6,11 @@ import React, { type ReactNode } from "react";
 import { searchConsoleRangeDays, type SearchConsoleRangeDays } from "@iorder/shared/server/search-console/search-console.contract";
 
 import { AdminButton } from "./ui/admin-button";
+import { AdminPageBarActions, AdminPageBarMeta } from "./ui/admin-page-bar";
 import { AdminPopover } from "./ui/admin-popover";
 
-// Phần đầu màn Google Search Console: biểu tượng Google, tên màn và một câu nói màn để làm gì; bên phải là khoảng thời gian (áp cho mọi số liệu
-// bên dưới). Đã nối thì ngay dưới là dải trạng thái kết nối: website, tài khoản Google, sơ đồ trang, lần đồng bộ gần nhất và nút đồng bộ lại.
+// Đầu màn Google Search Console nằm luôn trên thanh trên cùng của CMS: chữ G đứng trước tên màn, ô khoảng thời gian (áp cho mọi số liệu
+// bên dưới) ở bên phải thanh. Đã nối thì đầu nội dung là dải trạng thái kết nối: website, tài khoản Google, sơ đồ trang, lần đồng bộ gần nhất và nút đồng bộ lại.
 
 export const rangeLabels: Record<SearchConsoleRangeDays, string> = { 7: "7 ngày", 28: "28 ngày", 90: "3 tháng", 180: "6 tháng", 365: "12 tháng" };
 
@@ -29,17 +30,13 @@ export function GoogleMark({ size = 28 }: { size?: number }) {
   </svg>;
 }
 
+/** Tên màn đã hiện trên thanh trên cùng (thanh vị trí) nên h1 chỉ dành cho trình đọc màn hình; chữ G và ô khoảng thời gian đưa lên thanh đó. */
 export function SearchConsolePageHeader({ actions }: { actions?: ReactNode }) {
-  return <header className="admin-gsc-header">
-    <div className="admin-gsc-header__title">
-      <GoogleMark />
-      <div>
-        <h1>Google Search Console</h1>
-        <p>Theo dõi hiệu suất tìm kiếm, trạng thái lập chỉ mục và quản lý URL trên Google.</p>
-      </div>
-    </div>
-    {actions ? <div className="admin-gsc-header__actions">{actions}</div> : null}
-  </header>;
+  return <>
+    <h1 className="sr-only">Google Search Console</h1>
+    <AdminPageBarMeta><span className="admin-gsc-mark"><GoogleMark size={20} /></span></AdminPageBarMeta>
+    {actions ? <AdminPageBarActions>{actions}</AdminPageBarActions> : null}
+  </>;
 }
 
 /** Chọn khoảng thời gian: nút ghi khoảng và ngày cụ thể, mở ra danh sách khoảng có dấu tích ở khoảng đang chọn. */
