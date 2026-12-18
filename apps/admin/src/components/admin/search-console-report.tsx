@@ -13,7 +13,7 @@ import { trendAxisLabel, trendFullLabel } from "../../lib/analytics-format";
 import { SeriesPanels, type ChartPoint, type ChartSeries } from "./search-console-chart";
 import { ConnectionPanelButton } from "./connection-panel";
 import { rangeLabels, SearchConsoleConnectionStrip, SearchConsolePageHeader, SearchConsoleRangeMenu, type SearchConsoleConnectionInfo } from "./search-console-header";
-import { SearchConsoleUrlTable } from "./search-console-urls";
+import { SearchConsoleUrlTable, urlStatusMeta } from "./search-console-urls";
 import { AdminButton } from "./ui/admin-button";
 import { AdminCard } from "./ui/admin-card";
 import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
@@ -48,12 +48,12 @@ const metricOrder: MetricKey[] = ["clicks", "impressions", "ctr", "position"];
 
 type Tone = "success" | "warning" | "info" | "neutral" | "error";
 export const indexStatusMeta: Record<SearchConsoleIndexStatus, { label: string; tone: Tone; hint: string }> = {
-  indexed: { label: "Đã có trên Google", tone: "success", hint: "Trang đã nằm trong kết quả tìm kiếm của Google." },
-  crawled_not_indexed: { label: "Google đã đọc, chưa đưa lên", tone: "warning", hint: "Google thấy trang chưa đủ giá trị riêng: thêm nội dung cụ thể, ảnh thật, câu hỏi khách hay hỏi và liên kết tới trang này từ trang khác." },
-  discovered_not_indexed: { label: "Google biết, chưa đọc", tone: "info", hint: "Google đã thấy địa chỉ nhưng xếp lịch đọc sau, thường gặp ở website mới. Liên kết tới trang này từ trang chủ hoặc menu giúp nhanh hơn." },
-  unknown: { label: "Google chưa biết", tone: "neutral", hint: "Sơ đồ trang đã gửi; Google thường tìm tới trong vài ngày đến vài tuần. Không cần làm gì thêm." },
-  excluded: { label: "Google không đưa lên", tone: "warning", hint: "Trang bị loại vì lý do ghi bên cạnh (noindex, trùng nội dung, chuyển hướng…). Sửa nếu trang này cần lên Google." },
-  error: { label: "Google đọc bị lỗi", tone: "error", hint: "Google mở trang bị lỗi. Mở thử trang; sửa xong thì bấm Kiểm tra lại." },
+  indexed: { ...urlStatusMeta.indexed, hint: "Trang đã nằm trong kết quả tìm kiếm của Google." },
+  crawled_not_indexed: { ...urlStatusMeta.crawled_not_indexed, hint: "Google thấy trang chưa đủ giá trị riêng: thêm nội dung cụ thể, ảnh thật, câu hỏi khách hay hỏi và liên kết tới trang này từ trang khác." },
+  discovered_not_indexed: { ...urlStatusMeta.discovered_not_indexed, hint: "Google đã thấy địa chỉ nhưng xếp lịch đọc sau, thường gặp ở website mới. Liên kết tới trang này từ trang chủ hoặc menu giúp nhanh hơn." },
+  unknown: { ...urlStatusMeta.unknown, hint: "Sơ đồ trang đã gửi; Google thường tìm tới trong vài ngày đến vài tuần. Không cần làm gì thêm." },
+  excluded: { ...urlStatusMeta.excluded, hint: "Trang bị loại vì lý do ghi bên cạnh (noindex, trùng nội dung, chuyển hướng…). Sửa nếu trang này cần lên Google." },
+  error: { ...urlStatusMeta.error, hint: "Google mở trang bị lỗi. Mở thử trang; sửa xong thì bấm Kiểm tra lại." },
 };
 // Nguồn của lý do, như cột "Nguồn" của Google: website tự gây ra (sửa được ngay) hay do Google chưa xếp lịch.
 const sourceOf = (status: SearchConsoleIndexStatus) => status === "excluded" || status === "error" ? "Website" : "Google";
@@ -159,7 +159,7 @@ function ReasonTable({ items }: { items: SearchConsoleIndexItem[] }) {
       <tbody>{reasons.flatMap((reason) => {
         const expanded = open === reason.key;
         const rows = [<tr data-open={expanded || undefined} key={reason.key}>
-          <th scope="row"><button aria-expanded={expanded} onClick={() => setOpen(expanded ? null : reason.key)} type="button"><ChevronDown aria-hidden="true" size={16} /><AdminStatusBadge tone={indexStatusMeta[reason.status].tone}>{indexStatusMeta[reason.status].label}</AdminStatusBadge><span>{reason.label === indexStatusMeta[reason.status].label ? null : reason.label}</span></button></th>
+          <th scope="row"><button aria-expanded={expanded} onClick={() => setOpen(expanded ? null : reason.key)} type="button"><ChevronDown aria-hidden="true" size={16} /><AdminStatusBadge tone={indexStatusMeta[reason.status].tone}>{indexStatusMeta[reason.status].label}</AdminStatusBadge>{reason.label === indexStatusMeta[reason.status].label ? null : <span className="admin-gsc-reasons__label">{reason.label}</span>}</button></th>
           <td>{sourceOf(reason.status)}</td>
           <td className="admin-gsc-reasons__count">{number.format(reason.items.length)}</td>
         </tr>];
@@ -347,6 +347,8 @@ export function SearchConsoleReportSection({ connection, settings }: { connectio
   const [syncing, setSyncing] = useState(false);
   const [inspecting, setInspecting] = useState<string[]>([]);
   const [days, setDays] = useState<SearchConsoleRangeDays>(28);
+  // Tăng khi bấm Thử lại sau lần tải đầu bị lỗi: chạy lại việc tải báo cáo.
+  const [attempt, setAttempt] = useState(0);
   // Khoảng của báo cáo đang hiện; khác khoảng vừa chọn nghĩa là đang tải (giữ báo cáo cũ mờ đi, không nháy trống).
   const [loadedDays, setLoadedDays] = useState<SearchConsoleRangeDays | null>(null);
   const loading = loadedDays !== null && loadedDays !== days;
@@ -407,7 +409,7 @@ export function SearchConsoleReportSection({ connection, settings }: { connectio
       })
       .finally(() => { if (!cancelled) setLoadedDays(lastDays.current); });
     return () => { cancelled = true; };
-  }, [canCheck, check, days, show]);
+  }, [attempt, canCheck, check, days, show]);
 
   // Hỏi Google riêng các trang đã chọn, từng lượt inspectChunk trang (Backend nhận tối đa searchConsoleInspectBatchLimit; lượt nhỏ để mỗi yêu cầu xong trong vài giây); lượt nào lỗi thì dừng và báo.
   async function inspect(urls: string[]) {
@@ -467,7 +469,7 @@ export function SearchConsoleReportSection({ connection, settings }: { connectio
     <SearchConsolePageHeader actions={report ? <SearchConsoleRangeMenu days={days} disabled={loading || syncing} onChange={setDays} period={report.days === days ? report.period : undefined} /> : null} />
     <SearchConsoleConnectionStrip connection={{ ...connection, sitemap }} manage={settings ? <ConnectionPanelButton description="Tài khoản Google đang nối, kết nối lại hoặc ngắt kết nối, kiểm tra đọc số liệu và khóa kết nối." title="Kết nối Google Search Console">{settings}</ConnectionPanelButton> : null} onSync={report ? () => void sync() : undefined} syncedAt={report?.fetchedAt ?? null} syncing={syncing || loading} />
     {!state ? <p aria-busy="true" className="admin-dashboard__empty">Đang lấy số liệu từ Google…</p>
-      : state.report.connection === "error" ? <AdminNotice tone="error">{state.report.message}</AdminNotice>
+      : state.report.connection === "error" ? <div className="grid justify-items-start gap-3"><AdminNotice tone="error">{state.report.message}</AdminNotice><AdminButton leadingIcon={<RefreshCw aria-hidden="true" />} onClick={() => { setState(null); setAttempt((value) => value + 1); }} variant="secondary">Thử lại</AdminButton></div>
       : <SearchConsoleReportView canCheck={canCheck} checking={checking} days={days} index={state.index} inspecting={inspecting} loading={loading} now={now} onCheck={() => void check()} onInspect={(urls) => void inspect(urls)} onRange={setDays} onRemoveSitemap={(path) => void removeSitemap(path)} removing={removing} report={state.report} website={connection.website} />}
   </div>;
 }

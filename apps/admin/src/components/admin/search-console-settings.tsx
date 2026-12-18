@@ -50,7 +50,7 @@ function Sites({ sites }: { sites: Configured["sites"] }) {
 
 function ConnectedNotice({ configured }: { configured: Configured }) {
   return <div className="mb-3"><AdminNotice tone="success">{configured.sampleQueries
-    ? <>Đã nối được: Google trả về {configured.sampleQueries} cụm tìm kiếm mẫu{configured.period ? ` (${dateFormat(configured.period.startDate)} – ${dateFormat(configured.period.endDate)})` : ""}. Số liệu chi tiết ở phần trên của màn này.</>
+    ? <>Đã nối được: Google trả về {configured.sampleQueries} cụm tìm kiếm mẫu{configured.period ? ` (${dateFormat(configured.period.startDate)} – ${dateFormat(configured.period.endDate)})` : ""}. Số liệu chi tiết ở báo cáo của màn này.</>
     : <>Đã nối được, nhưng Google chưa có cụm tìm kiếm nào trong khoảng ngày này. Website mới thường cần vài ngày đến vài tuần.</>}</AdminNotice></div>;
 }
 

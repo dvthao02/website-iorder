@@ -70,7 +70,8 @@ export function IntegrationSecretsView({ overview, tools, editingTool, onEditToo
 }) {
   const locked = overview.masterKey !== "ok";
   const openTool = editingTool ? integrationTools.find((tool) => tool.id === editingTool) : undefined;
-  const shown = integrationTools.filter((tool) => !tools || tools.includes(tool.id));
+  // Theo thứ tự màn truyền vào (khóa cần trước đứng trước).
+  const shown = tools ? tools.flatMap((id) => integrationTools.filter((tool) => tool.id === id)) : integrationTools;
   // Mọi thứ của khung (cảnh báo khóa chủ, các công cụ, giải thích bảo mật) nằm trong một thẻ, để khung đặt ở màn nào cũng không có phần lơ lửng ngoài thẻ.
   return <div className="admin-status-stack admin-status-stack--wide">
     <AdminCard className="admin-integration-list">

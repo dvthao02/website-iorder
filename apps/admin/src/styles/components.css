@@ -2576,7 +2576,7 @@
   .admin-gsc-reasons :is(th, td) { border-bottom: 1px solid var(--cms-border); padding: 10px 8px; text-align: left; vertical-align: middle; }
   .admin-gsc-reasons thead th { padding-block: 6px; color: var(--cms-muted); font-size: var(--cms-text-xs); font-weight: 600; }
   .admin-gsc-reasons tbody th { font-weight: 400; }
-  .admin-gsc-reasons tbody th button { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; border: 0; background: none; padding: 0; color: var(--cms-text); font: inherit; text-align: left; cursor: pointer; }
+  .admin-gsc-reasons tbody th button { display: grid; height: auto; grid-template-columns: 16px auto minmax(0, 1fr); align-items: center; justify-items: start; gap: 4px 8px; border: 0; background: none; padding: 0; color: var(--cms-text); font: inherit; text-align: left; cursor: pointer; }
   .admin-gsc-reasons tbody th button > svg { flex: none; color: var(--cms-muted); transition: transform 160ms ease-out; }
   .admin-gsc-reasons tbody th button[aria-expanded="true"] > svg { transform: rotate(180deg); }
   .admin-gsc-reasons tbody th button:focus-visible { outline: 2px solid var(--cms-primary); outline-offset: 3px; border-radius: 4px; }
@@ -2594,6 +2594,9 @@
     .admin-gsc-reasons td { white-space: normal; }
     .admin-gsc-reasons :is(th, td) { padding-inline: 4px; }
     .admin-gsc-reasons__detail > td { padding-left: 8px; }
+    /* Lý do xuống dòng dưới nhãn, thẳng cột với nhãn (không chui xuống dưới mũi tên). */
+    .admin-gsc-reasons tbody th button { grid-template-columns: 16px minmax(0, 1fr); }
+    .admin-gsc-reasons__label { grid-column: 2; }
   }
   .admin-gsc-index__list { display: grid; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }
   .admin-gsc-index__list li { display: grid; gap: 1px; min-width: 0; }
@@ -2635,6 +2638,8 @@
   .admin-gsc-top__table thead th { background: var(--cms-subtle); color: var(--cms-muted); font-size: var(--cms-text-xs); font-weight: 600; }
   .admin-gsc-top__table :is(th, td):not(:first-child) { width: 1%; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .admin-gsc-top__table tbody th { font-weight: 400; overflow-wrap: anywhere; }
+  /* Đường dẫn dài xuống dòng thay vì đẩy cột số ra ngoài thẻ. */
+  .admin-gsc-top__table tbody th .admin-link { display: inline; white-space: normal; }
   .admin-gsc-top__table tbody tr:last-child > * { border-bottom: 0; }
   /* Phần đầu màn: chữ G của Google, tên màn, một câu nói màn để làm gì; khoảng thời gian bên phải áp cho mọi số liệu. */
   /* Chữ G đưa vào ô số liệu của thanh trên cùng, xếp lên trước tên màn. */

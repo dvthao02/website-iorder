@@ -19,19 +19,20 @@ import { useClientPagination } from "./ui/use-client-pagination";
 // kiểm tra lại từng trang hoặc nhiều trang đã chọn (tối đa 20 mỗi lượt gửi). Trang chưa có câu trả lời của Google hiện "Chưa kiểm tra".
 
 type Tone = "success" | "warning" | "info" | "neutral" | "error";
+// Cùng tên và màu với thanh tình trạng, bảng lý do ở phần Lập chỉ mục trang (search-console-report.tsx dùng lại bảng này).
 export const urlStatusMeta: Record<SearchConsoleIndexStatus, { label: string; tone: Tone }> = {
-  indexed: { label: "Đã lập chỉ mục", tone: "success" },
-  crawled_not_indexed: { label: "Đã đọc, chưa có", tone: "warning" },
-  discovered_not_indexed: { label: "Google biết, chưa có", tone: "warning" },
+  indexed: { label: "Đã có trên Google", tone: "success" },
+  crawled_not_indexed: { label: "Google đã đọc, chưa đưa lên", tone: "warning" },
+  discovered_not_indexed: { label: "Google biết, chưa đọc", tone: "info" },
   unknown: { label: "Google chưa biết", tone: "neutral" },
-  excluded: { label: "Bị loại", tone: "info" },
-  error: { label: "Lỗi", tone: "error" },
+  excluded: { label: "Google không đưa lên", tone: "warning" },
+  error: { label: "Google đọc bị lỗi", tone: "error" },
 };
 
 /** Danh mục suy ra từ phần đầu đường dẫn (URL công khai là tiếng Anh, trùng tên thư mục route của website). */
 const categoryBySegment: Record<string, string> = {
   news: "Tin tức", support: "Hỗ trợ", "online-support": "Hỗ trợ", equipment: "Thiết bị", software: "Phần mềm", solutions: "Giải pháp",
-  about: "Giới thiệu", contact: "Liên hệ", author: "Tác giả",
+  about: "Giới thiệu", contact: "Liên hệ", author: "Tác giả", pages: "Trang tự tạo", ev: "iOrder EV",
   "privacy-policy": "Chính sách", "terms-of-use": "Chính sách", "payment-policy": "Chính sách", "complaint-policy": "Chính sách",
   "delivery-return-policy": "Chính sách", "pricing-policy": "Chính sách", "supply-conditions": "Chính sách",
 };
