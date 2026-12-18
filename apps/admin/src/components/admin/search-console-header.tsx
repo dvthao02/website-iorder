@@ -55,7 +55,7 @@ export function SearchConsoleRangeMenu({ days, period, disabled = false, onChang
 export type SearchConsoleConnectionInfo = { website: string | null; email: string | null; sitemap: string | null };
 
 /** Dải "Đã kết nối": các mục phân cách bằng vạch mảnh, xuống dòng gọn trên màn hẹp. */
-export function SearchConsoleConnectionStrip({ connection, syncedAt, syncing = false, onSync }: { connection: SearchConsoleConnectionInfo; syncedAt?: string | null; syncing?: boolean; onSync?: () => void }) {
+export function SearchConsoleConnectionStrip({ connection, syncedAt, syncing = false, onSync, manage }: { connection: SearchConsoleConnectionInfo; syncedAt?: string | null; syncing?: boolean; onSync?: () => void; /** Nút "Quản lý kết nối" (thông tin kết nối, ngắt kết nối, khóa). */ manage?: ReactNode }) {
   const host = connection.website ? connection.website.replace(/^https?:\/\//, "").replace(/\/$/, "") : null;
   return <section aria-label="Trạng thái kết nối" className="admin-gsc-strip">
     <div className="admin-gsc-strip__info">
@@ -67,6 +67,9 @@ export function SearchConsoleConnectionStrip({ connection, syncedAt, syncing = f
       {syncedAt ? <div><dt>Đồng bộ gần nhất:</dt><dd><time dateTime={syncedAt}>{syncTime(syncedAt)}</time></dd></div> : null}
     </dl>
     </div>
-    {onSync ? <AdminButton disabled={syncing} leadingIcon={<RefreshCw aria-hidden="true" className={syncing ? "admin-gsc-strip__spin" : undefined} />} onClick={onSync} size="sm" variant="secondary">{syncing ? "Đang đồng bộ…" : "Đồng bộ lại"}</AdminButton> : null}
+    <div className="admin-gsc-strip__actions">
+      {onSync ? <AdminButton disabled={syncing} leadingIcon={<RefreshCw aria-hidden="true" className={syncing ? "admin-gsc-strip__spin" : undefined} />} onClick={onSync} size="sm" variant="secondary">{syncing ? "Đang đồng bộ…" : "Đồng bộ lại"}</AdminButton> : null}
+      {manage}
+    </div>
   </section>;
 }

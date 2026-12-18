@@ -75,7 +75,7 @@ export function SearchConsoleSettingsView({ diagnosis, checking = false, onCheck
   googleCard?: ReactNode;
   /** Khung khóa kết nối (mã khách Google, tài khoản dịch vụ): chỉ Super Admin, đứng cuối màn. */
   keysCard?: (viaGoogleLogin: boolean) => ReactNode;
-  /** Báo cáo khi đã nối được (search-console-report.tsx), tự vẽ phần đầu màn kèm khoảng thời gian và dải trạng thái kết nối; nhận khung kết nối để đặt vào tab Thông tin & cài đặt. */
+  /** Báo cáo khi đã nối được (search-console-report.tsx), tự vẽ phần đầu màn kèm khoảng thời gian và dải trạng thái kết nối; nhận khung kết nối để mở bằng nút Quản lý kết nối. */
   report?: (settings: ReactNode) => ReactNode;
 }) {
   const { isSuperAdmin } = useOptionalAdminPermissions();
@@ -119,7 +119,7 @@ export function SearchConsoleSettingsView({ diagnosis, checking = false, onCheck
     </AdminCard>}
     {keysCard?.(viaGoogleLogin)}
   </>;
-  // Đã nối được: báo cáo chiếm cả màn, phần kết nối nằm ở tab Thông tin & cài đặt của báo cáo.
+  // Đã nối được: báo cáo chiếm cả màn, phần kết nối mở bằng nút Quản lý kết nối ở dải Đã kết nối.
   return connected && report ? <>{report(body)}</> : <div className="grid gap-4"><SearchConsolePageHeader />{body}</div>;
 }
 

@@ -311,6 +311,13 @@
   .admin-status-stack--wide { gap: var(--cms-page-gutter); }
   .admin-status-lead { margin: 0 0 12px; font-size: var(--cms-text-sm); }
   .admin-integration-panel { width: min(520px, 100%); }
+  /* Khung "Quản lý kết nối" (Search Console, Thống kê truy cập): thông tin kết nối, ngắt kết nối và khóa của một công cụ. */
+  .admin-connection-panel { width: min(760px, 100%); }
+  .admin-connection-panel .admin-side-panel__content { padding: 52px 24px 24px; }
+  .admin-connection-panel__body { display: grid; gap: 16px; }
+  .admin-connection-panel__body > header h2 { margin: 0 0 4px; font-size: 1.125rem; }
+  .admin-connection-panel__body > header p { margin: 0; color: var(--cms-muted); font-size: var(--cms-text-sm); }
+  .admin-analytics-head > .admin-analytics-connection { padding: 6px var(--cms-card-padding) 6px 0; }
   .admin-integration-rows { display: grid; margin: 0; padding: 0; list-style: none; }
   .admin-integration-rows li { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 16px; padding: 10px 0; border-top: 1px solid var(--cms-border); }
   .admin-integration-rows li:first-child { border-top: 0; }

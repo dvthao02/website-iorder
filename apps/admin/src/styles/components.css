@@ -2658,6 +2658,7 @@
   .admin-gsc-range__item:disabled { cursor: wait; opacity: 0.6; }
   .admin-gsc-range__note { margin: 4px 0 0; border-top: 1px solid var(--cms-border); padding: 8px 10px 6px; color: var(--cms-muted); font-size: var(--cms-text-xs); line-height: 1.45; }
   /* Dải "Đã kết nối": trạng thái trước, các mục phân cách bằng vạch mảnh, nút đồng bộ dồn phải. */
+  .admin-gsc-strip__actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
   .admin-gsc-strip { display: flex; align-items: center; gap: 12px; border: 1px solid var(--cms-status-success-border); border-radius: var(--cms-radius-card); background: var(--cms-status-success-background); padding: 8px 8px 8px 14px; font-size: var(--cms-text-sm); }
   .admin-gsc-strip__info { display: grid; flex: 1 1 0; gap: 2px; min-width: 0; }
   .admin-gsc-strip__status { display: inline-flex; align-items: center; gap: 6px; color: var(--cms-status-success-text); font-weight: 600; }
@@ -2669,7 +2670,7 @@
   .admin-gsc-strip dd { min-width: 0; margin: 0; color: var(--cms-text); font-weight: 500; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
   .admin-gsc-strip dd > a { display: inline-flex; align-items: center; gap: 3px; }
   .admin-gsc-strip dd > a > svg { flex: none; }
-  .admin-gsc-strip > .admin-button { flex: none; background: var(--cms-card); }
+  .admin-gsc-strip__actions > .admin-button { flex: none; background: var(--cms-card); }
   @keyframes admin-gsc-spin { to { transform: rotate(360deg); } }
   .admin-gsc-strip__spin { animation: admin-gsc-spin 900ms linear infinite; }
   @media (prefers-reduced-motion: reduce) { .admin-gsc-strip__spin { animation: none; } }
@@ -2682,7 +2683,8 @@
     .admin-gsc-strip__info { gap: 6px; }
     .admin-gsc-strip dl { flex-direction: column; align-items: flex-start; gap: 2px; margin-left: 0; line-height: 1.5; }
     .admin-gsc-strip dl > div { margin-left: 0; border-left: 0; padding: 0; }
-    .admin-gsc-strip > .admin-button { justify-content: center; }
+    .admin-gsc-strip__actions { margin-left: 0; }
+    .admin-gsc-strip__actions > .admin-button { flex: 1 1 auto; justify-content: center; }
     .admin-gsc-top > header { flex-wrap: wrap; }
     .admin-gsc-top > header > div { flex-basis: calc(100% - 48px); }
     .admin-gsc-top__more { margin-left: 48px; }

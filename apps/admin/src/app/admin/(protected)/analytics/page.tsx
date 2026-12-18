@@ -9,6 +9,7 @@ import { AnalyticsContentView, AnalyticsOverviewView, AnalyticsSourcesView, Anal
 import { AnalyticsFilterBar } from "@/components/admin/analytics-filter-bar";
 import { AnalyticsIpLog } from "@/components/admin/analytics-ip-log";
 import { AnalyticsStatusBar, type AnalyticsSourceStatus } from "@/components/admin/analytics-status-bar";
+import { ConnectionPanelButton } from "@/components/admin/connection-panel";
 import { IntegrationSecretsPanel } from "@/components/admin/integration-secrets-panel";
 import { AdminCard, AdminCardTitle } from "@/components/admin/ui/admin-card";
 import { AdminPage } from "@/components/admin/ui/admin-page";
@@ -51,14 +52,17 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     ? await ipView({ query, page, pageSize, search, params, retry: hrefFor("ip") })
     : await umamiView({ tab, shared, page, pageSize, search, hrefFor });
   const { body, statuses, asOf, internalLastSeen, options } = view;
-  // Khóa Umami (chỉ Super Admin): ở tab Tổng quan, hoặc ở mọi tab Umami khi chưa nối được. Lưu xong thì làm mới số liệu.
-  const keys = isSuperAdmin(administrator) && tab !== "ip" && (tab === "overview" || !view.connected) ? <IntegrationSecretsPanel refreshPage tools={["umami"]} /> : null;
+  // Khóa Umami (chỉ Super Admin): nút Quản lý kết nối cạnh trạng thái nguồn số liệu; chưa nối được thì khung khóa hiện luôn dưới hướng dẫn. Lưu xong thì làm mới số liệu.
+  const canManageKeys = isSuperAdmin(administrator) && tab !== "ip";
+  const keys = canManageKeys && !view.connected ? <IntegrationSecretsPanel refreshPage tools={["umami"]} /> : null;
+  const manage = canManageKeys && view.connected ? <div className="admin-analytics-connection"><ConnectionPanelButton description="Umami đo lượt truy cập website. Xem tình trạng từng khóa và đổi khóa ở đây." title="Kết nối Umami"><IntegrationSecretsPanel refreshPage tools={["umami"]} /></ConnectionPanelButton></div> : null;
 
   return <AdminPage className="admin-analytics">
     <h1 className="sr-only">Thống kê truy cập</h1>
     <header className="admin-analytics-head">
       <AdminRouteTabs ariaLabel="Các phần của thống kê truy cập" items={items} value={tab} />
       <AnalyticsStatusBar asOf={asOf} internalLastSeen={internalLastSeen} sources={statuses} />
+      {manage}
     </header>
     <AnalyticsFilterBar options={options} query={query} scope={tab === "ip" ? "ip" : "umami"} />
     <div className="admin-analytics-body">{body}{keys}</div>

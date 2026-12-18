@@ -11,6 +11,7 @@ import {
 import { AdminApiError, requestAdminJson } from "../../lib/admin-api";
 import { trendAxisLabel, trendFullLabel } from "../../lib/analytics-format";
 import { SeriesPanels, type ChartPoint, type ChartSeries } from "./search-console-chart";
+import { ConnectionPanelButton } from "./connection-panel";
 import { rangeLabels, SearchConsoleConnectionStrip, SearchConsolePageHeader, SearchConsoleRangeMenu, type SearchConsoleConnectionInfo } from "./search-console-header";
 import { SearchConsoleUrlTable } from "./search-console-urls";
 import { AdminButton } from "./ui/admin-button";
@@ -268,37 +269,37 @@ function Sitemaps({ report, canManage, removing, onRemove }: { report: Connected
         {!item.current ? <small>Không phải sơ đồ trang của website hiện tại (thường còn lại từ website cũ). Gỡ đi để Google khỏi đọc địa chỉ cũ và báo lỗi.</small> : null}
         <small>{item.submitted ? `${number.format(item.submitted)} trang · ` : ""}Gửi lúc {when(item.lastSubmitted) ?? "—"} · {item.lastDownloaded ? `Google đọc lúc ${when(item.lastDownloaded)}` : "Google chưa đọc (thường trong 1–2 ngày)"}</small>
       </li>;
-    })}</ul> : !report.sitemapProblem ? <p className="admin-dashboard__empty">Chưa gửi sơ đồ trang nào. Bấm “Làm lại” ở khung Kết nối bằng tài khoản Google để gửi.</p> : null}
+    })}</ul> : !report.sitemapProblem ? <p className="admin-dashboard__empty">Chưa gửi sơ đồ trang nào. Mở Quản lý kết nối ở dải Đã kết nối, bấm “Làm lại” ở khung tài khoản Google để gửi.</p> : null}
   </AdminCard>;
 }
 
-type ManageTab = "urls" | "settings";
+type ManageTab = "urls" | "sitemaps";
 
-/** Thẻ hai tab: bảng URL (tình trạng từng trang, kiểm tra lại) và thông tin kết nối, sơ đồ trang đã gửi. */
-function ManageCard({ index, canCheck, checking, inspecting, now, onCheck, onInspect, settings, sitemaps }: { index: SearchConsoleIndexReport | null; canCheck: boolean; checking: boolean; inspecting: readonly string[]; now?: number; onCheck?: () => void; onInspect?: (urls: string[]) => void; settings?: ReactNode; sitemaps: ReactNode }) {
+/** Thẻ hai tab: bảng URL (tình trạng từng trang, kiểm tra lại) và sơ đồ trang đã gửi. Thông tin kết nối mở bằng nút Quản lý kết nối ở dải Đã kết nối. */
+function ManageCard({ index, canCheck, checking, inspecting, now, onCheck, onInspect, sitemaps }: { index: SearchConsoleIndexReport | null; canCheck: boolean; checking: boolean; inspecting: readonly string[]; now?: number; onCheck?: () => void; onInspect?: (urls: string[]) => void; sitemaps: ReactNode }) {
   const [tab, setTab] = useState<ManageTab>("urls");
   const total = index ? index.items.length + index.unchecked.length : 0;
   const nextAllowed = index ? Date.parse(index.checkedAt) + searchConsoleIndexCheckGapMinutes * 60_000 : 0;
   const tooSoonUntil = now !== undefined && nextAllowed > now ? new Date(nextAllowed).toISOString() : null;
   return <AdminCard className="admin-gsc-manage admin-card--flush">
-    <AdminFilterTabs ariaLabel="Quản lý trên Google" items={[{ value: "urls", label: index ? `Quản lý URL (${number.format(total)})` : "Quản lý URL" }, { value: "settings", label: "Thông tin & cài đặt" }]} onValueChange={setTab} value={tab} />
+    <AdminFilterTabs ariaLabel="Quản lý trên Google" items={[{ value: "urls", label: index ? `Quản lý URL (${number.format(total)})` : "Quản lý URL" }, { value: "sitemaps", label: "Sơ đồ trang" }]} onValueChange={setTab} value={tab} />
     <div className="admin-gsc-manage__panel" role="tabpanel">
       {tab === "urls"
         ? index ? <SearchConsoleUrlTable canCheck={canCheck} checking={checking} index={index} inspecting={inspecting} onCheckAll={onCheck} onInspect={onInspect} tooSoonUntil={tooSoonUntil} />
           : <p className="admin-dashboard__empty">Chưa hỏi Google về các trang. {canCheck ? "Bấm Kiểm tra ngay ở phần Lập chỉ mục trang." : "Người có quyền sửa cài đặt bấm Kiểm tra ngay ở phần Lập chỉ mục trang."}</p>
-        : <div className="admin-gsc-manage__settings">{sitemaps}{settings}</div>}
+        : <div className="admin-gsc-manage__settings">{sitemaps}</div>}
     </div>
   </AdminCard>;
 }
 
 /** Phần hiển thị thuần của báo cáo (tách để kiểm thử và xem thử không cần Backend). */
-export function SearchConsoleReportView({ report, index, canCheck, checking = false, onCheck, now, removing = null, onRemoveSitemap, days, loading = false, onRange, website, inspecting = [], onInspect, settings }: { report: SearchConsoleReport; index: SearchConsoleIndexReport | null; canCheck: boolean; checking?: boolean; onCheck?: () => void; now?: number; removing?: string | null; onRemoveSitemap?: (path: string) => void; days?: SearchConsoleRangeDays; loading?: boolean; onRange?: (days: SearchConsoleRangeDays) => void; /** Địa chỉ website, để mở trang ở bảng Trang được thấy nhiều nhất. */ website?: string | null; inspecting?: readonly string[]; onInspect?: (urls: string[]) => void; /** Khung kết nối (đăng nhập Google, kiểm tra đọc số liệu) cho tab Thông tin & cài đặt. */ settings?: ReactNode }) {
+export function SearchConsoleReportView({ report, index, canCheck, checking = false, onCheck, now, removing = null, onRemoveSitemap, days, loading = false, onRange, website, inspecting = [], onInspect }: { report: SearchConsoleReport; index: SearchConsoleIndexReport | null; canCheck: boolean; checking?: boolean; onCheck?: () => void; now?: number; removing?: string | null; onRemoveSitemap?: (path: string) => void; days?: SearchConsoleRangeDays; loading?: boolean; onRange?: (days: SearchConsoleRangeDays) => void; /** Địa chỉ website, để mở trang ở bảng Trang được thấy nhiều nhất. */ website?: string | null; inspecting?: readonly string[]; onInspect?: (urls: string[]) => void }) {
   if (report.connection !== "connected") return null;
   const range = days ?? (report.days as SearchConsoleRangeDays) ?? 28;
   return <div className="grid gap-4">
     <PerformanceCard days={range} loading={loading} onRange={(value) => onRange?.(value)} report={report} />
     <IndexStatusView canCheck={canCheck} checking={checking} index={index} now={now} onCheck={onCheck} />
-    <ManageCard canCheck={canCheck} checking={checking} index={index} inspecting={inspecting} now={now} onCheck={onCheck} onInspect={onInspect} settings={settings} sitemaps={<Sitemaps canManage={canCheck} onRemove={onRemoveSitemap} removing={removing} report={report} />} />
+    <ManageCard canCheck={canCheck} checking={checking} index={index} inspecting={inspecting} now={now} onCheck={onCheck} onInspect={onInspect} sitemaps={<Sitemaps canManage={canCheck} onRemove={onRemoveSitemap} removing={removing} report={report} />} />
     <div className="admin-gsc-columns" data-loading={loading || undefined}>
       <TopQueries report={report} />
       <TopPages report={report} website={website} />
@@ -341,7 +342,7 @@ async function loadReport(days: SearchConsoleRangeDays, refresh = false): Promis
  * Tải báo cáo theo khoảng đã chọn; lần đầu chưa hỏi tình trạng trang thì tự hỏi (nếu có quyền) để màn không trống.
  * Vẽ luôn phần đầu màn (khoảng thời gian áp cho mọi số liệu) và dải "Đã kết nối" kèm nút đồng bộ lại.
  */
-export function SearchConsoleReportSection({ connection, settings }: { connection: SearchConsoleConnectionInfo; /** Khung kết nối cho tab Thông tin & cài đặt. */ settings?: ReactNode }) {
+export function SearchConsoleReportSection({ connection, settings }: { connection: SearchConsoleConnectionInfo; /** Khung kết nối (tài khoản Google, ngắt kết nối, kiểm tra đọc số liệu, khóa): mở bằng nút Quản lý kết nối ở dải Đã kết nối. */ settings?: ReactNode }) {
   const [state, setState] = useState<Loaded | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [inspecting, setInspecting] = useState<string[]>([]);
@@ -464,9 +465,9 @@ export function SearchConsoleReportSection({ connection, settings }: { connectio
   const sitemap = report?.sitemaps.find((item) => item.current)?.path ?? connection.sitemap;
   return <div className="grid gap-4">
     <SearchConsolePageHeader actions={report ? <SearchConsoleRangeMenu days={days} disabled={loading || syncing} onChange={setDays} period={report.days === days ? report.period : undefined} /> : null} />
-    <SearchConsoleConnectionStrip connection={{ ...connection, sitemap }} onSync={report ? () => void sync() : undefined} syncedAt={report?.fetchedAt ?? null} syncing={syncing || loading} />
+    <SearchConsoleConnectionStrip connection={{ ...connection, sitemap }} manage={settings ? <ConnectionPanelButton description="Tài khoản Google đang nối, kết nối lại hoặc ngắt kết nối, kiểm tra đọc số liệu và khóa kết nối." title="Kết nối Google Search Console">{settings}</ConnectionPanelButton> : null} onSync={report ? () => void sync() : undefined} syncedAt={report?.fetchedAt ?? null} syncing={syncing || loading} />
     {!state ? <p aria-busy="true" className="admin-dashboard__empty">Đang lấy số liệu từ Google…</p>
       : state.report.connection === "error" ? <AdminNotice tone="error">{state.report.message}</AdminNotice>
-      : <SearchConsoleReportView canCheck={canCheck} checking={checking} days={days} index={state.index} inspecting={inspecting} loading={loading} now={now} onCheck={() => void check()} onInspect={(urls) => void inspect(urls)} onRange={setDays} onRemoveSitemap={(path) => void removeSitemap(path)} removing={removing} report={state.report} settings={settings} website={connection.website} />}
+      : <SearchConsoleReportView canCheck={canCheck} checking={checking} days={days} index={state.index} inspecting={inspecting} loading={loading} now={now} onCheck={() => void check()} onInspect={(urls) => void inspect(urls)} onRange={setDays} onRemoveSitemap={(path) => void removeSitemap(path)} removing={removing} report={state.report} website={connection.website} />}
   </div>;
 }
