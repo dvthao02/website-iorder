@@ -109,7 +109,7 @@ export function SearchConsoleUrlTable({ index, canCheck, checking, inspecting = 
   ];
 
   const selectedCount = selected.length;
-  const bulk = canCheck ? <AdminButton disabled={busy || (!selectedCount && Boolean(tooSoonUntil))} leadingIcon={<ListChecks aria-hidden="true" />} onClick={() => { if (selectedCount) { onInspect?.(selected); setSelected([]); } else onCheckAll?.(); }} size="sm" title={!selectedCount && tooSoonUntil ? `Google giới hạn số lần hỏi: kiểm tra tất cả được lại sau ${dateTime.format(new Date(tooSoonUntil))}. Chọn vài trang để kiểm tra riêng.` : selectedCount ? undefined : "Hỏi Google mọi trang trong sơ đồ trang (khoảng 20–40 giây)"} variant="secondary">
+  const bulk = canCheck ? <AdminButton disabled={busy || (!selectedCount && Boolean(tooSoonUntil))} leadingIcon={<ListChecks aria-hidden="true" />} onClick={() => { if (selectedCount) { onInspect?.(selected); setSelected([]); } else onCheckAll?.(); }} size="sm" title={!selectedCount && tooSoonUntil ? `Google giới hạn số lần hỏi: kiểm tra tất cả được lại sau ${dateTime.format(new Date(tooSoonUntil))}. Chọn vài trang để kiểm tra riêng.` : selectedCount ? undefined : "Hỏi Google mọi trang trong sơ đồ trang (có thể mất 1–2 phút)"} variant="secondary">
     {checking ? "Đang hỏi Google…" : selectedCount ? `Kiểm tra ${selectedCount} trang đã chọn` : "Kiểm tra hàng loạt"}
   </AdminButton> : null;
 
@@ -124,7 +124,7 @@ export function SearchConsoleUrlTable({ index, canCheck, checking, inspecting = 
         {categories.map((value) => <option key={value} value={value}>{value}</option>)}
       </select>
     </AdminFilterBar>
-    {checking ? <p aria-busy="true" className="admin-status-note">Đang hỏi Google từng trang trong sơ đồ trang, khoảng 20–40 giây…</p> : null}
+    {checking ? <p aria-busy="true" className="admin-status-note">Đang hỏi Google từng trang trong sơ đồ trang, có thể mất 1–2 phút. Rời màn vẫn chạy tiếp, kết quả lưu lại.</p> : null}
     <AdminDataTable columns={columns} emptyMessage={rows.length ? "Không có trang nào khớp bộ lọc." : "Sơ đồ trang chưa có trang nào."} getRowId={(row) => row.url} getRowLabel={(row) => row.path} isRowSelectable={() => canCheck} onSelectionChange={canCheck ? setSelected : undefined} rows={paged.rows} selectedIds={canCheck ? selected : undefined} tableId="cms-search-console-urls" />
     <AdminPagination label="Phân trang URL" unit="URL" {...paged.pagination} />
   </div>;

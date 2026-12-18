@@ -202,7 +202,7 @@ export function IndexStatusView({ index, canCheck, checking, onCheck, now }: { i
       </div>
       {canCheck && !index ? <AdminButton disabled={checking || tooSoon} leadingIcon={<RefreshCw aria-hidden="true" />} onClick={onCheck} variant="primary">{checking ? "Đang hỏi Google…" : "Kiểm tra ngay"}</AdminButton> : null}
     </header>
-    {checking && !index ? <p aria-busy="true" className="admin-dashboard__empty">Đang hỏi Google từng trang, khoảng 20–40 giây…</p> : null}
+    {checking && !index ? <p aria-busy="true" className="admin-dashboard__empty">Đang hỏi Google từng trang, có thể mất 1–2 phút…</p> : null}
     {!index && !checking ? <p className="admin-dashboard__empty">{canCheck ? "Chưa kiểm tra lần nào." : "Chưa kiểm tra lần nào. Người có quyền sửa cài đặt bấm Kiểm tra ngay."}</p> : null}
     {index ? <div className="admin-gsc-index__body">
       <StatusBar groups={groups} total={index.items.length} />
@@ -308,6 +308,29 @@ export function SearchConsoleReportView({ report, index, canCheck, checking = fa
 
 type Loaded = { report: SearchConsoleReport; index: SearchConsoleIndexReport | null };
 
+const indexStatusUrl = "/api/v1/admin/search-console/index-status";
+// Hỏi cả sơ đồ trang lâu quá thì Backend trả 202 và hỏi tiếp; CMS hỏi lại trạng thái mỗi vài giây, tối đa 5 phút.
+const indexPollMilliseconds = 4_000;
+const indexPollLimitMilliseconds = 5 * 60_000;
+// Backend hỏi 6 trang cùng lúc: 12 trang là hai lượt, xong trong hạn chờ của lớp chuyển tiếp.
+const inspectChunk = Math.min(12, searchConsoleInspectBatchLimit);
+
+/** Lỗi của lần hỏi chạy nền (đọc được từ trạng thái Backend), để báo đúng lời nhắc thay vì "Không kết nối được máy chủ". */
+class IndexCheckFailure extends Error {}
+
+/** Chờ lần hỏi cả sơ đồ trang đang chạy ở Backend xong; trả kết quả mới, hoặc ném IndexCheckFailure. Dừng khi alive() sai (rời màn). */
+async function waitForIndexCheck(alive: () => boolean): Promise<unknown> {
+  const deadline = Date.now() + indexPollLimitMilliseconds;
+  while (Date.now() < deadline && alive()) {
+    await new Promise((resolve) => setTimeout(resolve, indexPollMilliseconds));
+    const status = await requestAdminJson(indexStatusUrl, "GET", undefined, "Không đọc được tình trạng kiểm tra.", { cache: "no-store" }) as { index?: unknown; checking?: boolean; failure?: string | null } | null;
+    if (status?.checking) continue;
+    if (status?.failure) throw new IndexCheckFailure(status.failure);
+    return status?.index;
+  }
+  throw new IndexCheckFailure("Google trả lời chậm, việc kiểm tra vẫn đang chạy. Tải lại màn sau ít phút để xem kết quả.");
+}
+
 async function loadReport(days: SearchConsoleRangeDays, refresh = false): Promise<Loaded> {
   const body = await requestAdminJson(`/api/v1/admin/search-console?report=1&days=${days}${refresh ? "&refresh=1" : ""}`, "GET", undefined, "Không lấy được báo cáo Google Search Console.", { cache: "no-store" }) as { report?: SearchConsoleReport; index?: unknown } | null;
   const index = searchConsoleIndexReportSchema.safeParse(body?.index);
@@ -338,18 +361,25 @@ export function SearchConsoleReportSection({ connection, settings }: { connectio
   const { can } = useOptionalAdminPermissions();
   const canCheck = can("settings.update");
   const { show } = useAdminToast();
+  // Còn ở màn này không: rời màn thì thôi chờ lần hỏi chạy nền.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
 
   const check = useCallback(async (silent = false) => {
     setChecking(true);
     try {
-      const body = await requestAdminJson("/api/v1/admin/search-console/index-status", "POST", {}, "Không hỏi được Google lúc này.", { cache: "no-store" }) as { index?: unknown } | null;
-      const parsed = searchConsoleIndexReportSchema.safeParse(body?.index);
+      const body = await requestAdminJson(indexStatusUrl, "POST", {}, "Không hỏi được Google lúc này.", { cache: "no-store" }) as { index?: unknown; running?: boolean } | null;
+      const index = body?.running ? await waitForIndexCheck(() => alive.current) : body?.index;
+      const parsed = searchConsoleIndexReportSchema.safeParse(index);
       if (parsed.success) {
         setState((current) => current ? { ...current, index: parsed.data } : current);
         if (!silent) show("Đã cập nhật tình trạng các trang trên Google.", "success");
       }
     } catch (error) {
-      show(error instanceof AdminApiError ? error.message : "Không kết nối được máy chủ.", "error");
+      if (alive.current) show(error instanceof AdminApiError || error instanceof IndexCheckFailure ? error.message : "Không kết nối được máy chủ.", "error");
     } finally {
       setChecking(false);
       setNow(Date.now());
@@ -378,14 +408,14 @@ export function SearchConsoleReportSection({ connection, settings }: { connectio
     return () => { cancelled = true; };
   }, [canCheck, check, days, show]);
 
-  // Hỏi Google riêng các trang đã chọn, từng lượt tối đa searchConsoleInspectBatchLimit trang; lượt nào lỗi thì dừng và báo.
+  // Hỏi Google riêng các trang đã chọn, từng lượt inspectChunk trang (Backend nhận tối đa searchConsoleInspectBatchLimit; lượt nhỏ để mỗi yêu cầu xong trong vài giây); lượt nào lỗi thì dừng và báo.
   async function inspect(urls: string[]) {
     setInspecting(urls);
     let done = 0;
     try {
-      for (let start = 0; start < urls.length; start += searchConsoleInspectBatchLimit) {
-        const batch = urls.slice(start, start + searchConsoleInspectBatchLimit);
-        const body = await requestAdminJson("/api/v1/admin/search-console/index-status", "POST", { urls: batch }, "Không hỏi được Google lúc này.", { cache: "no-store" }) as { index?: unknown } | null;
+      for (let start = 0; start < urls.length; start += inspectChunk) {
+        const batch = urls.slice(start, start + inspectChunk);
+        const body = await requestAdminJson(indexStatusUrl, "POST", { urls: batch }, "Không hỏi được Google lúc này.", { cache: "no-store" }) as { index?: unknown } | null;
         const parsed = searchConsoleIndexReportSchema.safeParse(body?.index);
         if (parsed.success) setState((current) => current ? { ...current, index: parsed.data } : current);
         done += batch.length;

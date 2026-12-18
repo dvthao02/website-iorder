@@ -48,6 +48,10 @@ export const diagnoseSearchConsole = service.diagnose;
 export const getSearchConsoleReport = service.getReport;
 /** Hỏi Google tình trạng từng trang trong sơ đồ trang rồi lưu lại (tối đa một lần mỗi 30 phút). */
 export const checkSearchConsoleIndex = service.checkIndex;
+/** Như checkSearchConsoleIndex nhưng dùng chung lần hỏi đang chạy, để route trả lời sớm rồi CMS hỏi lại trạng thái. */
+export const startSearchConsoleIndexCheck = service.startIndexCheck;
+/** Đang hỏi cả sơ đồ trang không, và lỗi của lần hỏi gần nhất. */
+export const getSearchConsoleIndexCheckState = service.indexCheckState;
 /** Hỏi Google riêng vài trang (tối đa 20) rồi ghép vào lần hỏi đã lưu. */
 export const inspectSearchConsolePages = service.inspectPages;
 /** Kết quả lần hỏi gần nhất (null nếu chưa hỏi). */

@@ -33,6 +33,8 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: workspaceRoot,
   experimental: {
     turbopackFileSystemCacheForDev: false,
+    // Hạn chờ khi chuyển /api sang Backend (mặc định 30 giây). Vài thao tác hỏi Google lâu hơn; Cloudflare tự cắt ở 100 giây.
+    proxyTimeout: 90_000,
   },
   turbopack: { root: workspaceRoot },
   // CMS (cms.iorder.com.vn) không bao giờ lên Google: mọi phản hồi, kể cả ảnh /media và API, mang X-Robots-Tag noindex.

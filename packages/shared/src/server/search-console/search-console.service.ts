@@ -501,6 +501,28 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
     return report;
   }
 
+  // Lần hỏi cả sơ đồ trang đang chạy. Hỏi 70–200 trang có thể mất hơn một phút, quá hạn chờ của lớp chuyển tiếp CMS (30 giây)
+  // và Cloudflare (100 giây), nên route chỉ chờ một lúc rồi để chạy tiếp, CMS hỏi lại trạng thái. Bấm thêm trong lúc chạy thì dùng chung, không hỏi Google hai lần.
+  let runningCheck: Promise<SearchConsoleIndexReport> | null = null;
+  let lastCheckFailure: string | null = null;
+
+  /** Bắt đầu (hoặc nối vào) lần hỏi cả sơ đồ trang. Lỗi được ghi lại để indexCheckState trả cho CMS. */
+  function startIndexCheck(): Promise<SearchConsoleIndexReport> {
+    if (!runningCheck) {
+      lastCheckFailure = null;
+      runningCheck = checkIndex()
+        .catch((error: unknown) => {
+          lastCheckFailure = error instanceof SearchConsoleCheckError ? error.message : "Không hỏi được Google lúc này. Thử lại sau.";
+          throw error;
+        })
+        .finally(() => { runningCheck = null; });
+    }
+    return runningCheck;
+  }
+
+  /** Đang hỏi cả sơ đồ trang không, và lý do lần hỏi gần nhất thất bại (null nếu không lỗi). */
+  const indexCheckState = () => ({ checking: runningCheck !== null, failure: lastCheckFailure });
+
   /** Tình trạng trên Google của một trang (từ lần hỏi gần nhất), cho khung SEO ở màn sửa nội dung. */
   async function getPageIndex(path: string) {
     const report = await readIndexReport();
@@ -541,5 +563,5 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
     return pendingDiagnosis;
   }
 
-  return { getOverview, getPageQueries, diagnose, getReport, checkIndex, inspectPages, getIndexReport: readIndexReport, getPageIndex, removeSitemap };
+  return { getOverview, getPageQueries, diagnose, getReport, checkIndex, startIndexCheck, indexCheckState, inspectPages, getIndexReport: readIndexReport, getPageIndex, removeSitemap };
 }
