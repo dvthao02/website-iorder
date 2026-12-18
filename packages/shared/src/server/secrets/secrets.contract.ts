@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Khóa API và thông tin kết nối Super Admin nhập ở CMS (Cài đặt → Kết nối & khóa API). Tệp này an toàn cho cả trình duyệt: chỉ có kiểu, nhãn và
+// Khóa API và thông tin kết nối Super Admin nhập ở CMS (khung khóa ở màn dùng khóa: Gmail báo liên hệ, Search Console, Thống kê truy cập). Tệp này an toàn cho cả trình duyệt: chỉ có kiểu, nhãn và
 // schema, không import gì của Node. Giá trị khóa KHÔNG bao giờ nằm trong kiểu nào ở đây: trạng thái chỉ có "đã đặt/chưa đặt" và gợi ý không bí mật.
 
 // `gmail_refresh_token` do luồng "Kết nối Gmail" tự ghi sau khi Google cấp quyền (không có ô nhập, không thuộc thẻ công cụ nào).
@@ -10,8 +10,8 @@ export type SecretKey = (typeof secretKeys)[number];
 /** Mỗi công cụ ngoài là một thẻ ở CMS gồm nhiều biến kết nối. Thêm công cụ mới = thêm khóa vào secretKeys, secretMetas, bộ kiểm tra ở secrets.catalog.ts và một dòng ở đây. */
 export const integrationTools = [
   { id: "umami", label: "Umami (thống kê truy cập)", description: "Đếm lượt truy cập website để hiện số liệu ở Tổng quan. Cần địa chỉ Umami, mã website và API key.", keys: ["umami_api_url", "umami_website_id", "umami_api_key"] },
-  { id: "google_search_console", label: "Google Search Console", description: "Cho CMS xem website đã được Google lập chỉ mục chưa và khách tìm ra bằng từ khóa nào. Chỉ cần tệp khóa tài khoản dịch vụ.", keys: ["google_service_account", "search_console_property"], optionalKeys: ["search_console_property"] },
-  { id: "gmail", label: "Gmail (gửi thư báo liên hệ mới)", description: "Gửi thư báo khi có khách để lại liên hệ. Điền mã khách Google ở đây, rồi bấm Kết nối ở mục Hệ thống → Gmail báo liên hệ.", keys: ["google_oauth_client_id", "google_oauth_client_secret"] },
+  { id: "google_search_console", label: "Search Console: tài khoản dịch vụ", description: "Cách khác cho người kỹ thuật khi không dùng Đăng nhập Google: tệp khóa JSON của tài khoản dịch vụ (Service Account).", keys: ["google_service_account", "search_console_property"], optionalKeys: ["search_console_property"] },
+  { id: "gmail", label: "Mã khách Google (Client ID)", description: "Client ID và Client secret tạo ở Google Cloud, dùng chung cho Gmail báo liên hệ và Đăng nhập Google ở Search Console. Điền một lần.", keys: ["google_oauth_client_id", "google_oauth_client_secret"] },
 ] as const satisfies ReadonlyArray<{ id: string; label: string; description: string; keys: readonly SecretKey[]; /** Biến không bắt buộc: thiếu thì công cụ vẫn tính là đã thiết lập. */ optionalKeys?: readonly SecretKey[] }>;
 export type IntegrationToolId = (typeof integrationTools)[number]["id"];
 

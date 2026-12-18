@@ -2,13 +2,14 @@ import Link from "next/link";
 
 import { analyticsQueryToParams, parseAnalyticsQuery, type AnalyticsQuery } from "@iorder/shared/server/analytics/analytics-query";
 import type { AnalyticsFilterOptions } from "@iorder/shared/server/analytics/analytics-report";
-import { hasCmsPermission } from "@iorder/shared/server/auth/permissions";
+import { hasCmsPermission, isSuperAdmin } from "@iorder/shared/server/auth/permissions";
 import { visitSortKeys, type VisitLogPage } from "@iorder/shared/server/visits/visits.contract";
 
 import { AnalyticsContentView, AnalyticsOverviewView, AnalyticsSourcesView, AnalyticsVisitorsView } from "@/components/admin/analytics-report-view";
 import { AnalyticsFilterBar } from "@/components/admin/analytics-filter-bar";
 import { AnalyticsIpLog } from "@/components/admin/analytics-ip-log";
 import { AnalyticsStatusBar, type AnalyticsSourceStatus } from "@/components/admin/analytics-status-bar";
+import { IntegrationSecretsPanel } from "@/components/admin/integration-secrets-panel";
 import { AdminCard, AdminCardTitle } from "@/components/admin/ui/admin-card";
 import { AdminPage } from "@/components/admin/ui/admin-page";
 import { AdminRouteTabs } from "@/components/admin/ui/admin-route-tabs";
@@ -50,6 +51,8 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     ? await ipView({ query, page, pageSize, search, params, retry: hrefFor("ip") })
     : await umamiView({ tab, shared, page, pageSize, search, hrefFor });
   const { body, statuses, asOf, internalLastSeen, options } = view;
+  // Khóa Umami (chỉ Super Admin): ở tab Tổng quan, hoặc ở mọi tab Umami khi chưa nối được. Lưu xong thì làm mới số liệu.
+  const keys = isSuperAdmin(administrator) && tab !== "ip" && (tab === "overview" || !view.connected) ? <IntegrationSecretsPanel refreshPage tools={["umami"]} /> : null;
 
   return <AdminPage className="admin-analytics">
     <h1 className="sr-only">Thống kê truy cập</h1>
@@ -58,7 +61,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       <AnalyticsStatusBar asOf={asOf} internalLastSeen={internalLastSeen} sources={statuses} />
     </header>
     <AnalyticsFilterBar options={options} query={query} scope={tab === "ip" ? "ip" : "umami"} />
-    <div className="admin-analytics-body">{body}</div>
+    <div className="admin-analytics-body">{body}{keys}</div>
   </AdminPage>;
 }
 
@@ -73,12 +76,12 @@ function SetupCard() {
     <ol className="m-0 grid list-decimal gap-1.5 pl-5 text-[13px]">
       <li>Chạy dịch vụ <code>umami</code> (Compose production đã có; local: <code>docker compose --profile analytics up -d</code>).</li>
       <li>Đăng nhập giao diện Umami, đổi mật khẩu mặc định, thêm website và tạo API key.</li>
-      <li>Điền <code>UMAMI_WEBSITE_ID</code>, <code>UMAMI_API_KEY</code> vào cấu hình môi trường rồi khởi động lại Backend và website.</li>
+      <li>Điền <code>UMAMI_WEBSITE_ID</code>, <code>UMAMI_API_KEY</code> vào cấu hình môi trường rồi khởi động lại Backend và website, hoặc Super Admin nhập địa chỉ Umami, mã website và API key ở khung Umami bên dưới.</li>
     </ol>
   </AdminCard>;
 }
 
-type View = { body: React.ReactNode; statuses: AnalyticsSourceStatus[]; asOf?: string; internalLastSeen?: string | null; options: AnalyticsFilterOptions | null };
+type View = { connected?: boolean; body: React.ReactNode; statuses: AnalyticsSourceStatus[]; asOf?: string; internalLastSeen?: string | null; options: AnalyticsFilterOptions | null };
 
 /** Tab Nhật ký IP: phân trang, tìm kiếm và sắp xếp ở Backend (cần system.view). Lỗi hoặc thiếu quyền hiện đúng trạng thái đó, không giả làm "chưa có dữ liệu". */
 async function ipView({ query, page, pageSize, search, params, retry }: { query: AnalyticsQuery; page: number; pageSize: number; search: string; params: Params; retry: string }): Promise<View> {
@@ -118,5 +121,5 @@ async function umamiView({ tab, shared, page, pageSize, search, hrefFor }: { tab
     : data.section === "sources" ? <AnalyticsSourcesView data={data} unavailable={unavailable} />
     : data.section === "content" ? <AnalyticsContentView data={data} unavailable={unavailable} />
     : <AnalyticsVisitorsView data={data} search={search} unavailable={unavailable} />;
-  return { body, statuses: [{ label: "Umami: đã kết nối", tone: "success" }], asOf: report.asOf, options: report.filterOptions };
+  return { connected: true, body, statuses: [{ label: "Umami: đã kết nối", tone: "success" }], asOf: report.asOf, options: report.filterOptions };
 }

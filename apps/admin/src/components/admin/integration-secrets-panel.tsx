@@ -1,6 +1,7 @@
 "use client";
 
 import { KeyRound } from "lucide-react";
+import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 
 import { integrationTools, secretMetas, type IntegrationToolId, type SecretKey, type SecretStatus, type SecretsOverview } from "@iorder/shared/server/secrets/secrets.contract";
@@ -35,11 +36,14 @@ function toolState(tool: IntegrationTool, fields: SecretStatus[]): { tone: "succ
 }
 
 /**
- * Phần hiển thị thuần (tách khỏi việc tải/gửi dữ liệu để kiểm thử được). Mỗi công cụ là một thẻ: tên, một dòng mô tả, một tình trạng, một nút Cấu hình
+ * Phần hiển thị thuần (tách khỏi việc tải/gửi dữ liệu để kiểm thử được). Mỗi công cụ là một hàng: tên, một dòng mô tả, một tình trạng, một nút Cấu hình
  * (mở MỘT panel trượt chứa mọi biến của công cụ). Giải thích bảo mật, nguồn khóa chủ và từng biến gập sẵn; chỉ cảnh báo chặn việc lưu mới hiện thẳng.
+ * Không có màn riêng: mỗi màn dùng khóa tự đặt khung này với đúng công cụ của mình (`tools`), ví dụ Gmail báo liên hệ, Search Console, Thống kê truy cập.
  */
-export function IntegrationSecretsView({ overview, editingTool, onEditTool, onCloseEdit, renderForm, creatingMasterKey = false, onCreateMasterKey, onCloseMasterKey, masterKeyForm }: {
+export function IntegrationSecretsView({ overview, tools, editingTool, onEditTool, onCloseEdit, renderForm, creatingMasterKey = false, onCreateMasterKey, onCloseMasterKey, masterKeyForm }: {
   overview: SecretsOverview;
+  /** Công cụ hiện trong khung; bỏ trống là mọi công cụ. */
+  tools?: readonly IntegrationToolId[];
   /** Công cụ đang mở trong panel trượt. */
   editingTool?: IntegrationToolId | null;
   onEditTool?: (tool: IntegrationToolId) => void;
@@ -54,6 +58,7 @@ export function IntegrationSecretsView({ overview, editingTool, onEditTool, onCl
 }) {
   const locked = overview.masterKey !== "ok";
   const openTool = editingTool ? integrationTools.find((tool) => tool.id === editingTool) : undefined;
+  const shown = integrationTools.filter((tool) => !tools || tools.includes(tool.id));
   return <div className="admin-status-stack admin-status-stack--wide">
     {overview.masterKey === "missing" && overview.canCreateMasterKey ? <>
       <AdminNotice tone="warning">Chưa có khóa chủ nên chưa lưu được khóa ở CMS. Bấm “Tạo khóa chủ”: CMS tự tạo một khóa ngẫu nhiên và cất trong tệp riêng trên máy chủ{overview.keyFilePath ? <> (<code>{overview.keyFilePath}</code>)</> : null}, không nằm trong database hay bản sao lưu database. Khóa chủ không xem lại được, dùng được ngay, không cần khởi động lại. Hoặc người quản trị máy chủ đặt biến <code>SECRETS_MASTER_KEY</code>.</AdminNotice>
@@ -63,7 +68,7 @@ export function IntegrationSecretsView({ overview, editingTool, onEditTool, onCl
     {overview.masterKey === "invalid" ? <AdminNotice tone="error">Khóa chủ {overview.masterKeySource === "file" ? <>trong tệp trên máy chủ{overview.keyFilePath ? <> (<code>{overview.keyFilePath}</code>)</> : null} không đọc được hoặc</> : <><code>SECRETS_MASTER_KEY</code></>} sai định dạng: cần base64 của đúng 32 byte (tạo bằng <code>openssl rand -base64 32</code>). Sửa rồi khởi động lại Backend. CMS không tự tạo đè lên khóa đã có.</AdminNotice> : null}
 
     <AdminCard className="admin-integration-list">
-    {integrationTools.map((tool) => {
+    {shown.map((tool) => {
       const fields = fieldsOf(tool, overview);
       const overridden = fields.filter((secret) => secret.envOverrides);
       const overriddenNames = [...new Set(overridden.flatMap((secret) => secretMetas[secret.key].envNames))];
@@ -73,12 +78,11 @@ export function IntegrationSecretsView({ overview, editingTool, onEditTool, onCl
           <div><h2>{tool.label}</h2><p>{tool.description}</p></div>
           <span><AdminStatusBadge tone={state.tone}>{state.label}</AdminStatusBadge></span>
           <div className="admin-status-tags">
-            {tool.id === "gmail" ? <AdminButton href="/admin/integrations/gmail" variant="secondary">Kết nối Gmail</AdminButton> : null}
             <AdminButton disabled={locked} leadingIcon={<KeyRound aria-hidden="true" />} onClick={() => onEditTool?.(tool.id)} variant={state.tone === "success" ? "secondary" : "primary"}>Cấu hình</AdminButton>
           </div>
         </div>
         {overridden.length ? <small className="admin-status-note">Máy chủ đang dùng cấu hình riêng nên giá trị nhập ở đây chưa có tác dụng.</small> : null}
-        {locked ? <small className="admin-status-note">Chưa lưu được: máy chủ chưa có khóa chủ hợp lệ (xem khung cảnh báo ở đầu trang).</small> : null}
+        {locked ? <small className="admin-status-note">Chưa lưu được: máy chủ chưa có khóa chủ hợp lệ (xem cảnh báo phía trên).</small> : null}
         <details className="admin-integration-details">
           <summary className="admin-link">Xem từng mục ({fields.length})</summary>
           {overridden.length ? <AdminNotice tone="warning">Máy chủ đã đặt biến {overriddenNames.map((name, index) => <React.Fragment key={name}>{index ? ", " : ""}<code>{name}</code></React.Fragment>)} nên các giá trị tương ứng đang được dùng thay cho giá trị ở CMS (giá trị ở CMS được giữ nhưng chưa có hiệu lực). Muốn quản lý ở CMS, nhờ người quản trị máy chủ gỡ biến đó rồi khởi động lại Backend.</AdminNotice> : null}
@@ -101,7 +105,7 @@ export function IntegrationSecretsView({ overview, editingTool, onEditTool, onCl
     })}
     </AdminCard>
 
-    {/* Giải thích chung đặt sau danh sách: người vào đây để xem công cụ nào đã nối, ai cần chi tiết thì mở ra. */}
+    {/* Giải thích chung đặt sau danh sách: ai cần chi tiết thì mở ra. */}
     <div className="admin-status-stack">
       <p className="admin-integration-intro">Thông tin được mã hóa, và mỗi lần lưu cần nhập lại mật khẩu của bạn.</p>
       <details className="admin-integration-details">
@@ -300,8 +304,12 @@ async function requestOverview(): Promise<Loaded> {
   }
 }
 
-/** Màn "Kết nối & khóa API" (chỉ Super Admin). */
-export function IntegrationSecretsPanel() {
+/**
+ * Khung khóa kết nối của một màn (chỉ Super Admin: Backend từ chối người khác). `onChanged` gọi sau khi lưu khóa hoặc tạo khóa chủ để màn cha tải lại
+ * trạng thái kết nối; `refreshPage` làm mới dữ liệu do máy chủ vẽ (màn Thống kê truy cập).
+ */
+export function IntegrationSecretsPanel({ tools, onChanged, refreshPage = false }: { tools?: readonly IntegrationToolId[]; onChanged?: () => void; refreshPage?: boolean }) {
+  const router = useRouter();
   const [state, setState] = useState<Loaded>({ status: "loading" });
   const [editingTool, setEditingTool] = useState<IntegrationToolId | null>(null);
   const [creatingMasterKey, setCreatingMasterKey] = useState(false);
@@ -312,18 +320,25 @@ export function IntegrationSecretsPanel() {
     return () => { cancelled = true; };
   }, []);
 
+  const changed = useCallback(() => {
+    onChanged?.();
+    if (refreshPage) router.refresh();
+  }, [onChanged, refreshPage, router]);
+
   const saved = useCallback((statuses: SecretStatus[], options: { close: boolean }) => {
     if (options.close) setEditingTool(null);
     setState((current) => current.status === "ready" ? { status: "ready", overview: { ...current.overview, secrets: current.overview.secrets.map((item) => statuses.find((status) => status.key === item.key) ?? item) } } : current);
-  }, []);
+    changed();
+  }, [changed]);
 
   const masterKeyCreated = useCallback((overview: SecretsOverview) => {
     setCreatingMasterKey(false);
     setState({ status: "ready", overview });
-  }, []);
+    changed();
+  }, [changed]);
 
   if (state.status === "loading") return <p aria-busy="true" className="admin-dashboard__empty">Đang tải danh sách khóa…</p>;
   if (state.status === "error") return <AdminNotice tone="error">{state.message}</AdminNotice>;
-  return <IntegrationSecretsView creatingMasterKey={creatingMasterKey} editingTool={editingTool} masterKeyForm={<MasterKeyForm onCancel={() => setCreatingMasterKey(false)} onDone={masterKeyCreated} />} onCloseEdit={() => setEditingTool(null)} onCloseMasterKey={() => setCreatingMasterKey(false)} onCreateMasterKey={() => setCreatingMasterKey(true)} onEditTool={setEditingTool} overview={state.overview}
+  return <IntegrationSecretsView creatingMasterKey={creatingMasterKey} tools={tools} editingTool={editingTool} masterKeyForm={<MasterKeyForm onCancel={() => setCreatingMasterKey(false)} onDone={masterKeyCreated} />} onCloseEdit={() => setEditingTool(null)} onCloseMasterKey={() => setCreatingMasterKey(false)} onCreateMasterKey={() => setCreatingMasterKey(true)} onEditTool={setEditingTool} overview={state.overview}
     renderForm={(tool, secrets) => <ToolSecretsForm key={tool.id} onCancel={() => setEditingTool(null)} onSaved={saved} secrets={secrets} tool={tool} />} />;
 }

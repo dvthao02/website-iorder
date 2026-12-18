@@ -156,7 +156,7 @@ export function SystemStatusView({ status, now = new Date(), checking = false, o
         <Row check={services.migrations} label="Migration database">{[services.migrations.lastAppliedAt ? `lần áp dụng gần nhất ${relativeTime(services.migrations.lastAppliedAt, now)}` : null].filter(Boolean).join(" · ")}</Row>
         <Row check={services.storage} label="Kho tệp (S3)" />
         <Row check={services.website} label="Website" />
-        <Row check={services.analytics} label="Thống kê Umami">{services.analytics.state !== "ok" && canOpenPath("/admin/integrations") ? <Link className="admin-link" href="/admin/integrations">Nối Umami</Link> : null}</Row>
+        <Row check={services.analytics} label="Thống kê Umami">{services.analytics.state !== "ok" && canOpenPath("/admin/analytics") ? <Link className="admin-link" href="/admin/analytics">Nối Umami</Link> : null}</Row>
         <Row check={services.searchConsole} label="Google Search Console">{services.searchConsole.state !== "ok" && canOpenPath("/admin/search-console") ? <Link className="admin-link" href="/admin/search-console">Mở cài đặt</Link> : null}</Row>
       </ul>
     </AdminCard>

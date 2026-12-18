@@ -14,7 +14,7 @@ import {
   History,
   Home,
   Image,
-  KeyRound,
+  
   Languages,
   LayoutDashboard,
   LayoutTemplate,
@@ -237,11 +237,11 @@ export const navigationGroups = ensureUniqueNavigationPaths([
     label: "Hệ thống",
     icon: ShieldCheck,
     items: [
-      // Vận hành (tình trạng, lỗi, sao lưu), cuối cùng là khóa kết nối chỉ Super Admin dùng.
+      // Vận hành (tình trạng, lỗi, sao lưu), cuối cùng là Gmail chỉ Super Admin dùng. Không có màn khóa kết nối riêng: khóa nằm ở màn dùng nó
+      // (mã khách Google ở Gmail và Search Console, khóa Umami ở Thống kê truy cập).
       { href: "/admin/system", label: "Tình trạng hệ thống", icon: Activity, permission: "system.view" },
       { href: "/admin/error-log", label: "Nhật ký lỗi", icon: Bug, permission: "system.view" },
       { href: "/admin/backup", label: "Sao lưu & phục hồi", icon: DatabaseBackup, permission: "system.view" },
-      { href: "/admin/integrations", label: "Kết nối ngoài & API", icon: KeyRound, superAdminOnly: true },
       { href: "/admin/integrations/gmail", label: "Gmail báo liên hệ", icon: Mail, matchesChildRoutes: true, superAdminOnly: true },
     ],
   },

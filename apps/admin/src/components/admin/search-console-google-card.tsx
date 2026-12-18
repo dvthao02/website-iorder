@@ -57,8 +57,8 @@ function ConnectionBadge({ connection }: { connection: Connection | null }) {
 function SetupNotices({ status }: { status: SearchConsoleConnectStatus }) {
   const problem = status.connection?.problem;
   return <>
-    {status.masterKey !== "ok" ? <AdminNotice tone="warning">CMS chưa có khóa chủ hợp lệ nên chưa lưu được quyền Google. Super Admin vào <Link className="admin-link" href="/admin/integrations">Hệ thống → Kết nối ngoài &amp; API</Link> bấm <strong>Tạo khóa chủ</strong>.</AdminNotice>
-      : !status.clientConfigured ? <AdminNotice tone="warning">Chưa có Client ID và Client secret của Google (dùng chung với Gmail báo liên hệ). Điền một lần ở <Link className="admin-link" href="/admin/integrations/gmail">Gmail báo liên hệ</Link> theo hướng dẫn ở đó.</AdminNotice> : null}
+    {status.masterKey !== "ok" ? <AdminNotice tone="warning">CMS chưa có khóa chủ hợp lệ nên chưa lưu được quyền Google. Super Admin bấm <strong>Tạo khóa chủ</strong> ở khung “Mã khách Google (Client ID)” cuối màn này.</AdminNotice>
+      : !status.clientConfigured ? <AdminNotice tone="warning">Chưa có Client ID và Client secret của Google (dùng chung với Gmail báo liên hệ). Super Admin điền một lần ở khung “Mã khách Google (Client ID)” cuối màn này (bấm Cấu hình); cách tạo Client ID có ở màn Gmail báo liên hệ.</AdminNotice> : null}
     {!status.websiteUrl ? <AdminNotice tone="warning">Chưa đặt địa chỉ website. Đặt ở <Link className="admin-link" href="/admin/seo">Tên miền &amp; SEO</Link> (ví dụ https://iorder.vn) trước khi kết nối.</AdminNotice> : null}
     {problem ? <AdminNotice tone="warning">
       {problem.message}

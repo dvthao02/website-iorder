@@ -12,7 +12,7 @@ import { withRequestContext } from "@/lib/request-context";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Kết nối & khóa API (Cài đặt → Kết nối & khóa API). CHỈ Super Admin: đường dẫn này không map permission nào nên proxy chỉ cho Super Admin
+// Khóa kết nối (khung khóa ở màn dùng khóa: Gmail báo liên hệ, Search Console, Thống kê truy cập). CHỈ Super Admin: đường dẫn này không map permission nào nên proxy chỉ cho Super Admin
 // (admin-permission.ts), ở đây kiểm lại. Quy tắc:
 // - Không có endpoint nào trả giá trị khóa; GET chỉ trả "đã đặt/chưa đặt", nguồn và gợi ý không bí mật.
 // - PUT (đặt/thay), DELETE (xóa khỏi CMS) và POST {action:"create-master-key"} (tạo khóa chủ khi máy chủ chưa có) đều phải kèm mật khẩu của chính

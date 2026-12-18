@@ -50,7 +50,7 @@ export type SystemStatusDependencies = {
   backup: () => Promise<BackupStatus>;
   jobRuns: () => Promise<Partial<Record<SystemJobName, JobRun>>>;
   publishing: () => Promise<{ siteUrl: string | null | undefined; allowSearchIndexing: boolean }>;
-  /** Khóa API nhập ở CMS (Cài đặt → Kết nối & khóa API): khóa chủ có hợp lệ không và khóa nào đã lưu. Không có giá trị khóa. */
+  /** Khóa API nhập ở CMS (khung khóa ở màn dùng khóa): khóa chủ có hợp lệ không và khóa nào đã lưu. Không có giá trị khóa. */
   cmsSecrets: () => Promise<{ masterKey: "ok" | "missing" | "invalid"; configured: { google_service_account: boolean; umami_api_key: boolean; umami_api_url?: boolean; umami_website_id?: boolean } }>;
   host: {
     uptimeSeconds: () => number;
@@ -253,9 +253,9 @@ export function createSystemStatusService(dependencies: SystemStatusDependencies
       { key: "site-url", href: "/admin/seo", label: "Địa chỉ website chính thức (Cài đặt → Tên miền & SEO)", ok: Boolean(publishing?.siteUrl), required: production, hint: "Thiếu thì sitemap, canonical và Search Console không hoạt động đúng." },
       { key: "indexing", href: "/admin/seo", label: "Cho phép công cụ tìm kiếm lập chỉ mục", ok: publishing?.allowSearchIndexing === true, required: false, hint: "Đang tắt thì website bị ẩn khỏi Google. Chỉ nên tắt khi website chưa chính thức." },
       { key: "backup-dir", label: "Thư mục sao lưu (BACKUP_DIR hoặc BACKUP_LOCAL_DIR)", ok: set("BACKUP_DIR") || set("BACKUP_LOCAL_DIR"), required: false, hint: "Chỉ để tham khảo: biến này nằm ở máy chạy script sao lưu." },
-      { key: "secrets-master-key", href: "/admin/integrations", label: "Khóa chủ mã hóa khóa API (SECRETS_MASTER_KEY)", ok: stored.masterKey === "ok", required: false, hint: stored.masterKey === "invalid" ? "Đã đặt nhưng sai định dạng: cần base64 của 32 byte (openssl rand -base64 32)." : "Chưa đặt thì không lưu được khóa API ở CMS (Cài đặt → Kết nối & khóa API); vẫn dùng được biến môi trường." },
-      { key: "analytics", href: "/admin/integrations", label: "Thống kê truy cập (Umami)", ok: (set("UMAMI_API_URL") || stored.configured.umami_api_url === true) && (set("UMAMI_WEBSITE_ID") || stored.configured.umami_website_id === true) && (set("UMAMI_API_KEY") || stored.configured.umami_api_key), required: false },
-      { key: "search-console", href: "/admin/integrations", label: "Google Search Console", ok: set("GOOGLE_SERVICE_ACCOUNT_JSON") || set("GOOGLE_SERVICE_ACCOUNT_FILE") || stored.configured.google_service_account, required: false },
+      { key: "secrets-master-key", href: "/admin/integrations/gmail", label: "Khóa chủ mã hóa khóa API (SECRETS_MASTER_KEY)", ok: stored.masterKey === "ok", required: false, hint: stored.masterKey === "invalid" ? "Đã đặt nhưng sai định dạng: cần base64 của 32 byte (openssl rand -base64 32)." : "Chưa đặt thì không lưu được khóa API ở CMS (nút Tạo khóa chủ hiện ở khung khóa của Gmail báo liên hệ, Search Console và Thống kê truy cập); vẫn; vẫn dùng được biến môi trường." },
+      { key: "analytics", href: "/admin/analytics", label: "Thống kê truy cập (Umami)", ok: (set("UMAMI_API_URL") || stored.configured.umami_api_url === true) && (set("UMAMI_WEBSITE_ID") || stored.configured.umami_website_id === true) && (set("UMAMI_API_KEY") || stored.configured.umami_api_key), required: false },
+      { key: "search-console", href: "/admin/search-console", label: "Google Search Console", ok: set("GOOGLE_SERVICE_ACCOUNT_JSON") || set("GOOGLE_SERVICE_ACCOUNT_FILE") || stored.configured.google_service_account, required: false },
       { key: "app-commit", label: "Mã phiên bản (APP_COMMIT)", ok: set("APP_COMMIT"), required: false, hint: "Đặt khi triển khai để biết đang chạy bản nào." },
     ];
   }

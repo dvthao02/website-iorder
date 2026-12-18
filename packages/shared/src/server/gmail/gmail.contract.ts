@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Gmail báo liên hệ mới (CMS → Cài đặt → Kết nối & khóa API). Tệp này an toàn cho cả trình duyệt: chỉ có kiểu và schema.
+// Gmail báo liên hệ mới (CMS → Hệ thống → Gmail báo liên hệ). Tệp này an toàn cho cả trình duyệt: chỉ có kiểu và schema.
 // Token OAuth KHÔNG nằm ở đây: nó được mã hóa trong kho khóa (secrets, khóa `gmail_refresh_token`).
 
 /** Đường dẫn CMS mà Google chuyển người dùng về sau khi cấp quyền. Địa chỉ đầy đủ (kèm tên miền CMS) phải được đăng ký ở Google Cloud. */

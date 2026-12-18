@@ -7,7 +7,7 @@ import { getRequestAdministrator } from "@/lib/backend";
 // Chặn ở đầu mỗi trang module: thiếu quyền xem thì chuyển sang màn "Không có quyền"
 // thay vì hiện form trống (Backend trả 403 → dữ liệu rỗng). Backend vẫn là nơi quyết định.
 // Không dùng forbidden() của Next vì tính năng đó còn ở dạng thử nghiệm (authInterrupts).
-// Màn chỉ dành cho Super Admin (Kết nối & khóa API): người khác chuyển sang "Không có quyền". Backend vẫn kiểm lại ở API.
+// Màn chỉ dành cho Super Admin (Gmail báo liên hệ): người khác chuyển sang "Không có quyền". Backend vẫn kiểm lại ở API.
 export async function requireSuperAdmin() {
   const administrator = await getRequestAdministrator();
   if (!administrator) redirect("/admin/login");

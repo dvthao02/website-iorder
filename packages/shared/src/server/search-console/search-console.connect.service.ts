@@ -64,7 +64,7 @@ const tagWaitAttempts = 8;
 const tagWaitMs = 2_500;
 
 const friendlyOAuthError: Record<string, string> = {
-  invalid_client: "Google không nhận Client ID hoặc Client secret (dùng chung với Gmail). Kiểm tra ở Hệ thống → Kết nối ngoài & API.",
+  invalid_client: "Google không nhận Client ID hoặc Client secret (dùng chung với Gmail). Kiểm tra ở khung Mã khách Google (Client ID) cuối màn Search Console.",
   unauthorized_client: "Google không cho Client ID này xin quyền. Kiểm tra loại ứng dụng phải là Web application.",
   redirect_uri_mismatch: "Địa chỉ quay lại chưa được đăng ký ở Google Cloud (mục Authorized redirect URIs).",
   invalid_grant: "Mã cấp quyền đã dùng hoặc hết hạn. Bấm Đăng nhập Google lại.",
@@ -131,7 +131,7 @@ export function createSearchConsoleConnectService(deps: SearchConsoleConnectDepe
   async function startConnect(input: { userId: string; password: string; redirectUri: string }) {
     const redirect = validateRedirectUri(input.redirectUri);
     const client = await clientCredentials();
-    if (!client) throw new SearchConsoleConnectError("Chưa có Client ID và Client secret của Google (dùng chung với Gmail). Điền ở Hệ thống → Kết nối ngoài & API trước.", "CLIENT_MISSING");
+    if (!client) throw new SearchConsoleConnectError("Chưa có Client ID và Client secret của Google (dùng chung với Gmail). Điền ở khung Mã khách Google (Client ID) cuối màn Search Console trước.", "CLIENT_MISSING");
     await deps.secrets.verifyPassword({ userId: input.userId, password: input.password });
     const { verifier, challenge } = createPkcePair();
     const state = `${searchConsoleStatePrefix}${pending.create({ userId: input.userId, redirectUri: redirect.toString(), verifier })}`;

@@ -85,7 +85,7 @@ export const siteSettings = pgTable(
   (table) => [uniqueIndex("site_settings_key_unique").on(table.key)],
 );
 
-// Khóa API và thông tin kết nối do Super Admin nhập ở CMS (Cài đặt → Kết nối & khóa API). `payload` là bản MÃ HÓA AES-256-GCM (v1.nonce.tag.ciphertext;
+// Khóa API và thông tin kết nối do Super Admin nhập ở CMS (khung khóa ở màn dùng khóa: Gmail báo liên hệ, Search Console, Thống kê truy cập). `payload` là bản MÃ HÓA AES-256-GCM (v1.nonce.tag.ciphertext;
 // khóa chủ SECRETS_MASTER_KEY nằm ở môi trường, không nằm trong database); `hint` là gợi ý không bí mật hiển thị lại (email tài khoản dịch vụ, bốn ký tự cuối).
 // Không có đường nào đọc giá trị rõ ra ngoài tiến trình Backend.
 export const secureSettings = pgTable(

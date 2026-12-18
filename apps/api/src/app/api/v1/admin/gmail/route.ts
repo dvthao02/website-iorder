@@ -11,7 +11,7 @@ import { withRequestContext } from "@/lib/request-context";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Gmail báo liên hệ mới (Cài đặt → Kết nối & khóa API). CHỈ Super Admin: đường dẫn không map permission nào nên proxy chỉ cho Super Admin
+// Gmail báo liên hệ mới (Hệ thống → Gmail báo liên hệ). CHỈ Super Admin: đường dẫn không map permission nào nên proxy chỉ cho Super Admin
 // (admin-permission.ts), ở đây kiểm lại. Không endpoint nào trả token hay mã khách bí mật; kết nối và ngắt kết nối phải nhập lại mật khẩu của chính người thao tác.
 //   GET  trạng thái (đã có Client ID chưa, tài khoản đã kết nối, cài đặt CC)
 //   PUT  { enabled, cc, expectedVersion }

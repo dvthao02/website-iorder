@@ -44,7 +44,7 @@ export type SearchConsoleDependencies = {
   /** Địa chỉ website đã khai trong Cài đặt "Tên miền & SEO" (để chọn đúng thuộc tính và dựng địa chỉ trang). */
   siteUrl: () => Promise<string | null | undefined>;
   /**
-   * Khóa/thuộc tính Super Admin nhập ở CMS (Cài đặt → Kết nối & khóa API), chỉ dùng khi biến môi trường chưa đặt (biến luôn thắng).
+   * Khóa/thuộc tính Super Admin nhập ở CMS (khung khóa cuối màn Search Console), chỉ dùng khi biến môi trường chưa đặt (biến luôn thắng).
    * Không truyền thì chỉ đọc biến môi trường như trước.
    */
   cmsSecret?: (key: "google_service_account" | "search_console_property") => Promise<string | undefined>;

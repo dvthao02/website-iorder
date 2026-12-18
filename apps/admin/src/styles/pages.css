@@ -388,7 +388,7 @@
   .admin-gmail-card .admin-status-tags > .admin-input { flex: 1 1 0; min-width: 0; }
   .admin-gmail-card .admin-integration-rows li { align-items: center; padding: 6px 0; }
 
-  /* Kết nối & khóa API: mỗi công cụ một hàng (tên và việc nó làm, tình trạng, nút), thay cho ba thẻ cao giống nhau. */
+  /* Khung khóa kết nối (đặt ở màn dùng khóa): mỗi công cụ một hàng (tên và việc nó làm, tình trạng, nút). */
   .admin-card.admin-integration-list { padding: 0; }
   .admin-integration-tool { display: grid; gap: 8px; padding: 16px var(--cms-card-padding); }
   .admin-integration-tool + .admin-integration-tool { border-top: 1px solid var(--cms-border); }
@@ -397,14 +397,6 @@
   .admin-integration-tool__head > .admin-status-tags { justify-content: flex-end; }
   @media (max-width: 800px) {
     .admin-integration-tool__head { grid-template-columns: minmax(0, 1fr); justify-items: start; }
-  }
-  /* Màn rộng: mỗi công cụ một cột, dùng hết bề ngang. */
-  @media (min-width: 1280px) {
-    .admin-card.admin-integration-list { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
-    .admin-integration-tool { align-content: start; }
-    .admin-integration-tool + .admin-integration-tool { border-top: 0; border-left: 1px solid var(--cms-border); }
-    .admin-integration-tool__head { grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: start; }
-    .admin-integration-tool__head > div:first-child { min-height: 5.25rem; }
   }
 
   /* Màn danh sách trên máy tính: bảng cao tới đáy vùng làm việc, thanh phân trang nằm sát đáy.
