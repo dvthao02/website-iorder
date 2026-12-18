@@ -30,8 +30,8 @@ const offeringTypeLabels: Record<string, string> = { software: "Phần mềm", s
 // "Cần xử lý" chỉ gồm việc nội dung đang chờ (nháp, chờ duyệt, hẹn giờ). Thiếu SEO đã có thẻ "Việc SEO nên làm" và mục chưa sẵn sàng xuất bản đã có thẻ "Sẵn sàng xuất bản", nên không lặp lại ở đây.
 function contentWarnings(label: string, href: string, { pending, scheduled }: ContentStats): WorkItem[] {
   return [
-    ...(pending ? [{ label: `${label}: nội dung chưa xuất bản`, detail: `${pending} mục đang là bản nháp hoặc chờ duyệt.`, href }] : []),
-    ...(scheduled ? [{ label: `${label}: nội dung hẹn giờ`, detail: `${scheduled} mục đang chờ thời điểm xuất bản.`, href }] : []),
+    ...(pending ? [{ label: `${label}: chưa xuất bản`, detail: `${pending} mục đang là bản nháp hoặc chờ duyệt.`, href }] : []),
+    ...(scheduled ? [{ label: `${label}: hẹn giờ xuất bản`, detail: `${scheduled} mục đang chờ thời điểm xuất bản.`, href }] : []),
   ];
 }
 
@@ -66,7 +66,7 @@ export default async function AdministratorHomePage({ searchParams }: { searchPa
   const canViewLeads = can("leads.view");
   // Khách chưa được liên hệ, chờ lâu nhất xếp trước. Lỗi tải chỉ làm riêng khung này báo lỗi.
   const waitingLeads = canViewLeads ? await getLeadsPage(leadListQuerySchema.parse({ status: "new", sort: "createdAt", dir: "asc", pageSize: 5 })).catch(() => null) : null;
-  const leadsLast30 = sumDays(content.leadsDaily);
+  const leadsInRange = sumDays(content.leadsDaily);
   const quickActions = ([
     { href: "/admin/pages/new", label: "Tạo trang mới", icon: FileText, permission: "pages.create" },
     { href: "/admin/news/new", label: "Viết bài viết", icon: PenLine, permission: "posts.create" },
@@ -109,8 +109,8 @@ export default async function AdministratorHomePage({ searchParams }: { searchPa
           </section>
         </> : <AdminCard className="admin-dashboard__analytics-off"><AnalyticsTrafficPanel overview={analytics} /></AdminCard> : null}
         {canViewLeads || contentRows.length ? <section aria-label={`Hoạt động ${days} ngày`} className="admin-dashboard__charts">
-          {canViewLeads ? <AdminCard><header><div><h2>Khách liên hệ</h2><p>{leadsLast30} liên hệ trong {days} ngày gần đây</p></div><Link href="/admin/leads">Xem danh sách</Link></header><DayBars days={content.leadsDaily} emptyText="Chưa có khách liên hệ nào trong 30 ngày qua." tone="leads" unit="liên hệ" /></AdminCard> : null}
-          {contentRows.length ? <AdminCard><header><div><h2>Nội dung được chỉnh sửa</h2><p>{days} ngày gần đây</p></div></header><DayBars days={content.activity} emptyText="Chưa có nội dung nào được chỉnh sửa trong 30 ngày qua." tone="edits" unit="lượt chỉnh sửa" /></AdminCard> : null}
+          {canViewLeads ? <AdminCard><header><div><h2>Khách liên hệ</h2><p>{leadsInRange} liên hệ trong {days} ngày gần đây</p></div><Link href="/admin/leads">Xem danh sách</Link></header><DayBars days={content.leadsDaily} emptyText={`Chưa có khách liên hệ nào trong ${days} ngày qua.`} tone="leads" unit="liên hệ" /></AdminCard> : null}
+          {contentRows.length ? <AdminCard><header><div><h2>Nội dung được chỉnh sửa</h2><p>{days} ngày gần đây</p></div></header><DayBars days={content.activity} emptyText={`Chưa có nội dung nào được chỉnh sửa trong ${days} ngày qua.`} tone="edits" unit="lượt chỉnh sửa" /></AdminCard> : null}
         </section> : null}
         {contentRows.length || downloadsRow ? <AdminCard><header><div><h2>Cơ cấu nội dung</h2><p>{contentTotal ? `${publishedTotal}/${contentTotal} mục đã xuất bản` : "Theo trạng thái từng loại"}</p></div><SegmentLegend /></header><div className="admin-stack-list">{contentRows.map((row) => <StackedRow href={row.href} key={row.label} label={row.label} segments={contentSegments(row.stat)} />)}{downloadsRow ? <StackedRow href={downloadsRow.href} label={downloadsRow.label} segments={downloadsRow.segments} /> : null}</div></AdminCard> : null}
         <AdminCard className="admin-dashboard__recent"><header><h2>Cập nhật gần đây</h2></header><DashboardRecentTable items={contentForRecent} /></AdminCard>

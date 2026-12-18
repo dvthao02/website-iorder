@@ -4,6 +4,8 @@
   .admin-dashboard__layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: var(--cms-block-gap); }
   .admin-dashboard__primary,
   .admin-dashboard__aside { display: grid; min-width: 0; gap: var(--cms-block-gap); }
+  /* Cột bên hẹp: giữ liên kết "Chi tiết" cạnh tiêu đề thay vì rớt xuống dòng riêng. */
+  .admin-dashboard__aside .admin-card > header > div { flex-basis: 0; }
   .admin-dashboard__analytics-grid { display: grid; min-width: 0; grid-template-columns: minmax(0, 1.6fr) minmax(220px, 1fr); gap: var(--cms-block-gap); }
   .admin-dashboard__analytics-grid > * { min-width: 0; }
   .admin-dashboard__analytics-grid > :only-child { grid-column: 1 / -1; }
