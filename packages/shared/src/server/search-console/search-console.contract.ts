@@ -147,6 +147,8 @@ export const searchConsoleIndexItemSchema = z.object({
   lastCrawlAt: z.string().nullable(),
   /** Google chọn trang khác làm bản chính (canonical) thay cho trang này. */
   googleCanonical: z.string().nullable(),
+  /** Lúc hỏi riêng trang này (nút Kiểm tra lại từng trang); không có thì theo lúc hỏi của cả lần (checkedAt của báo cáo). */
+  checkedAt: z.string().optional(),
 });
 export type SearchConsoleIndexItem = z.infer<typeof searchConsoleIndexItemSchema>;
 
@@ -160,9 +162,17 @@ export const searchConsoleIndexReportSchema = z.object({
   failed: z.number().int().nonnegative().default(0),
   /** Các lần hỏi trước (cả lần này), cũ trước: số trang theo nhóm, để vẽ diễn biến theo thời gian. Tối đa searchConsoleIndexHistoryLimit lần. */
   history: z.array(z.object({ checkedAt: z.string(), counts: z.record(z.string(), z.number().int().nonnegative()) })).default([]),
+  /** Địa chỉ trong sơ đồ trang chưa có câu trả lời của Google (vượt giới hạn mỗi lần hoặc Google chưa trả lời): hiện là "Chưa kiểm tra". */
+  unchecked: z.array(z.string()).default([]),
 });
 export const searchConsoleIndexHistoryLimit = 120;
 export type SearchConsoleIndexReport = z.infer<typeof searchConsoleIndexReportSchema>;
 
 /** Hai lần hỏi Google tình trạng từng trang cách nhau ít nhất chừng này phút (Google giới hạn 2.000 lượt mỗi ngày). */
 export const searchConsoleIndexCheckGapMinutes = 30;
+
+/** Kiểm tra riêng vài trang (chọn trong bảng URL): tối đa chừng này trang mỗi lần bấm. */
+export const searchConsoleInspectBatchLimit = 20;
+export const searchConsoleInspectRequestSchema = z.object({
+  urls: z.array(z.string().trim().url().max(2_000)).min(1, "Chọn ít nhất một trang.").max(searchConsoleInspectBatchLimit, `Mỗi lần kiểm tra tối đa ${searchConsoleInspectBatchLimit} trang.`),
+});

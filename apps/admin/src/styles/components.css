@@ -2586,7 +2586,6 @@
   .admin-gsc-reasons tr[data-open] > :is(th, td) { border-bottom: 0; }
   .admin-gsc-reasons__detail > td { display: table-cell; padding: 0 8px 14px 30px; white-space: normal; }
   .admin-gsc-reasons__detail p { max-width: 80ch; margin: 0 0 8px; color: var(--cms-muted); font-size: var(--cms-text-sm); }
-  .admin-gsc-index__indexed > summary { width: fit-content; font-size: var(--cms-text-sm); }
   @media (max-width: 640px) {
     .admin-gsc-metric { padding: 10px 12px; }
     .admin-gsc-metric strong { font-size: 1.375rem; }
@@ -2595,7 +2594,6 @@
     .admin-gsc-reasons :is(th, td) { padding-inline: 4px; }
     .admin-gsc-reasons__detail > td { padding-left: 8px; }
   }
-  .admin-gsc-index__indexed[open] > summary { margin-bottom: 8px; }
   .admin-gsc-index__list { display: grid; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }
   .admin-gsc-index__list li { display: grid; gap: 1px; min-width: 0; }
   .admin-gsc-index__list a { display: inline-flex; align-items: center; gap: 4px; overflow-wrap: anywhere; }
@@ -2609,8 +2607,34 @@
   .admin-gsc-sitemaps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
   .admin-gsc-sitemaps li { display: grid; gap: 2px; }
   .admin-gsc-sitemaps li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; overflow-wrap: anywhere; }
-  .admin-gsc-connection > summary { padding: 4px 0; font-size: var(--cms-text-sm); }
-  .admin-gsc-connection[open] > summary { margin-bottom: 12px; }
+  /* Thẻ hai tab Quản lý URL / Thông tin & cài đặt: tab nằm sát mép trên thẻ, bảng tràn sát hai mép như các màn danh sách. */
+  .admin-gsc-manage > .admin-view-tabs-wrap > .admin-view-tabs { border-top: 0; box-shadow: inset 0 -1px 0 var(--cms-border); }
+  .admin-gsc-manage__panel > p { margin: 0; padding: var(--cms-card-padding); }
+  .admin-gsc-manage__panel .admin-filter-bar { border-top: 0; }
+  .admin-gsc-manage__panel .admin-status-note { display: block; padding: 0 var(--cms-card-padding) 10px; }
+  .admin-gsc-manage__settings { display: grid; gap: 0; }
+  /* Các khung trong tab cài đặt vốn là thẻ riêng: bỏ viền, phân cách bằng vạch ngang để không thành thẻ lồng thẻ. */
+  .admin-gsc-manage__settings > .admin-card { border: 0; border-radius: 0; background: none; }
+  .admin-gsc-manage__settings > .admin-card + .admin-card { border-top: 1px solid var(--cms-border); }
+  .admin-gsc-urls__url { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow-wrap: anywhere; }
+  .admin-gsc-urls__url > svg { flex: none; color: var(--cms-muted); }
+  .admin-gsc-urls__status { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+  .admin-gsc-urls__status small { color: var(--cms-muted); font-size: var(--cms-text-xs); line-height: 1.35; overflow-wrap: anywhere; white-space: normal; }
+  .admin-gsc-urls__actions { display: inline-flex; align-items: center; gap: 6px; }
+  .admin-gsc-urls__inspect { padding-inline: 7px; }
+  /* Thẻ xếp hạng ngắn (cụm tìm kiếm, trang được thấy): ô biểu tượng, tiêu đề kèm ⓘ, bảng ba cột. */
+  .admin-gsc-top > header { flex-wrap: nowrap; align-items: flex-start; }
+  .admin-gsc-top__icon { display: grid; flex: none; width: 36px; height: 36px; place-items: center; border-radius: var(--cms-radius-component); background: var(--cms-primary-soft); color: var(--cms-primary); }
+  .admin-gsc-top h2 { display: inline-flex; align-items: center; gap: 6px; }
+  .admin-gsc-top__more { display: inline-flex; flex: none; align-items: center; gap: 2px; border: 0; background: none; padding: 4px 0; color: var(--cms-primary); font: inherit; font-size: var(--cms-text-sm); font-weight: 500; white-space: nowrap; cursor: pointer; }
+  .admin-gsc-top__more:hover { text-decoration: underline; }
+  .admin-gsc-top__more[aria-expanded="true"] > svg { transform: rotate(-90deg); }
+  .admin-gsc-top__table { width: 100%; font-size: var(--cms-text-sm); }
+  .admin-gsc-top__table :is(th, td) { border-bottom: 1px solid var(--cms-border); padding: 8px 10px; text-align: left; }
+  .admin-gsc-top__table thead th { background: var(--cms-subtle); color: var(--cms-muted); font-size: var(--cms-text-xs); font-weight: 600; }
+  .admin-gsc-top__table :is(th, td):not(:first-child) { width: 1%; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .admin-gsc-top__table tbody th { font-weight: 400; overflow-wrap: anywhere; }
+  .admin-gsc-top__table tbody tr:last-child > * { border-bottom: 0; }
   /* Phần đầu màn: chữ G của Google, tên màn, một câu nói màn để làm gì; khoảng thời gian bên phải áp cho mọi số liệu. */
   .admin-gsc-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
   .admin-gsc-header__title { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -2660,5 +2684,8 @@
     .admin-gsc-strip dl { flex-direction: column; align-items: flex-start; gap: 2px; margin-left: 0; line-height: 1.5; }
     .admin-gsc-strip dl > div { margin-left: 0; border-left: 0; padding: 0; }
     .admin-gsc-strip > .admin-button { justify-content: center; }
+    .admin-gsc-top > header { flex-wrap: wrap; }
+    .admin-gsc-top > header > div { flex-basis: calc(100% - 48px); }
+    .admin-gsc-top__more { margin-left: 48px; }
   }
 }

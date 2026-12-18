@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { getRequestAdministrator } from "@iorder/shared/server/auth/request-administrator";
-import { checkSearchConsoleIndex, getSearchConsoleIndexReport, SearchConsoleCheckError } from "@iorder/shared/server/search-console/search-console";
+import { checkSearchConsoleIndex, getSearchConsoleIndexReport, inspectSearchConsolePages, SearchConsoleCheckError } from "@iorder/shared/server/search-console/search-console";
+import { searchConsoleInspectRequestSchema } from "@iorder/shared/server/search-console/search-console.contract";
 import { logger } from "@iorder/shared/server/shared/logger";
 import { denyUnless } from "@/lib/admin-access";
 import { withRequestContext } from "@/lib/request-context";
@@ -12,7 +13,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 90;
 
 // Tình trạng từng trang trên Google (URL Inspection API). GET: lần hỏi gần nhất (settings.view). POST: hỏi lại ngay (settings.update;
-// bấm lại trong 30 phút thì trả kết quả đã lưu). Chỉ đọc trên Google, không gửi yêu cầu lập chỉ mục.
+// bấm lại trong 30 phút thì trả kết quả đã lưu); thân { urls: [...] } thì chỉ hỏi những trang đó (tối đa 20, chọn ở bảng URL).
+// Chỉ đọc trên Google, không gửi yêu cầu lập chỉ mục.
 const noStore = { "cache-control": "no-store" };
 
 async function handleGET() {
@@ -28,8 +30,15 @@ async function handlePOST(request: Request) {
   if (!user) return NextResponse.json({ error: { code: "UNAUTHORIZED", message: "Vui lòng đăng nhập lại." } }, { status: 401 });
   const denied = denyUnless(user, "settings.update");
   if (denied) return denied;
+  const body = await request.json().catch(() => null) as { urls?: unknown } | null;
+  let urls: string[] | null = null;
+  if (body && typeof body === "object" && "urls" in body) {
+    const parsed = searchConsoleInspectRequestSchema.safeParse(body);
+    if (!parsed.success) return NextResponse.json({ error: { code: "INVALID_INPUT", message: parsed.error.issues[0]?.message ?? "Danh sách trang không hợp lệ." } }, { status: 400, headers: noStore });
+    urls = parsed.data.urls;
+  }
   try {
-    return NextResponse.json({ index: await checkSearchConsoleIndex() }, { headers: noStore });
+    return NextResponse.json({ index: urls ? await inspectSearchConsolePages(urls) : await checkSearchConsoleIndex() }, { headers: noStore });
   } catch (error) {
     // Lỗi phía Google/cấu hình: 422 (không 502, Cloudflare sẽ thay trang lỗi) để người vận hành đọc được lời nhắc.
     if (error instanceof SearchConsoleCheckError) return NextResponse.json({ error: { code: "SEARCH_CONSOLE_CHECK_FAILED", message: error.message } }, { status: 422, headers: noStore });

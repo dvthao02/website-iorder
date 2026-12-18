@@ -71,8 +71,8 @@ export function SearchConsoleSettingsView({ diagnosis, checking = false, onCheck
   onCopyEmail?: (email: string) => void;
   /** Khung "Kết nối bằng tài khoản Google" (cách dễ nhất), đứng đầu màn. */
   googleCard?: ReactNode;
-  /** Báo cáo khi đã nối được (search-console-report.tsx), tự vẽ phần đầu màn kèm khoảng thời gian và dải trạng thái kết nối. */
-  report?: ReactNode;
+  /** Báo cáo khi đã nối được (search-console-report.tsx), tự vẽ phần đầu màn kèm khoảng thời gian và dải trạng thái kết nối; nhận khung kết nối để đặt vào tab Thông tin & cài đặt. */
+  report?: (settings: ReactNode) => ReactNode;
 }) {
   const { canOpenPath } = useOptionalAdminPermissions();
   const status = searchConsoleStatus(diagnosis);
@@ -114,18 +114,8 @@ export function SearchConsoleSettingsView({ diagnosis, checking = false, onCheck
       </details>
     </AdminCard>}
   </>;
-  // Đã nối được: báo cáo lên đầu, phần kết nối thu gọn bên dưới (mở ra khi cần đăng nhập lại hay kiểm tra).
-  return connected && report ? <ConnectedLayout email={email} report={report}>{body}</ConnectedLayout> : <div className="grid gap-4"><SearchConsolePageHeader />{body}</div>;
-}
-
-function ConnectedLayout({ email, report, children }: { email?: string; report: ReactNode; children: ReactNode }) {
-  return <div className="grid gap-4">
-    {report}
-    <details className="admin-gsc-connection">
-      <summary className="admin-link">Kết nối Google Search Console{email ? ` (${email})` : ""}</summary>
-      <div className="grid gap-4">{children}</div>
-    </details>
-  </div>;
+  // Đã nối được: báo cáo chiếm cả màn, phần kết nối nằm ở tab Thông tin & cài đặt của báo cáo.
+  return connected && report ? <>{report(body)}</> : <div className="grid gap-4"><SearchConsolePageHeader />{body}</div>;
 }
 
 /** Website, tài khoản và sơ đồ trang cho dải "Đã kết nối" (sơ đồ trang đúng như Google đọc thì báo cáo thay sau khi tải). */
@@ -184,5 +174,6 @@ export function SearchConsoleSettings() {
 
   if (state.status === "loading") return <div className="grid gap-4"><SearchConsolePageHeader /><p aria-busy="true" className="admin-dashboard__empty">Đang kiểm tra kết nối…</p></div>;
   if (state.status === "error") return <div className="grid gap-4"><SearchConsolePageHeader /><SearchConsoleGoogleCard onChanged={() => void recheck()} /><div className="grid gap-3"><AdminNotice tone="error">{state.message}</AdminNotice><div><AdminButton disabled={checking} onClick={() => void check()} variant="secondary">Thử lại</AdminButton></div></div></div>;
-  return <SearchConsoleSettingsView checking={checking} diagnosis={state.diagnosis} googleCard={<SearchConsoleGoogleCard onChanged={() => void recheck()} />} onCheck={() => void check()} onCopyEmail={(email) => void copyEmail(email)} report={state.diagnosis.configured ? <SearchConsoleReportSection connection={connectionInfo(state.diagnosis)} /> : undefined} />;
+  const connection = state.diagnosis.configured ? connectionInfo(state.diagnosis) : null;
+  return <SearchConsoleSettingsView checking={checking} diagnosis={state.diagnosis} googleCard={<SearchConsoleGoogleCard onChanged={() => void recheck()} />} onCheck={() => void check()} onCopyEmail={(email) => void copyEmail(email)} report={connection ? function renderReport(settings: ReactNode) { return <SearchConsoleReportSection connection={connection} settings={settings} />; } : undefined} />;
 }

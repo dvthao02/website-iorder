@@ -447,8 +447,56 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
     const counts = Object.fromEntries(searchConsoleIndexStatuses.map((status) => [status, items.filter((item) => item.status === status).length]));
     // Diễn biến qua các lần hỏi; đổi thuộc tính (website khác) thì bắt đầu lại.
     const history = [...(previousReport?.property === property ? previousReport.history : []), { checkedAt, counts }].slice(-searchConsoleIndexHistoryLimit);
-    const report: SearchConsoleIndexReport = { checkedAt, property, total: urls.length, items, failed: results.length - items.length, history };
+    const answered = new Set(items.map((item) => item.url));
+    const report: SearchConsoleIndexReport = { checkedAt, property, total: urls.length, items, failed: results.length - items.length, history, unchecked: urls.filter((url) => !answered.has(url)) };
     if (firstError) logger.warn("Search Console: một số trang không hỏi được tình trạng.", { failed: report.failed, message: explainError(firstError) });
+    await indexReportStore?.save(report);
+    return report;
+  }
+
+  /**
+   * Hỏi Google riêng vài trang (chọn ở bảng URL, tối đa searchConsoleInspectBatchLimit) rồi ghép vào lần hỏi đã lưu: trang đã có thì thay,
+   * trang mới thì thêm. Không đổi diễn biến (chỉ lần hỏi cả sơ đồ trang mới ghi). Chỉ nhận địa chỉ thuộc website.
+   */
+  async function inspectPages(urls: string[]): Promise<SearchConsoleIndexReport> {
+    const previousReport = await readIndexReport();
+    if (!previousReport) throw new SearchConsoleCheckError("Chưa kiểm tra lần nào: bấm Kiểm tra tất cả trước.");
+    const current = await loadSession().catch((error: unknown) => { throw new SearchConsoleCheckError(explainError(error)); });
+    if (!current) throw new SearchConsoleCheckError("Chưa nối Google Search Console.");
+    const site = await siteUrl().catch(() => null);
+    if (!site) throw new SearchConsoleCheckError("Chưa đặt địa chỉ website trong Cài đặt “Tên miền & SEO”.");
+    const origin = new URL(site).origin;
+    const targets = [...new Set(urls)];
+    const outside = targets.find((url) => !URL.canParse(url) || new URL(url).origin !== origin);
+    if (outside) throw new SearchConsoleCheckError(`Chỉ kiểm tra được trang của ${origin}: ${outside}`);
+    let token: string;
+    let property: string;
+    try {
+      token = await current.token();
+      property = await resolveProperty(token, current.email);
+    } catch (error) {
+      throw new SearchConsoleCheckError(explainError(error, current.email));
+    }
+    const checkedAt = now().toISOString();
+    let firstError: unknown;
+    const results = await mapWithLimit(targets, inspectionConcurrency, async (url): Promise<SearchConsoleIndexItem | null> => {
+      try {
+        const response = urlInspectionResponseSchema.parse(await call(token, urlInspectionEndpoint, { body: { inspectionUrl: url, siteUrl: property, languageCode: "en-US" }, timeout: inspectionTimeoutMilliseconds }));
+        return { ...toIndexItem(url, origin, response), checkedAt };
+      } catch (error) {
+        firstError ??= error;
+        return null;
+      }
+    });
+    const fresh = results.filter((item): item is SearchConsoleIndexItem => item !== null);
+    if (!fresh.length) throw new SearchConsoleCheckError(explainError(firstError, current.email));
+    if (firstError) logger.warn("Search Console: một số trang chọn kiểm tra không hỏi được.", { failed: targets.length - fresh.length, message: explainError(firstError) });
+    // Đọc lại ngay trước khi ghi: lần hỏi cả sơ đồ trang có thể vừa xong trong lúc chờ Google.
+    const latest = (await readIndexReport()) ?? previousReport;
+    const byUrl = new Map(latest.items.map((item) => [item.url, item]));
+    for (const item of fresh) byUrl.set(item.url, item);
+    const answered = new Set(fresh.map((item) => item.url));
+    const report: SearchConsoleIndexReport = { ...latest, items: [...byUrl.values()], unchecked: latest.unchecked.filter((url) => !answered.has(url)) };
     await indexReportStore?.save(report);
     return report;
   }
@@ -457,7 +505,7 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
   async function getPageIndex(path: string) {
     const report = await readIndexReport();
     const item = report?.items.find((entry) => entry.path === path || entry.path === `${path}/`);
-    return item && report ? { ...item, checkedAt: report.checkedAt } : null;
+    return item && report ? { ...item, checkedAt: item.checkedAt ?? report.checkedAt } : null;
   }
 
   const keySource = (current?: SessionInfo): SessionInfo["source"] => current?.source ?? (env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim() ? "json" : env.GOOGLE_SERVICE_ACCOUNT_FILE?.trim() ? "file" : "cms");
@@ -493,5 +541,5 @@ export function createSearchConsoleService({ fetch: fetcher, env, now, readFile,
     return pendingDiagnosis;
   }
 
-  return { getOverview, getPageQueries, diagnose, getReport, checkIndex, getIndexReport: readIndexReport, getPageIndex, removeSitemap };
+  return { getOverview, getPageQueries, diagnose, getReport, checkIndex, inspectPages, getIndexReport: readIndexReport, getPageIndex, removeSitemap };
 }
