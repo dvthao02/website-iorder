@@ -399,7 +399,10 @@
   .admin-card.admin-integration-list { padding: 0; }
   .admin-integration-tool { display: grid; gap: 8px; padding: 16px var(--cms-card-padding); }
   .admin-integration-tool + .admin-integration-tool { border-top: 1px solid var(--cms-border); }
-  .admin-integration-tool__head { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem 16rem; align-items: center; gap: 8px 16px; }
+  .admin-integration-tool__head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px 16px; }
+  .admin-integration-list__notices { display: grid; justify-items: start; gap: 10px; padding: 16px var(--cms-card-padding) 0; }
+  .admin-integration-list__notices > .admin-notice { justify-self: stretch; }
+  .admin-integration-list__footer { display: grid; gap: 6px; border-top: 1px solid var(--cms-border); padding: 12px var(--cms-card-padding); }
   .admin-integration-tool__head p { margin: 2px 0 0; color: var(--cms-muted); font-size: var(--cms-text-sm); }
   .admin-integration-tool__head > .admin-status-tags { justify-content: flex-end; }
   @media (max-width: 800px) {
