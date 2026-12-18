@@ -13,7 +13,8 @@ import { updateAdminPost } from "../posts/posts.service";
 import { contentSeoSchema } from "../shared/content-seo";
 import { ContentLockedError, ContentVersionConflictError } from "../shared/content-version";
 import { equipmentPublicPath, offeringPublicPath, pagePublicPath, postPublicPath } from "../shared/content-paths";
-import { keywordKey, suggestFocusKeyword, targetKeywordGroups, type KeywordSuggestionBasis, type TargetKeywordGroup } from "./seo-keywords";
+import { keywordKey, suggestFocusKeyword, type KeywordSuggestionBasis, type TargetKeywordGroup } from "./seo-keywords";
+import { getTargetKeywordGroups } from "./seo-target-keywords";
 
 export type KeywordSuggestionKind = "equipment" | "software" | "solution";
 export type KeywordSuggestionRow = {
@@ -28,7 +29,7 @@ export type KeywordUsage = { kind: KeywordTargetKind; id: string; name: string; 
 /** Nội dung đang hiện trên website, chọn được làm trang đích cho một cụm (kèm từ khóa chính hiện tại nếu có). */
 export type KeywordCandidate = KeywordUsage & { path: string; focusKeyword: string | null };
 /** Một cụm mục tiêu và các trang đang nhắm nó làm từ khóa chính: 0 = chưa có trang đích, >1 = các trang tự tranh nhau. */
-export type TargetKeywordCoverage = { group: TargetKeywordGroup["id"]; label: string; keywords: { keyword: string; pages: KeywordUsage[] }[] };
+export type TargetKeywordCoverage = { group: string; label: string; keywords: { keyword: string; pages: KeywordUsage[] }[] };
 
 // keyword null = bỏ từ khóa chính (gỡ trang khỏi cụm). replace = cho ghi đè từ khóa đang có (người vận hành đã xác nhận ở CMS); không gửi thì mục đã có từ khóa được bỏ qua.
 export const applyKeywordsRequestSchema = z.object({
@@ -68,19 +69,20 @@ async function keywordUsages() {
 }
 
 /** Mỗi cụm mục tiêu đang có trang nào nhắm làm từ khóa chính (đang hiện trước). */
-function targetCoverage(used: Map<string, KeywordUsage[]>): TargetKeywordCoverage[] {
+function targetCoverage(used: Map<string, KeywordUsage[]>, groups: readonly TargetKeywordGroup[]): TargetKeywordCoverage[] {
   const published = (usage: KeywordUsage) => usage.status === "published" ? 0 : 1;
-  return targetKeywordGroups.map(group => ({
+  return groups.map(group => ({
     group: group.id, label: group.label,
     keywords: group.keywords.map(keyword => ({ keyword, pages: [...used.get(keywordKey(keyword)) ?? []].sort((a, b) => published(a) - published(b) || a.name.localeCompare(b.name, "vi")) })),
   }));
 }
 
 /** Phần mềm, giải pháp và thiết bị (chưa xóa) chưa đặt từ khóa chính, kèm đề xuất. Không ghi gì. */
-export async function listKeywordSuggestions(scope: { equipment: boolean; offerings: boolean }, usages?: ReturnType<typeof keywordUsages>): Promise<KeywordSuggestionRow[]> {
+export async function listKeywordSuggestions(scope: { equipment: boolean; offerings: boolean }, usages?: ReturnType<typeof keywordUsages>, targets?: Promise<{ groups: TargetKeywordGroup[] }>): Promise<KeywordSuggestionRow[]> {
   const db = getDb();
-  const [{ used }, equipmentRows, offeringRows] = await Promise.all([
+  const [{ used }, { groups }, equipmentRows, offeringRows] = await Promise.all([
     usages ?? keywordUsages(),
+    targets ?? getTargetKeywordGroups(),
     scope.equipment ? db.select({ id: salesEquipment.id, name: salesEquipment.name, slug: salesEquipment.slug, status: salesEquipment.status, seo: salesEquipment.seo, groupName: equipmentGroups.name })
       .from(salesEquipment).innerJoin(equipmentGroups, eq(equipmentGroups.id, salesEquipment.groupId)).where(isNull(salesEquipment.deletedAt)) : Promise.resolve([]),
     scope.offerings ? db.select({ id: offerings.id, name: offerings.title, slug: offerings.slug, type: offerings.type, status: offerings.status, seo: offerings.seo, summary: offerings.summary })
@@ -90,13 +92,13 @@ export async function listKeywordSuggestions(scope: { equipment: boolean; offeri
   const add = (row: Omit<KeywordSuggestionRow, "conflictWith">) => rows.push({ ...row, conflictWith: used.get(keywordKey(row.suggestion))?.[0]?.name ?? null });
   for (const item of equipmentRows) {
     if (focusOf(item.seo)) continue;
-    const { keyword, ...basis } = suggestFocusKeyword({ kind: "equipment", name: item.name, groupName: item.groupName });
+    const { keyword, ...basis } = suggestFocusKeyword({ kind: "equipment", name: item.name, groupName: item.groupName }, groups);
     add({ kind: "equipment", id: item.id, name: item.name, status: item.status, path: equipmentPublicPath(item.slug), groupName: item.groupName, suggestion: keyword, ...basis });
   }
   for (const item of offeringRows) {
     if (focusOf(item.seo) || (item.type !== "software" && item.type !== "solution")) continue;
     const kind = item.type;
-    const { keyword, ...basis } = suggestFocusKeyword({ kind, name: item.name, summary: item.summary });
+    const { keyword, ...basis } = suggestFocusKeyword({ kind, name: item.name, summary: item.summary }, groups);
     add({ kind, id: item.id, name: item.name, status: item.status, path: offeringPublicPath(item.slug, kind), groupName: kind === "software" ? "Phần mềm" : "Giải pháp", suggestion: keyword, ...basis });
   }
   // Mục đang hiện trên website trước, rồi theo tên.
@@ -112,8 +114,15 @@ export type KeywordScope = { equipment: boolean; offerings: boolean; pages: bool
  */
 export async function getKeywordOverview(scope: KeywordScope) {
   const usages = keywordUsages();
-  const [items, { used, candidates }] = await Promise.all([listKeywordSuggestions(scope, usages), usages]);
-  return { items, coverage: targetCoverage(used), candidates: candidates.filter(item => viewable(item.kind, scope)).sort((a, b) => a.name.localeCompare(b.name, "vi")) };
+  const targets = getTargetKeywordGroups();
+  const [items, { used, candidates }, { groups, version }] = await Promise.all([listKeywordSuggestions(scope, usages, targets), usages, targets]);
+  return { items, targets: groups, targetsVersion: version, coverage: targetCoverage(used, groups), candidates: candidates.filter(item => viewable(item.kind, scope)).sort((a, b) => a.name.localeCompare(b.name, "vi")) };
+}
+
+/** Độ phủ của danh sách cụm vừa đổi (sau khi thêm/xóa cụm): các trang đang nhắm từng cụm. */
+export async function getTargetCoverage(groups: readonly TargetKeywordGroup[]) {
+  const { used } = await keywordUsages();
+  return targetCoverage(used, groups);
 }
 
 export type ApplyKeywordResult = { id: string; ok: true } | { id: string; ok: false; message: string };

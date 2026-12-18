@@ -4,7 +4,7 @@ export const auditEntityLabels: Record<string, string> = {
   partner: "Đối tác", testimonial: "Đánh giá", support_download: "Tệp hỗ trợ",
   contact_lead: "Liên hệ khách hàng", user: "Tài khoản", menu: "Menu điều hướng",
   category: "Chuyên mục", tag: "Thẻ", author: "Tác giả", redirect: "Chuyển hướng",
-  site_setting: "Cấu hình website", site_profile: "Thông tin doanh nghiệp", backup: "Sao lưu & phục hồi", audit: "Nhật ký hoạt động", error_log: "Nhật ký lỗi", maintenance: "Dọn dữ liệu", translation: "Bản dịch", role: "Vai trò", secure_setting: "Khóa API",
+  site_setting: "Cấu hình website", site_profile: "Thông tin doanh nghiệp", backup: "Sao lưu & phục hồi", audit: "Nhật ký hoạt động", error_log: "Nhật ký lỗi", maintenance: "Dọn dữ liệu", translation: "Bản dịch", role: "Vai trò", secure_setting: "Khóa API", seo_target_keyword: "Từ khóa mục tiêu",
 };
 const actionSubjects: Record<string, string> = {
   ...auditEntityLabels, lead: "Liên hệ khách hàng", navigation: "Menu điều hướng",
@@ -23,7 +23,7 @@ const actionOverrides: Record<string, string> = {
   "gmail.connect": "Kết nối Gmail", "gmail.disconnect": "Ngắt kết nối Gmail", "gmail.settings_update": "Đổi cài đặt Gmail báo liên hệ mới", "gmail.test_send": "Gửi thư thử qua Gmail", "search_console.connect": "Đăng nhập Google cho Search Console", "search_console.setup": "Tự thiết lập Search Console (xác minh, thêm website, gửi sitemap)", "search_console.disconnect": "Ngắt kết nối Google Search Console", "search_console.sitemap_remove": "Gỡ sơ đồ trang cũ khỏi Google Search Console",
   "user.login": "Đăng nhập", "user.login_failed": "Đăng nhập thất bại (sai mật khẩu)", "user.logout": "Đăng xuất",
   "backup.run": "Chạy sao lưu", "backup.restore": "Phục hồi dữ liệu", "backup.delete": "Xóa bản sao lưu", "backup.export": "Tải bản sao lưu về", "backup.upload": "Tải bản sao lưu lên",
-  "backup.history_clear": "Xóa lịch sử sao lưu", "audit.purge": "Xóa nhật ký hoạt động", "backup.keep_update": "Đổi số bản sao lưu giữ lại", "maintenance.media_cleanup": "Dọn tệp trong thùng rác", "maintenance.content_cleanup": "Dọn thùng rác nội dung", "translations.import": "Nhập bản dịch", "translations.locales": "Đổi danh sách ngôn ngữ",
+  "backup.history_clear": "Xóa lịch sử sao lưu", "audit.purge": "Xóa nhật ký hoạt động", "backup.keep_update": "Đổi số bản sao lưu giữ lại", "seo_target_keyword.create": "Thêm cụm từ khóa mục tiêu", "seo_target_keyword.delete": "Xóa cụm từ khóa mục tiêu", "maintenance.media_cleanup": "Dọn tệp trong thùng rác", "maintenance.content_cleanup": "Dọn thùng rác nội dung", "translations.import": "Nhập bản dịch", "translations.locales": "Đổi danh sách ngôn ngữ",
 };
 export function auditEntityLabel(code: string) {
   return Object.hasOwn(auditEntityLabels, code) ? auditEntityLabels[code] : code;

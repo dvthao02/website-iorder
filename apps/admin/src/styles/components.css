@@ -2445,13 +2445,7 @@
   .admin-ai-access small { padding-left: 24px; color: var(--cms-muted); font-size: var(--cms-text-xs); line-height: 1.45; }
   .admin-ai-access > small { padding-left: 0; }
   .admin-keyword-basis { display: inline-flex; align-items: center; gap: 6px; }
-  .admin-keyword-coverage { display: grid; gap: 20px; padding: 0 var(--cms-card-padding) var(--cms-card-padding); }
-  .admin-keyword-coverage h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 6px; font-size: var(--cms-text-sm); font-weight: 600; }
-  .admin-keyword-coverage h3 small { color: var(--cms-muted); font-size: var(--cms-text-xs); font-weight: 400; }
-  .admin-keyword-coverage ul { display: grid; margin: 0; padding: 0; border-top: 1px solid var(--cms-border); list-style: none; }
-  .admin-keyword-coverage li { display: grid; grid-template-columns: minmax(180px, 30%) 1fr; gap: 6px 20px; align-items: center; border-bottom: 1px solid var(--cms-border); padding: 8px 0; font-size: var(--cms-text-sm); }
-  .admin-keyword-coverage__missing { color: var(--cms-status-warning-text); font-size: var(--cms-text-xs); font-weight: 400; }
-  .admin-keyword-coverage__keyword { display: grid; justify-items: start; gap: 2px; font-weight: 500; }
+  .admin-keyword-coverage__keyword { font-weight: 500; }
   .admin-keyword-coverage__pages { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; }
   .admin-keyword-coverage__page { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
   .admin-keyword-coverage__page > svg { flex: none; color: var(--cms-status-success-text); }
@@ -2465,11 +2459,13 @@
   /* Gợi ý tạo nội dung mới nằm dòng riêng dưới ô chọn, để ô chọn và nút Gán thẳng cột với các dòng khác. */
   .admin-keyword-coverage__hint { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--cms-muted); font-size: var(--cms-text-xs); }
   .admin-keyword-coverage__hint a { display: inline-flex; align-items: center; gap: 4px; }
-  .admin-keyword-coverage-card > header { align-items: flex-start; }
+  /* Thẻ dạng danh sách (bộ lọc, bảng sát mép): chỉ phần đầu thẻ có lề trong. */
+  .admin-keyword-coverage-card > header { align-items: flex-start; margin: 0; padding: var(--cms-card-padding); }
   .admin-keyword-coverage-card > header h2 { display: flex; align-items: center; gap: 8px; }
+  /* Đầu thẻ: điểm "x/y cụm đã ổn" và nút Thêm từ khóa cùng một hàng bên phải. */
+  .admin-keyword-coverage-card__actions { display: inline-flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 14px; }
   .admin-keyword-coverage-card__score { flex: none; color: var(--cms-muted); font-size: var(--cms-text-sm); }
   .admin-keyword-coverage-card__score strong { color: var(--cms-text); font-size: 1.25rem; font-weight: 600; }
-  .admin-keyword-coverage-card__tabs { padding: 0 var(--cms-card-padding) 12px; }
   .admin-keyword-targets { display: grid; gap: 10px; margin: 0; padding: 0 var(--cms-card-padding) var(--cms-card-padding); }
   .admin-keyword-targets > div { display: grid; grid-template-columns: minmax(120px, 180px) 1fr; gap: 12px; }
   .admin-keyword-targets dt { font-weight: 600; }
@@ -2482,7 +2478,6 @@
   .admin-backlink-open { display: inline-flex; align-items: center; gap: 4px; margin: -6px 0 12px; font-size: var(--cms-text-sm); }
   @media (max-width: 640px) {
     .admin-keyword-targets > div { grid-template-columns: 1fr; gap: 2px; }
-    .admin-keyword-coverage li { grid-template-columns: 1fr; }
     .admin-keyword-coverage__picker { flex-basis: 100%; flex-wrap: wrap; }
     .admin-keyword-coverage__picker select { flex-basis: 100%; max-width: none; }
   }

@@ -2,8 +2,9 @@
 // Đề xuất chỉ dựa trên dữ liệu thật của mục (tên, nhóm, mô tả ngắn): khớp được cụm mục tiêu thì dùng cụm đó, không thì lấy tên sản phẩm (kèm model).
 // Không bao giờ tự lưu: người vận hành duyệt ở CMS › Từ khóa SEO rồi mới ghi vào SEO của từng mục.
 
-export type TargetKeywordGroup = { id: "software" | "fnb" | "inventory" | "equipment" | "ev"; label: string; keywords: readonly string[] };
+export type TargetKeywordGroup = { id: string; label: string; keywords: readonly string[] };
 
+/** Bộ cụm mặc định. Người vận hành thêm/xóa cụm ở CMS › Từ khóa SEO (lưu ở site_settings, xem seo-target-keywords.ts); chưa lưu lần nào thì dùng bộ này. */
 export const targetKeywordGroups: readonly TargetKeywordGroup[] = [
   { id: "software", label: "Phần mềm", keywords: ["phần mềm quản lý bán hàng", "phần mềm pos", "phần mềm quản lý cửa hàng", "phần mềm quản lý chuỗi cửa hàng", "phần mềm bán hàng iorder"] },
   { id: "fnb", label: "F&B", keywords: ["phần mềm quản lý nhà hàng", "phần mềm quản lý quán ăn", "phần mềm quản lý quán cà phê", "phần mềm gọi món tại bàn", "phần mềm quản lý bếp", "phần mềm tích hợp grabfood shopeefood", "phần mềm quản lý đơn giao đồ ăn"] },
@@ -25,10 +26,10 @@ export function tidyKeyword(value: string) {
 const words = (value: string) => new Set(keywordKey(value).split(" ").filter(Boolean));
 
 /** Cụm mục tiêu mà mọi từ của nó đều có trong tên (hoặc tên + mô tả ngắn). Nhiều cụm khớp thì lấy cụm dài nhất, bằng nhau lấy cụm đứng trước. */
-export function matchTargetKeyword(text: string): { keyword: string; group: TargetKeywordGroup } | null {
+export function matchTargetKeyword(text: string, groups: readonly TargetKeywordGroup[] = targetKeywordGroups): { keyword: string; group: TargetKeywordGroup } | null {
   const have = words(text);
   let best: { keyword: string; group: TargetKeywordGroup; size: number } | null = null;
-  for (const group of targetKeywordGroups) {
+  for (const group of groups) {
     for (const keyword of group.keywords) {
       const need = [...words(keyword)];
       if (need.every(word => have.has(word)) && (!best || need.length > best.size)) best = { keyword, group, size: need.length };
@@ -51,13 +52,13 @@ export type KeywordSuggestionInput = { kind: "equipment" | "software" | "solutio
 export type KeywordSuggestionBasis = "model" | "target" | "name";
 export type KeywordSuggestion = { keyword: string; reason: string; basis: KeywordSuggestionBasis; cluster: string | null };
 
-export function suggestFocusKeyword(input: KeywordSuggestionInput): KeywordSuggestion {
+export function suggestFocusKeyword(input: KeywordSuggestionInput, groups: readonly TargetKeywordGroup[] = targetKeywordGroups): KeywordSuggestion {
   if (input.kind === "equipment") {
     const keyword = productNameKeyword(input.name);
-    const generic = matchTargetKeyword(`${input.groupName ?? ""} ${input.name}`);
+    const generic = matchTargetKeyword(`${input.groupName ?? ""} ${input.name}`, groups);
     return { keyword, basis: "model", cluster: generic?.keyword ?? null, reason: generic ? `Tên và model của thiết bị (khách tìm đúng máy). Cụm chung "${generic.keyword}" để cho trang danh sách thiết bị.` : "Tên và model của thiết bị (khách tìm đúng máy)." };
   }
-  const byName = matchTargetKeyword(input.name);
+  const byName = matchTargetKeyword(input.name, groups);
   if (byName) return { keyword: byName.keyword, basis: "target", cluster: byName.keyword, reason: `Khớp từ khóa mục tiêu nhóm ${byName.group.label} theo tên sản phẩm.` };
   return { keyword: tidyKeyword(input.name.replace(/\biorder( ev)?\b/gi, " ")).slice(0, 80), basis: "name", cluster: null, reason: "Theo tên sản phẩm (không khớp cụm mục tiêu nào)." };
 }

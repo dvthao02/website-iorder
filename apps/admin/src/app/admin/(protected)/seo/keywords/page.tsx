@@ -7,5 +7,5 @@ export const dynamic = "force-dynamic";
 export default async function SeoKeywordsPage() {
   await requireAdminPermission(["offerings.view", "equipment.view"]);
   const data = await getSeoKeywordSuggestions();
-  return <SeoKeywordsManager candidates={data?.candidates} coverage={data?.coverage} initialRows={data?.items ?? []} targets={data?.targets ?? []} />;
+  return <SeoKeywordsManager candidates={data?.candidates} coverage={data?.coverage} initialRows={data?.items ?? []} targets={data?.targets ?? []} targetsVersion={data?.targetsVersion ?? 0} />;
 }

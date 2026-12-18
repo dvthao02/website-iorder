@@ -46,7 +46,7 @@ type ApplyResult = { id: string; ok: boolean; message?: string };
  * chỉ khi đó mới ghi vào SEO của từng mục (có lịch sử). Không đổi trạng thái xuất bản, không đụng nội dung khách thấy.
  * Mặc định chỉ hiện mục đang hiện trên website (việc cần làm trước); mục nháp/lưu trữ ở tab riêng. Cuối màn là độ phủ của từng cụm mục tiêu.
  */
-export function SeoKeywordsManager({ candidates = [], coverage, initialRows, targets }: { candidates?: KeywordCandidate[]; coverage?: TargetKeywordCoverage[]; initialRows: KeywordSuggestionRow[]; targets: readonly TargetKeywordGroup[] }) {
+export function SeoKeywordsManager({ candidates = [], coverage, initialRows, targets, targetsVersion = 0 }: { candidates?: KeywordCandidate[]; coverage?: TargetKeywordCoverage[]; initialRows: KeywordSuggestionRow[]; targets: readonly TargetKeywordGroup[]; targetsVersion?: number }) {
   const { can } = useAdminPermissions();
   const { show: showToast } = useAdminToast();
   const [rows, setRows] = useState(initialRows);
@@ -105,9 +105,10 @@ export function SeoKeywordsManager({ candidates = [], coverage, initialRows, tar
   }
 
   // Gán trang đích ở phần cuối màn: mục vừa có từ khóa chính thì rời danh sách đề xuất (bỏ từ khóa thì tải lại mới hiện lại).
-  function coverageChanged(change: CoverageChange, missing: number) {
+  // change null: chỉ thêm/xóa cụm trong danh sách mục tiêu (đề xuất của các mục cập nhật khi tải lại trang).
+  function coverageChanged(change: CoverageChange | null, missing: number) {
     setMissingTargets(missing);
-    if (change.keyword) setRows(current => current.filter(row => !(row.id === change.id && row.kind === change.kind)));
+    if (change?.keyword) setRows(current => current.filter(row => !(row.id === change.id && row.kind === change.kind)));
   }
 
   function keywordNote(row: KeywordSuggestionRow) {
@@ -148,7 +149,7 @@ export function SeoKeywordsManager({ candidates = [], coverage, initialRows, tar
       <AdminDataTable columns={columns} emptyMessage={rows.length ? "Không có mục nào khớp bộ lọc." : "Không còn mục nào thiếu từ khóa chính."} getRowId={row => row.id} getRowLabel={row => row.name} onSelectionChange={selection.setSelectedIds} rows={paged.rows} selectedIds={selection.selectedIds} tableId="cms-seo-keywords" />
       <AdminPagination label="Phân trang từ khóa SEO" unit="mục" {...paged.pagination} />
     </AdminCard>
-    {coverage ? <SeoKeywordCoverage initialCandidates={candidates} initialCoverage={coverage} onChange={coverageChanged} /> : <AdminCard>
+    {coverage ? <SeoKeywordCoverage initialCandidates={candidates} initialCoverage={coverage} initialTargetsVersion={targetsVersion} onChange={coverageChanged} /> : <AdminCard>
       <header><div><h2>Từ khóa mục tiêu</h2><p>Mỗi cụm nên có đúng một trang đích (trang đặt cụm đó làm từ khóa chính).</p></div></header>
       <dl className="admin-keyword-targets">{targets.map(group => <div key={group.id}><dt>{group.label}</dt><dd>{group.keywords.join(" · ")}</dd></div>)}</dl>
     </AdminCard>}

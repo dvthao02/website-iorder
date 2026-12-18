@@ -231,7 +231,7 @@ export async function getSeoAudit(): Promise<SeoAuditResult | null> {
   return parsed.data;
 }
 /** Đề xuất từ khóa SEO cho phần mềm, giải pháp, thiết bị (chỉ đọc; duyệt ở màn Từ khóa SEO). */
-type SeoKeywordsOverview = { items: KeywordSuggestionRow[]; targets: TargetKeywordGroup[]; coverage?: TargetKeywordCoverage[]; candidates?: KeywordCandidate[] };
+type SeoKeywordsOverview = { items: KeywordSuggestionRow[]; targets: TargetKeywordGroup[]; targetsVersion?: number; coverage?: TargetKeywordCoverage[]; candidates?: KeywordCandidate[] };
 export async function getSeoKeywordSuggestions(): Promise<SeoKeywordsOverview | null> {
   return (await getData<SeoKeywordsOverview>("/api/v1/admin/seo-keywords")) ?? null;
 }

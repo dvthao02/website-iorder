@@ -4,7 +4,6 @@ import { z } from "zod";
 import { hasCmsPermission } from "@iorder/shared/server/auth/permissions";
 import { getRequestAdministrator } from "@iorder/shared/server/auth/request-administrator";
 import { applyKeywordSuggestions, applyKeywordsRequestSchema, getKeywordOverview } from "@iorder/shared/server/seo-keywords/seo-keywords.service";
-import { targetKeywordGroups } from "@iorder/shared/server/seo-keywords/seo-keywords";
 import { logger } from "@iorder/shared/server/shared/logger";
 import { withRequestContext } from "@/lib/request-context";
 
@@ -18,8 +17,8 @@ async function handleGET(request: Request) {
   const administrator = await getRequestAdministrator();
   if (!administrator) return fail("UNAUTHORIZED", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.", 401);
   try {
-    const { items, coverage, candidates } = await getKeywordOverview({ equipment: hasCmsPermission(administrator, "equipment.view"), offerings: hasCmsPermission(administrator, "offerings.view"), pages: hasCmsPermission(administrator, "pages.view"), posts: hasCmsPermission(administrator, "posts.view") });
-    return NextResponse.json({ items, targets: targetKeywordGroups, coverage, candidates });
+    const { items, targets, targetsVersion, coverage, candidates } = await getKeywordOverview({ equipment: hasCmsPermission(administrator, "equipment.view"), offerings: hasCmsPermission(administrator, "offerings.view"), pages: hasCmsPermission(administrator, "pages.view"), posts: hasCmsPermission(administrator, "posts.view") });
+    return NextResponse.json({ items, targets, targetsVersion, coverage, candidates });
   } catch (error) {
     logger.error("Không lập được đề xuất từ khóa SEO.", { request, error });
     return fail("INTERNAL_ERROR", "Không lập được đề xuất từ khóa lúc này. Vui lòng thử lại.", 500);
