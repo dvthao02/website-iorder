@@ -49,7 +49,7 @@ export function TrafficChart({ daily, height = 180 }: { daily: Day[]; height?: n
             onMouseMove={tip.onMouseMove}
             type="button"
           >
-            <span className="block w-full max-w-10 rounded-t-[4px]" style={{ height: day.pageviews > 0 ? `max(${ratio * 100}%, 2px)` : 0, background: active === null || active === index ? "var(--cms-primary)" : "color-mix(in srgb, var(--cms-primary) 60%, transparent)", transition: "background-color 120ms ease" }} />
+            <span className="block w-full max-w-10 rounded-t-[4px]" style={{ height: day.pageviews > 0 ? `max(${ratio * 100}%, 2px)` : 0, background: active === null || active === index ? "var(--cms-series-1)" : "color-mix(in srgb, var(--cms-series-1) 60%, transparent)", transition: "background-color 120ms ease" }} />
           </button>;
         })}
       </div>

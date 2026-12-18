@@ -74,7 +74,7 @@ function MetricToggles({ report, selected, onToggle }: { report: Connected; sele
       const meta = metricMeta[key];
       const on = selected.includes(key);
       const empty = (key === "ctr" || key === "position") && !report.totals.impressions;
-      return <button aria-pressed={on} className="admin-gsc-metric" disabled={on && selected.length === 1} key={key} onClick={() => onToggle(key)} title={on && selected.length === 1 ? "Biểu đồ cần ít nhất một chỉ số" : undefined} type="button">
+      return <button aria-pressed={on} className="admin-gsc-metric" data-series={metricOrder.indexOf(key) + 1} disabled={on && selected.length === 1} key={key} onClick={() => onToggle(key)} title={on && selected.length === 1 ? "Biểu đồ cần ít nhất một chỉ số" : undefined} type="button">
         <span className="admin-gsc-metric__label"><span aria-hidden="true" className="admin-gsc-metric__check">{on ? <Check size={12} strokeWidth={3} /> : null}</span>{meta.label}</span>
         <strong>{empty ? "—" : meta.format(report.totals[key])}</strong>
         <small>{change(report.totals[key], report.previous[key], report.days, meta.lowerIsBetter)}</small>
@@ -86,7 +86,7 @@ function MetricToggles({ report, selected, onToggle }: { report: Connected; sele
 function dailySeries(report: Connected, selected: MetricKey[]): { points: ChartPoint[]; series: ChartSeries[] } {
   const points = report.daily.map((day) => ({ key: day.date, axisLabel: trendAxisLabel(day.date, "day"), fullLabel: trendFullLabel(day.date, day.date, "day") }));
   const series = metricOrder.filter((key) => selected.includes(key)).map((key): ChartSeries => ({
-    key, label: metricMeta[key].label, format: metricMeta[key].format,
+    key, label: metricMeta[key].label, format: metricMeta[key].format, tone: (metricOrder.indexOf(key) + 1) as 1 | 2 | 3 | 4,
     // Tỉ lệ nhấp và vị trí không có nghĩa ở ngày không ai thấy website: để trống thay vì vẽ số 0.
     values: report.daily.map((day) => (key === "ctr" || key === "position") && !day.impressions ? null : day[key]),
     ...(key === "position" ? { invert: true, floor: 1 } : {}),

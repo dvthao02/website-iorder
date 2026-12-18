@@ -357,7 +357,7 @@
   .admin-account-menu__chevron { flex: none; color: var(--cms-topbar-muted); transition: transform 160ms ease; }
   .admin-account-menu[open] .admin-account-menu__chevron { transform: rotate(180deg); }
   /* Cỡ đặt bằng --admin-avatar-size (AdminAvatar); chưa có ảnh thì hiện chữ cái đầu, có ảnh thì ảnh phủ kín vòng tròn. */
-  .admin-avatar { display: grid; flex: none; width: var(--admin-avatar-size, 28px); height: var(--admin-avatar-size, 28px); place-items: center; overflow: hidden; border-radius: 50%; background: var(--cms-primary-soft); color: var(--cms-primary); font-size: calc(var(--admin-avatar-size, 28px) * 0.4); font-weight: 600; }
+  .admin-avatar { display: grid; flex: none; width: var(--admin-avatar-size, 28px); height: var(--admin-avatar-size, 28px); place-items: center; overflow: hidden; border-radius: 50%; background: var(--cms-accent-soft); color: var(--cms-accent-text); font-size: calc(var(--admin-avatar-size, 28px) * 0.4); font-weight: 600; }
   .admin-avatar > img { width: 100%; height: 100%; object-fit: cover; }
   .admin-header-popover {
     position: absolute;

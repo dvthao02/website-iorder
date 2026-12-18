@@ -9,7 +9,8 @@ import { contentSegmentLabels, formatLongDate, indexFromPosition, type ContentSe
 // Rê chuột vào bất kỳ biểu đồ nào cũng ra khung số liệu ngay: cột/đường theo ngày có khung riêng, các hình còn lại dùng `data-tip` (CSS thuần).
 // Có nhãn chữ cho trình đọc màn hình; số theo ngày còn có bảng "Xem dạng bảng" để dùng được trên màn cảm ứng và bàn phím.
 
-export type ChartTone = "primary" | "success" | "warning" | "info" | "neutral";
+/** Màu biểu đồ: theo chỉ số (pageviews/visitors/leads/edits, token --cms-series-*) hoặc theo trạng thái nội dung (success/warning/info/neutral). */
+export type ChartTone = "primary" | "pageviews" | "visitors" | "leads" | "edits" | "success" | "warning" | "info" | "neutral";
 
 const number = new Intl.NumberFormat("vi-VN");
 const percent = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });

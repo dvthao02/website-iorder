@@ -17,6 +17,8 @@ export type ChartSeries = {
   invert?: boolean;
   /** Giá trị nhỏ nhất của thang (mặc định 0; vị trí bắt đầu từ 1). */
   floor?: number;
+  /** Màu số liệu 1–4 (--cms-series-*), cố định theo chỉ số để bật/tắt chỉ số khác không đổi màu dải này. Mặc định theo thứ tự trong danh sách. */
+  tone?: 1 | 2 | 3 | 4;
 };
 
 const viewWidth = 1000;
@@ -71,14 +73,14 @@ function areaPath(values: Array<number | null>, ratio: (value: number) => number
   return path;
 }
 
-function Panel({ series, active, height }: { series: ChartSeries; active: number | null; height: number }) {
+function Panel({ series, tone, active, height }: { series: ChartSeries; tone: number; active: number | null; height: number }) {
   const { top, floor, ratio } = scaleOf(series);
   const plotHeight = 100;
   const activeValue = active === null ? null : series.values[active];
   const topLabel = series.invert ? series.format(floor) : series.format(top);
   const bottomLabel = series.invert ? series.format(top) : series.format(floor);
   const lone = series.values.length === 1;
-  return <div className="admin-gsc-chart__panel" style={{ height }}>
+  return <div className="admin-gsc-chart__panel" data-series={tone} style={{ height }}>
     <span className="admin-gsc-chart__name">{series.label}</span>
     <div aria-hidden="true" className="admin-gsc-chart__axis"><span>{topLabel}</span><span>{bottomLabel}</span></div>
     <div className="admin-gsc-chart__plot">
@@ -123,7 +125,7 @@ export function SeriesPanels({ points, series, label, panelHeight }: { points: C
 
   return <figure className="admin-gsc-chart">
     <div className="admin-gsc-chart__stack">
-      {series.map((item) => <Panel active={active} height={height} key={item.key} series={item} />)}
+      {series.map((item, index) => <Panel active={active} height={height} key={item.key} series={item} tone={item.tone ?? (index % 4) + 1} />)}
       <div
         aria-describedby={tableId}
         aria-label={`${label}. Dùng phím mũi tên trái, phải để xem từng ngày.`}
@@ -140,7 +142,7 @@ export function SeriesPanels({ points, series, label, panelHeight }: { points: C
           <span aria-hidden="true" className="admin-gsc-chart__crosshair" style={{ left: `${left}%` }} />
           <div aria-hidden="true" className="admin-gsc-chart__tip" data-side={left > 55 ? "left" : "right"} style={{ left: `${left}%` }}>
             <small>{points[active].fullLabel}</small>
-            {series.map((item) => <span key={item.key}><i />
+            {series.map((item, index) => <span data-series={item.tone ?? (index % 4) + 1} key={item.key}><i />
               <strong>{item.values[active] === null ? "—" : item.format(item.values[active] as number)}</strong>{item.label}</span>)}
           </div>
         </> : null}

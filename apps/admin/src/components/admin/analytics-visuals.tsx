@@ -55,7 +55,7 @@ export function AnalyticsHeatmap({ grid, days }: { grid: number[][]; days: numbe
             aria-hidden="true"
             className="admin-heatmap__cell"
             key={hour}
-            style={{ background: value > 0 ? `color-mix(in srgb, var(--cms-primary) ${Math.round(14 + 86 * (value / max))}%, var(--cms-card))` : undefined }}
+            style={{ background: value > 0 ? `color-mix(in srgb, var(--cms-series-1) ${Math.round(14 + 86 * (value / max))}%, var(--cms-card))` : undefined }}
             {...bind(`${weekdayNames[weekday]}, ${hour}h–${hour}h59`, `${numberFormat.format(value)} lượt xem`)}
           />)}
         </div>)}

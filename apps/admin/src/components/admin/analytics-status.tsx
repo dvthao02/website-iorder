@@ -15,6 +15,8 @@ const percent = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFracti
 // Tỉ lệ trong nhóm làm tròn số nguyên cho gọn (22,2% hay 22% đều không đổi cách đọc).
 const share = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFractionDigits: 0 });
 const metricLabels = ["Người truy cập", "Lượt xem trang", "Tỉ lệ thoát", "Thời gian trung bình"] as const;
+// Ô màu cạnh tên chỉ số = màu của chỉ số đó trên các biểu đồ (--cms-series-*); hai chỉ số sau không có biểu đồ riêng nên không có ô màu.
+const metricKeys = ["visitors", "pageviews", null, null] as const;
 
 function duration(seconds: number | null) {
   if (seconds === null) return "—";
@@ -44,7 +46,7 @@ export function AnalyticsMetricTiles({ overview }: { overview: AnalyticsOverview
     ? metrics(overview.totals, overview.previous, overview.periodDays)
     : metricLabels.map(() => ({ value: "—", note: overview.connection === "error" ? "Không lấy được số liệu" : "Chưa kết nối thống kê" }));
   return <section aria-label={`Tóm tắt truy cập ${overview.periodDays} ngày`} className="admin-metric-grid"><div>
-    {items.map((item, index) => <div className="admin-metric-card" key={metricLabels[index]}><small>{metricLabels[index]}</small><strong>{item.value}</strong><span className="admin-metric-card__note">{item.note}</span></div>)}
+    {items.map((item, index) => <div className="admin-metric-card" key={metricLabels[index]}><small>{metricKeys[index] ? <i aria-hidden="true" className={`admin-metric-card__key admin-chart--${metricKeys[index]}`} /> : null}{metricLabels[index]}</small><strong>{item.value}</strong><span className="admin-metric-card__note">{item.note}</span></div>)}
   </div></section>;
 }
 

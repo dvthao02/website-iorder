@@ -14,6 +14,20 @@
   --cms-hover: #f2f4f6;
   --cms-on-primary: #ffffff;
 
+  /* Mỗi màu một việc. Màu chính chỉ cho thao tác (nút chính, ô chọn, công tắc, tab và dòng đang chọn, focus, liên kết).
+     Màu nhấn tương phản với màu chính và dùng ít: chấm thông báo mới, số đếm trên nút lọc, nhãn đếm, ảnh đại diện chữ cái.
+     --cms-accent là màu nền đặc/chấm; chữ trên nền nhạt dùng --cms-accent-text (đủ 4.5:1 trên --cms-accent-soft). */
+  --cms-accent: #e8890c;
+  --cms-accent-text: #9a5205;
+  --cms-accent-soft: #fff1dc;
+  /* Màu số liệu: mỗi chỉ số một màu cố định ở mọi màn: 1 lượt xem trang, 2 người truy cập, 3 khách liên hệ, 4 nội dung được chỉnh sửa
+     (màn khác có bộ chỉ số riêng, như Search Console, dùng lần lượt 1–4). Là bốn ô liền nhau của bộ màu biểu đồ đã kiểm cho người mù màu
+     (validate_palette, cùng bộ với .admin-viz), mỗi theme bắt đầu ở ô gần màu chính của nó. Không dùng màu trạng thái cho số liệu. */
+  --cms-series-1: #257de0;
+  --cms-series-2: #f47230;
+  --cms-series-3: #00b894;
+  --cms-series-4: #f2a600;
+
   /* Suy ra từ màu theme nên tự đổi theo mọi theme. */
   --cms-border-strong: color-mix(in srgb, var(--cms-border), var(--cms-text) 14%);
   --cms-subtle: color-mix(in srgb, var(--cms-card), var(--cms-background) 55%);
@@ -22,9 +36,10 @@
   --cms-status-neutral-background: #f0f2f4;
   --cms-status-neutral-border: #dde1e6;
   --cms-status-neutral-text: #4f5966;
-  --cms-status-info-background: #ebf3fd;
-  --cms-status-info-border: #cbdcf5;
-  --cms-status-info-text: #1d5fae;
+  /* "Thông tin" luôn khác tông màu chính của theme để thông báo không lẫn với nút và thanh trên (iOrder Blue: xanh lơ). */
+  --cms-status-info-background: #e3f5f9;
+  --cms-status-info-border: #b9e2ec;
+  --cms-status-info-text: #0b6a85;
   --cms-status-success-background: #e9f6ef;
   --cms-status-success-border: #c4e5d2;
   --cms-status-success-text: #17694a;
@@ -105,6 +120,10 @@
 
 /* Theme cá nhân của người vận hành (chọn ở "Giao diện CMS"); không ảnh hưởng website public. */
 html[data-cms-theme="teal-mist"] {
+  /* Vai trò màu (xem :root): nhấn san hô, thông tin khác tông màu chính, màu số liệu. */
+  --cms-accent: #e8664a; --cms-accent-text: #a8401f; --cms-accent-soft: #fdece6;
+  --cms-status-info-background: #ebf3fd; --cms-status-info-border: #cbdcf5; --cms-status-info-text: #1d5fae;
+  --cms-series-1: #00b894; --cms-series-2: #f2a600; --cms-series-3: #ee7fac; --cms-series-4: #008a17;
   --cms-primary: #0f766e; --cms-primary-strong: #0b5f59; --cms-primary-soft: #e6f4f2; --cms-background: #f3f8f7; --cms-border: #dbe7e5; --cms-text: #15302e; --cms-muted: #56706d; --cms-hover: #edf5f4;
   --cms-font: var(--font-manrope), Manrope, var(--font-inter), sans-serif;
   /* Thanh bên xanh ngọc đậm, góc bo lớn, đổ bóng mềm màu ngọc. */
@@ -116,6 +135,10 @@ html[data-cms-theme="teal-mist"] {
   --cms-shadow-card: 0 1px 2px rgb(15 118 110 / 6%), 0 4px 16px rgb(15 118 110 / 6%);
 }
 html[data-cms-theme="indigo-soft"] {
+  /* Vai trò màu (xem :root): nhấn hồng, thông tin khác tông màu chính, màu số liệu. */
+  --cms-accent: #db2777; --cms-accent-text: #a3195a; --cms-accent-soft: #fde8f1;
+  --cms-status-info-background: #e5f3fb; --cms-status-info-border: #bcdff2; --cms-status-info-text: #075f8f;
+  --cms-series-1: #6a4ce2; --cms-series-2: #ec4647; --cms-series-3: #257de0; --cms-series-4: #f47230;
   --cms-primary: #4f46e5; --cms-primary-strong: #4038be; --cms-primary-soft: #eeedfd; --cms-background: #f6f5fb; --cms-border: #e3e1f0; --cms-text: #24223f; --cms-muted: #66647f; --cms-hover: #f1f0f9;
   --cms-font: var(--font-plus-jakarta-sans), "Plus Jakarta Sans", var(--font-inter), sans-serif;
   /* Thanh bên chàm đậm chuyển sắc, thanh trên oải hương nhạt, nút chính chuyển sắc chàm → tím. */
@@ -129,6 +152,10 @@ html[data-cms-theme="indigo-soft"] {
   --cms-shadow-card: 0 1px 2px rgb(79 70 229 / 8%), 0 4px 14px rgb(79 70 229 / 6%);
 }
 html[data-cms-theme="emerald-light"] {
+  /* Vai trò màu (xem :root): nhấn vàng, thông tin khác tông màu chính, màu số liệu. */
+  --cms-accent: #d49a0a; --cms-accent-text: #8a5d00; --cms-accent-soft: #fdf3d6;
+  --cms-status-info-background: #ebf3fd; --cms-status-info-border: #cbdcf5; --cms-status-info-text: #1d5fae;
+  --cms-series-1: #008a17; --cms-series-2: #6a4ce2; --cms-series-3: #ec4647; --cms-series-4: #257de0;
   --cms-primary: #047857; --cms-primary-strong: #03664b; --cms-primary-soft: #e5f4ed; --cms-background: #f4f8f6; --cms-border: #dbe8e1; --cms-text: #15302a; --cms-muted: #57706a; --cms-hover: #edf5f1;
   /* Phẳng và vuông vức: góc bo nhỏ, không đổ bóng, một đường xanh lá mảnh dưới thanh trên. */
   --cms-radius-sm: 2px; --cms-radius-component: 3px; --cms-radius-card: 4px; --cms-radius-modal: 6px; --cms-nav-radius: 3px;
@@ -137,6 +164,10 @@ html[data-cms-theme="emerald-light"] {
   --cms-topbar-accent: linear-gradient(90deg, #047857, #34d399);
 }
 html[data-cms-theme="warm-sand"] {
+  /* Vai trò màu (xem :root): nhấn xanh ngọc, thông tin khác tông màu chính, màu số liệu. */
+  --cms-accent: #2f8a7a; --cms-accent-text: #1f6a5c; --cms-accent-soft: #e2f2ee;
+  --cms-status-info-background: #eaf1f8; --cms-status-info-border: #c9d9ea; --cms-status-info-text: #35609a;
+  --cms-series-1: #f47230; --cms-series-2: #00b894; --cms-series-3: #f2a600; --cms-series-4: #ee7fac;
   --cms-primary: #8b4a22; --cms-primary-strong: #743c1b; --cms-primary-soft: #f6ede4; --cms-background: #f8f6f2; --cms-sidebar: #fffefb; --cms-card: #fffefb; --cms-input-background: #fffefb; --cms-border: #e8e0d5; --cms-text: #3b2c22; --cms-muted: #76675c; --cms-hover: #f4eee7;
   --cms-font: var(--font-dm-sans), "DM Sans", var(--font-inter), sans-serif;
   /* Thanh bên nâu cà phê đậm, thanh trên màu cát, tiêu đề có chân (serif) như trang giấy, bo góc vừa. */
@@ -149,6 +180,10 @@ html[data-cms-theme="warm-sand"] {
   --cms-shadow-card: 0 1px 2px rgb(59 44 34 / 6%);
 }
 html[data-cms-theme="slate-minimal"] {
+  /* Vai trò màu (xem :root): nhấn xanh dương, thông tin khác tông màu chính, màu số liệu. */
+  --cms-accent: #2563eb; --cms-accent-text: #1d4fc0; --cms-accent-soft: #e8effd;
+  --cms-status-info-background: #e3f5f9; --cms-status-info-border: #b9e2ec; --cms-status-info-text: #0b6a85;
+  --cms-series-1: #257de0; --cms-series-2: #f47230; --cms-series-3: #00b894; --cms-series-4: #f2a600;
   --cms-primary: #334155; --cms-primary-strong: #1e293b; --cms-primary-soft: #eceff3; --cms-background: #f6f7f8; --cms-border: #e1e5e9; --cms-text: #1e293b; --cms-muted: #5f6b7b; --cms-hover: #f1f3f5;
   --cms-font: var(--font-manrope), Manrope, var(--font-inter), sans-serif;
   /* Thanh bên than chì, vuông vức và gọn hơn (điều khiển và hàng bảng thấp hơn), không đổ bóng. */
@@ -159,6 +194,10 @@ html[data-cms-theme="slate-minimal"] {
   --cms-topbar-bg: #e1e6ed; --cms-topbar-border: #cdd5df;
 }
 html[data-cms-theme="purple-mist"] {
+  /* Vai trò màu (xem :root): nhấn hổ phách, thông tin khác tông màu chính, màu số liệu. */
+  --cms-accent: #f59e0b; --cms-accent-text: #965a00; --cms-accent-soft: #fef2d6;
+  --cms-status-info-background: #e5f3fb; --cms-status-info-border: #bcdff2; --cms-status-info-text: #075f8f;
+  --cms-series-1: #6a4ce2; --cms-series-2: #ec4647; --cms-series-3: #257de0; --cms-series-4: #f47230;
   --cms-primary: #7c3aed; --cms-primary-strong: #6930cf; --cms-primary-soft: #f2ecfd; --cms-background: #f8f6fb; --cms-border: #e7e1f1; --cms-text: #2f2147; --cms-muted: #706584; --cms-hover: #f3eff9;
   --cms-font: var(--font-plus-jakarta-sans), "Plus Jakarta Sans", var(--font-inter), sans-serif;
   /* Thanh bên tím đậm chuyển sắc, nút chính tím → hồng, bo góc lớn, ánh sáng tím nhẹ ở nền. */
@@ -172,6 +211,10 @@ html[data-cms-theme="purple-mist"] {
   --cms-shadow-card: 0 2px 4px rgb(124 58 237 / 6%), 0 8px 24px rgb(124 58 237 / 8%);
 }
 html[data-cms-theme="sky-ice"] {
+  /* Vai trò màu (xem :root): nhấn cam, thông tin khác tông màu chính, màu số liệu. */
+  --cms-accent: #f97316; --cms-accent-text: #b23d0a; --cms-accent-soft: #ffede0;
+  --cms-status-info-background: #eceffd; --cms-status-info-border: #cdd4f6; --cms-status-info-text: #3b46b5;
+  --cms-series-1: #257de0; --cms-series-2: #f47230; --cms-series-3: #00b894; --cms-series-4: #f2a600;
   --cms-primary: #0369a1; --cms-primary-strong: #075985; --cms-primary-soft: #e8f3fa; --cms-background: #f4f8fb; --cms-border: #dce7ef; --cms-text: #16334a; --cms-muted: #5b6f80; --cms-hover: #edf4f9;
   /* Thanh bên xanh biển đậm chuyển sắc, thanh trên xanh băng nhạt, dải sáng mờ trên đầu nền. */
   --cms-nav-bg: linear-gradient(180deg, #093f68, #052d4b); --cms-nav-text: #ffffff; --cms-nav-muted: #bedaef; --cms-nav-hover: rgb(255 255 255 / 9%); --cms-nav-border: rgb(255 255 255 / 12%);
@@ -183,6 +226,10 @@ html[data-cms-theme="sky-ice"] {
   --cms-shadow-card: 0 1px 2px rgb(3 105 161 / 6%), 0 4px 12px rgb(3 105 161 / 5%);
 }
 html[data-cms-theme="mint-blue"] {
+  /* Vai trò màu (xem :root): nhấn san hô, thông tin khác tông màu chính, màu số liệu. */
+  --cms-accent: #f2714e; --cms-accent-text: #b0432a; --cms-accent-soft: #fdebe5;
+  --cms-status-info-background: #ebf3fd; --cms-status-info-border: #cbdcf5; --cms-status-info-text: #1d5fae;
+  --cms-series-1: #00b894; --cms-series-2: #f2a600; --cms-series-3: #ee7fac; --cms-series-4: #008a17;
   --cms-primary: #06758f; --cms-primary-strong: #155e75; --cms-primary-soft: #e6f3f5; --cms-background: #f3f8f8; --cms-border: #dae8e8; --cms-text: #153840; --cms-muted: #587076; --cms-hover: #ecf5f5;
   --cms-font: var(--font-manrope), Manrope, var(--font-inter), sans-serif;
   /* Thanh bên xanh biển - ngọc đậm với mục điều hướng dạng viên thuốc, thanh trên ngọc nhạt, nút chính chuyển sắc xanh biển → ngọc, bo góc tròn trịa. */
@@ -195,6 +242,10 @@ html[data-cms-theme="mint-blue"] {
   --cms-shadow-card: 0 1px 2px rgb(6 117 143 / 6%), 0 4px 14px rgb(6 117 143 / 5%);
 }
 html[data-cms-theme="christmas"] {
+  /* Vai trò màu (xem :root): nhấn đỏ, thông tin khác tông màu chính, màu số liệu. */
+  --cms-accent: #c62833; --cms-accent-text: #a51f2a; --cms-accent-soft: #fbe6e7;
+  --cms-status-info-background: #ebf3fd; --cms-status-info-border: #cbdcf5; --cms-status-info-text: #1d5fae;
+  --cms-series-1: #008a17; --cms-series-2: #ec4647; --cms-series-3: #f2a600; --cms-series-4: #257de0;
   --cms-primary: #17724a; --cms-primary-strong: #115a3a; --cms-primary-soft: #e6f4ec; --cms-background: #f8f4ee; --cms-sidebar: #fffdf9; --cms-card: #fffdf9; --cms-input-background: #fffdf9; --cms-border: #e7ddd0; --cms-text: #2a2420; --cms-muted: #72675e; --cms-hover: #f5eee4;
   --cms-topbar-accent: linear-gradient(90deg, #17724a, #c62833 50%, #17724a);
   /* Thanh bên xanh thông đậm (logo chữ sáng), thanh trên kem nhạt. */
@@ -208,7 +259,10 @@ html[data-cms-theme="dark"] {
   --cms-background: #11161d; --cms-sidebar: #161c24; --cms-card: #181f28; --cms-input-background: #12181f;
   --cms-border: #2b3440; --cms-text: #e6eaef; --cms-muted: #98a3b1; --cms-hover: #212a35; --cms-on-primary: #0b1420;
   --cms-status-neutral-background: #232c37; --cms-status-neutral-border: #36414e; --cms-status-neutral-text: #c8d0da;
-  --cms-status-info-background: #172c47; --cms-status-info-border: #29486f; --cms-status-info-text: #9cc6fb;
+  --cms-status-info-background: #13303a; --cms-status-info-border: #245463; --cms-status-info-text: #8bd7ea;
+  --cms-accent: #f2b04c; --cms-accent-text: #f5c26e; --cms-accent-soft: #3a2e18;
+  /* Bản tối của bộ màu biểu đồ (cùng bộ với .admin-viz ở chế độ tối), kiểm trên nền thẻ tối. */
+  --cms-series-1: #338ced; --cms-series-2: #e76624; --cms-series-3: #00a888; --cms-series-4: #d28e05;
   --cms-status-success-background: #15322b; --cms-status-success-border: #285a4c; --cms-status-success-text: #86d9b5;
   --cms-status-warning-background: #362d18; --cms-status-warning-border: #5f5131; --cms-status-warning-text: #eac56c;
   --cms-status-error-background: #3c2228; --cms-status-error-border: #643943; --cms-status-error-text: #f0a3b1;

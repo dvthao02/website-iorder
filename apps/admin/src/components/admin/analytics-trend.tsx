@@ -37,7 +37,7 @@ export function AnalyticsTrend({ points, unit, height = 220 }: { points: TrendPo
   };
   const describe = (point: TrendPoint) => `${numberFormat.format(point.pageviews)} lượt xem · ${numberFormat.format(point.visitors)} người truy cập`;
 
-  return <div aria-busy={pending} className="admin-trend">
+  return <div aria-busy={pending} className={`admin-trend admin-trend--${metric}`}>
     <div className="admin-trend__controls">
       <div aria-label="Chỉ số hiển thị" className="admin-range-filter" role="group">
         {(Object.keys(metricLabels) as Metric[]).map((key) => <button aria-pressed={metric === key} className="admin-range-filter__item" key={key} onClick={() => setMetric(key)} type="button">{metricLabels[key]}</button>)}
