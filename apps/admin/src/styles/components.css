@@ -2462,7 +2462,8 @@
   .admin-keyword-coverage__release:disabled, .admin-keyword-coverage__change:disabled { cursor: default; opacity: .5; }
   .admin-keyword-coverage__picker { display: flex; flex: 1 1 22rem; align-items: center; gap: 8px; min-width: 0; }
   .admin-keyword-coverage__picker select { flex: 1 1 auto; min-width: 0; max-width: 34rem; min-height: 34px; padding-block: 4px; }
-  .admin-keyword-coverage__hint { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--cms-muted); font-size: var(--cms-text-xs); }
+  /* Gợi ý tạo nội dung mới nằm dòng riêng dưới ô chọn, để ô chọn và nút Gán thẳng cột với các dòng khác. */
+  .admin-keyword-coverage__hint { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--cms-muted); font-size: var(--cms-text-xs); }
   .admin-keyword-coverage__hint a { display: inline-flex; align-items: center; gap: 4px; }
   .admin-keyword-coverage-card > header { align-items: flex-start; }
   .admin-keyword-coverage-card > header h2 { display: flex; align-items: center; gap: 8px; }

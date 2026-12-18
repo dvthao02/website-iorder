@@ -65,16 +65,43 @@ export function suggestFocusKeyword(input: KeywordSuggestionInput): KeywordSugge
 /** Một trang có thể làm trang đích cho cụm từ khóa (đang hiện trên website). */
 export type LandingCandidateInput = { name: string; path: string | null; kind: string };
 
+/** Từ nối bỏ qua khi so cụm với tên trang. Chỉ "và": từ nối khác bỏ dấu trùng từ có nghĩa ("của"/"cửa", "cho"/"chợ", "thẻ"). */
+const fillerWords = new Set(["va"]);
+
+/**
+ * Các từ (bỏ dấu, theo thứ tự) của một chuỗi, bỏ từ nối và hai cặp chung của mọi cụm "phần mềm", "quản lý".
+ * Bỏ theo cặp chứ không theo từ lẻ: bỏ dấu thì "quán" (quán ăn) cũng thành "quan", bỏ lẻ "quan" sẽ làm mất nghĩa của cụm.
+ */
+function landingWords(value: string) {
+  const list = keywordKey(value).split(" ").filter(word => word && !fillerWords.has(word));
+  const result: string[] = [];
+  for (let index = 0; index < list.length; index++) {
+    const pair = `${list[index]} ${list[index + 1]}`;
+    if (pair === "phan mem" || pair === "quan ly") { index++; continue; }
+    result.push(list[index]);
+  }
+  return result;
+}
+
 /**
  * Điểm phù hợp của một trang với cụm từ khóa: tỉ lệ từ của cụm có trong tên + đường dẫn, cộng thưởng nhỏ cho trang danh sách/sản phẩm
  * (trang đích của cụm chung nên là trang tổng, không phải một bài tin). 0 = không chung từ nào đáng kể.
+ * Đủ điểm (1) chỉ khi cả cụm đứng liền nhau đúng thứ tự trong tên/đường dẫn; đủ từ mà rời rạc ("hàng … cửa") chỉ được 0,7.
  */
 export function landingScore(keyword: string, candidate: LandingCandidateInput) {
-  const need = [...words(keyword)].filter(word => !["phan", "mem", "quan", "ly"].includes(word));
+  const need = landingWords(keyword);
   if (!need.length) return 0;
-  const have = words(`${candidate.name} ${(candidate.path ?? "").replace(/[/-]+/g, " ")}`);
+  const haveList = landingWords(`${candidate.name} ${(candidate.path ?? "").replace(/[/-]+/g, " ")}`);
+  const have = new Set(haveList);
   const hit = need.filter(word => have.has(word)).length;
   if (!hit) return 0;
-  const bonus = candidate.kind === "page" || candidate.kind === "software" || candidate.kind === "solution" ? 0.15 : 0;
-  return hit / need.length + bonus;
+  const phrase = ` ${haveList.join(" ")} `.includes(` ${need.join(" ")} `);
+  const ratio = hit === need.length && !phrase ? 0.7 : hit / need.length;
+  const bonus = isLandingKind(candidate.kind) ? 0.15 : 0;
+  return ratio + bonus;
+}
+
+/** Loại trang hợp làm trang đích cho cụm chung (trang, phần mềm, giải pháp); bài tin, hướng dẫn, thiết bị chỉ để gợi ý. */
+export function isLandingKind(kind: string) {
+  return kind === "page" || kind === "software" || kind === "solution";
 }

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import type { KeywordCandidate, KeywordTargetKind, KeywordUsage, TargetKeywordCoverage } from "@iorder/shared/server/seo-keywords/seo-keywords.service";
-import { keywordKey, landingScore } from "@iorder/shared/server/seo-keywords/seo-keywords";
+import { isLandingKind, keywordKey, landingScore } from "@iorder/shared/server/seo-keywords/seo-keywords";
 
 import { requestAdminJson } from "../../lib/admin-api";
 import { AdminButton } from "./ui/admin-button";
@@ -25,16 +25,42 @@ type ApplyResult = { id: string; ok: boolean; message?: string };
 /** Sau khi gán/bỏ: báo cho màn cha để cập nhật danh sách đề xuất (mục vừa có từ khóa thì rời danh sách). */
 export type CoverageChange = { kind: KeywordTargetKind; id: string; keyword: string | null };
 
-// Gợi ý khi trang có ít nhất nửa số từ riêng của cụm; chọn sẵn khi gần như đủ cả cụm (một từ chung như "bán hàng" không đủ để chọn hộ).
+// Gợi ý khi trang có ít nhất nửa số từ riêng của cụm; chọn sẵn khi cả cụm đứng liền nhau trong tên/đường dẫn (xem landingScore).
 const suggestFrom = 0.5;
 const preselectFrom = 0.9;
 
-/** Trang chọn được, xếp theo độ phù hợp với cụm: nhóm "gợi ý" trước, phần còn lại theo loại rồi tên. `preset`: trang chọn sẵn (rất khớp), nếu có. */
+/** Trang chọn được, xếp theo độ phù hợp với cụm: nhóm "gợi ý" trước, phần còn lại theo loại rồi tên. */
 function rankCandidates(keyword: string, candidates: KeywordCandidate[]) {
   const scored = candidates.map(item => ({ item, score: landingScore(keyword, item) })).sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name, "vi"));
   const suggested = scored.filter(entry => entry.score >= suggestFrom).map(entry => entry.item);
   const rest = scored.filter(entry => entry.score < suggestFrom).map(entry => entry.item).sort((a, b) => usageKindLabels[a.kind].localeCompare(usageKindLabels[b.kind], "vi") || a.name.localeCompare(b.name, "vi"));
-  return { suggested, rest, preset: scored[0] && scored[0].score >= preselectFrom ? scored[0].item : null };
+  return { suggested, rest };
+}
+
+/**
+ * Trang chọn sẵn cho từng cụm chưa có trang đích (khóa cụm → khóa trang). Chỉ chọn hộ khi chắc: trang loại trang/phần mềm/giải pháp
+ * (không chọn hộ bài tin), chưa nhắm cụm nào khác (tránh bấm Gán là lấy mất trang của cụm khác), và mỗi trang chỉ chọn sẵn cho một cụm
+ * (cụm khớp nhất; bằng điểm thì cụm đứng trước), vì một trang chỉ có một từ khóa chính.
+ */
+function pickPresets(coverage: TargetKeywordCoverage[], candidates: KeywordCandidate[], canAssign: (kind: KeywordTargetKind) => boolean) {
+  const options: Array<{ keyword: string; key: string; score: number }> = [];
+  for (const group of coverage) for (const item of group.keywords) {
+    if (item.pages.length) continue;
+    for (const candidate of candidates) {
+      if (!isLandingKind(candidate.kind) || candidate.focusKeyword?.trim() || !canAssign(candidate.kind)) continue;
+      const score = landingScore(item.keyword, candidate);
+      if (score >= preselectFrom) options.push({ keyword: item.keyword, key: keyOf(candidate), score });
+    }
+  }
+  options.sort((a, b) => b.score - a.score);
+  const presets = new Map<string, string>();
+  const used = new Set<string>();
+  for (const option of options) {
+    if (presets.has(option.keyword) || used.has(option.key)) continue;
+    presets.set(option.keyword, option.key);
+    used.add(option.key);
+  }
+  return presets;
 }
 
 /**
@@ -94,6 +120,8 @@ export function SeoKeywordCoverage({ initialCoverage, initialCandidates, onChang
     if (ok) await save(usage, null, true);
   }
 
+  const canAssign = (kind: KeywordTargetKind) => can(updatePermission(kind));
+  const presets = pickPresets(coverage, candidates, canAssign);
   const tabs = [{ value: "todo" as const, label: `Cần xử lý (${todo})` }, { value: "all" as const, label: `Tất cả cụm (${total})` }];
   return <AdminCard className="admin-keyword-coverage-card">
     <header>
@@ -109,32 +137,30 @@ export function SeoKeywordCoverage({ initialCoverage, initialCandidates, onChang
       if (!items.length) return null;
       return <section key={group.group}>
         <h3>{group.label}<small>{group.keywords.filter(item => item.pages.length).length}/{group.keywords.length} cụm có trang đích</small></h3>
-        <ul>{items.map(item => <CoverageRow busy={busy} candidates={candidates} canAssign={kind => can(updatePermission(kind))} canOpenPath={canOpenPath} item={item} key={item.keyword} onAssign={assign} onRelease={release} />)}</ul>
+        <ul>{items.map(item => <CoverageRow busy={busy} candidates={candidates} canAssign={canAssign} canOpenPath={canOpenPath} item={item} key={item.keyword} onAssign={assign} onRelease={release} presetKey={presets.get(item.keyword) ?? null} />)}</ul>
       </section>;
     })}</div>
   </AdminCard>;
 }
 
 type RowProps = {
-  item: TargetKeywordCoverage["keywords"][number]; candidates: KeywordCandidate[]; busy: string | null;
+  item: TargetKeywordCoverage["keywords"][number]; candidates: KeywordCandidate[]; busy: string | null; presetKey: string | null;
   canAssign: (kind: KeywordTargetKind) => boolean; canOpenPath: (href: string) => boolean;
   onAssign: (keyword: string, candidate: KeywordCandidate) => Promise<void>; onRelease: (keyword: string, usage: KeywordUsage) => Promise<void>;
 };
 
-function CoverageRow({ item, candidates, busy, canAssign, canOpenPath, onAssign, onRelease }: RowProps) {
+function CoverageRow({ item, candidates, busy, presetKey, canAssign, canOpenPath, onAssign, onRelease }: RowProps) {
   const current = new Set(item.pages.map(keyOf));
-  const { suggested, rest, preset } = rankCandidates(item.keyword, candidates.filter(candidate => !current.has(keyOf(candidate)) && canAssign(candidate.kind)));
+  const { suggested, rest } = rankCandidates(item.keyword, candidates.filter(candidate => !current.has(keyOf(candidate)) && canAssign(candidate.kind)));
   const [choice, setChoice] = useState<string>("");
   const [changing, setChanging] = useState(false);
-  const picked = [...suggested, ...rest].find(candidate => keyOf(candidate) === (choice || (preset ? keyOf(preset) : "")));
+  const { picked, preset } = pickedCandidate([...suggested, ...rest], choice, changing ? null : presetKey);
   const rowBusy = busy !== null && busy.startsWith(`${item.keyword}|`);
   const showPicker = item.pages.length === 0 || changing;
   const optionLabel = (candidate: KeywordCandidate) => `${candidate.name} · ${usageKindLabels[candidate.kind]}${candidate.focusKeyword ? ` (đang nhắm “${candidate.focusKeyword}”)` : ""}`;
-  const state = item.pages.length === 0 ? <span className="admin-keyword-coverage__missing">Chưa có trang đích</span>
-    : item.pages.length > 1 ? <AdminStatusBadge tone="warning">{item.pages.length} trang tranh nhau: giữ một</AdminStatusBadge> : null;
 
   return <li className={item.pages.length === 1 ? "" : "is-todo"}>
-    <span className="admin-keyword-coverage__keyword">{item.keyword}{state}</span>
+    <span className="admin-keyword-coverage__keyword">{item.keyword}<CoverageState pages={item.pages.length} /></span>
     <span className="admin-keyword-coverage__pages">
       {item.pages.map(usage => <span className="admin-keyword-coverage__page" key={keyOf(usage)}>
         <Target aria-hidden="true" size={14} />
@@ -155,6 +181,18 @@ function CoverageRow({ item, candidates, busy, canAssign, canOpenPath, onAssign,
       {item.pages.length === 0 && !suggested.length ? <NewContentHint canOpenPath={canOpenPath} /> : null}
     </span>
   </li>;
+}
+
+/** Tình trạng cụm dưới tên cụm: chưa có trang đích, hoặc nhiều trang tranh nhau. */
+function CoverageState({ pages }: { pages: number }) {
+  if (pages === 0) return <span className="admin-keyword-coverage__missing">Chưa có trang đích</span>;
+  return pages > 1 ? <AdminStatusBadge tone="warning">{pages} trang tranh nhau: giữ một</AdminStatusBadge> : null;
+}
+
+/** Trang đang chọn ở ô: lựa chọn của người dùng, nếu chưa chọn thì trang chọn sẵn. `preset`: trang chọn sẵn (còn trong danh sách), khi đó ô không có dòng "Chọn trang…". */
+function pickedCandidate(list: KeywordCandidate[], choice: string, presetKey: string | null) {
+  const preset = presetKey ? list.find(candidate => keyOf(candidate) === presetKey) : undefined;
+  return { preset, picked: choice ? list.find(candidate => keyOf(candidate) === choice) : preset };
 }
 
 /** Không trang nào có từ chung với cụm: gợi ý viết bài/tạo trang mới (chỉ hiện lối người dùng mở được). */
