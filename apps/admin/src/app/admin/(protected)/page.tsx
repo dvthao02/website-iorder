@@ -105,7 +105,7 @@ export default async function AdministratorHomePage({ searchParams }: { searchPa
           <AnalyticsMetricTiles overview={analytics} />
           <section aria-label="Dữ liệu truy cập" className="admin-dashboard__analytics-grid">
             <AdminCard><header><h2>Lượt xem trang</h2><Link href="/admin/analytics">Xem thống kê</Link></header><AnalyticsTrafficPanel overview={analytics} /></AdminCard>
-            <AdminCard><header><h2>Trang xem nhiều nhất</h2></header><TopPagesList days={analytics.periodDays} pages={analytics.topPages.slice(0, 5)} /></AdminCard>
+            <AdminCard><header><h2>Trang xem nhiều nhất</h2></header><TopPagesList days={analytics.periodDays} pages={analytics.topPages.slice(0, 5)} titles={analytics.pageTitles} /></AdminCard>
           </section>
         </> : <AdminCard className="admin-dashboard__analytics-off"><AnalyticsTrafficPanel overview={analytics} /></AdminCard> : null}
         {canViewLeads || contentRows.length ? <section aria-label={`Hoạt động ${days} ngày`} className="admin-dashboard__charts">

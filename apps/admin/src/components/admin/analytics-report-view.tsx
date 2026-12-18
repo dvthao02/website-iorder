@@ -7,7 +7,7 @@ import { dayStart, vietnamDay, type AnalyticsQuery } from "@iorder/shared/server
 import type { AnalyticsOverviewData, AnalyticsSourcesData, AnalyticsContentData, AnalyticsVisitorsData } from "@iorder/shared/server/analytics/analytics-report";
 
 import { computeDelta, formatDay, formatDuration, numberFormat, percentFormat } from "@/lib/analytics-format";
-import { analyticsPageLabel } from "@/lib/analytics-page-label";
+import { analyticsPageLabel, type AnalyticsPageTitles } from "@/lib/analytics-page-label";
 import { breakdownLabel, referrerLabel } from "@/lib/analytics-labels";
 
 import { AnalyticsBreakdownTable, type BreakdownDataset } from "./analytics-breakdown-table";
@@ -62,7 +62,7 @@ function Card({ title, note, action, children, className }: { title: string; not
   return <AdminCard className={className}><header><div><h2>{title}</h2>{note ? <p>{note}</p> : null}</div>{action}</header>{children}</AdminCard>;
 }
 
-export function AnalyticsOverviewView({ data, query, unavailable, tabHref }: { data: AnalyticsOverviewData; query: AnalyticsQuery; unavailable: string[]; tabHref: (tab: string) => string }) {
+export function AnalyticsOverviewView({ data, query, unavailable, tabHref, titles }: { data: AnalyticsOverviewData; query: AnalyticsQuery; unavailable: string[]; tabHref: (tab: string) => string; /** Tên nội dung theo đường dẫn (Backend gửi kèm báo cáo). */ titles?: AnalyticsPageTitles }) {
   const empty = data.totals.visitors === 0 && data.totals.pageviews === 0;
   return <>
     <AnalyticsKpiStrip previous={data.previous} query={query} totals={data.totals} />
@@ -70,7 +70,7 @@ export function AnalyticsOverviewView({ data, query, unavailable, tabHref }: { d
     <div className="admin-analytics-row">
       <Card className="is-wide" note={query.unit === "day" ? "Lượt xem trang và người truy cập theo ngày" : undefined} title="Xu hướng truy cập"><AnalyticsTrend points={data.trend} unit={query.unit} /></Card>
       <Card action={<Link href={tabHref("content")}>Xem tất cả</Link>} title="Top 5 trang xem nhiều">
-        {unavailable.includes("pages") ? <p className="admin-dashboard__empty">{unavailableText}</p> : <BreakdownList empty={noData} items={data.topPages} label={analyticsPageLabel} />}
+        {unavailable.includes("pages") ? <p className="admin-dashboard__empty">{unavailableText}</p> : <BreakdownList empty={noData} items={data.topPages} label={(value) => analyticsPageLabel(value, titles)} />}
       </Card>
     </div>
     <div className="admin-analytics-row">
@@ -101,11 +101,11 @@ export function AnalyticsSourcesView({ data, unavailable }: { data: AnalyticsSou
   </>;
 }
 
-export function AnalyticsContentView({ data, unavailable }: { data: AnalyticsContentData; unavailable: string[] }) {
+export function AnalyticsContentView({ data, unavailable, titles }: { data: AnalyticsContentData; unavailable: string[]; titles?: AnalyticsPageTitles }) {
   const datasets: BreakdownDataset[] = [
-    { key: "pages", label: "Trang xem nhiều", column: "Trang", kind: "page", items: data.pages, empty: noData },
-    { key: "entries", label: "Trang vào", column: "Trang vào", kind: "page", items: data.entries, empty: noData, unavailable: unavailable.includes("entries") },
-    { key: "exits", label: "Trang thoát", column: "Trang thoát", kind: "page", items: data.exits, empty: noData, unavailable: unavailable.includes("exits") },
+    { key: "pages", label: "Trang xem nhiều", column: "Trang", kind: "page", items: data.pages, empty: noData, titles },
+    { key: "entries", label: "Trang vào", column: "Trang vào", kind: "page", items: data.entries, empty: noData, unavailable: unavailable.includes("entries"), titles },
+    { key: "exits", label: "Trang thoát", column: "Trang thoát", kind: "page", items: data.exits, empty: noData, unavailable: unavailable.includes("exits"), titles },
   ];
   return <Card note="Chỉ gồm trang công khai của website. Trang vào là trang đầu tiên của một lượt truy cập, trang thoát là trang cuối." title="Nội dung được xem"><AnalyticsBreakdownTable datasets={datasets} filename="noi-dung" title="Nhóm nội dung" /></Card>;
 }

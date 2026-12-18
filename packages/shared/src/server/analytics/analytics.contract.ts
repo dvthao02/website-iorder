@@ -45,6 +45,8 @@ export type AnalyticsOverview =
     daily: Array<{ date: string; pageviews: number; visitors: number }>;
     /** Trang được xem nhiều nhất (đếm theo người truy cập). */
     topPages: Array<{ path: string; visitors: number }>;
+    /** Tên nội dung theo đường dẫn của topPages, Backend tra ở CMS; thiếu thì hiện đường dẫn. */
+    pageTitles?: Record<string, string>;
   };
 
 // Phản hồi /sessions của Umami v3: danh sách người truy cập (phiên) gần nhất. Umami không lưu và không trả địa chỉ IP (chỉ băm để nhận ra phiên),

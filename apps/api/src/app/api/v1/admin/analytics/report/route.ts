@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getAnalyticsReport } from "@iorder/shared/server/analytics/analytics.service";
 import { analyticsSections, type AnalyticsSection } from "@iorder/shared/server/analytics/analytics-report";
 import { parseAnalyticsQuery } from "@iorder/shared/server/analytics/analytics-query";
+import { withReportPageTitles } from "@iorder/shared/server/analytics/page-titles";
 import { getRequestAdministrator } from "@iorder/shared/server/auth/request-administrator";
 import { hasCmsPermission } from "@iorder/shared/server/auth/permissions";
 import { withRequestContext } from "@/lib/request-context";
@@ -26,7 +27,7 @@ async function handleGET(request: Request) {
   const section: AnalyticsSection = (analyticsSections as readonly string[]).includes(requested) ? requested as AnalyticsSection : "overview";
   const query = parseAnalyticsQuery(Object.fromEntries(params));
   const sessions = { page: intParam(params.get("page"), 1, 1, 10_000), pageSize: ([25, 50, 100] as number[]).includes(Number(params.get("pageSize"))) ? Number(params.get("pageSize")) : 25, search: params.get("q") ?? "" };
-  return NextResponse.json({ report: await getAnalyticsReport(query, section, sessions) });
+  return NextResponse.json({ report: await withReportPageTitles(await getAnalyticsReport(query, section, sessions)) });
 }
 
 export const GET = withRequestContext(handleGET);

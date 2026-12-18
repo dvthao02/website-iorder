@@ -1,6 +1,6 @@
 import type { AnalyticsVisitor } from "@iorder/shared/server/analytics/analytics.service";
 
-import { analyticsPageLabel } from "./analytics-page-label";
+import { analyticsPageLabel, type AnalyticsPageTitles } from "./analytics-page-label";
 
 // Chữ hiển thị cho giá trị thô của Umami ở trang Thống kê truy cập (mã quốc gia "VN", "desktop", nguồn rỗng…).
 
@@ -85,9 +85,9 @@ const channelLabels: Record<string, string> = {
   referral: "Trang giới thiệu", email: "Email", display: "Quảng cáo hiển thị", affiliate: "Tiếp thị liên kết", sms: "Tin nhắn", organicVideo: "Video", paidVideo: "Video trả phí", organicShopping: "Mua sắm", paidShopping: "Mua sắm trả phí",
 };
 
-export function breakdownLabel(kind: BreakdownKind, value: string) {
+export function breakdownLabel(kind: BreakdownKind, value: string, titles?: AnalyticsPageTitles) {
   switch (kind) {
-    case "page": return analyticsPageLabel(value);
+    case "page": return analyticsPageLabel(value, titles);
     case "referrer": return referrerLabel(value);
     case "country": return countryLabel(value);
     case "channel": return channelLabels[value] ?? (value || "Không xác định");

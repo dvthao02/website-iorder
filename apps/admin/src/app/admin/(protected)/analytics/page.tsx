@@ -121,9 +121,9 @@ async function umamiView({ tab, shared, page, pageSize, search, hrefFor }: { tab
   if (report.connection === "error") return { body: <ErrorCard href={hrefFor(tab)} message={report.message} />, statuses: [{ label: "Umami: lỗi kết nối", tone: "error" }], options: null };
   if (report.connection !== "connected") return { body: <SetupCard />, statuses: [{ label: "Umami: chưa cấu hình", tone: "warning" }], options: null };
   const { data, unavailable } = report;
-  const body = data.section === "overview" ? <AnalyticsOverviewView data={data} query={report.query} tabHref={hrefFor} unavailable={unavailable} />
+  const body = data.section === "overview" ? <AnalyticsOverviewView data={data} query={report.query} tabHref={hrefFor} titles={report.pageTitles} unavailable={unavailable} />
     : data.section === "sources" ? <AnalyticsSourcesView data={data} unavailable={unavailable} />
-    : data.section === "content" ? <AnalyticsContentView data={data} unavailable={unavailable} />
+    : data.section === "content" ? <AnalyticsContentView data={data} titles={report.pageTitles} unavailable={unavailable} />
     : <AnalyticsVisitorsView data={data} search={search} unavailable={unavailable} />;
   return { connected: true, body, statuses: [{ label: "Umami: đã kết nối", tone: "success" }], asOf: report.asOf, options: report.filterOptions };
 }

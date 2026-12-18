@@ -23,6 +23,8 @@ type ReportBase = {
   filterOptions: AnalyticsFilterOptions;
   /** Loại số liệu Umami không trả được (khác với "chưa có dữ liệu" hoặc bằng 0). */
   unavailable: string[];
+  /** Tên nội dung theo đường dẫn (đã bỏ / cuối) cho các trang trong báo cáo, Backend tra ở CMS (page-titles.ts); thiếu thì hiện đường dẫn. */
+  pageTitles?: Record<string, string>;
 };
 
 export type AnalyticsOverviewData = {
@@ -84,7 +86,7 @@ export const umamiSessionActivitySchema = z.array(z.object({
 }));
 
 export type AnalyticsJourneyStep = { time: string; path: string; query: string | null; referrer: string | null; /** Tên sự kiện tự đặt (hotline, Zalo…); null là lượt xem trang. */ event: string | null };
-export type AnalyticsSessionDetail = { id: string; visitor: AnalyticsVisitor | null; steps: AnalyticsJourneyStep[] };
+export type AnalyticsSessionDetail = { id: string; visitor: AnalyticsVisitor | null; steps: AnalyticsJourneyStep[]; /** Tên nội dung theo đường dẫn của các bước. */ pageTitles?: Record<string, string> };
 
 const dayMilliseconds = 86_400_000;
 

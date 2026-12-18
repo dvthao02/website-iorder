@@ -51,10 +51,10 @@ export function AnalyticsMetricTiles({ overview }: { overview: AnalyticsOverview
 }
 
 /** Trang xem nhiều nhất: thanh ngang cùng một màu, độ dài theo số người truy cập. */
-export function TopPagesList({ pages, days = 7 }: { pages: Connected["topPages"]; days?: number }) {
+export function TopPagesList({ pages, days = 7, titles }: { pages: Connected["topPages"]; days?: number; /** Tên nội dung theo đường dẫn (Backend gửi kèm). */ titles?: Connected["pageTitles"] }) {
   if (!pages.length) return <p className="admin-dashboard__empty">Chưa có lượt xem trang nào trong {days} ngày qua.</p>;
   const max = Math.max(...pages.map((page) => page.visitors));
-  return <ol className="admin-bar-list">{pages.map((page) => { const label = analyticsPageLabel(page.path); return <BarRow fraction={page.visitors / max} key={page.path} title={`${page.path}: ${number.format(page.visitors)} người truy cập`} value={number.format(page.visitors)}>{label}{label !== page.path ? <span className="admin-text-muted ml-2 text-xs">{page.path}</span> : null}</BarRow>; })}</ol>;
+  return <ol className="admin-bar-list">{pages.map((page) => { const label = analyticsPageLabel(page.path, titles); return <BarRow fraction={page.visitors / max} key={page.path} title={`${page.path}: ${number.format(page.visitors)} người truy cập`} value={number.format(page.visitors)}>{label}{label !== page.path ? <span className="admin-text-muted ml-2 text-xs">{page.path}</span> : null}</BarRow>; })}</ol>;
 }
 
 /** Một hàng của danh sách thanh ngang: nhãn, số, thanh độ dài theo `fraction` (0–1). Rê chuột hoặc Tab vào thì hàng sáng lên và thanh đậm hơn; `title` đọc đủ nhãn dài bị cắt. */
@@ -71,7 +71,7 @@ export function BreakdownList({ items, label, empty }: { items: AnalyticsBreakdo
   const max = Math.max(...items.map((item) => item.visitors));
   const total = items.reduce((sum, item) => sum + item.visitors, 0);
   // Số người và tỉ lệ trong nhóm (tổng các mục đang hiện): người xem biết ngay "chiếm bao nhiêu" mà không phải tự cộng.
-  return <ol className="admin-bar-list">{items.map((item) => <BarRow fraction={item.visitors / max} key={item.value || "(trống)"} title={`${label(item.value)}: ${number.format(item.visitors)} người truy cập (${share.format(item.visitors / total)})`} value={`${number.format(item.visitors)} · ${share.format(item.visitors / total)}`}>{label(item.value)}</BarRow>)}</ol>;
+  return <ol className="admin-bar-list">{items.map((item) => <BarRow fraction={item.visitors / max} key={item.value || "(trống)"} title={`${label(item.value)}${label(item.value) !== item.value && item.value.startsWith("/") ? ` (${item.value})` : ""}: ${number.format(item.visitors)} người truy cập (${share.format(item.visitors / total)})`} value={`${number.format(item.visitors)} · ${share.format(item.visitors / total)}`}>{label(item.value)}</BarRow>)}</ol>;
 }
 
 /** Biểu đồ lượt xem theo ngày, hoặc trạng thái chưa kết nối/lỗi. */

@@ -41,7 +41,7 @@ export function AnalyticsSessions({ sessions, search }: { sessions: AnalyticsSes
   return <div aria-busy={pending}>
     <div className="admin-analytics-toolbar">
       <form className="admin-analytics-toolbar__actions" onSubmit={(event) => { event.preventDefault(); push((params) => { if (query.trim()) params.set("q", query.trim()); else params.delete("q"); params.delete("page"); }); }}>
-        <AdminSearchField label="Tìm phiên theo trình duyệt, hệ điều hành, thành phố, quốc gia…" onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo trình duyệt, hệ điều hành, thành phố…" value={query} />
+        <AdminSearchField label="Tìm phiên theo trình duyệt, hệ điều hành, thành phố, quốc gia…" onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo trình duyệt, thành phố…" value={query} />
       </form>
       <span className="admin-analytics-caption">{numberFormat.format(sessions.total)} phiên{search ? " khớp từ khóa" : ""}</span>
     </div>
@@ -68,6 +68,7 @@ function SessionJourney({ visitor }: { visitor: AnalyticsVisitor }) {
   }, [visitor.id, attempt]);
 
   const steps = state.detail?.steps ?? [];
+  const titles = state.detail?.pageTitles;
   return <>
     <header className="admin-list-manager__panel-header">
       <p>Hành trình khách truy cập</p>
@@ -91,8 +92,8 @@ function SessionJourney({ visitor }: { visitor: AnalyticsVisitor }) {
         : <ol className="admin-journey">{steps.map((step, index) => <li className="admin-journey__step" key={`${step.time}-${index}`}>
           <time dateTime={step.time}>{visitTime(step.time)}</time>
           <div>
-            <strong>{step.event ? `Sự kiện: ${step.event}` : analyticsPageLabel(step.path)}</strong>
-            <span className="admin-analytics-caption">{step.event ? step.path : step.path !== analyticsPageLabel(step.path) ? step.path : ""}{step.query ? ` ?${step.query}` : ""}</span>
+            <strong>{step.event ? `Sự kiện: ${step.event}` : analyticsPageLabel(step.path, titles)}</strong>
+            <span className="admin-analytics-caption">{step.event ? step.path : step.path !== analyticsPageLabel(step.path, titles) ? step.path : ""}{step.query ? ` ?${step.query}` : ""}</span>
             {step.referrer && index === 0 ? <span className="admin-analytics-caption">Đến từ {referrerLabel(step.referrer)}</span> : null}
           </div>
         </li>)}</ol>}

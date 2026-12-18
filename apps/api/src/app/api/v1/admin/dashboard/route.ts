@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getAnalyticsOverview } from "@iorder/shared/server/analytics/analytics.service";
+import { withOverviewPageTitles } from "@iorder/shared/server/analytics/page-titles";
 import { getRequestAdministrator } from "@iorder/shared/server/auth/request-administrator";
 import { getBackupStatus } from "@iorder/shared/server/backup/backup-status";
 import { hasCmsPermission } from "@iorder/shared/server/auth/permissions";
@@ -21,7 +22,7 @@ async function handleGET(request: Request) {
   // `days`: khoảng thời gian của bộ lọc thống kê (7, 30 hoặc 90; mặc định 30). Mỗi service tự lọc phần theo quyền xem của người gọi.
   const days = parseDashboardRange(new URL(request.url).searchParams.get("days"));
   const [analytics, readiness, auditLogs, content, backup] = await Promise.all([
-    hasCmsPermission(administrator, "dashboard.view") ? getAnalyticsOverview(days) : Promise.resolve({ connection: "not_connected" as const, periodDays: days }),
+    hasCmsPermission(administrator, "dashboard.view") ? getAnalyticsOverview(days).then(withOverviewPageTitles) : Promise.resolve({ connection: "not_connected" as const, periodDays: days }),
     getPublishingReadiness(administrator),
     hasCmsPermission(administrator, "audit.view") ? getRecentAuditLogs() : Promise.resolve([]),
     getDashboardContentSummary(administrator, new Date(), days),

@@ -4,6 +4,7 @@ import { Download } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { breakdownLabel, type BreakdownKind } from "@/lib/analytics-labels";
+import type { AnalyticsPageTitles } from "@/lib/analytics-page-label";
 import { downloadCsv, numberFormat, shareFormat } from "@/lib/analytics-format";
 
 import { AdminButton } from "./ui/admin-button";
@@ -24,6 +25,8 @@ export type BreakdownDataset = {
   empty: string;
   /** Umami không trả được nhóm này: hiện là "chưa có số liệu", không phải 0. */
   unavailable?: boolean;
+  /** Nhóm trang: tên nội dung theo đường dẫn (Backend gửi kèm báo cáo). */
+  titles?: AnalyticsPageTitles;
 };
 
 type Row = { value: string; label: string; visitors: number; share: number };
@@ -41,7 +44,7 @@ export function AnalyticsBreakdownTable({ datasets, filename, title }: { dataset
 
   const rows = useMemo(() => {
     const total = dataset.items.reduce((sum, item) => sum + item.visitors, 0);
-    const all: Row[] = dataset.items.map((item) => ({ value: item.value, label: breakdownLabel(dataset.kind, item.value), visitors: item.visitors, share: total ? item.visitors / total : 0 }));
+    const all: Row[] = dataset.items.map((item) => ({ value: item.value, label: breakdownLabel(dataset.kind, item.value, dataset.titles), visitors: item.visitors, share: total ? item.visitors / total : 0 }));
     const filtered = needle ? all.filter((row) => `${row.label} ${row.value}`.toLowerCase().includes(needle)) : all;
     const direction = sort?.dir === "asc" ? 1 : -1;
     return [...filtered].sort((a, b) => sort?.key === "label" ? direction * a.label.localeCompare(b.label, "vi") : direction * (a.visitors - b.visitors) || a.label.localeCompare(b.label, "vi"));
