@@ -12,6 +12,31 @@ const importNote = "Nhập từ file Excel/CSV";
 const liveStatuses = new Set<ContentStatus>(["published", "scheduled"]);
 const normalize = (value: string) => value.normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("vi");
 const optional = <T>(value: T | null | undefined) => value ?? null;
+const liveChange = (existing: EquipmentRow | undefined, input: EquipmentInput) => ({ before: Boolean(existing && liveStatuses.has(existing.status)), after: liveStatuses.has(input.status) });
+
+// Các cột còn lại của thiết bị: có cột trong file thì ghi (ô chữ để trống thành null).
+function applyEquipmentChanges(input: EquipmentInput, changes: Record<string, unknown>) {
+  if ("modelCode" in changes) input.modelCode = optional(changes.modelCode as string | null);
+  if ("brand" in changes) input.brand = optional(changes.brand as string | null);
+  if (typeof changes.priceVnd === "number") input.priceVnd = changes.priceVnd;
+  if (typeof changes.warrantyMonths === "number") input.warrantyMonths = changes.warrantyMonths;
+  if ("summary" in changes) input.summary = optional(changes.summary as string | null);
+  if ("specificationGroups" in changes) input.specificationGroups = changes.specificationGroups as Specifications;
+  if (typeof changes.availability === "string") input.availability = changes.availability as EquipmentAvailability;
+  if (typeof changes.isFeatured === "boolean") input.isFeatured = changes.isFeatured;
+  if (typeof changes.sortOrder === "number") input.sortOrder = changes.sortOrder;
+  if ("seoTitle" in changes) input.seoTitle = optional(changes.seoTitle as string | null);
+  if ("seoDescription" in changes) input.seoDescription = optional(changes.seoDescription as string | null);
+}
+
+function applyEquipmentStatus(input: EquipmentInput, value: unknown, existing: EquipmentRow | undefined, errors: string[]) {
+  if (typeof value !== "string") return;
+  const status = value as ContentStatus;
+  // Hẹn giờ cần thời điểm đăng: chỉ giữ được khi mục đang hẹn giờ sẵn; đặt mới thì làm trong màn sửa.
+  if (status === "scheduled" && !(existing?.status === "scheduled" && existing.scheduledAt)) errors.push("Đặt hẹn giờ trong màn sửa thiết bị (cần chọn thời điểm đăng).");
+  input.status = status;
+  if (status !== "scheduled") input.scheduledAt = null;
+}
 
 // Cột "Tình trạng hàng": nhận nhãn tiếng Việt (Còn hàng, Hết hàng…) hoặc mã (in_stock…); để trống thì giữ nguyên giá trị hiện có.
 const availabilityCell = (raw: string): Parsed<EquipmentAvailability> => {
@@ -65,6 +90,21 @@ export function equipmentTransfer(actor?: CmsActor, services = { getEquipment, g
   const pending = new Map<string, { name: string; slug: string; isEnabled: boolean; placeholder: string; id?: string }>();
   const created: string[] = [];
   const existingSlugs = new Set<string>();
+  // Mã nhóm cho ô "Nhóm": nhóm đã có, hoặc nhóm mới sẽ tạo khi ghi (cần quyền tạo thiết bị). undefined = không đổi nhóm (đã ghi lỗi).
+  function groupIdFor(value: string, errors: string[]) {
+    const group = resolveGroup(value);
+    if (group === null) { errors.push(`Có nhiều nhóm tên "${value}"; hãy ghi đường dẫn (slug) của nhóm.`); return undefined; }
+    if (group) return group.id;
+    const name = value.replace(/\s+/g, " ").trim();
+    const key = normalize(name);
+    const slug = toSlug(name);
+    const sameSlug = [...pending.values()].find((item) => item.slug === slug && normalize(item.name) !== key);
+    if (!actor || !hasCmsPermission(actor, "equipment.create")) { errors.push(`Nhóm "${name}" chưa có; cần quyền tạo thiết bị để tạo nhóm.`); return undefined; }
+    if (!slug || existingSlugs.has(slug) || sameSlug) { errors.push(`Không thể tạo nhóm "${name}" vì đường dẫn nhóm không hợp lệ hoặc trùng. Hãy tạo hoặc chọn nhóm phù hợp trước.`); return undefined; }
+    let planned = pending.get(key);
+    if (!planned) { planned = { name, slug, isEnabled: hasCmsPermission(actor, "equipment.publish"), placeholder: randomUUID() }; pending.set(key, planned); }
+    return planned.placeholder;
+  }
   return {
     id: "equipment",
     label: "Thiết bị",
@@ -107,42 +147,12 @@ export function equipmentTransfer(actor?: CmsActor, services = { getEquipment, g
       if (typeof changes.slug === "string" && !existing) input.slug = changes.slug;
       if (typeof changes.name === "string") input.name = changes.name;
       if (typeof changes.group === "string") {
-        const group = resolveGroup(changes.group);
-        if (group === null) errors.push(`Có nhiều nhóm tên "${changes.group}"; hãy ghi đường dẫn (slug) của nhóm.`);
-        else if (!group) {
-          const name = changes.group.replace(/\s+/g, " ").trim();
-          const key = normalize(name);
-          const slug = toSlug(name);
-          const sameSlug = [...pending.values()].find((item) => item.slug === slug && normalize(item.name) !== key);
-          if (!actor || !hasCmsPermission(actor, "equipment.create")) errors.push(`Nhóm "${name}" chưa có; cần quyền tạo thiết bị để tạo nhóm.`);
-          else if (!slug || existingSlugs.has(slug) || sameSlug) errors.push(`Không thể tạo nhóm "${name}" vì đường dẫn nhóm không hợp lệ hoặc trùng. Hãy tạo hoặc chọn nhóm phù hợp trước.`);
-          else {
-            let planned = pending.get(key);
-            if (!planned) { planned = { name, slug, isEnabled: hasCmsPermission(actor, "equipment.publish"), placeholder: randomUUID() }; pending.set(key, planned); }
-            input.groupId = planned.placeholder;
-          }
-        }
-        else input.groupId = group.id;
+        const groupId = groupIdFor(changes.group, errors);
+        if (groupId !== undefined) input.groupId = groupId;
       }
-      if ("modelCode" in changes) input.modelCode = optional(changes.modelCode as string | null);
-      if ("brand" in changes) input.brand = optional(changes.brand as string | null);
-      if (typeof changes.priceVnd === "number") input.priceVnd = changes.priceVnd;
-      if (typeof changes.warrantyMonths === "number") input.warrantyMonths = changes.warrantyMonths;
-      if ("summary" in changes) input.summary = optional(changes.summary as string | null);
-      if ("specificationGroups" in changes) input.specificationGroups = changes.specificationGroups as Specifications;
-      if (typeof changes.availability === "string") input.availability = changes.availability as EquipmentAvailability;
-      if (typeof changes.isFeatured === "boolean") input.isFeatured = changes.isFeatured;
-      if (typeof changes.sortOrder === "number") input.sortOrder = changes.sortOrder;
-      if ("seoTitle" in changes) input.seoTitle = optional(changes.seoTitle as string | null);
-      if ("seoDescription" in changes) input.seoDescription = optional(changes.seoDescription as string | null);
-      if (typeof changes.status === "string") {
-        const status = changes.status as ContentStatus;
-        // Hẹn giờ cần thời điểm đăng: chỉ giữ được khi mục đang hẹn giờ sẵn; đặt mới thì làm trong màn sửa.
-        if (status === "scheduled" && !(existing?.status === "scheduled" && existing.scheduledAt)) errors.push("Đặt hẹn giờ trong màn sửa thiết bị (cần chọn thời điểm đăng).");
-        input.status = status;
-        if (status !== "scheduled") input.scheduledAt = null;
-      }
-      return { input, errors, live: { before: Boolean(existing && liveStatuses.has(existing.status)), after: liveStatuses.has(input.status) } };
+      applyEquipmentChanges(input, changes);
+      applyEquipmentStatus(input, changes.status, existing, errors);
+      return { input, errors, live: liveChange(existing, input) };
     },
     schema: equipmentInputSchema,
     newGroups: () => [...pending.values()].map(({ name, slug, isEnabled }) => ({ name, slug, isEnabled })),

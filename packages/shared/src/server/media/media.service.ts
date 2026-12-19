@@ -94,20 +94,30 @@ export function unsafeSvgReason(body: Buffer): string | null {
   return null;
 }
 
+type DetectedFileType = { mimeType: string; extension: string };
+
+// Mỗi bước nhận dạng: undefined là không khớp chữ ký (thử bước sau); null là đúng họ tệp nhưng định dạng không hỗ trợ (dừng luôn).
+const fileTypeDetectors: Array<(body: Buffer, head: string) => DetectedFileType | null | undefined> = [
+  (body) => body.subarray(0, 8).equals(pngSignature) ? { mimeType: "image/png", extension: "png" } : undefined,
+  (body) => body[0] === 255 && body[1] === 216 && body[2] === 255 ? { mimeType: "image/jpeg", extension: "jpg" } : undefined,
+  (body) => body.toString("ascii", 0, 4) === "RIFF" && body.toString("ascii", 8, 12) === "WEBP" ? { mimeType: "image/webp", extension: "webp" } : undefined,
+  (_body, head) => head.startsWith("GIF87a") || head.startsWith("GIF89a") ? { mimeType: "image/gif", extension: "gif" } : undefined,
+  (_body, head) => head.slice(4, 8) === "ftyp" && /^avi[fs]$/.test(head.slice(8, 12)) ? { mimeType: "image/avif", extension: "avif" } : undefined,
+  (_body, head) => head.startsWith("%PDF-") ? { mimeType: "application/pdf", extension: "pdf" } : undefined,
+  (body) => body[0] === 80 && body[1] === 75 && body[2] === 3 && body[3] === 4 ? detectZipFamily(body) : undefined,
+  (body) => body.subarray(0, 6).equals(rarSignature) && (body[6] === 0 || body[6] === 1) ? { mimeType: "application/vnd.rar", extension: "rar" } : undefined,
+  (body) => body.subarray(0, 6).equals(sevenZipSignature) ? { mimeType: "application/x-7z-compressed", extension: "7z" } : undefined,
+  (body) => body[0] === 0x1f && body[1] === 0x8b && body[2] === 8 ? { mimeType: "application/gzip", extension: "gz" } : undefined,
+  (body) => looksLikeSvg(body) ? { mimeType: "image/svg+xml", extension: "svg" } : undefined,
+];
+
 /** Nhận dạng tệp bằng nội dung (không tin đuôi tệp hay Content-Type do trình duyệt gửi). null: định dạng không hỗ trợ. */
-export function detectUploadedFileType(body: Buffer): { mimeType: string; extension: string } | null {
-  if (body.subarray(0, 8).equals(pngSignature)) return { mimeType: "image/png", extension: "png" };
-  if (body[0] === 255 && body[1] === 216 && body[2] === 255) return { mimeType: "image/jpeg", extension: "jpg" };
-  if (body.toString("ascii", 0, 4) === "RIFF" && body.toString("ascii", 8, 12) === "WEBP") return { mimeType: "image/webp", extension: "webp" };
+export function detectUploadedFileType(body: Buffer): DetectedFileType | null {
   const head = body.toString("ascii", 0, 12);
-  if (head.startsWith("GIF87a") || head.startsWith("GIF89a")) return { mimeType: "image/gif", extension: "gif" };
-  if (head.slice(4, 8) === "ftyp" && /^avi[fs]$/.test(head.slice(8, 12))) return { mimeType: "image/avif", extension: "avif" };
-  if (head.startsWith("%PDF-")) return { mimeType: "application/pdf", extension: "pdf" };
-  if (body[0] === 80 && body[1] === 75 && body[2] === 3 && body[3] === 4) return detectZipFamily(body);
-  if (body.subarray(0, 6).equals(rarSignature) && (body[6] === 0 || body[6] === 1)) return { mimeType: "application/vnd.rar", extension: "rar" };
-  if (body.subarray(0, 6).equals(sevenZipSignature)) return { mimeType: "application/x-7z-compressed", extension: "7z" };
-  if (body[0] === 0x1f && body[1] === 0x8b && body[2] === 8) return { mimeType: "application/gzip", extension: "gz" };
-  if (looksLikeSvg(body)) return { mimeType: "image/svg+xml", extension: "svg" };
+  for (const detect of fileTypeDetectors) {
+    const detected = detect(body, head);
+    if (detected !== undefined) return detected;
+  }
   return null;
 }
 
@@ -122,10 +132,13 @@ export type MediaUploadOptions = {
 /** Ảnh đại diện của tài khoản CMS: chỉ ảnh, tối đa 2 MB, gom vào thư mục riêng để phân biệt với nội dung website. */
 export const avatarUploadOptions = { folder: "avatars", maxBytes: 2 * 1024 * 1024, imagesOnly: true } as const satisfies MediaUploadOptions;
 
-export async function uploadAdminMedia(file: File, userId: string, options: MediaUploadOptions = {}) {
+function assertUploadSize(file: File, options: MediaUploadOptions) {
   const maxBytes = options.maxBytes ?? 20 * 1024 * 1024;
   if (!file.size || file.size > maxBytes) throw new InvalidMediaError(`${options.imagesOnly ? "Ảnh" : "Tệp"} phải có dữ liệu và không vượt quá ${Math.round(maxBytes / (1024 * 1024))} MB.`);
-  const body = Buffer.from(await file.arrayBuffer());
+}
+
+// Loại tệp theo nội dung, kèm luật riêng của nơi tải lên (ảnh đại diện chỉ nhận ảnh) và chặn SVG có thể chạy mã.
+function allowedUploadType(body: Buffer, options: MediaUploadOptions): DetectedFileType {
   const detected = detectUploadedFileType(body);
   if (!detected || (options.imagesOnly && !isSocialImageMediaType(detected.mimeType))) {
     throw new InvalidMediaError(options.imagesOnly ? `Chỉ hỗ trợ ảnh ${socialImageMediaFormats} có định dạng hợp lệ.` : `Chỉ hỗ trợ ảnh ${imageMediaFormats} và tệp ${documentMediaFormats} có định dạng hợp lệ.`);
@@ -134,9 +147,19 @@ export async function uploadAdminMedia(file: File, userId: string, options: Medi
     const reason = unsafeSvgReason(body);
     if (reason) throw new InvalidMediaError(`SVG có ${reason} nên không tải lên được (có thể chạy mã trong trình duyệt). Hãy xuất lại SVG không có script hoặc liên kết ngoài.`);
   }
-  const { mimeType, extension } = detected;
+  return detected;
+}
+
+function uploadedFileName(file: File, extension: string) {
+  return file.name.split(/[\\/]/).pop()?.replace(/[\x00-\x1f\x7f]/g, "_").slice(0, 255) || `tep.${extension}`;
+}
+
+export async function uploadAdminMedia(file: File, userId: string, options: MediaUploadOptions = {}) {
+  assertUploadSize(file, options);
+  const body = Buffer.from(await file.arrayBuffer());
+  const { mimeType, extension } = allowedUploadType(body, options);
   const storageKey = `${options.folder ?? "uploads"}/${randomUUID()}.${extension}`;
-  const originalName = file.name.split(/[\\/]/).pop()?.replace(/[\x00-\x1f\x7f]/g, "_").slice(0, 255) || `tep.${extension}`;
+  const originalName = uploadedFileName(file, extension);
   // Ghi rộng × cao của ảnh để website giữ chỗ đúng tỉ lệ; đọc không được thì để trống, không chặn tải lên.
   const dimensions = mimeType.startsWith("image/") ? readImageDimensions(body, mimeType) : null;
   await ensureMediaBucket();

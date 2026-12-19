@@ -42,19 +42,13 @@ export async function systemPageExists(slug: string) {
   return Boolean(await findPageBySlug(slug, false));
 }
 export async function getPublishedPageSummaries() { return listPublishedPageSummaries(); }
-export async function saveAdminPage(
-  id: string | null,
-  input: unknown,
-  editorId: string,
-  options: { allowFixedPageCreation?: boolean; expectedVersion?: number; changeNote?: string } = {},
-) {
-  const values = pageInputSchema.parse(input);
-  await validateSeoMedia(values.seo);
-  const existing = id ? await findAdminPageById(id) : undefined;
-  const fixedPage = existing ? getFixedWebsitePage(existing.slug) : undefined;
 
-  if (id && !existing) return undefined;
-  if (!id && getFixedWebsitePage(values.slug) && !options.allowFixedPageCreation) {
+type PageValues = ReturnType<typeof pageInputSchema.parse>;
+type ExistingPage = Awaited<ReturnType<typeof findAdminPageById>>;
+
+// Ràng buộc của trang hệ thống (slug và template thuộc cấu trúc code): kiểm trước khi ghi.
+function assertFixedPageRules({ allowFixedPageCreation, existing, fixedPage, id, values }: { allowFixedPageCreation?: boolean; existing: ExistingPage; fixedPage: ReturnType<typeof getFixedWebsitePage>; id: string | null; values: PageValues }) {
+  if (!id && getFixedWebsitePage(values.slug) && !allowFixedPageCreation) {
     throw new FixedWebsitePageBindingError("Trang hệ thống đã tồn tại và không thể tạo lại từ CMS.");
   }
   // Trang thường không được chiếm slug của trang hệ thống (route sẽ đọc nhầm nội dung, backfill bỏ qua).
@@ -68,6 +62,21 @@ export async function saveAdminPage(
   if (fixedPage && values.status === "archived" && existing?.status !== "archived") {
     throw new FixedWebsitePageBindingError("Trang hệ thống không thể lưu trữ. Chuyển về Bản nháp nếu cần ẩn tạm khỏi website.");
   }
+}
+
+export async function saveAdminPage(
+  id: string | null,
+  input: unknown,
+  editorId: string,
+  options: { allowFixedPageCreation?: boolean; expectedVersion?: number; changeNote?: string } = {},
+) {
+  const values = pageInputSchema.parse(input);
+  await validateSeoMedia(values.seo);
+  const existing = id ? await findAdminPageById(id) : undefined;
+  const fixedPage = existing ? getFixedWebsitePage(existing.slug) : undefined;
+
+  if (id && !existing) return undefined;
+  assertFixedPageRules({ allowFixedPageCreation: options.allowFixedPageCreation, existing, fixedPage, id, values });
 
   const pageId = await writePage(id, values, editorId, options.expectedVersion ?? existing?.draftVersion, undefined, options.changeNote);
   if (!pageId) return undefined;

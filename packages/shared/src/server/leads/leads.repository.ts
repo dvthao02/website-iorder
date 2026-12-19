@@ -206,6 +206,49 @@ export async function scrubDeletedLeads(database = getDb()) {
   return rows.length;
 }
 
+type LeadRow = typeof contactLeads.$inferSelect;
+type LeadChanges = Partial<typeof contactLeads.$inferInsert>;
+type LeadTransaction = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+type LeadDiff = { statusChanged: boolean; noteChanged: boolean; assignmentChanged: boolean; contactFields: Array<"name" | "phone" | "email"> };
+
+// Thông tin khách: số điện thoại lưu dạng chuẩn và phone_digits (khóa chống spam) đổi theo.
+function contactChanges(patch: LeadUpdate, before: LeadRow) {
+  const contact: LeadChanges = {};
+  if (patch.name !== undefined && patch.name !== before.name) contact.name = patch.name;
+  if (patch.phone !== undefined && patch.phone !== before.phone) Object.assign(contact, { phone: patch.phone, phoneDigits: normalizePhone(patch.phone) });
+  if (patch.email !== undefined && patch.email !== before.email) contact.email = patch.email;
+  return contact;
+}
+
+function leadDiff(patch: LeadUpdate, before: LeadRow, contact: LeadChanges): LeadDiff {
+  return {
+    statusChanged: patch.status !== undefined && patch.status !== before.status,
+    noteChanged: patch.internalNote !== undefined && patch.internalNote !== before.internalNote,
+    assignmentChanged: patch.assignedTo !== undefined && patch.assignedTo !== before.assignedTo,
+    contactFields: (["name", "phone", "email"] as const).filter((field) => field in contact),
+  };
+}
+
+function leadChanges(patch: LeadUpdate, contact: LeadChanges, diff: LeadDiff, userId: string) {
+  const changes: LeadChanges = { ...contact };
+  if (diff.statusChanged) {
+    const handled = patch.status !== "new";
+    Object.assign(changes, { status: patch.status, handledAt: handled ? new Date() : null, handledBy: handled ? userId : null });
+  }
+  if (diff.noteChanged) changes.internalNote = patch.internalNote ?? null;
+  if (diff.assignmentChanged) Object.assign(changes, { assignedTo: patch.assignedTo ?? null, assignedAt: patch.assignedTo ? new Date() : null });
+  return changes;
+}
+
+async function writeLeadAudit(tx: LeadTransaction, entry: { id: string; userId: string; before: LeadRow; after: LeadRow; diff: LeadDiff }) {
+  const { id, userId, before, after, diff } = entry;
+  if (diff.statusChanged) await tx.insert(auditLogs).values({ userId, action: "lead.status_update", entityType: "contact_lead", entityId: id, beforeData: { status: before.status }, afterData: { status: after.status } });
+  if (diff.noteChanged) await tx.insert(auditLogs).values({ userId, action: "lead.note_update", entityType: "contact_lead", entityId: id, beforeData: { noteLength: before.internalNote?.length ?? 0 }, afterData: { noteLength: after.internalNote?.length ?? 0 } });
+  // Nhật ký chỉ ghi tên các trường đã sửa, không ghi giá trị (họ tên, số điện thoại, email là dữ liệu cá nhân).
+  if (diff.contactFields.length > 0) await tx.insert(auditLogs).values({ userId, action: "lead.contact_update", entityType: "contact_lead", entityId: id, beforeData: { fields: diff.contactFields }, afterData: { fields: diff.contactFields } });
+  if (diff.assignmentChanged) await tx.insert(auditLogs).values({ userId, action: "lead.assign", entityType: "contact_lead", entityId: id, beforeData: { assignedTo: before.assignedTo }, afterData: { assignedTo: after.assignedTo } });
+}
+
 /** Người được giao không phải nhân viên có quyền cập nhật khách hàng tiềm năng (hoặc không còn hoạt động). */
 export class LeadAssigneeError extends Error {
   constructor() { super("Người được giao không có quyền cập nhật khách hàng tiềm năng hoặc không còn hoạt động."); }
@@ -221,29 +264,11 @@ export async function updateLead(id: string, patch: LeadUpdate, userId: string, 
   return database.transaction(async (tx) => {
     const [before] = await tx.select().from(contactLeads).where(and(eq(contactLeads.id, id), leadVisible)).for("update");
     if (!before) return undefined;
-    const statusChanged = patch.status !== undefined && patch.status !== before.status;
-    const noteChanged = patch.internalNote !== undefined && patch.internalNote !== before.internalNote;
-    const assignmentChanged = patch.assignedTo !== undefined && patch.assignedTo !== before.assignedTo;
-    // Thông tin khách: số điện thoại lưu dạng chuẩn và phone_digits (khóa chống spam) đổi theo.
-    const contact: Partial<typeof contactLeads.$inferInsert> = {};
-    if (patch.name !== undefined && patch.name !== before.name) contact.name = patch.name;
-    if (patch.phone !== undefined && patch.phone !== before.phone) Object.assign(contact, { phone: patch.phone, phoneDigits: normalizePhone(patch.phone) });
-    if (patch.email !== undefined && patch.email !== before.email) contact.email = patch.email;
-    const contactFields = (["name", "phone", "email"] as const).filter((field) => field in contact);
-    if (!statusChanged && !noteChanged && !assignmentChanged && contactFields.length === 0) return before;
-    const changes: Partial<typeof contactLeads.$inferInsert> = { ...contact };
-    if (statusChanged) {
-      const handled = patch.status !== "new";
-      Object.assign(changes, { status: patch.status, handledAt: handled ? new Date() : null, handledBy: handled ? userId : null });
-    }
-    if (noteChanged) changes.internalNote = patch.internalNote ?? null;
-    if (assignmentChanged) Object.assign(changes, { assignedTo: patch.assignedTo ?? null, assignedAt: patch.assignedTo ? new Date() : null });
-    const [after] = await tx.update(contactLeads).set(changes).where(eq(contactLeads.id, id)).returning();
-    if (statusChanged) await tx.insert(auditLogs).values({ userId, action: "lead.status_update", entityType: "contact_lead", entityId: id, beforeData: { status: before.status }, afterData: { status: after.status } });
-    if (noteChanged) await tx.insert(auditLogs).values({ userId, action: "lead.note_update", entityType: "contact_lead", entityId: id, beforeData: { noteLength: before.internalNote?.length ?? 0 }, afterData: { noteLength: after.internalNote?.length ?? 0 } });
-    // Nhật ký chỉ ghi tên các trường đã sửa, không ghi giá trị (họ tên, số điện thoại, email là dữ liệu cá nhân).
-    if (contactFields.length > 0) await tx.insert(auditLogs).values({ userId, action: "lead.contact_update", entityType: "contact_lead", entityId: id, beforeData: { fields: contactFields }, afterData: { fields: contactFields } });
-    if (assignmentChanged) await tx.insert(auditLogs).values({ userId, action: "lead.assign", entityType: "contact_lead", entityId: id, beforeData: { assignedTo: before.assignedTo }, afterData: { assignedTo: after.assignedTo } });
+    const contact = contactChanges(patch, before);
+    const diff = leadDiff(patch, before, contact);
+    if (!diff.statusChanged && !diff.noteChanged && !diff.assignmentChanged && diff.contactFields.length === 0) return before;
+    const [after] = await tx.update(contactLeads).set(leadChanges(patch, contact, diff, userId)).where(eq(contactLeads.id, id)).returning();
+    await writeLeadAudit(tx, { id, userId, before, after, diff });
     return after;
   });
 }

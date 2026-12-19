@@ -64,8 +64,11 @@ const itemPermissions: Record<string, CmsPermissionCode> = {
   "media-alt": "media.view",
 };
 
-export async function getPublishingReadiness(actor: CmsActor): Promise<PublishingReadinessItem[]> {
-  const can = (permission: CmsPermissionCode) => hasCmsPermission(actor, permission);
+type Can = (permission: CmsPermissionCode) => boolean;
+type ReadinessData = Awaited<ReturnType<typeof loadReadinessData>>;
+
+// Chỉ đọc dữ liệu người xem có quyền; phần không có quyền dùng giá trị rỗng (mục tương ứng cũng bị lọc khỏi kết quả).
+async function loadReadinessData(can: Can) {
   const when = <T>(permission: CmsPermissionCode, query: () => Promise<T>, fallback: T) => can(permission) ? query() : Promise.resolve(fallback);
   const [config, profile, externalLinks, header, footer, publishedPages, publishedProducts, publishedSolutions, publishedPosts, equipment, equipmentGroupsCount, partnerCount, testimonialCount, downloadCount, missingAltCount] = await Promise.all([
     when("settings.view", () => getPublishingConfig(), null),
@@ -84,21 +87,54 @@ export async function getPublishingReadiness(actor: CmsActor): Promise<Publishin
     when("support_downloads.view", () => enabledCount(supportDownloads), 0),
     when("media.view", () => imagesMissingAltCount(), 0),
   ]);
+  return { config, profile, externalLinks, header, footer, publishedPages, publishedProducts, publishedSolutions, publishedPosts, equipment, equipmentGroupsCount, partnerCount, testimonialCount, downloadCount, missingAltCount };
+}
 
-  const items: PublishingReadinessItem[] = [
-    { id: "site-url", label: "Tên miền website", detail: config?.siteUrl ? `Đã cấu hình: ${config.siteUrl}` : "Chưa cấu hình URL chính thức; sitemap và canonical chưa thể xuất bản.", href: "/admin/seo", status: config?.siteUrl ? "ready" : "attention" },
-    { id: "indexing", label: "Cho phép lập chỉ mục", detail: config?.allowSearchIndexing ? "Robot tìm kiếm được phép lập chỉ mục." : "Đang tắt lập chỉ mục; phù hợp development nhưng cần bật khi website chính thức sẵn sàng.", href: "/admin/seo", status: config?.allowSearchIndexing ? "ready" : "attention" },
-    { id: "profile", label: "Thông tin website", detail: profile?.companyName ? `${profile.companyName}${profile.hotline || profile.supportEmail || profile.salesEmail ? " đã có kênh liên hệ." : "Chưa có số điện thoại hoặc email liên hệ."}` : "Chưa điền thông tin website.", href: "/admin/company-profile", status: profile?.companyName && Boolean(profile.hotline || profile.supportEmail || profile.salesEmail) ? "ready" : "attention" },
-    { id: "external-links", label: "Liên kết ngoài", detail: `${externalLinks ? Object.values(externalLinks).filter(Boolean).length : 0} liên kết đang hiển thị ở chân trang.`, href: "/admin/external-links", status: externalLinks && Object.values(externalLinks).some(Boolean) ? "ready" : "attention" },
-    { id: "navigation", label: "Giao diện & điều hướng", detail: `Menu đầu trang: ${header?.filter(item => item.isEnabled).length ?? 0} mục; chân trang: ${footer?.filter(item => item.isEnabled).length ?? 0} mục.`, href: "/admin/website/navigation", status: (header?.some(item => item.isEnabled) ?? false) && (footer?.some(item => item.isEnabled) ?? false) ? "ready" : "attention" },
-    { id: "pages", label: "Trang nội dung", detail: `${publishedPages} trang đã xuất bản.`, href: "/admin/pages", status: publishedPages > 0 ? "ready" : "attention" },
-    { id: "products", label: "Phần mềm", detail: `${publishedProducts} phần mềm đã xuất bản.`, href: "/admin/products?type=software", status: publishedProducts > 0 ? "ready" : "attention" },
-    { id: "solutions", label: "Giải pháp", detail: `${publishedSolutions} giải pháp đã xuất bản.`, href: "/admin/products?type=solution", status: publishedSolutions > 0 ? "ready" : "attention" },
-    { id: "posts", label: "Tin tức và hướng dẫn", detail: `${publishedPosts} bài viết đã xuất bản.`, href: "/admin/news", status: publishedPosts > 0 ? "ready" : "attention" },
-    { id: "equipment", label: "Thiết bị", detail: `${equipmentGroupsCount} nhóm và ${equipment} thiết bị đang hiển thị.`, href: "/admin/equipment", status: equipmentGroupsCount > 0 && equipment > 0 ? "ready" : "attention" },
-    { id: "supporting", label: "Đối tác và đánh giá", detail: `${partnerCount} đối tác, ${testimonialCount} đánh giá đang hiển thị.`, href: "/admin/partners", status: testimonialCount > 0 ? "ready" : "attention" },
-    { id: "downloads", label: "Tệp cài đặt", detail: `${downloadCount} tệp hỗ trợ đang hiển thị.`, href: "/admin/resources", status: downloadCount > 0 ? "ready" : "attention" },
-    { id: "media-alt", label: "Mô tả ảnh (alt)", detail: missingAltCount === 0 ? "Mọi ảnh trong thư viện đều có mô tả thay thế." : `${missingAltCount} ảnh chưa có mô tả thay thế; công cụ tìm kiếm và người dùng đọc màn hình sẽ không hiểu nội dung ảnh.`, href: "/admin/media?type=missing_alt", status: missingAltCount === 0 ? "ready" : "attention" },
+const readyWhen = (ok: unknown): ReadinessStatus => ok ? "ready" : "attention";
+
+function siteItems({ config }: ReadinessData): PublishingReadinessItem[] {
+  return [
+    { id: "site-url", label: "Tên miền website", detail: config?.siteUrl ? `Đã cấu hình: ${config.siteUrl}` : "Chưa cấu hình URL chính thức; sitemap và canonical chưa thể xuất bản.", href: "/admin/seo", status: readyWhen(config?.siteUrl) },
+    { id: "indexing", label: "Cho phép lập chỉ mục", detail: config?.allowSearchIndexing ? "Robot tìm kiếm được phép lập chỉ mục." : "Đang tắt lập chỉ mục; phù hợp development nhưng cần bật khi website chính thức sẵn sàng.", href: "/admin/seo", status: readyWhen(config?.allowSearchIndexing) },
   ];
+}
+
+function profileItem({ profile }: ReadinessData): PublishingReadinessItem {
+  const hasContact = Boolean(profile?.hotline || profile?.supportEmail || profile?.salesEmail);
+  const detail = profile?.companyName ? `${profile.companyName}${hasContact ? " đã có kênh liên hệ." : "Chưa có số điện thoại hoặc email liên hệ."}` : "Chưa điền thông tin website.";
+  return { id: "profile", label: "Thông tin website", detail, href: "/admin/company-profile", status: readyWhen(profile?.companyName && hasContact) };
+}
+
+function externalLinksItem({ externalLinks }: ReadinessData): PublishingReadinessItem {
+  const shown = externalLinks ? Object.values(externalLinks).filter(Boolean).length : 0;
+  return { id: "external-links", label: "Liên kết ngoài", detail: `${shown} liên kết đang hiển thị ở chân trang.`, href: "/admin/external-links", status: readyWhen(shown > 0) };
+}
+
+function navigationItem({ header, footer }: ReadinessData): PublishingReadinessItem {
+  const headerCount = header?.filter(item => item.isEnabled).length ?? 0;
+  const footerCount = footer?.filter(item => item.isEnabled).length ?? 0;
+  return { id: "navigation", label: "Giao diện & điều hướng", detail: `Menu đầu trang: ${headerCount} mục; chân trang: ${footerCount} mục.`, href: "/admin/website/navigation", status: readyWhen(headerCount > 0 && footerCount > 0) };
+}
+
+function contentItems(data: ReadinessData): PublishingReadinessItem[] {
+  return [
+    { id: "pages", label: "Trang nội dung", detail: `${data.publishedPages} trang đã xuất bản.`, href: "/admin/pages", status: readyWhen(data.publishedPages > 0) },
+    { id: "products", label: "Phần mềm", detail: `${data.publishedProducts} phần mềm đã xuất bản.`, href: "/admin/products?type=software", status: readyWhen(data.publishedProducts > 0) },
+    { id: "solutions", label: "Giải pháp", detail: `${data.publishedSolutions} giải pháp đã xuất bản.`, href: "/admin/products?type=solution", status: readyWhen(data.publishedSolutions > 0) },
+    { id: "posts", label: "Tin tức và hướng dẫn", detail: `${data.publishedPosts} bài viết đã xuất bản.`, href: "/admin/news", status: readyWhen(data.publishedPosts > 0) },
+    { id: "equipment", label: "Thiết bị", detail: `${data.equipmentGroupsCount} nhóm và ${data.equipment} thiết bị đang hiển thị.`, href: "/admin/equipment", status: readyWhen(data.equipmentGroupsCount > 0 && data.equipment > 0) },
+    { id: "supporting", label: "Đối tác và đánh giá", detail: `${data.partnerCount} đối tác, ${data.testimonialCount} đánh giá đang hiển thị.`, href: "/admin/partners", status: readyWhen(data.testimonialCount > 0) },
+    { id: "downloads", label: "Tệp cài đặt", detail: `${data.downloadCount} tệp hỗ trợ đang hiển thị.`, href: "/admin/resources", status: readyWhen(data.downloadCount > 0) },
+  ];
+}
+
+function mediaAltItem({ missingAltCount }: ReadinessData): PublishingReadinessItem {
+  return { id: "media-alt", label: "Mô tả ảnh (alt)", detail: missingAltCount === 0 ? "Mọi ảnh trong thư viện đều có mô tả thay thế." : `${missingAltCount} ảnh chưa có mô tả thay thế; công cụ tìm kiếm và người dùng đọc màn hình sẽ không hiểu nội dung ảnh.`, href: "/admin/media?type=missing_alt", status: readyWhen(missingAltCount === 0) };
+}
+
+export async function getPublishingReadiness(actor: CmsActor): Promise<PublishingReadinessItem[]> {
+  const can = (permission: CmsPermissionCode) => hasCmsPermission(actor, permission);
+  const data = await loadReadinessData(can);
+  const items = [...siteItems(data), profileItem(data), externalLinksItem(data), navigationItem(data), ...contentItems(data), mediaAltItem(data)];
   return items.filter((item) => can(itemPermissions[item.id] ?? "settings.view"));
 }

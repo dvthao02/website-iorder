@@ -336,29 +336,54 @@ function internalLinkCheck(rich: RichDocument): SeoCheck {
     : "Bài chưa dẫn tới trang nào khác của website: thêm 1–3 liên kết (sản phẩm, hướng dẫn liên quan) để Google và trợ lý AI hiểu bài thuộc chủ đề nào, người đọc có chỗ đi tiếp." };
 }
 
+function titleCheck(effectiveTitle: string): SeoCheck {
+  return { id: "title", ok: effectiveTitle.length >= seoTitleMin && effectiveTitle.length <= seoTitleLimit, message: effectiveTitle.length < seoTitleMin ? `Tiêu đề hiển thị trên Google ngắn (${effectiveTitle.length} ký tự); nên 30–${seoTitleLimit}.` : effectiveTitle.length > seoTitleLimit ? `Tiêu đề dài ${effectiveTitle.length} ký tự, Google sẽ cắt bớt; nên tối đa ${seoTitleLimit}.` : `Tiêu đề ${effectiveTitle.length} ký tự — vừa đẹp.` };
+}
+
+function descriptionCheck(effectiveDescription: string): SeoCheck {
+  return { id: "description", ok: effectiveDescription.length >= 70 && effectiveDescription.length <= 160, message: !effectiveDescription ? "Chưa có mô tả: thêm tóm tắt hoặc mô tả SEO." : effectiveDescription.length < 70 ? `Mô tả ngắn (${effectiveDescription.length} ký tự); nên 70–160 để Google hiển thị đầy đủ.` : effectiveDescription.length > 160 ? `Mô tả dài ${effectiveDescription.length} ký tự, sẽ bị cắt; nên tối đa 160.` : `Mô tả ${effectiveDescription.length} ký tự — vừa đẹp.` };
+}
+
+function slugCheck(slug: string): SeoCheck {
+  const slugWords = slug.split("-").filter(Boolean).length;
+  return { id: "slug", ok: slugWords > 0 && slugWords <= 8 && slug.length <= 75, message: !slug ? "Chưa có đường dẫn." : slugWords > 8 || slug.length > 75 ? "Đường dẫn dài; nên gọn 3–8 từ chính." : "Đường dẫn ngắn gọn." };
+}
+
+// Chỉ xét khi nội dung là bài soạn thảo: ảnh thiếu alt mất lượt tìm trên Google Hình ảnh.
+function imageAltChecks(rich: RichDocument | undefined): SeoCheck[] {
+  const images = richImages(rich?.content);
+  if (!images.length) return [];
+  const missingAlt = images.filter((image) => !image.alt?.trim()).length;
+  return [{ id: "images_alt", ok: missingAlt === 0, message: missingAlt === 0 ? `${images.length} ảnh trong bài đều có mô tả ảnh (alt).` : `${missingAlt}/${images.length} ảnh trong bài chưa có mô tả ảnh (alt): thêm để Google Hình ảnh và người đọc màn hình hiểu ảnh.` }];
+}
+
+// Bài soạn thảo dài (từ 300 từ): cần đề mục để chia ý, đoạn mở đầu trả lời thẳng và liên kết nội bộ.
+function structureChecks(rich: RichDocument | undefined, words: number): SeoCheck[] {
+  if (!rich || words < 300) return [];
+  const headingCount = richTableOfContents(rich).length;
+  return [
+    { id: "headings", ok: headingCount > 0, message: headingCount > 0 ? `Có ${headingCount} đề mục (H2/H3) chia nhỏ bài.` : "Bài dài nhưng chưa có đề mục (tiêu đề nhỏ H2/H3); thêm đề mục giúp người đọc và Google nắm cấu trúc." },
+    ...answerChecks(rich),
+    // Liên kết nội bộ: Google và trợ lý AI dựa vào đó để biết bài thuộc chủ đề nào, trang nào là trang chính của chủ đề; người đọc có đường đi tiếp.
+    internalLinkCheck(rich),
+  ];
+}
+
 export function seoChecks(input: { title: string; seoTitle: string; seoDescription: string; excerpt: string; slug: string; hasCover: boolean; content?: PostLikeContent | null; focusKeyword?: string | null; relatedKeywords?: readonly string[] | null }): SeoCheck[] {
   const effectiveTitle = collapse(input.seoTitle) || collapse(input.title);
   const effectiveDescription = collapse(input.seoDescription) || suggestSeoDescription(input.excerpt, input.content) || "";
   const words = contentPlainText(input.content).split(" ").filter(Boolean).length;
-  const slugWords = input.slug.split("-").filter(Boolean).length;
   const keyword = collapse(input.focusKeyword ?? "");
   const rich = richOf(input.content);
-  const images = richImages(rich?.content);
-  const missingAlt = images.filter((image) => !image.alt?.trim()).length;
-  const headingCount = rich ? richTableOfContents(rich).length : 0;
   return [
-    { id: "title", ok: effectiveTitle.length >= seoTitleMin && effectiveTitle.length <= seoTitleLimit, message: effectiveTitle.length < seoTitleMin ? `Tiêu đề hiển thị trên Google ngắn (${effectiveTitle.length} ký tự); nên 30–${seoTitleLimit}.` : effectiveTitle.length > seoTitleLimit ? `Tiêu đề dài ${effectiveTitle.length} ký tự, Google sẽ cắt bớt; nên tối đa ${seoTitleLimit}.` : `Tiêu đề ${effectiveTitle.length} ký tự — vừa đẹp.` },
-    { id: "description", ok: effectiveDescription.length >= 70 && effectiveDescription.length <= 160, message: !effectiveDescription ? "Chưa có mô tả: thêm tóm tắt hoặc mô tả SEO." : effectiveDescription.length < 70 ? `Mô tả ngắn (${effectiveDescription.length} ký tự); nên 70–160 để Google hiển thị đầy đủ.` : effectiveDescription.length > 160 ? `Mô tả dài ${effectiveDescription.length} ký tự, sẽ bị cắt; nên tối đa 160.` : `Mô tả ${effectiveDescription.length} ký tự — vừa đẹp.` },
+    titleCheck(effectiveTitle),
+    descriptionCheck(effectiveDescription),
     { id: "excerpt", ok: Boolean(collapse(input.excerpt)), message: collapse(input.excerpt) ? "Có tóm tắt cho danh sách tin và mạng xã hội." : "Chưa có tóm tắt: danh sách tin và Facebook/Zalo sẽ thiếu đoạn giới thiệu." },
     { id: "cover", ok: input.hasCover, message: input.hasCover ? "Có ảnh bìa khi chia sẻ liên kết." : "Chưa có ảnh bìa: chia sẻ lên Facebook/Zalo sẽ không có hình." },
     { id: "length", ok: words >= 300, message: words >= 300 ? `Nội dung ${words} từ.` : `Nội dung mới ${words} từ; bài trên 300 từ thường được tìm thấy tốt hơn.` },
-    { id: "slug", ok: slugWords > 0 && slugWords <= 8 && input.slug.length <= 75, message: !input.slug ? "Chưa có đường dẫn." : slugWords > 8 || input.slug.length > 75 ? "Đường dẫn dài; nên gọn 3–8 từ chính." : "Đường dẫn ngắn gọn." },
-    // Chỉ xét khi nội dung là bài soạn thảo: ảnh thiếu alt mất lượt tìm trên Google Hình ảnh; bài dài cần đề mục để chia ý.
-    ...images.length ? [{ id: "images_alt", ok: missingAlt === 0, message: missingAlt === 0 ? `${images.length} ảnh trong bài đều có mô tả ảnh (alt).` : `${missingAlt}/${images.length} ảnh trong bài chưa có mô tả ảnh (alt): thêm để Google Hình ảnh và người đọc màn hình hiểu ảnh.` }] : [],
-    ...rich && words >= 300 ? [{ id: "headings", ok: headingCount > 0, message: headingCount > 0 ? `Có ${headingCount} đề mục (H2/H3) chia nhỏ bài.` : "Bài dài nhưng chưa có đề mục (tiêu đề nhỏ H2/H3); thêm đề mục giúp người đọc và Google nắm cấu trúc." }] : [],
-    ...rich && words >= 300 ? answerChecks(rich) : [],
-    // Liên kết nội bộ: Google và trợ lý AI dựa vào đó để biết bài thuộc chủ đề nào, trang nào là trang chính của chủ đề; người đọc có đường đi tiếp.
-    ...rich && words >= 300 ? [internalLinkCheck(rich)] : [],
+    slugCheck(input.slug),
+    ...imageAltChecks(rich),
+    ...structureChecks(rich, words),
     ...keyword ? keywordChecks(input, keyword, effectiveTitle, effectiveDescription, words) : [],
     ...input.content ? relatedKeywordChecks(input.content, normalizeRelatedKeywords(input.relatedKeywords, keyword), words) : [],
   ];

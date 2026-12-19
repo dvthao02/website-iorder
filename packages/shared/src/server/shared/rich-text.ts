@@ -65,6 +65,56 @@ function cleanText(value: unknown, max: number) {
   return typeof value === "string" ? value.trim().slice(0, max) || null : null;
 }
 
+type Children = (banner?: boolean) => RichNode[] | undefined;
+type NodeBuilder = (item: Record<string, unknown>, children: Children) => RichNode;
+const attrsOf = (item: Record<string, unknown>) => record(item.attrs ?? {});
+const mediaPath = (value: unknown) => typeof value === "string" ? value.trim() : "";
+
+function tableCellNode(type: "tableHeader" | "tableCell"): NodeBuilder {
+  return (item, children) => {
+    const attrs = attrsOf(item);
+    return { type, attrs: { colspan: clampInt(attrs.colspan, 1, 20, 1), rowspan: clampInt(attrs.rowspan, 1, 50, 1) }, content: children() };
+  };
+}
+
+function imageNode(item: Record<string, unknown>): RichNode {
+  const attrs = attrsOf(item);
+  const src = mediaPath(attrs.src);
+  if (!mediaSrc.test(src)) throw new RichTextError("Ảnh trong nội dung phải nằm trong Thư viện media.");
+  return { type: "image", attrs: { src, alt: cleanText(attrs.alt, 500), title: cleanText(attrs.title, 500), width: clampInt(attrs.width, imageWidthLimits.min, imageWidthLimits.max, legacyImageWidths[String(attrs.size)] ?? 100), align: pick(imageAligns, attrs.align, "center") } };
+}
+
+function bannerOpacity(value: unknown) {
+  return typeof value === "number" && Number.isFinite(value) ? clampInt(Math.round(value), bannerOpacityLimits.min, bannerOpacityLimits.max, bannerOverlayDefaults.dark) : null;
+}
+
+function imageBannerNode(item: Record<string, unknown>, children: Children): RichNode {
+  const attrs = attrsOf(item);
+  const src = mediaPath(attrs.src);
+  if (!mediaSrc.test(src)) throw new RichTextError("Ảnh nền phải nằm trong Thư viện media.");
+  const opacity = bannerOpacity(attrs.opacity);
+  return { type: "imageBanner", attrs: { src, overlay: pick(bannerOverlays, attrs.overlay, "dark"), height: pick(bannerHeights, attrs.height, "medium"), ...(opacity === null ? {} : { opacity }) }, content: children(true) };
+}
+
+function youtubeNode(item: Record<string, unknown>): RichNode {
+  const attrs = attrsOf(item);
+  if (!isYoutubeVideoId(attrs.videoId)) throw new RichTextError("Video trong nội dung phải là link YouTube hợp lệ.");
+  return { type: "youtube", attrs: { videoId: attrs.videoId, caption: cleanText(attrs.caption, 500), width: clampInt(attrs.width, videoWidthLimits.min, videoWidthLimits.max, 100) } };
+}
+
+// Thành phần có thuộc tính riêng; thành phần chỉ chứa thành phần con nằm trong `containers`.
+const nodeBuilders: Record<string, NodeBuilder> = {
+  heading: (item, children) => ({ type: "heading", attrs: { level: clampInt(attrsOf(item).level, 2, 4, 2) as 2 | 3 | 4 }, content: children() }),
+  orderedList: (item, children) => ({ type: "orderedList", attrs: { start: clampInt(attrsOf(item).start, 1, 10_000, 1) }, content: children() }),
+  tableHeader: tableCellNode("tableHeader"),
+  tableCell: tableCellNode("tableCell"),
+  image: imageNode,
+  imageBanner: imageBannerNode,
+  youtube: youtubeNode,
+  horizontalRule: () => ({ type: "horizontalRule" }),
+  hardBreak: () => ({ type: "hardBreak" }),
+};
+
 /** Làm sạch tài liệu; ném lỗi (thông báo tiếng Việt) khi có thành phần không được phép. */
 export function sanitizeRichDocument(input: unknown): RichDocument {
   const state = { nodes: 0, text: 0 };
@@ -81,6 +131,15 @@ export function sanitizeRichDocument(input: unknown): RichDocument {
     throw new RichTextError(`Định dạng chữ "${String(item.type)}" chưa được hỗ trợ.`);
   }
 
+  function textNode(item: Record<string, unknown>): RichNode {
+    const text = typeof item.text === "string" ? item.text : "";
+    if (!text || text.length > limits.textNode) throw new RichTextError("Đoạn chữ trống hoặc quá dài.");
+    state.text += text.length;
+    if (state.text > limits.textLength) throw new RichTextError("Nội dung quá dài.");
+    const marks = Array.isArray(item.marks) ? item.marks.map(mark).filter((entry): entry is RichMark => entry !== null) : [];
+    return marks.length ? { type: "text", text, marks } : { type: "text", text };
+  }
+
   function node(value: unknown, depth: number, inBanner = false): RichNode {
     if (depth > limits.depth) throw new RichTextError("Nội dung lồng nhau quá sâu.");
     if (++state.nodes > limits.nodes) throw new RichTextError("Nội dung quá dài.");
@@ -88,43 +147,9 @@ export function sanitizeRichDocument(input: unknown): RichDocument {
     const type = item.type;
     if (inBanner && !bannerChildren.has(String(type))) throw new RichTextError("Khối ảnh nền chỉ chứa tiêu đề, đoạn văn và danh sách.");
     const children = (banner = inBanner) => Array.isArray(item.content) ? item.content.map((child) => node(child, depth + 1, banner)) : undefined;
-
-    if (type === "text") {
-      const text = typeof item.text === "string" ? item.text : "";
-      if (!text || text.length > limits.textNode) throw new RichTextError("Đoạn chữ trống hoặc quá dài.");
-      state.text += text.length;
-      if (state.text > limits.textLength) throw new RichTextError("Nội dung quá dài.");
-      const marks = Array.isArray(item.marks) ? item.marks.map(mark).filter((entry): entry is RichMark => entry !== null) : [];
-      return marks.length ? { type, text, marks } : { type, text };
-    }
-    if (type === "heading") {
-      const attrs = record(item.attrs ?? {});
-      return { type, attrs: { level: clampInt(attrs.level, 2, 4, 2) as 2 | 3 | 4 }, content: children() };
-    }
-    if (type === "orderedList") return { type, attrs: { start: clampInt(record(item.attrs ?? {}).start, 1, 10_000, 1) }, content: children() };
-    if (type === "tableHeader" || type === "tableCell") {
-      const attrs = record(item.attrs ?? {});
-      return { type, attrs: { colspan: clampInt(attrs.colspan, 1, 20, 1), rowspan: clampInt(attrs.rowspan, 1, 50, 1) }, content: children() };
-    }
-    if (type === "image") {
-      const attrs = record(item.attrs ?? {});
-      const src = typeof attrs.src === "string" ? attrs.src.trim() : "";
-      if (!mediaSrc.test(src)) throw new RichTextError("Ảnh trong nội dung phải nằm trong Thư viện media.");
-      return { type, attrs: { src, alt: cleanText(attrs.alt, 500), title: cleanText(attrs.title, 500), width: clampInt(attrs.width, imageWidthLimits.min, imageWidthLimits.max, legacyImageWidths[String(attrs.size)] ?? 100), align: pick(imageAligns, attrs.align, "center") } };
-    }
-    if (type === "imageBanner") {
-      const attrs = record(item.attrs ?? {});
-      const src = typeof attrs.src === "string" ? attrs.src.trim() : "";
-      if (!mediaSrc.test(src)) throw new RichTextError("Ảnh nền phải nằm trong Thư viện media.");
-      const opacity = typeof attrs.opacity === "number" && Number.isFinite(attrs.opacity) ? clampInt(Math.round(attrs.opacity), bannerOpacityLimits.min, bannerOpacityLimits.max, bannerOverlayDefaults.dark) : null;
-      return { type, attrs: { src, overlay: pick(bannerOverlays, attrs.overlay, "dark"), height: pick(bannerHeights, attrs.height, "medium"), ...(opacity === null ? {} : { opacity }) }, content: children(true) };
-    }
-    if (type === "youtube") {
-      const attrs = record(item.attrs ?? {});
-      if (!isYoutubeVideoId(attrs.videoId)) throw new RichTextError("Video trong nội dung phải là link YouTube hợp lệ.");
-      return { type, attrs: { videoId: attrs.videoId, caption: cleanText(attrs.caption, 500), width: clampInt(attrs.width, videoWidthLimits.min, videoWidthLimits.max, 100) } };
-    }
-    if (type === "horizontalRule" || type === "hardBreak") return { type };
+    if (type === "text") return textNode(item);
+    const builder = typeof type === "string" && Object.hasOwn(nodeBuilders, type) ? nodeBuilders[type] : undefined;
+    if (builder) return builder(item, children);
     if (typeof type === "string" && containers.has(type)) return { type, content: children() } as RichNode;
     throw new RichTextError(`Thành phần "${String(type)}" chưa được hỗ trợ trong nội dung.`);
   }

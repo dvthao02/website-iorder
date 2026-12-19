@@ -217,46 +217,77 @@ function placeholderProblem(source: string, value: string) {
   return `Bản dịch phải giữ đúng các biến ${expected.length ? expected.map((name) => `{${name}}`).join(", ") : "(không có biến)"} của câu gốc.`;
 }
 
-async function planImport(localeCode: TranslationLocale, file: { name: string; bytes: Buffer; sheetName?: string }, overwrite: boolean) {
+type ImportFile = { name: string; bytes: Buffer; sheetName?: string };
+type SourceUnits = Awaited<ReturnType<typeof collectSourceUnits>>;
+type ImportCounts = { create: number; update: number; unchanged: number; kept: number; empty: number; stale: number; invalid: number };
+type PlanContext = {
+  addProblem: (key: string, source: string, message: string, skipped: boolean) => void;
+  counts: ImportCounts;
+  existing: Map<string, StoredTranslation>;
+  overwrite: boolean;
+  planned: PlannedRow[];
+  samples: TranslationImportPlan["samples"];
+};
+
+// Đọc bảng và tìm cột khóa/cột bản dịch của ngôn ngữ; file sai mẫu thì báo lỗi ngay.
+function readImportTable(localeCode: TranslationLocale, file: ImportFile) {
   const locale = findTranslationLocale(localeCode);
   if (!locale) throw new TabularFileError("Ngôn ngữ không hợp lệ.");
   const table = readTable(file, translationImportLimits);
   if (table.length < 2) throw new TabularFileError("File chưa có dòng dữ liệu nào. Hãy xuất file mẫu rồi điền bản dịch vào cột ngôn ngữ.");
   const { keyColumn, valueColumn } = findColumns(table[0], locale);
   if (table[0].length <= Math.max(keyColumn, valueColumn)) throw new TabularFileError("File thiếu cột bản dịch. Hãy dùng đúng file mẫu đã xuất (có các cột Khóa, Tiếng Việt và cột bản dịch của ngôn ngữ này).");
+  return { table, keyColumn, valueColumn };
+}
+
+// Dòng không nhập: "blank" là dòng trống ở cuối bảng (không đếm), còn lại là nhóm đếm của dòng bị bỏ qua; null là dòng dùng được.
+function rowRejection(key: string, value: string, units: SourceUnits, seen: Set<string>): "blank" | "invalid" | "empty" | "stale" | null {
+  if (!key && !value) return "blank";
+  if (!(/^[0-9a-f]{16}$/.test(key) || uiStoredKeyPattern.test(key)) || value.length > maxValueLength) return "invalid";
+  if (!value) return "empty";
+  if (!units.get(key)) return "stale";
+  if (seen.has(key)) return "invalid";
+  seen.add(key);
+  if (isUiKey(key) && !isUiMessageKey(key.slice(uiKeyPrefix.length))) return "stale";
+  return null;
+}
+
+function planRow(key: string, value: string, unit: SourceUnit, context: PlanContext) {
+  const { addProblem, counts, existing, overwrite, planned, samples } = context;
+  // Chữ cố định có biến {ten}: thiếu/thừa biến thì bỏ qua dòng (nhập vào sẽ làm hỏng câu trên website).
+  const placeholder = isUiKey(key) ? placeholderProblem(unit.text, value) : null;
+  if (placeholder) { counts.invalid += 1; addProblem(key, unit.text, placeholder, true); return; }
+  if (value.length > unit.text.length * longRatio + longSlack) addProblem(key, unit.text, `Bản dịch dài ${value.length} ký tự, gấp hơn ${longRatio} lần câu gốc (${unit.text.length}); có thể làm vỡ giao diện.`, false);
+  const before = currentValue(existing.get(key), unit);
+  if (before === value) { counts.unchanged += 1; return; }
+  // Bản dịch cũ của một câu gốc đã được sửa không còn hiệu lực: coi như chưa có, ghi đè không cần bật tùy chọn.
+  const hasOld = existing.has(key) && before !== undefined;
+  const status = !hasOld ? "create" : overwrite ? "update" : "kept";
+  counts[status] += 1;
+  if (samples.length < sampleLimit) samples.push({ key, source: unit.text, before: before ?? "", after: value, status });
+  if (status !== "kept") planned.push({ key, text: unit.text, value, status });
+}
+
+async function planImport(localeCode: TranslationLocale, file: ImportFile, overwrite: boolean) {
+  const { table, keyColumn, valueColumn } = readImportTable(localeCode, file);
 
   const [units, stored] = await Promise.all([collectSourceUnits(), listTranslations(localeCode)]);
   const existing = new Map(stored.map((row) => [row.sourceKey, row]));
-  const counts = { create: 0, update: 0, unchanged: 0, kept: 0, empty: 0, stale: 0, invalid: 0 };
+  const counts: ImportCounts = { create: 0, update: 0, unchanged: 0, kept: 0, empty: 0, stale: 0, invalid: 0 };
   const samples: TranslationImportPlan["samples"] = [];
   const problems: TranslationImportPlan["problems"] = [];
   const planned: PlannedRow[] = [];
   const seen = new Set<string>();
   const addProblem = (key: string, source: string, message: string, skipped: boolean) => { if (problems.length < problemLimit) problems.push({ key, source, message, skipped }); };
+  const context: PlanContext = { addProblem, counts, existing, overwrite, planned, samples };
 
   for (const row of table.slice(1)) {
     const key = normalizeKey(cleanCell(row[keyColumn]));
     const value = cleanCell(row[valueColumn]);
-    if (!key && !value) continue; // dòng trống ở cuối bảng
-    if (!(/^[0-9a-f]{16}$/.test(key) || uiStoredKeyPattern.test(key)) || value.length > maxValueLength) { counts.invalid += 1; continue; }
-    if (!value) { counts.empty += 1; continue; }
-    const unit = units.get(key);
-    if (!unit) { counts.stale += 1; continue; }
-    if (seen.has(key)) { counts.invalid += 1; continue; }
-    seen.add(key);
-    if (isUiKey(key) && !isUiMessageKey(key.slice(uiKeyPrefix.length))) { counts.stale += 1; continue; }
-    // Chữ cố định có biến {ten}: thiếu/thừa biến thì bỏ qua dòng (nhập vào sẽ làm hỏng câu trên website).
-    const placeholder = isUiKey(key) ? placeholderProblem(unit.text, value) : null;
-    if (placeholder) { counts.invalid += 1; addProblem(key, unit.text, placeholder, true); continue; }
-    if (value.length > unit.text.length * longRatio + longSlack) addProblem(key, unit.text, `Bản dịch dài ${value.length} ký tự, gấp hơn ${longRatio} lần câu gốc (${unit.text.length}); có thể làm vỡ giao diện.`, false);
-    const before = currentValue(existing.get(key), unit);
-    if (before === value) { counts.unchanged += 1; continue; }
-    // Bản dịch cũ của một câu gốc đã được sửa không còn hiệu lực: coi như chưa có, ghi đè không cần bật tùy chọn.
-    const hasOld = existing.has(key) && before !== undefined;
-    const status = !hasOld ? "create" : overwrite ? "update" : "kept";
-    counts[status] += 1;
-    if (samples.length < sampleLimit) samples.push({ key, source: unit.text, before: before ?? "", after: value, status });
-    if (status !== "kept") planned.push({ key, text: unit.text, value, status });
+    const rejection = rowRejection(key, value, units, seen);
+    if (rejection === "blank") continue;
+    if (rejection) { counts[rejection] += 1; continue; }
+    planRow(key, value, units.get(key)!, context);
   }
   const plan: TranslationImportPlan = { locale: localeCode, total: table.length - 1, counts, samples, problems };
   return { plan, planned };

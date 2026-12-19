@@ -78,34 +78,61 @@ export function listCmsUsers(database = getDb()) {
     .groupBy(users.id)
     .orderBy(asc(users.username), asc(users.id));
 }
-export async function writeCmsUser(id: string | null, values: { username: string; email: string | null; fullName: string; role: string; status: "active" | "disabled"; passwordHash?: string }, actorId: string, database = getDb()) {
+type ActorAccess = Awaited<ReturnType<typeof loadActorAccess>>;
+type CmsUserRow = typeof users.$inferSelect;
+type CmsUserValues = { username: string; email: string | null; fullName: string; role: string; status: "active" | "disabled"; passwordHash?: string };
+
+async function lockedUser(tx: ReadTransaction, id: string | null): Promise<CmsUserRow | undefined> {
+  if (!id) return undefined;
+  const [before] = await tx.select().from(users).where(and(eq(users.id, id), isNull(users.deletedAt))).for("update");
+  return before;
+}
+
+async function roleIdsOf(tx: ReadTransaction, user: CmsUserRow | undefined) {
+  if (!user) return [];
+  return (await tx.select({ roleId: userRoles.roleId }).from(userRoles).where(eq(userRoles.userId, user.id))).map(row => row.roleId);
+}
+
+// Kiểm tra quyền sửa tài khoản; trả về tài khoản đó trước khi sửa có là Super Admin không.
+async function assertCanWriteUser(tx: ReadTransaction, access: ActorAccess, change: { id: string | null; actorId: string; status: CmsUserValues["status"]; targetRoleId: string; beforeRoleIds: string[] }) {
+  const { id, actorId, status, targetRoleId, beforeRoleIds } = change;
+  const wasSuperAdmin = beforeRoleIds.includes(access.superRoleId);
+  const roleChanged = !beforeRoleIds.includes(targetRoleId) || beforeRoleIds.length !== 1;
+  if (id === actorId && (roleChanged || status !== "active")) throw accessErrors.self();
+  if (!access.isSuperAdmin && (wasSuperAdmin || targetRoleId === access.superRoleId)) throw accessErrors.superAdminOnly();
+  if (roleChanged) assertCanGrant(access, await rolePermissionCodes(tx, targetRoleId));
+  // Đổi mật khẩu/email/trạng thái hay hạ role đều là nắm quyền của tài khoản đó, nên quyền hiện có của nó phải nằm trong quyền của người sửa.
+  if (!access.isSuperAdmin) {
+    for (const roleId of beforeRoleIds) {
+      if ((await rolePermissionCodes(tx, roleId)).some(code => !access.permissions.has(code))) throw accessErrors.outranked();
+    }
+  }
+  return wasSuperAdmin;
+}
+
+// Hạ quyền hoặc khóa một Super Admin đang hoạt động: phải còn ít nhất một Super Admin khác đang hoạt động.
+async function assertAdministratorRemainsAfter(tx: ReadTransaction, access: ActorAccess, before: CmsUserRow | undefined, wasSuperAdmin: boolean, targetRoleId: string, status: CmsUserValues["status"]) {
+  if (before?.status !== "active" || !wasSuperAdmin) return;
+  if (targetRoleId === access.superRoleId && status === "active") return;
+  const [count] = await tx.select({ total: sql<number>`count(*)::int` }).from(users)
+    .innerJoin(userRoles, eq(userRoles.userId, users.id))
+    .where(and(eq(users.status, "active"), isNull(users.deletedAt), eq(userRoles.roleId, access.superRoleId)));
+  assertActiveAdministratorRemains(true, false, count?.total ?? 0);
+}
+
+export async function writeCmsUser(id: string | null, values: CmsUserValues, actorId: string, database = getDb()) {
   return database.transaction(async tx => {
     // loadActorAccess khóa dòng role Super Admin: kiểm tra quyền, đếm admin và ghi không bị transaction khác chen vào.
     const access = await loadActorAccess(tx, actorId);
     requireActorPermission(access, id ? "users.update" : "users.create");
     const [targetRole] = await tx.select({ id: roles.id }).from(roles).where(eq(roles.code, values.role)).limit(1);
     if (!targetRole) throw accessErrors.roleNotFound();
-    const [before] = id ? await tx.select().from(users).where(and(eq(users.id, id), isNull(users.deletedAt))).for("update") : [];
+    const before = await lockedUser(tx, id);
     // Tài khoản ẩn chỉ chính nó sửa được; người khác coi như không có tài khoản đó.
     if (id && (!before || (before.isHidden && before.id !== actorId))) return undefined;
-    const beforeRoleIds = before ? (await tx.select({ roleId: userRoles.roleId }).from(userRoles).where(eq(userRoles.userId, before.id))).map(row => row.roleId) : [];
-    const wasSuperAdmin = beforeRoleIds.includes(access.superRoleId);
-    const roleChanged = !beforeRoleIds.includes(targetRole.id) || beforeRoleIds.length !== 1;
-    if (id === actorId && (roleChanged || values.status !== "active")) throw accessErrors.self();
-    if (!access.isSuperAdmin && (wasSuperAdmin || targetRole.id === access.superRoleId)) throw accessErrors.superAdminOnly();
-    if (roleChanged) assertCanGrant(access, await rolePermissionCodes(tx, targetRole.id));
-    // Đổi mật khẩu/email/trạng thái hay hạ role đều là nắm quyền của tài khoản đó, nên quyền hiện có của nó phải nằm trong quyền của người sửa.
-    if (!access.isSuperAdmin) {
-      for (const roleId of beforeRoleIds) {
-        if ((await rolePermissionCodes(tx, roleId)).some(code => !access.permissions.has(code))) throw accessErrors.outranked();
-      }
-    }
-    if (before?.status === "active" && wasSuperAdmin && (targetRole.id !== access.superRoleId || values.status !== "active")) {
-      const [count] = await tx.select({ total: sql<number>`count(*)::int` }).from(users)
-        .innerJoin(userRoles, eq(userRoles.userId, users.id))
-        .where(and(eq(users.status, "active"), isNull(users.deletedAt), eq(userRoles.roleId, access.superRoleId)));
-      assertActiveAdministratorRemains(true, false, count?.total ?? 0);
-    }
+    const beforeRoleIds = await roleIdsOf(tx, before);
+    const wasSuperAdmin = await assertCanWriteUser(tx, access, { id, actorId, status: values.status, targetRoleId: targetRole.id, beforeRoleIds });
+    await assertAdministratorRemainsAfter(tx, access, before, wasSuperAdmin, targetRole.id, values.status);
     const { passwordHash, role, ...userValues } = values;
     const [saved] = id
       ? await tx.update(users).set({ ...userValues, ...(passwordHash ? { passwordHash } : {}), updatedAt: new Date() }).where(eq(users.id, id)).returning()

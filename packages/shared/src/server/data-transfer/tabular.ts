@@ -34,11 +34,16 @@ export function buildCsv(headers: readonly string[], rows: readonly TabularCell[
   return `\uFEFF${lines.join("\r\n")}\r\n`;
 }
 
+// Dấu phân cách theo dòng đầu: nhiều dấu chấm phẩy hơn dấu phẩy thì là ";".
+function csvDelimiter(text: string) {
+  const firstLine = text.slice(0, text.search(/\r?\n|$/));
+  return (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ";" : ",";
+}
+
 /** Đọc CSV (dấu phẩy hoặc chấm phẩy — Excel tiếng Việt lưu bằng ";"), có ô trong ngoặc kép nhiều dòng. */
 export function parseCsv(input: string): string[][] {
   const text = input.replace(/^\uFEFF/, "");
-  const firstLine = text.slice(0, text.search(/\r?\n|$/));
-  const delimiter = (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ";" : ",";
+  const delimiter = csvDelimiter(text);
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
@@ -156,6 +161,42 @@ export function listTableSheets(file: { name: string; bytes: Buffer }): string[]
   return sheets.map((sheet) => sheet.name);
 }
 
+function selectedSheet(sheets: { name: string; id: string }[], sheetName: string | undefined) {
+  const selected = sheetName === undefined ? sheets[0] : sheets.find((sheet) => sheet.name === sheetName);
+  if (!selected) throw new TabularFileError(sheets.length ? "Không tìm thấy sheet đã chọn trong file Excel." : "Không đọc được danh sách sheet trong file Excel (định dạng lạ). Hãy mở file bằng Excel rồi Lưu thành .xlsx, hoặc dùng file CSV.");
+  return selected;
+}
+
+// Đường dẫn tệp của sheet theo quan hệ trong workbook (Id và Target có thể đứng theo thứ tự bất kỳ).
+function sheetPathOf(rels: string, sheetId: string) {
+  const target = sheetId ? new RegExp(`<Relationship\\b[^>]*Id="${sheetId}"[^>]*Target="([^"]+)"`).exec(rels)?.[1] ?? new RegExp(`<Relationship\\b[^>]*Target="([^"]+)"[^>]*Id="${sheetId}"`).exec(rels)?.[1] : undefined;
+  if (!target) return "xl/worksheets/sheet1.xml";
+  return (target.startsWith("/") ? target.slice(1) : `xl/${target}`).replace(/\/\.\//g, "/");
+}
+
+function cellValue(type: string | undefined, raw: string | undefined, body: string, shared: string[]) {
+  if (type === "s") return shared[Number(raw)] ?? "";
+  if (type === "inlineStr") return textOf(body);
+  if (type === "b") return raw === "1" ? "TRUE" : "FALSE";
+  return raw === undefined ? "" : decodeXml(raw);
+}
+
+// Ô trống ở giữa không được ghi trong XML: đặt ô theo cột trong mã ô (A1, C1…), chèn chuỗi rỗng vào chỗ thiếu.
+function rowCells(rowXml: string, shared: string[]) {
+  const cells: string[] = [];
+  for (const cellMatch of rowXml.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+    const cellAttributes = cellMatch[1];
+    const body = cellMatch[2] ?? "";
+    const ref = /\br="([A-Z]+\d+)"/.exec(cellAttributes)?.[1];
+    const type = /\bt="([^"]+)"/.exec(cellAttributes)?.[1];
+    const raw = /<v>([\s\S]*?)<\/v>/.exec(body)?.[1];
+    const index = ref ? columnIndex(ref) : cells.length;
+    while (cells.length < index) cells.push("");
+    cells[index] = cellValue(type, raw, body, shared);
+  }
+  return cells;
+}
+
 /** Đọc sheet được chọn của .xlsx thành bảng chữ. */
 export function readXlsx(buffer: Buffer, sheetName?: string, maxRows = maxImportRows): string[][] {
   const entries = zipEntries(buffer);
@@ -163,14 +204,8 @@ export function readXlsx(buffer: Buffer, sheetName?: string, maxRows = maxImport
   const read = (name: string) => { const entry = entries.get(name); return entry ? readZipEntry(buffer, entry, budget) : undefined; };
   const workbook = read("xl/workbook.xml");
   if (!workbook) throw new TabularFileError("File .xlsx không có workbook.");
-  const sheets = workbookSheets(workbook);
-  const selected = sheetName === undefined ? sheets[0] : sheets.find((sheet) => sheet.name === sheetName);
-  if (!selected) throw new TabularFileError(sheets.length ? "Không tìm thấy sheet đã chọn trong file Excel." : "Không đọc được danh sách sheet trong file Excel (định dạng lạ). Hãy mở file bằng Excel rồi Lưu thành .xlsx, hoặc dùng file CSV.");
-  const firstSheetId = selected.id;
-  const rels = read("xl/_rels/workbook.xml.rels") ?? "";
-  const target = firstSheetId ? new RegExp(`<Relationship\\b[^>]*Id="${firstSheetId}"[^>]*Target="([^"]+)"`).exec(rels)?.[1] ?? new RegExp(`<Relationship\\b[^>]*Target="([^"]+)"[^>]*Id="${firstSheetId}"`).exec(rels)?.[1] : undefined;
-  const sheetPath = target ? (target.startsWith("/") ? target.slice(1) : `xl/${target}`).replace(/\/\.\//g, "/") : "xl/worksheets/sheet1.xml";
-  const sheet = read(sheetPath);
+  const selected = selectedSheet(workbookSheets(workbook), sheetName);
+  const sheet = read(sheetPathOf(read("xl/_rels/workbook.xml.rels") ?? "", selected.id));
   if (!sheet) throw new TabularFileError("Không đọc được sheet đã chọn trong file .xlsx.");
   const sharedXml = read("xl/sharedStrings.xml");
   const shared = sharedXml ? [...sharedXml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map((match) => textOf(match[1])) : [];
@@ -180,21 +215,7 @@ export function readXlsx(buffer: Buffer, sheetName?: string, maxRows = maxImport
     const attributes = rowMatch[1] ?? rowMatch[3] ?? "";
     const rowNumber = Number(/\br="(\d+)"/.exec(attributes)?.[1] ?? rows.length + 1);
     if (rowNumber > maxRows + 1) throw new TabularFileError(`File có quá ${maxRows} dòng dữ liệu; hãy chia nhỏ file.`);
-    const cells: string[] = [];
-    for (const cellMatch of (rowMatch[2] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const cellAttributes = cellMatch[1];
-      const body = cellMatch[2] ?? "";
-      const ref = /\br="([A-Z]+\d+)"/.exec(cellAttributes)?.[1];
-      const type = /\bt="([^"]+)"/.exec(cellAttributes)?.[1];
-      const raw = /<v>([\s\S]*?)<\/v>/.exec(body)?.[1];
-      const value = type === "s" ? shared[Number(raw)] ?? ""
-        : type === "inlineStr" ? textOf(body)
-        : type === "b" ? (raw === "1" ? "TRUE" : "FALSE")
-        : raw === undefined ? "" : decodeXml(raw);
-      const index = ref ? columnIndex(ref) : cells.length;
-      while (cells.length < index) cells.push("");
-      cells[index] = value;
-    }
+    const cells = rowCells(rowMatch[2] ?? "", shared);
     while (rows.length < rowNumber - 1) rows.push([]);
     rows[rowNumber - 1] = cells;
   }

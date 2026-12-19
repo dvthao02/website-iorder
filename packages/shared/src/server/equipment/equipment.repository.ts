@@ -90,6 +90,19 @@ export function saveEquipmentGroup(id: string | null, values: EquipmentGroupInpu
     return row.id;
   });
 }
+type EquipmentRow = typeof salesEquipment.$inferSelect;
+
+// Bản ghi sẽ lưu: trường không gửi lên (SEO, khối, bố cục trang, tình trạng hàng) giữ giá trị đang có.
+function equipmentRowData(values: EquipmentInput, before: EquipmentRow | undefined, draftVersion: number) {
+  return { ...values, seo: contentSeoSchema.parse(values.seo ?? before?.seo ?? {}), blocks: values.blocks === undefined ? equipmentInputSchema.shape.blocks.parse(before?.blocks ?? null) : values.blocks, pageLayout: values.pageLayout === undefined ? equipmentInputSchema.shape.pageLayout.parse(before?.pageLayout ?? null) : values.pageLayout, availability: values.availability ?? before?.availability ?? "in_stock", draftVersion, publishedAt: equipmentPublishedAt(values, before, new Date()) };
+}
+
+// Đường dẫn công khai trước/sau khi lưu, để tự tạo chuyển hướng khi đổi slug của thiết bị đã xuất bản.
+function equipmentPathChange(before: EquipmentRow | undefined, row: EquipmentRow) {
+  return contentPathChange(before && { status: before.status, scheduledAt: before.scheduledAt, path: equipmentPublicPath(before.slug) }, { status: row.status, scheduledAt: row.scheduledAt, path: equipmentPublicPath(row.slug) });
+}
+
+
 export function saveEquipment(id: string | null, values: EquipmentInput, userId: string, changeNote = "Lưu thiết bị từ CMS", expectedVersion?: number, database = getDb()) {
   return database.transaction(async tx => {
     // Đồng bộ với khóa FOR UPDATE khi xóa nhóm; FK không ngăn soft-delete.
@@ -100,10 +113,10 @@ export function saveEquipment(id: string | null, values: EquipmentInput, userId:
     if (id && !before) return undefined;
     if (before) assertEquipmentVersion(before.draftVersion, expectedVersion);
     const draftVersion = (before?.draftVersion ?? 0) + 1;
-    const data = { ...values, seo: contentSeoSchema.parse(values.seo ?? before?.seo ?? {}), blocks: values.blocks === undefined ? equipmentInputSchema.shape.blocks.parse(before?.blocks ?? null) : values.blocks, pageLayout: values.pageLayout === undefined ? equipmentInputSchema.shape.pageLayout.parse(before?.pageLayout ?? null) : values.pageLayout, availability: values.availability ?? before?.availability ?? "in_stock", draftVersion, publishedAt: equipmentPublishedAt(values, before, new Date()) };
+    const data = equipmentRowData(values, before, draftVersion);
     const [row] = id ? await tx.update(salesEquipment).set({ ...data, updatedAt: new Date() }).where(eq(salesEquipment.id, id)).returning()
       : await tx.insert(salesEquipment).values(data).returning();
-    const pathChange = contentPathChange(before && { status: before.status, scheduledAt: before.scheduledAt, path: equipmentPublicPath(before.slug) }, { status: row.status, scheduledAt: row.scheduledAt, path: equipmentPublicPath(row.slug) });
+    const pathChange = equipmentPathChange(before, row);
     await applyContentPathChange(tx, pathChange, userId, { kind: "equipment", id: row.id });
     await tx.insert(salesEquipmentRevisions).values({ salesEquipmentId: row.id, editorId: userId, versionNumber: draftVersion, snapshot: data, changeNote });
     await tx.insert(auditLogs).values({ userId, action: id ? "equipment.update" : "equipment.create", entityType: "equipment", entityId: row.id, beforeData: before ?? null, afterData: data });

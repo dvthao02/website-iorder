@@ -86,6 +86,115 @@ export type SkippedContent = { kind: "page" | "post" | "offering" | "equipment";
 // Lọc nhanh ở SQL trước khi duyệt JSON bằng mã: chỉ lấy dòng có chứa chính đường dẫn cũ.
 const mentions = (column: unknown, path: string) => sql`strpos(${column}::text, ${path}) > 0`;
 
+type LinkScan = { tx: DbTransaction; move: LinkMove; prepared: PreparedMove; now: Date; skipped: (kind: SkippedContent["kind"]) => string | null };
+
+// Menu: chỉ mục "URL tùy chỉnh"; mục liên kết tới nội dung tự theo đường dẫn hiện tại của nội dung đó.
+async function rewriteMenuLinks({ tx, move, prepared, now }: LinkScan): Promise<LinkUpdatePlace> {
+  const rows = await tx.select({ id: menuItems.id, menuId: menuItems.menuId, url: menuItems.url }).from(menuItems).where(and(eq(menuItems.linkType, "custom"), sql`strpos(${menuItems.url}, ${move.from}) = 1`));
+  const menuIds = new Set<string>();
+  let items = 0;
+  for (const row of rows) {
+    const url = rewritePrepared(row.url, prepared);
+    if (url === null) continue;
+    await tx.update(menuItems).set({ url, updatedAt: now }).where(eq(menuItems.id, row.id));
+    menuIds.add(row.menuId);
+    items += 1;
+  }
+  if (menuIds.size) await tx.update(menus).set({ version: sql`${menus.version} + 1`, updatedAt: now }).where(inArray(menus.id, [...menuIds]));
+  return { label: "Menu", items, links: items };
+}
+
+// Trang website: khối nằm ở bảng riêng, phiên bản nằm ở trang.
+async function rewritePageLinks({ tx, move, now, skipped }: LinkScan): Promise<LinkUpdatePlace> {
+  const skipId = skipped("page");
+  const rows = await tx.select({ id: pageBlocks.id, pageId: pageBlocks.pageId, data: pageBlocks.data }).from(pageBlocks).innerJoin(pages, eq(pages.id, pageBlocks.pageId))
+    .where(and(isNull(pages.deletedAt), mentions(pageBlocks.data, move.from), ...(skipId ? [ne(pages.id, skipId)] : [])));
+  const pageIds = new Set<string>();
+  let links = 0;
+  for (const row of rows) {
+    const result = rewriteLinksInJson(row.data, move);
+    if (!result.links) continue;
+    await tx.update(pageBlocks).set({ data: result.value, updatedAt: now }).where(eq(pageBlocks.id, row.id));
+    pageIds.add(row.pageId);
+    links += result.links;
+  }
+  if (pageIds.size) await tx.update(pages).set({ draftVersion: sql`${pages.draftVersion} + 1`, updatedAt: now }).where(inArray(pages.id, [...pageIds]));
+  return { label: "Trang website", items: pageIds.size, links };
+}
+
+// Bài viết và hướng dẫn: nội dung soạn thảo + nút kêu gọi ở cuối bài.
+async function rewritePostLinks({ tx, move, prepared, now, skipped }: LinkScan): Promise<LinkUpdatePlace> {
+  const skipId = skipped("post");
+  const rows = await tx.select({ id: posts.id, content: posts.content, ctaUrl: posts.ctaUrl }).from(posts)
+    .where(and(isNull(posts.deletedAt), sql`(${mentions(posts.content, move.from)} or strpos(${posts.ctaUrl}, ${move.from}) = 1)`, ...(skipId ? [ne(posts.id, skipId)] : [])));
+  let items = 0;
+  let links = 0;
+  for (const row of rows) {
+    const content = rewriteLinksInJson(row.content, move);
+    const ctaUrl = row.ctaUrl === null ? null : rewritePrepared(row.ctaUrl, prepared);
+    const count = content.links + (ctaUrl === null ? 0 : 1);
+    if (!count) continue;
+    await tx.update(posts).set({ content: content.value, ctaUrl: ctaUrl ?? row.ctaUrl, draftVersion: sql`${posts.draftVersion} + 1`, updatedAt: now }).where(eq(posts.id, row.id));
+    items += 1;
+    links += count;
+  }
+  return { label: "Bài viết", items, links };
+}
+
+// Phần mềm / giải pháp / dịch vụ.
+async function rewriteOfferingLinks({ tx, move, now, skipped }: LinkScan): Promise<LinkUpdatePlace> {
+  const skipId = skipped("offering");
+  const rows = await tx.select({ id: offerings.id, content: offerings.content }).from(offerings)
+    .where(and(isNull(offerings.deletedAt), mentions(offerings.content, move.from), ...(skipId ? [ne(offerings.id, skipId)] : [])));
+  let items = 0;
+  let links = 0;
+  for (const row of rows) {
+    const content = rewriteLinksInJson(row.content, move);
+    if (!content.links) continue;
+    await tx.update(offerings).set({ content: content.value, draftVersion: sql`${offerings.draftVersion} + 1`, updatedAt: now }).where(eq(offerings.id, row.id));
+    items += 1;
+    links += content.links;
+  }
+  return { label: "Phần mềm, giải pháp, dịch vụ", items, links };
+}
+
+// Thiết bị bán.
+async function rewriteEquipmentLinks({ tx, move, now, skipped }: LinkScan): Promise<LinkUpdatePlace> {
+  const skipId = skipped("equipment");
+  const rows = await tx.select({ id: salesEquipment.id, blocks: salesEquipment.blocks, pageLayout: salesEquipment.pageLayout }).from(salesEquipment)
+    .where(and(isNull(salesEquipment.deletedAt), sql`(${mentions(salesEquipment.blocks, move.from)} or ${mentions(salesEquipment.pageLayout, move.from)})`, ...(skipId ? [ne(salesEquipment.id, skipId)] : [])));
+  let items = 0;
+  let links = 0;
+  for (const row of rows) {
+    const blocks = rewriteLinksInJson(row.blocks, move);
+    const pageLayout = rewriteLinksInJson(row.pageLayout, move);
+    const count = blocks.links + pageLayout.links;
+    if (!count) continue;
+    await tx.update(salesEquipment).set({ blocks: blocks.value, pageLayout: pageLayout.value, draftVersion: sql`${salesEquipment.draftVersion} + 1`, updatedAt: now }).where(eq(salesEquipment.id, row.id));
+    items += 1;
+    links += count;
+  }
+  return { label: "Thiết bị", items, links };
+}
+
+// Cấu hình website (liên kết của quảng cáo, nội dung danh mục…); bỏ qua khóa hệ thống (lịch sử sao lưu, trạng thái chạy nền).
+async function rewriteSettingLinks({ tx, move, now }: LinkScan): Promise<LinkUpdatePlace> {
+  const rows = await tx.select({ id: siteSettings.id, value: siteSettings.value }).from(siteSettings).where(and(notLike(siteSettings.key, "system.%"), mentions(siteSettings.value, move.from)));
+  let items = 0;
+  let links = 0;
+  for (const row of rows) {
+    const value = rewriteLinksInJson(row.value, move);
+    if (!value.links) continue;
+    await tx.update(siteSettings).set({ value: value.value, version: sql`${siteSettings.version} + 1`, updatedAt: now }).where(eq(siteSettings.id, row.id));
+    items += 1;
+    links += value.links;
+  }
+  return { label: "Cấu hình website", items, links };
+}
+
+// Thứ tự quét cố định (cũng là thứ tự các dòng trong nhật ký hoạt động).
+const linkRewriters = [rewriteMenuLinks, rewritePageLinks, rewritePostLinks, rewriteOfferingLinks, rewriteEquipmentLinks, rewriteSettingLinks];
+
 /**
  * Đổi liên kết trỏ tới `move.from` thành `move.to` ở menu (mục URL tùy chỉnh), khối trang, bài viết, sản phẩm/giải pháp/dịch vụ,
  * thiết bị và cấu hình website. Chạy trong transaction của lần lưu chuyển hướng/nội dung nên cùng thành công hoặc cùng hoàn tác.
@@ -97,110 +206,9 @@ export async function rewriteInternalLinks(tx: DbTransaction, move: LinkMove, co
   const now = new Date();
   const places: LinkUpdatePlace[] = [];
   const skipped = (kind: SkippedContent["kind"]) => context.skip?.kind === kind ? context.skip.id : null;
-  const add = (label: string, items: number, links: number) => { if (items > 0) places.push({ label, items, links }); };
-
-  // Menu: chỉ mục "URL tùy chỉnh"; mục liên kết tới nội dung tự theo đường dẫn hiện tại của nội dung đó.
-  {
-    const rows = await tx.select({ id: menuItems.id, menuId: menuItems.menuId, url: menuItems.url }).from(menuItems).where(and(eq(menuItems.linkType, "custom"), sql`strpos(${menuItems.url}, ${move.from}) = 1`));
-    const menuIds = new Set<string>();
-    let items = 0;
-    for (const row of rows) {
-      const url = rewritePrepared(row.url, prepared);
-      if (url === null) continue;
-      await tx.update(menuItems).set({ url, updatedAt: now }).where(eq(menuItems.id, row.id));
-      menuIds.add(row.menuId);
-      items += 1;
-    }
-    if (menuIds.size) await tx.update(menus).set({ version: sql`${menus.version} + 1`, updatedAt: now }).where(inArray(menus.id, [...menuIds]));
-    add("Menu", items, items);
-  }
-
-  // Trang website: khối nằm ở bảng riêng, phiên bản nằm ở trang.
-  {
-    const skipId = skipped("page");
-    const rows = await tx.select({ id: pageBlocks.id, pageId: pageBlocks.pageId, data: pageBlocks.data }).from(pageBlocks).innerJoin(pages, eq(pages.id, pageBlocks.pageId))
-      .where(and(isNull(pages.deletedAt), mentions(pageBlocks.data, move.from), ...(skipId ? [ne(pages.id, skipId)] : [])));
-    const pageIds = new Set<string>();
-    let links = 0;
-    for (const row of rows) {
-      const result = rewriteLinksInJson(row.data, move);
-      if (!result.links) continue;
-      await tx.update(pageBlocks).set({ data: result.value, updatedAt: now }).where(eq(pageBlocks.id, row.id));
-      pageIds.add(row.pageId);
-      links += result.links;
-    }
-    if (pageIds.size) await tx.update(pages).set({ draftVersion: sql`${pages.draftVersion} + 1`, updatedAt: now }).where(inArray(pages.id, [...pageIds]));
-    add("Trang website", pageIds.size, links);
-  }
-
-  // Bài viết và hướng dẫn: nội dung soạn thảo + nút kêu gọi ở cuối bài.
-  {
-    const skipId = skipped("post");
-    const rows = await tx.select({ id: posts.id, content: posts.content, ctaUrl: posts.ctaUrl }).from(posts)
-      .where(and(isNull(posts.deletedAt), sql`(${mentions(posts.content, move.from)} or strpos(${posts.ctaUrl}, ${move.from}) = 1)`, ...(skipId ? [ne(posts.id, skipId)] : [])));
-    let items = 0;
-    let links = 0;
-    for (const row of rows) {
-      const content = rewriteLinksInJson(row.content, move);
-      const ctaUrl = row.ctaUrl === null ? null : rewritePrepared(row.ctaUrl, prepared);
-      const count = content.links + (ctaUrl === null ? 0 : 1);
-      if (!count) continue;
-      await tx.update(posts).set({ content: content.value, ctaUrl: ctaUrl ?? row.ctaUrl, draftVersion: sql`${posts.draftVersion} + 1`, updatedAt: now }).where(eq(posts.id, row.id));
-      items += 1;
-      links += count;
-    }
-    add("Bài viết", items, links);
-  }
-
-  // Phần mềm / giải pháp / dịch vụ.
-  {
-    const skipId = skipped("offering");
-    const rows = await tx.select({ id: offerings.id, content: offerings.content }).from(offerings)
-      .where(and(isNull(offerings.deletedAt), mentions(offerings.content, move.from), ...(skipId ? [ne(offerings.id, skipId)] : [])));
-    let items = 0;
-    let links = 0;
-    for (const row of rows) {
-      const content = rewriteLinksInJson(row.content, move);
-      if (!content.links) continue;
-      await tx.update(offerings).set({ content: content.value, draftVersion: sql`${offerings.draftVersion} + 1`, updatedAt: now }).where(eq(offerings.id, row.id));
-      items += 1;
-      links += content.links;
-    }
-    add("Phần mềm, giải pháp, dịch vụ", items, links);
-  }
-
-  // Thiết bị bán.
-  {
-    const skipId = skipped("equipment");
-    const rows = await tx.select({ id: salesEquipment.id, blocks: salesEquipment.blocks, pageLayout: salesEquipment.pageLayout }).from(salesEquipment)
-      .where(and(isNull(salesEquipment.deletedAt), sql`(${mentions(salesEquipment.blocks, move.from)} or ${mentions(salesEquipment.pageLayout, move.from)})`, ...(skipId ? [ne(salesEquipment.id, skipId)] : [])));
-    let items = 0;
-    let links = 0;
-    for (const row of rows) {
-      const blocks = rewriteLinksInJson(row.blocks, move);
-      const pageLayout = rewriteLinksInJson(row.pageLayout, move);
-      const count = blocks.links + pageLayout.links;
-      if (!count) continue;
-      await tx.update(salesEquipment).set({ blocks: blocks.value, pageLayout: pageLayout.value, draftVersion: sql`${salesEquipment.draftVersion} + 1`, updatedAt: now }).where(eq(salesEquipment.id, row.id));
-      items += 1;
-      links += count;
-    }
-    add("Thiết bị", items, links);
-  }
-
-  // Cấu hình website (liên kết của quảng cáo, nội dung danh mục…); bỏ qua khóa hệ thống (lịch sử sao lưu, trạng thái chạy nền).
-  {
-    const rows = await tx.select({ id: siteSettings.id, value: siteSettings.value }).from(siteSettings).where(and(notLike(siteSettings.key, "system.%"), mentions(siteSettings.value, move.from)));
-    let items = 0;
-    let links = 0;
-    for (const row of rows) {
-      const value = rewriteLinksInJson(row.value, move);
-      if (!value.links) continue;
-      await tx.update(siteSettings).set({ value: value.value, version: sql`${siteSettings.version} + 1`, updatedAt: now }).where(eq(siteSettings.id, row.id));
-      items += 1;
-      links += value.links;
-    }
-    add("Cấu hình website", items, links);
+  for (const rewrite of linkRewriters) {
+    const place = await rewrite({ tx, move, prepared, now, skipped });
+    if (place.items > 0) places.push(place);
   }
 
   const summary = { links: places.reduce((total, place) => total + place.links, 0), places };

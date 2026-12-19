@@ -25,6 +25,34 @@ function modelFromUserAgent(userAgent: string) {
   return android && !/^(k|mobile|tablet|wv|[a-z]{2}[-_][a-z]{2})$/i.test(android) ? android : null;
 }
 
+type UserAgentSummary = ReturnType<typeof summarizeUserAgent>;
+type DeviceFacts = { code: string | null; major: number; summary: UserAgentSummary & { os: string }; userAgent: string };
+
+const joinParts = (...parts: (string | null)[]) => parts.filter(Boolean).join(" · ");
+
+function androidDevice({ code, major, summary, userAgent }: DeviceFacts) {
+  const fallback = summary.device === "Máy tính bảng" ? "Máy tính bảng Android" : "Điện thoại Android";
+  const name = code ? androidModels[code.toUpperCase()] ?? `Android mã ${code}` : fallback;
+  // "Android 10; K" là số giả Chrome gửi cho mọi máy, không hiển thị như phiên bản thật.
+  const os = major ? `Android ${major}` : /Android 10; K\)/.test(userAgent) ? null : summary.os;
+  return joinParts(name, os, summary.browser);
+}
+
+// Windows 11 vẫn tự xưng "Windows NT 10.0"; chỉ client hints (nền tảng từ 13 trở lên) mới phân biệt được.
+function windowsName(major: number) {
+  if (major >= 13) return "Máy tính Windows 11";
+  return major > 0 ? "Máy tính Windows 10" : "Máy tính Windows";
+}
+
+// Theo hệ điều hành: tên máy (nếu biết), phiên bản hệ điều hành, trình duyệt.
+const deviceByOs: Array<[(os: string) => boolean, (facts: DeviceFacts) => string]> = [
+  [(os) => os.startsWith("Android"), androidDevice],
+  [(os) => os.startsWith("iOS"), ({ code, summary }) => joinParts((code && appleModels[code]) || "iPhone", summary.os, summary.browser)],
+  [(os) => os === "iPadOS", ({ summary }) => joinParts("iPad", summary.browser)],
+  [(os) => os === "macOS", ({ major, summary }) => joinParts("Mac", major ? `macOS ${major}` : "macOS", summary.browser)],
+  [(os) => os === "Windows", ({ major, summary }) => joinParts(windowsName(major), summary.browser)],
+];
+
 /**
  * `model` và `osVersion` do trình duyệt Chromium cung cấp qua User-Agent Client Hints (lượt ghi trước khi có tính năng này thì trống,
  * khi đó chỉ dựa vào user agent).
@@ -32,22 +60,9 @@ function modelFromUserAgent(userAgent: string) {
 export function describeVisitDevice(userAgent: string | null, model: string | null, osVersion: string | null) {
   const summary = summarizeUserAgent(userAgent);
   if (!userAgent || !summary.os) return summary.label;
-  const code = model || modelFromUserAgent(userAgent);
-  const major = osVersion ? Number.parseInt(osVersion, 10) : 0;
-  const join = (...parts: (string | null)[]) => parts.filter(Boolean).join(" · ");
-
-  if (summary.os.startsWith("Android")) {
-    const name = code ? androidModels[code.toUpperCase()] ?? `Android mã ${code}` : summary.device === "Máy tính bảng" ? "Máy tính bảng Android" : "Điện thoại Android";
-    // "Android 10; K" là số giả Chrome gửi cho mọi máy, không hiển thị như phiên bản thật.
-    const os = major ? `Android ${major}` : /Android 10; K\)/.test(userAgent) ? null : summary.os;
-    return join(name, os, summary.browser);
-  }
-  if (summary.os.startsWith("iOS")) return join((code && appleModels[code]) || "iPhone", summary.os, summary.browser);
-  if (summary.os === "iPadOS") return join("iPad", summary.browser);
-  if (summary.os === "macOS") return join("Mac", major ? `macOS ${major}` : "macOS", summary.browser);
-  // Windows 11 vẫn tự xưng "Windows NT 10.0"; chỉ client hints (nền tảng từ 13 trở lên) mới phân biệt được.
-  if (summary.os === "Windows") return join(major >= 13 ? "Máy tính Windows 11" : major > 0 ? "Máy tính Windows 10" : "Máy tính Windows", summary.browser);
-  return join(`${summary.device ?? "Máy tính"} ${summary.os}`, summary.browser);
+  const facts: DeviceFacts = { code: model || modelFromUserAgent(userAgent), major: osVersion ? Number.parseInt(osVersion, 10) : 0, summary: { ...summary, os: summary.os }, userAgent };
+  const describe = deviceByOs.find(([matches]) => matches(facts.summary.os))?.[1];
+  return describe ? describe(facts) : joinParts(`${summary.device ?? "Máy tính"} ${summary.os}`, summary.browser);
 }
 
 /** Mã máy có tên chứa từ khóa, để tìm "Xiaomi" hay "Galaxy S24" ra được lượt chỉ lưu mã máy. */

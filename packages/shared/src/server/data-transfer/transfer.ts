@@ -122,6 +122,132 @@ function zodMessages<TItem>(error: z.ZodError, fields: TransferField<TItem, unkn
   });
 }
 
+const nameKey = (value: unknown) => typeof value === "string" ? normalizeHeader(value) : "";
+const isBlank = (value: unknown) => value === undefined || value === null || value === "";
+
+/** Những gì mọi dòng dùng chung khi lập kế hoạch nhập: cột trong file, bản ghi đang có, khóa và tên đã gặp ở các dòng trước. */
+type RowPlanner<TItem extends TransferItem, TContext> = {
+  dataset: TransferDataset<TItem, TContext>;
+  columns: Map<string, number>;
+  slugField: TransferField<TItem, unknown>;
+  nameField: TransferField<TItem, unknown> | undefined;
+  keyOf: (key: string) => string;
+  bySlug: Map<string, TItem>;
+  byName: Map<string, TItem>;
+  seen: Map<string, number>;
+  seenNames: Map<string, number>;
+  can: (permission: string) => boolean;
+  context: TContext;
+};
+
+/** Đọc các ô của một dòng theo cột đã khớp. */
+function rowValues<TItem>(fields: TransferField<TItem, unknown>[], columns: Map<string, number>, cells: string[]) {
+  const errors: string[] = [];
+  const values: Record<string, unknown> = {};
+  for (const spec of fields) {
+    const column = columns.get(spec.key);
+    if (column === undefined) continue;
+    const parsed = spec.parse((cells[column] ?? "").trim());
+    // undefined = ô trống ở cột "giữ nguyên khi trống" (số, Có/Không, trạng thái): không đổi giá trị đang có.
+    if (!parsed.ok) errors.push(`Cột "${spec.header}": ${parsed.error}`);
+    else if (parsed.value !== undefined) values[spec.key] = parsed.value;
+  }
+  return { values, errors };
+}
+
+/** Khóa của dòng; trống thì tự tạo từ tên. */
+function rowSlug(values: Record<string, unknown>, slugKey: string, name: string) {
+  const slug = typeof values[slugKey] === "string" ? values[slugKey] as string : "";
+  return !slug && name ? toSlug(name) : slug;
+}
+
+function rowLabel<TItem extends TransferItem, TContext>({ nameField }: RowPlanner<TItem, TContext>, name: string, slug: string, existing: TItem | undefined, rowNumber: number) {
+  if (name) return name;
+  const existingName = existing && nameField ? display(nameField.format(nameField.get(existing))) : "";
+  return existingName || slug || `Dòng ${rowNumber}`;
+}
+
+/** Thiếu khóa, hoặc khóa trùng một dòng trước trong file; hợp lệ thì ghi nhớ khóa cho các dòng sau. */
+function slugError<TItem extends TransferItem, TContext>({ slugField, seen, keyOf }: RowPlanner<TItem, TContext>, slug: string, rowNumber: number) {
+  if (!slug) return `Thiếu "${slugField.header}" (hoặc tên để tự tạo).`;
+  const key = keyOf(slug);
+  if (seen.has(key)) return `Trùng "${slugField.header}" với dòng ${seen.get(key)}; mỗi bản ghi chỉ một dòng.`;
+  seen.set(key, rowNumber);
+  return undefined;
+}
+
+/** Bộ dữ liệu cấm trùng tên: tên trùng bản ghi khác đã có, hoặc trùng một dòng trước trong file. */
+function nameError<TItem extends TransferItem, TContext>({ dataset, nameField, byName, seenNames }: RowPlanner<TItem, TContext>, name: string, existing: TItem | undefined, rowNumber: number) {
+  if (!dataset.uniqueName || !nameField || !name) return undefined;
+  const key = nameKey(name);
+  const owner = byName.get(key);
+  const noun = nameField.header.toLocaleLowerCase("vi");
+  // Chỉ báo khi tên mới hoặc đổi tên: dữ liệu cũ đã trùng sẵn thì không chặn các dòng giữ nguyên.
+  const renamed = !existing || nameKey(nameField.get(existing)) !== key;
+  if (renamed && owner && owner !== existing) return `Trùng ${noun} với ${dataset.uniqueName} đã có (đường dẫn "${owner.slug}"). Cùng một ${dataset.uniqueName} thì ghi đường dẫn đó để cập nhật; khác thì đổi ${noun}.`;
+  if (seenNames.has(key)) return `Trùng ${noun} với dòng ${seenNames.get(key)}.`;
+  seenNames.set(key, rowNumber);
+  return undefined;
+}
+
+function missingOnCreate<TItem>(fields: TransferField<TItem, unknown>[], values: Record<string, unknown>, existing: TItem | undefined) {
+  if (existing) return [];
+  return fields.filter((spec) => spec.requiredOnCreate && isBlank(values[spec.key])).map((spec) => `Bản ghi mới cần cột "${spec.header}".`);
+}
+
+/** Cột có trong file mà giá trị khác bản ghi đang có (khóa của bản ghi đang có thì không tính). */
+function rowChanges<TItem>(fields: TransferField<TItem, unknown>[], slugField: TransferField<TItem, unknown>, values: Record<string, unknown>, existing: TItem | undefined) {
+  const changes: ImportChange[] = [];
+  for (const spec of fields) {
+    if (!(spec.key in values) || (spec === slugField && existing)) continue;
+    const after = display(spec.format(values[spec.key]));
+    const before = existing ? display(spec.format(spec.get(existing))) : "";
+    if (before !== after) changes.push({ field: spec.key, header: spec.header, before, after });
+  }
+  return changes;
+}
+
+/** Dựng giá trị cho service, kiểm schema và quyền; lỗi thêm vào `errors`. */
+function buildRowInput<TItem extends TransferItem, TContext>({ dataset, can, context }: RowPlanner<TItem, TContext>, values: Record<string, unknown>, existing: TItem | undefined, errors: string[]) {
+  let input: unknown;
+  const built = dataset.build(values, existing, context);
+  errors.push(...built.errors);
+  if (!built.errors.length) {
+    const parsed = dataset.schema.safeParse(built.input);
+    if (parsed.success) input = parsed.data;
+    else errors.push(...zodMessages(parsed.error, dataset.fields));
+  }
+  const needed = existing ? "update" : "create";
+  if (!can(`${dataset.module}.${needed}`)) errors.push(existing ? "Bạn không có quyền sửa mục này." : "Bạn không có quyền tạo mục mới.");
+  else if ((built.live.before || built.live.after) && !can(`${dataset.module}.publish`)) errors.push("Mục đang/sẽ hiện trên website: cần quyền xuất bản.");
+  return input;
+}
+
+function rowAction(errors: string[], existing: unknown, changes: ImportChange[]): ImportRow["action"] {
+  if (errors.length) return "error";
+  if (!existing) return "create";
+  return changes.length ? "update" : "unchanged";
+}
+
+function planRow<TItem extends TransferItem, TContext>(planner: RowPlanner<TItem, TContext>, cells: string[], rowNumber: number): PlannedRow<TItem> {
+  const { dataset, slugField, bySlug, keyOf } = planner;
+  const { values, errors } = rowValues(dataset.fields, planner.columns, cells);
+  const name = typeof values.name === "string" ? values.name : "";
+  const slug = rowSlug(values, slugField.key, name);
+  const existing = slug ? bySlug.get(keyOf(slug)) : undefined;
+  const label = rowLabel(planner, name, slug, existing, rowNumber);
+  const slugProblem = slugError(planner, slug, rowNumber);
+  if (slugProblem) errors.push(slugProblem);
+  values[slugField.key] = slug;
+  const nameProblem = nameError(planner, name, existing, rowNumber);
+  if (nameProblem) errors.push(nameProblem);
+  errors.push(...missingOnCreate(dataset.fields, values, existing));
+  const changes = rowChanges(dataset.fields, slugField, values, existing);
+  const input = !errors.length && (!existing || changes.length) ? buildRowInput(planner, values, existing, errors) : undefined;
+  const action = rowAction(errors, existing, changes);
+  return { row: rowNumber, slug, label, action, version: existing?.version ?? null, changes, errors, input: action === "create" || action === "update" ? input : undefined, existing };
+}
+
 export async function planImport<TItem extends TransferItem, TContext>(dataset: TransferDataset<TItem, TContext>, table: string[][], actor: CmsActor): Promise<{ plan: ImportPlan; rows: PlannedRow<TItem>[] }> {
   const [headerRow = [], ...body] = table;
   const { columns, ignored } = headerIndex(dataset.fields, headerRow);
@@ -134,73 +260,16 @@ export async function planImport<TItem extends TransferItem, TContext>(dataset: 
   const bySlug = new Map(items.map((item) => [keyOf(item.slug), item]));
   const seen = new Map<string, number>();
   const nameField = dataset.fields.find((spec) => spec.key === "name");
-  const nameKey = (value: unknown) => typeof value === "string" ? normalizeHeader(value) : "";
   // Tên đã có → bản ghi (chỉ khi bộ dữ liệu cấm trùng tên); tên trong file → số dòng đầu tiên.
   const byName = new Map(dataset.uniqueName && nameField ? items.map((item) => [nameKey(nameField.get(item)), item] as const).filter(([key]) => key) : []);
   const seenNames = new Map<string, number>();
   const can = (permission: string) => hasCmsPermission(actor, permission as CmsPermissionCode);
   const rows: PlannedRow<TItem>[] = [];
 
+  const planner: RowPlanner<TItem, TContext> = { dataset, columns, slugField, nameField, keyOf, bySlug, byName, seen, seenNames, can, context };
   body.forEach((cells, index) => {
     if (cells.every((cell) => !cell?.trim())) return;
-    const rowNumber = index + 2;
-    const errors: string[] = [];
-    const values: Record<string, unknown> = {};
-    for (const spec of dataset.fields) {
-      const column = columns.get(spec.key);
-      if (column === undefined) continue;
-      const parsed = spec.parse((cells[column] ?? "").trim());
-      // undefined = ô trống ở cột "giữ nguyên khi trống" (số, Có/Không, trạng thái): không đổi giá trị đang có.
-      if (parsed.ok) { if (parsed.value !== undefined) values[spec.key] = parsed.value; }
-      else errors.push(`Cột "${spec.header}": ${parsed.error}`);
-    }
-    const name = typeof values.name === "string" ? values.name : "";
-    let slug = typeof values[slugField.key] === "string" ? values[slugField.key] as string : "";
-    if (!slug && name) slug = toSlug(name);
-    const existing = slug ? bySlug.get(keyOf(slug)) : undefined;
-    const label = name || (existing && nameField ? display(nameField.format(nameField.get(existing))) : "") || slug || `Dòng ${rowNumber}`;
-    if (!slug) errors.push(`Thiếu "${slugField.header}" (hoặc tên để tự tạo).`);
-    else if (seen.has(keyOf(slug))) errors.push(`Trùng "${slugField.header}" với dòng ${seen.get(keyOf(slug))}; mỗi bản ghi chỉ một dòng.`);
-    else seen.set(keyOf(slug), rowNumber);
-    values[slugField.key] = slug;
-    if (dataset.uniqueName && nameField && name) {
-      const key = nameKey(name);
-      const owner = byName.get(key);
-      // Chỉ báo khi tên mới hoặc đổi tên: dữ liệu cũ đã trùng sẵn thì không chặn các dòng giữ nguyên.
-      const renamed = !existing || nameKey(nameField.get(existing)) !== key;
-      if (renamed && owner && owner !== existing) errors.push(`Trùng ${nameField.header.toLocaleLowerCase("vi")} với ${dataset.uniqueName} đã có (đường dẫn "${owner.slug}"). Cùng một ${dataset.uniqueName} thì ghi đường dẫn đó để cập nhật; khác thì đổi ${nameField.header.toLocaleLowerCase("vi")}.`);
-      else if (seenNames.has(key)) errors.push(`Trùng ${nameField.header.toLocaleLowerCase("vi")} với dòng ${seenNames.get(key)}.`);
-      else seenNames.set(key, rowNumber);
-    }
-
-    if (!existing) {
-      for (const spec of dataset.fields) {
-        if (spec.requiredOnCreate && (values[spec.key] === undefined || values[spec.key] === null || values[spec.key] === "")) errors.push(`Bản ghi mới cần cột "${spec.header}".`);
-      }
-    }
-    const changes: ImportChange[] = [];
-    for (const spec of dataset.fields) {
-      if (!(spec.key in values) || (spec === slugField && existing)) continue;
-      const after = display(spec.format(values[spec.key]));
-      const before = existing ? display(spec.format(spec.get(existing))) : "";
-      if (before !== after) changes.push({ field: spec.key, header: spec.header, before, after });
-    }
-
-    let input: unknown;
-    if (!errors.length && (!existing || changes.length)) {
-      const built = dataset.build(values, existing, context);
-      errors.push(...built.errors);
-      if (!built.errors.length) {
-        const parsed = dataset.schema.safeParse(built.input);
-        if (parsed.success) input = parsed.data;
-        else errors.push(...zodMessages(parsed.error, dataset.fields));
-      }
-      const needed = existing ? "update" : "create";
-      if (!can(`${dataset.module}.${needed}`)) errors.push(existing ? "Bạn không có quyền sửa mục này." : "Bạn không có quyền tạo mục mới.");
-      else if ((built.live.before || built.live.after) && !can(`${dataset.module}.publish`)) errors.push("Mục đang/sẽ hiện trên website: cần quyền xuất bản.");
-    }
-    const action = errors.length ? "error" : !existing ? "create" : changes.length ? "update" : "unchanged";
-    rows.push({ row: rowNumber, slug, label, action, version: existing?.version ?? null, changes, errors, input: action === "create" || action === "update" ? input : undefined, existing });
+    rows.push(planRow(planner, cells, index + 2));
   });
 
   if (!rows.length && !fileErrors.length) fileErrors.push("File không có dòng dữ liệu nào.");

@@ -10,26 +10,38 @@ export type MediaUsageTarget = {
   contentType?: string | null;
 };
 
-export function mediaUsageHref({ entityType, entityId, pageId, contentType }: MediaUsageTarget): string | undefined {
-  switch (entityType) {
-    case "page": return `/admin/pages/${entityId}`;
-    case "page_block":
-    case "page_block_content": return pageId ? `/admin/pages/${pageId}` : undefined;
-    // /admin/news/<mã> tự chuyển bài hướng dẫn sang /admin/guides/<mã>, nên thiếu loại bài vẫn tới đúng chỗ.
-    case "post":
-    case "post_content": return contentType === "guide" ? `/admin/guides/${entityId}` : `/admin/news/${entityId}`;
-    case "offering": return contentType === "software" ? `/admin/products/${entityId}` : contentType === "solution" ? `/admin/solutions/${entityId}` : undefined;
-    case "equipment": return `/admin/equipment/${entityId}`;
-    case "equipment_group": return "/admin/equipment?tab=groups";
-    case "partner":
-    case "testimonial": return "/admin/partners";
-    case "site_profile": return "/admin/company-profile";
-    case "support_download": return `/admin/resources/${entityId}`;
-    case "site_setting": return "/admin/seo";
-    // Logo của website nhánh: `contentType` là mã nhánh.
-    case "branch_site": return contentType ? `/admin/branch-sites/${contentType}?tab=appearance` : "/admin/branch-sites";
-    case "user": return "/admin/users";
-    case "author": return "/admin/authors";
-    default: return undefined;
-  }
+type UsageLink = (target: MediaUsageTarget) => string | undefined;
+
+const pageBlockLink: UsageLink = ({ pageId }) => pageId ? `/admin/pages/${pageId}` : undefined;
+// /admin/news/<mã> tự chuyển bài hướng dẫn sang /admin/guides/<mã>, nên thiếu loại bài vẫn tới đúng chỗ.
+const postLink: UsageLink = ({ contentType, entityId }) => contentType === "guide" ? `/admin/guides/${entityId}` : `/admin/news/${entityId}`;
+const offeringLink: UsageLink = ({ contentType, entityId }) => {
+  if (contentType === "software") return `/admin/products/${entityId}`;
+  return contentType === "solution" ? `/admin/solutions/${entityId}` : undefined;
+};
+const fixedLink = (href: string): UsageLink => () => href;
+
+// Loại thực thể (cột entity_type của bảng dùng media) → màn hình CMS chứa nó.
+const usageLinks = new Map<string, UsageLink>([
+  ["page", ({ entityId }) => `/admin/pages/${entityId}`],
+  ["page_block", pageBlockLink],
+  ["page_block_content", pageBlockLink],
+  ["post", postLink],
+  ["post_content", postLink],
+  ["offering", offeringLink],
+  ["equipment", ({ entityId }) => `/admin/equipment/${entityId}`],
+  ["equipment_group", fixedLink("/admin/equipment?tab=groups")],
+  ["partner", fixedLink("/admin/partners")],
+  ["testimonial", fixedLink("/admin/partners")],
+  ["site_profile", fixedLink("/admin/company-profile")],
+  ["support_download", ({ entityId }) => `/admin/resources/${entityId}`],
+  ["site_setting", fixedLink("/admin/seo")],
+  // Logo của website nhánh: `contentType` là mã nhánh.
+  ["branch_site", ({ contentType }) => contentType ? `/admin/branch-sites/${contentType}?tab=appearance` : "/admin/branch-sites"],
+  ["user", fixedLink("/admin/users")],
+  ["author", fixedLink("/admin/authors")],
+]);
+
+export function mediaUsageHref(target: MediaUsageTarget): string | undefined {
+  return usageLinks.get(target.entityType)?.(target);
 }

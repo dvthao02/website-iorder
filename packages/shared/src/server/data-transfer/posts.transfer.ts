@@ -24,6 +24,16 @@ const importNote = "Nhập từ file Excel/CSV";
 const liveStatuses = new Set<ContentStatus>(["published", "scheduled"]);
 const normalize = (value: string) => value.normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("vi");
 const optional = <T>(value: T | null | undefined) => value ?? null;
+// Cột chữ không bắt buộc của bài: có cột trong file thì ghi (ô trống thành null).
+const optionalPostFields = ["badgeText", "ctaLabel", "ctaUrl", "seoTitle", "seoDescription"] as const;
+
+function applyPostStatus(input: AdminPostInput, value: unknown, existing: PostRow | undefined, errors: string[]) {
+  if (typeof value !== "string") return;
+  const status = value as ContentStatus;
+  if (status === "scheduled" && !(existing?.status === "scheduled" && existing.scheduledAt)) errors.push("Đặt hẹn giờ trong màn sửa bài (cần chọn thời điểm đăng).");
+  input.status = status;
+  if (status !== "scheduled") input.scheduledAt = null;
+}
 export const newsPostTypes = { news: "Tin tức", promotion: "Khuyến mãi", case_study: "Câu chuyện khách hàng", announcement: "Thông báo" } as const;
 type NewsPostType = keyof typeof newsPostTypes;
 
@@ -184,17 +194,8 @@ export function postTransfer(kind: "posts" | "guides", actor?: CmsActor, service
       if (!existing && input.excerpt) input.content = { version: 2, doc: plainTextToRichDocument(input.excerpt) };
       if (Array.isArray(changes.categories)) input.categoryIds = resolveTerms(changes.categories as string[], categories, "chuyên mục", errors, terms.plan("category"));
       if (Array.isArray(changes.tags)) input.tagIds = resolveTerms(changes.tags as string[], tags, "thẻ", errors, terms.plan("tag"));
-      if ("badgeText" in changes) input.badgeText = optional(changes.badgeText as string | null);
-      if ("ctaLabel" in changes) input.ctaLabel = optional(changes.ctaLabel as string | null);
-      if ("ctaUrl" in changes) input.ctaUrl = optional(changes.ctaUrl as string | null);
-      if ("seoTitle" in changes) input.seoTitle = optional(changes.seoTitle as string | null);
-      if ("seoDescription" in changes) input.seoDescription = optional(changes.seoDescription as string | null);
-      if (typeof changes.status === "string") {
-        const status = changes.status as ContentStatus;
-        if (status === "scheduled" && !(existing?.status === "scheduled" && existing.scheduledAt)) errors.push("Đặt hẹn giờ trong màn sửa bài (cần chọn thời điểm đăng).");
-        input.status = status;
-        if (status !== "scheduled") input.scheduledAt = null;
-      }
+      for (const key of optionalPostFields) if (key in changes) input[key] = optional(changes[key] as string | null);
+      applyPostStatus(input, changes.status, existing, errors);
       return { input, errors, live: { before: Boolean(existing && liveStatuses.has(existing.status)), after: liveStatuses.has(input.status) } };
     },
     schema: adminPostInputSchema,

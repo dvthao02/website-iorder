@@ -46,28 +46,58 @@ function legacyTone(block: PageBlock): SectionSurface | null {
   return block.type === "media_text" && block.data.tone === "tinted" ? "tinted" : null;
 }
 
+type FrameAppearance = Partial<BlockAppearance> | null | undefined;
+
+// Màu tự chọn chỉ có hiệu lực khi chọn nền "Tự chọn" và đã nhập màu.
+function customColorOf(appearance: FrameAppearance) {
+  return appearance?.tone === "custom" && appearance.backgroundColor ? appearance.backgroundColor : null;
+}
+
+function pickedSurface(chosen: BlockAppearance["tone"] | undefined, custom: string | null, fallback: SectionSurface): SectionSurface {
+  if (custom) return isDarkColor(custom) ? "dark" : "white";
+  return chosen && chosen !== "auto" && chosen !== "custom" ? chosen : fallback;
+}
+
+function frameSpacing(appearance: FrameAppearance, fallback: SectionSpacing) {
+  return appearance?.spacing && appearance.spacing !== "auto" ? appearance.spacing : fallback;
+}
+
+// Độ phủ khác mặc định khi khối không có nền riêng: phần đầu trang kiểu "Ảnh nền tràn màn hình" phủ ảnh của chính nó theo độ phủ này.
+function overlayOverride(appearance: FrameAppearance, hasBackground: boolean) {
+  const overlay = appearance?.backgroundOverlay;
+  return !hasBackground && typeof overlay === "number" && overlay !== 80 ? { overlay } : {};
+}
+
+function frameBackground(appearance: FrameAppearance, color: string | null, mediaId: string | null): BlockBackground | null {
+  return color || mediaId ? { color, mediaId, overlay: appearance?.backgroundOverlay ?? 80 } : null;
+}
+
+function heightFields(appearance: FrameAppearance) {
+  if (!appearance?.height || appearance.height === "default") return {};
+  const custom = appearance.height === "custom" ? (({ value, unit }) => ({ minHeight: value, minHeightUnit: unit }))(resolveCustomHeight(appearance)) : {};
+  return { height: appearance.height, ...custom, align: appearance.verticalAlign ?? "center" };
+}
+
 /**
  * Khung của một phần trang từ vỏ chung (dùng cho khối trang và các phần cố định như trang sản phẩm).
  * `fallback`: nền khi để "Tự động". Màu tự chọn: màu tối → chữ trắng (như nền "Tối"), màu sáng → chữ đậm;
  * phần không hợp nền tối (`darkAllowed` = false) mà chọn nền/màu tối thì về xanh nhạt.
  */
-export function sectionFrame(appearance: Partial<BlockAppearance> | null | undefined, options: { fallback: SectionSurface; darkAllowed: boolean; spacing: SectionSpacing; anchor?: string | null }): BlockFrame {
-  const chosen = appearance?.tone;
-  const custom = chosen === "custom" && appearance?.backgroundColor ? appearance.backgroundColor : null;
-  const picked: SectionSurface = custom ? (isDarkColor(custom) ? "dark" : "white") : chosen && chosen !== "auto" && chosen !== "custom" ? chosen : options.fallback;
+export function sectionFrame(appearance: FrameAppearance, options: { fallback: SectionSurface; darkAllowed: boolean; spacing: SectionSpacing; anchor?: string | null }): BlockFrame {
+  const custom = customColorOf(appearance);
+  const picked = pickedSurface(appearance?.tone, custom, options.fallback);
   const tone = picked === "dark" && !options.darkAllowed ? "tinted" : picked;
   const color = custom && !(picked === "dark" && tone !== "dark") ? custom : null;
   const mediaId = appearance?.backgroundMediaId ?? null;
   return {
     tone,
-    spacing: appearance?.spacing && appearance.spacing !== "auto" ? appearance.spacing : options.spacing,
+    spacing: frameSpacing(appearance, options.spacing),
     anchor: options.anchor ?? appearance?.anchor ?? null,
     ...(appearance?.hidden ? { hidden: true } : {}),
     width: appearance?.width ?? null,
-    background: color || mediaId ? { color, mediaId, overlay: appearance?.backgroundOverlay ?? 80 } : null,
-    // Độ phủ khác mặc định khi khối không có nền riêng: phần đầu trang kiểu "Ảnh nền tràn màn hình" phủ ảnh của chính nó theo độ phủ này.
-    ...(!color && !mediaId && typeof appearance?.backgroundOverlay === "number" && appearance.backgroundOverlay !== 80 ? { overlay: appearance.backgroundOverlay } : {}),
-    ...(appearance?.height && appearance.height !== "default" ? { height: appearance.height, ...(appearance.height === "custom" ? (({ value, unit }) => ({ minHeight: value, minHeightUnit: unit }))(resolveCustomHeight(appearance)) : {}), align: appearance.verticalAlign ?? "center" } : {}),
+    background: frameBackground(appearance, color, mediaId),
+    ...overlayOverride(appearance, Boolean(color || mediaId)),
+    ...heightFields(appearance),
   };
 }
 
