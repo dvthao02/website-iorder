@@ -25,55 +25,90 @@ function inlineMarkdown(text: string) {
     .replace(/~~([^~]+)~~/g, "<s>$1</s>");
 }
 
+type BlockRead = { html: string; next: number };
+
+const isTableRow = (line: string) => /^\s*\|.*\|\s*$/.test(line);
+const tableCells = (line: string) => line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
+const listItemPattern = /^\s*([-*+]|\d+[.)])\s+/;
+
+function readCodeBlock(lines: string[], start: number): BlockRead | null {
+  if (!/^```/.test(lines[start])) return null;
+  const code: string[] = [];
+  let index = start + 1;
+  while (index < lines.length && !/^```/.test(lines[index])) code.push(lines[index++]);
+  return { html: `<pre><code>${escapeHtml(code.join("\n"))}</code></pre>`, next: index + 1 };
+}
+
+function readHeading(lines: string[], start: number): BlockRead | null {
+  const heading = lines[start].match(/^(#{1,6})\s+(.*)$/);
+  if (!heading) return null;
+  const level = Math.min(heading[1].length, 6);
+  return { html: `<h${level}>${inlineMarkdown(heading[2].replace(/\s+#+\s*$/, ""))}</h${level}>`, next: start + 1 };
+}
+
+function readRule(lines: string[], start: number): BlockRead | null {
+  return /^\s*([-*_])(\s*\1){2,}\s*$/.test(lines[start]) ? { html: "<hr>", next: start + 1 } : null;
+}
+
+function readTable(lines: string[], start: number): BlockRead | null {
+  if (!isTableRow(lines[start]) || start + 1 >= lines.length || !/^\s*\|?\s*:?-{2,}/.test(lines[start + 1])) return null;
+  const header = tableCells(lines[start]);
+  let index = start + 2;
+  const rows: string[][] = [];
+  while (index < lines.length && isTableRow(lines[index])) rows.push(tableCells(lines[index++]));
+  return { html: `<table><tr>${header.map((cell) => `<th>${inlineMarkdown(cell)}</th>`).join("")}</tr>${rows.map((row) => `<tr>${row.map((cell) => `<td>${inlineMarkdown(cell)}</td>`).join("")}</tr>`).join("")}</table>`, next: index };
+}
+
+function readQuote(lines: string[], start: number): BlockRead | null {
+  if (!/^>\s?/.test(lines[start])) return null;
+  const quote: string[] = [];
+  let index = start;
+  while (index < lines.length && /^>\s?/.test(lines[index])) quote.push(lines[index++].replace(/^>\s?/, ""));
+  return { html: `<blockquote>${markdownToHtml(quote.join("\n"))}</blockquote>`, next: index };
+}
+
+function readList(lines: string[], start: number): BlockRead | null {
+  const listMatch = lines[start].match(listItemPattern);
+  if (!listMatch) return null;
+  const ordered = /\d/.test(listMatch[1]);
+  const items: string[] = [];
+  let index = start;
+  while (index < lines.length && listItemPattern.test(lines[index]) && (/\d/.test(lines[index].trim()[0]) === ordered)) {
+    items.push(lines[index++].replace(listItemPattern, "").replace(/^\[[ xX]\]\s+/, ""));
+  }
+  const tag = ordered ? "ol" : "ul";
+  return { html: `<${tag}>${items.map((item) => `<li><p>${inlineMarkdown(item)}</p></li>`).join("")}</${tag}>`, next: index };
+}
+
+// Đoạn văn: gom các dòng liền nhau tới dòng trống hoặc dòng mở đầu khối khác. Dòng đầu luôn được lấy (không khối nào nhận nó),
+// nên một dòng "| a | b |" đứng lẻ (không có dòng kẻ bảng bên dưới) thành đoạn văn thay vì làm vòng lặp đứng yên mãi.
+function readParagraph(lines: string[], start: number): BlockRead {
+  const paragraph = [lines[start].trim()];
+  let index = start + 1;
+  while (index < lines.length && lines[index].trim() && !/^(#{1,6}\s|```|>\s?|\s*([-*+]|\d+[.)])\s+)/.test(lines[index]) && !isTableRow(lines[index])) paragraph.push(lines[index++].trim());
+  return { html: `<p>${paragraph.map(inlineMarkdown).join("<br>")}</p>`, next: index };
+}
+
+const blockReaders = [readCodeBlock, readHeading, readRule, readTable, readQuote, readList];
+
+function readBlock(lines: string[], start: number): BlockRead {
+  for (const reader of blockReaders) {
+    const block = reader(lines, start);
+    if (block) return block;
+  }
+  return readParagraph(lines, start);
+}
+
 /** Markdown thông dụng → HTML: tiêu đề, đoạn, đậm/nghiêng, liên kết, ảnh, danh sách, trích dẫn, mã, bảng, kẻ ngang. */
 export function markdownToHtml(markdown: string) {
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
   const out: string[] = [];
   let index = 0;
-  const isTableRow = (line: string) => /^\s*\|.*\|\s*$/.test(line);
-  const cells = (line: string) => line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
-
   while (index < lines.length) {
-    const line = lines[index];
-    if (!line.trim()) { index++; continue; }
-    if (/^```/.test(line)) {
-      const code: string[] = [];
-      index++;
-      while (index < lines.length && !/^```/.test(lines[index])) code.push(lines[index++]);
-      index++;
-      out.push(`<pre><code>${escapeHtml(code.join("\n"))}</code></pre>`);
-      continue;
-    }
-    const heading = line.match(/^(#{1,6})\s+(.*)$/);
-    if (heading) { const level = Math.min(heading[1].length, 6); out.push(`<h${level}>${inlineMarkdown(heading[2].replace(/\s+#+\s*$/, ""))}</h${level}>`); index++; continue; }
-    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { out.push("<hr>"); index++; continue; }
-    if (isTableRow(line) && index + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[index + 1])) {
-      const header = cells(line);
-      index += 2;
-      const rows: string[][] = [];
-      while (index < lines.length && isTableRow(lines[index])) rows.push(cells(lines[index++]));
-      out.push(`<table><tr>${header.map((cell) => `<th>${inlineMarkdown(cell)}</th>`).join("")}</tr>${rows.map((row) => `<tr>${row.map((cell) => `<td>${inlineMarkdown(cell)}</td>`).join("")}</tr>`).join("")}</table>`);
-      continue;
-    }
-    if (/^>\s?/.test(line)) {
-      const quote: string[] = [];
-      while (index < lines.length && /^>\s?/.test(lines[index])) quote.push(lines[index++].replace(/^>\s?/, ""));
-      out.push(`<blockquote>${markdownToHtml(quote.join("\n"))}</blockquote>`);
-      continue;
-    }
-    const listMatch = line.match(/^\s*([-*+]|\d+[.)])\s+/);
-    if (listMatch) {
-      const ordered = /\d/.test(listMatch[1]);
-      const items: string[] = [];
-      while (index < lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[index]) && (/\d/.test(lines[index].trim()[0]) === ordered)) {
-        items.push(lines[index++].replace(/^\s*([-*+]|\d+[.)])\s+/, "").replace(/^\[[ xX]\]\s+/, ""));
-      }
-      out.push(`<${ordered ? "ol" : "ul"}>${items.map((item) => `<li><p>${inlineMarkdown(item)}</p></li>`).join("")}</${ordered ? "ol" : "ul"}>`);
-      continue;
-    }
-    const paragraph: string[] = [];
-    while (index < lines.length && lines[index].trim() && !/^(#{1,6}\s|```|>\s?|\s*([-*+]|\d+[.)])\s+)/.test(lines[index]) && !isTableRow(lines[index])) paragraph.push(lines[index++].trim());
-    out.push(`<p>${paragraph.map(inlineMarkdown).join("<br>")}</p>`);
+    if (!lines[index].trim()) { index++; continue; }
+    const block = readBlock(lines, index);
+    out.push(block.html);
+    index = block.next;
   }
   return out.join("");
 }
