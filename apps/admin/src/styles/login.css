@@ -1,4 +1,4 @@
-/* Trang đăng nhập thường (không phải cảnh Giáng sinh): nền có chấm lưới + vầng sáng theo màu chủ đạo, thẻ hình chữ nhật chia đôi
+/* Trang đăng nhập: nền có chấm lưới + vầng sáng theo màu chủ đạo, thẻ hình chữ nhật chia đôi
    (khung thương hiệu bên trái, biểu mẫu bên phải); điện thoại thì khung thương hiệu thành dải đầu thẻ. Mọi màu lấy từ token --cms-*
    (color-mix theo --cms-primary) nên tự đổi theo bảng màu CMS đang chọn, kể cả giao diện tối. */
 @layer components {

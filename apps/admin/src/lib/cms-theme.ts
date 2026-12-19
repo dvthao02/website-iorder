@@ -1,14 +1,7 @@
-// Bảng màu CMS mà người vận hành chọn ở "Giao diện CMS". Định nghĩa danh sách id một chỗ để cả giao diện chọn (client) lẫn trang
-// đăng nhập (server, đọc cookie) dùng chung, không phải import giá trị từ một file "use client".
-export const cmsColorThemeIds = ["iorder", "teal-mist", "indigo-soft", "emerald-light", "warm-sand", "slate-minimal", "purple-mist", "sky-ice", "mint-blue", "dark", "christmas"] as const;
+// Bảng màu CMS mà người vận hành chọn ở "Giao diện CMS". Định nghĩa danh sách id một chỗ để giao diện chọn (client) và đoạn script đặt
+// bảng màu lúc tải trang dùng chung, không phải import giá trị từ một file "use client".
+export const cmsColorThemeIds = ["iorder", "teal-mist", "indigo-soft", "emerald-light", "warm-sand", "slate-minimal", "purple-mist", "sky-ice", "mint-blue", "dark"] as const;
 export type CmsColorThemeId = (typeof cmsColorThemeIds)[number];
-
-/**
- * Cookie ghi lại bảng màu đã chọn để trang đăng nhập (chưa đăng nhập, dựng ở server, không đọc được localStorage) biết bạn đã chọn gì:
- * chọn "christmas" thì trang đăng nhập là cảnh Giáng sinh, chọn bảng màu khác thì là trang đăng nhập thường. Không chứa gì nhạy cảm.
- * Giá trị luôn là một bảng màu thật (với "Theo hệ thống" là bảng màu đang được áp dụng: sáng hay tối).
- */
-export const colorThemeCookie = "iorder-cms-color-theme";
 
 /** Khóa localStorage lưu lựa chọn bảng màu của trình duyệt này, và khóa cũ (trước khi tách bảng màu khỏi font) vẫn được đọc. */
 export const colorThemeStorageKey = "iorder-cms-color-theme";

@@ -241,18 +241,6 @@ html[data-cms-theme="mint-blue"] {
   --cms-background-image: radial-gradient(700px 320px at 0 0, rgb(52 211 153 / 8%), transparent 70%);
   --cms-shadow-card: 0 1px 2px rgb(6 117 143 / 6%), 0 4px 14px rgb(6 117 143 / 5%);
 }
-html[data-cms-theme="christmas"] {
-  /* Vai trò màu (xem :root): nhấn đỏ, thông tin khác tông màu chính, màu số liệu. */
-  --cms-accent: #c62833; --cms-accent-text: #a51f2a; --cms-accent-soft: #fbe6e7;
-  --cms-status-info-background: #ebf3fd; --cms-status-info-border: #cbdcf5; --cms-status-info-text: #1d5fae;
-  --cms-series-1: #008a17; --cms-series-2: #ec4647; --cms-series-3: #f2a600; --cms-series-4: #257de0;
-  --cms-primary: #17724a; --cms-primary-strong: #115a3a; --cms-primary-soft: #e6f4ec; --cms-background: #f8f4ee; --cms-sidebar: #fffdf9; --cms-card: #fffdf9; --cms-input-background: #fffdf9; --cms-border: #e7ddd0; --cms-text: #2a2420; --cms-muted: #72675e; --cms-hover: #f5eee4;
-  --cms-topbar-accent: linear-gradient(90deg, #17724a, #c62833 50%, #17724a);
-  /* Thanh bên xanh thông đậm (logo chữ sáng), thanh trên kem nhạt. */
-  --cms-nav-bg: #0f3826; --cms-nav-text: #f0f8f3; --cms-nav-muted: #acccbb; --cms-nav-hover: rgb(255 255 255 / 8%); --cms-nav-border: rgb(255 255 255 / 12%);
-  --cms-nav-active-bg: rgb(255 255 255 / 13%); --cms-nav-active-text: #ffffff; --cms-nav-accent: #ffd27a;
-  --cms-topbar-bg: #f3eadb; --cms-topbar-border: #e2d5bd;
-}
 html[data-cms-theme="dark"] {
   color-scheme: dark;
   --cms-primary: #6aa8fb; --cms-primary-strong: #8bbcfc; --cms-primary-soft: #1f3150;

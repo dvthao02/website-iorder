@@ -24,7 +24,6 @@ import { SidebarNavigationContext, SidebarPreferencesProvider, useSidebarPrefere
 
 import { LogoutButton } from "@/app/admin/(protected)/logout-button";
 import { AccountPanel, type AccountTab } from "@/components/admin/account-panel";
-import { LazyChristmasBrandDecor, LazyChristmasTopbarDecor } from "@/components/admin/christmas-decor-lazy";
 import { AdminAvatar } from "@/components/admin/ui/admin-avatar";
 import { AdminIconButton } from "@/components/admin/ui/admin-icon-button";
 import { AdminLoadingBar } from "@/components/admin/ui/admin-loading-bar";
@@ -255,7 +254,6 @@ function AdminShellFrame({ administrator, branchStatuses, children, notification
           {isMobileNavigationOpen ? <X aria-hidden="true" size={19} /> : <Menu aria-hidden="true" size={19} />}
         </button>
         <AdminGlobalSearch />
-        <LazyChristmasTopbarDecor />
         <a aria-label="Xem website (mở trong tab mới)" className="admin-topbar__view-site" href={websiteUrl("/")} rel="noreferrer" target="_blank"><span>Xem website</span><ExternalLink aria-hidden="true" size={14} /></a>
         <div className="admin-topbar__account">
           <AdminNotificationBell canCheckPublishing={canCheckPublishing} initial={notifications} />
@@ -288,7 +286,6 @@ function AdminShellFrame({ administrator, branchStatuses, children, notification
           <Link aria-label="Trang tổng quan iOrder CMS" className="admin-brand" href="/admin">
             <NextImage alt="iOrder" className="admin-brand__logo admin-brand__logo--full" height={47} preload src="/brand/iorder-logo-dark.png" width={140} />
             <span className="admin-brand__edition">CMS</span>
-            <LazyChristmasBrandDecor />
             <NextImage alt="" aria-hidden="true" className="admin-brand__logo admin-brand__logo--mark" height={42} preload src="/brand/iorder-logo-mark-dark.png" width={42} />
           </Link>
           <AdminIconButton

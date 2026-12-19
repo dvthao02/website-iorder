@@ -2,8 +2,7 @@
 
 import { apiErrorMessage } from "@/lib/admin-api";
 import { loginFailureEvent, loginSuccessEvent, type LoginSuccessDetail } from "@/lib/login-events";
-import type { LoginTheme } from "@/lib/login-theme";
-import { LoaderCircle, Snowflake } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 
 import { useAdminToast } from "@/components/admin/ui/admin-feedback";
@@ -11,32 +10,9 @@ import { AdminPasswordInput } from "@/components/admin/ui/admin-password-input";
 
 type LoginFormProps = {
   initialError?: string;
-  /** Giao diện đăng nhập đang hiện: quyết định hình vòng xoay trên nút (mặc định vòng tròn; Giáng sinh là bông tuyết). */
-  theme?: LoginTheme;
 };
 
-// Vòng xoay trên nút đăng nhập, theo giao diện: đứng yên suốt lúc chờ Backend trả lời và lúc chờ mở CMS cho tới khi trang chuyển.
-function LoginSpinner({ theme }: { theme: LoginTheme }) {
-  return theme === "christmas"
-    ? <Snowflake aria-hidden="true" className="login-spinner login-spinner--christmas" size={16} />
-    : <LoaderCircle aria-hidden="true" className="login-spinner" size={16} />;
-}
-
-// Thông báo nổi (AdminToastProvider) do trang đăng nhập đặt NGOÀI thẻ: thẻ Giáng sinh nghiêng 3D và rung bằng transform, mà phần tử fixed nằm trong
-// một tổ tiên có transform thì định vị theo tổ tiên đó chứ không theo màn hình, nên thông báo bị lệch ra ngoài mép phải và rung theo thẻ.
-
-// Khung viền "có khuyết" cho nhãn nổi ở theme Giáng sinh (CSS ẩn nó ở giao diện thường). Dùng fieldset/legend để trình duyệt tự
-// cắt đường viền đúng bằng chiều rộng chữ, nhờ vậy nhãn không cần nền che viền (nền che luôn lệch màu so với ô). Chữ của legend
-// nằm trong data-label (vẽ bằng ::before) nên không thêm văn bản thứ hai vào trang.
-function LoginFieldFrame({ label }: { label: string }) {
-  return (
-    <fieldset aria-hidden="true" className="admin-field__frame">
-      <legend data-label={label} />
-    </fieldset>
-  );
-}
-
-export function LoginForm({ initialError, theme = "default" }: LoginFormProps) {
+export function LoginForm({ initialError }: LoginFormProps) {
   const toast = useAdminToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Đã đăng nhập đúng, đang chờ trang CMS mở (có thể vài giây vì CMS dựng ở server): nút nói rõ điều đó thay vì quay mãi một chữ "Đang đăng nhập".
@@ -93,7 +69,6 @@ export function LoginForm({ initialError, theme = "default" }: LoginFormProps) {
           placeholder=" "
           required
         />
-        <LoginFieldFrame label="Tên đăng nhập" />
       </div>
       <div className="admin-field">
         <label className="admin-field__label" htmlFor="login-password">Mật khẩu</label>
@@ -104,7 +79,6 @@ export function LoginForm({ initialError, theme = "default" }: LoginFormProps) {
           placeholder=" "
           required
         />
-        <LoginFieldFrame label="Mật khẩu" />
       </div>
       <button
         aria-busy={isSubmitting}
@@ -112,7 +86,7 @@ export function LoginForm({ initialError, theme = "default" }: LoginFormProps) {
         disabled={isSubmitting}
         type="submit"
       >
-        {isSubmitting ? <LoginSpinner theme={theme} /> : null}
+        {isSubmitting ? <LoaderCircle aria-hidden="true" className="login-spinner" size={16} /> : null}
         {isOpening ? "Đăng nhập thành công, đang mở CMS…" : isSubmitting ? "Đang đăng nhập…" : "Đăng nhập"}
       </button>
       <p className="admin-help text-center">Quên mật khẩu? Nhờ quản trị viên đặt lại.</p>
