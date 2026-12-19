@@ -157,23 +157,28 @@ html { font-size: clamp(16px, calc(16px + (100vw - 1440px) * 0.0033), 24px); }
 @media (prefers-reduced-motion: reduce) { .eco-link::after, .eco-net__stem::after { display: none; } }
 /*
  * Dòng giới thiệu (eyebrow): nhãn bo tròn hoàn toàn (border-radius 999px), nền trắng, đệm sát chữ, viền dày đều 2px.
- * Viền là vòng (mask) bao quanh nhãn trong .eyebrow-line__ring; trên vòng có một đốm sáng xanh tròn (không xoay theo hướng đi nên hình dạng luôn giống nhau ở cạnh thẳng và ở khúc cua) chạy dọc theo đường viền đúng 1 vòng mỗi 3 giây,
- * tốc độ ĐỀU theo chiều dài viền (offset-path + offset-distance tuyến tính). Không dùng conic-gradient xoay vì nhãn dài: gradient xoay đều theo góc
- * thì chỗ xa tâm (hai đầu nhãn) chạy nhanh hơn chỗ gần tâm (cạnh trên, dưới) nên trông lúc nhanh lúc chậm.
- * Vệt sáng xanh nhạt lướt ngang nhãn mỗi 5 giây (::after). Chữ đứng yên nên luôn nét. Cùng một kiểu trên nền sáng và nền tối.
+ * Viền là vòng (mask) bao quanh nhãn trong .eyebrow-line__ring; trên vòng có một đốm sáng xanh tròn (.eyebrow-line__dot, không xoay theo hướng đi nên
+ * hình dạng luôn giống nhau ở cạnh thẳng và ở khúc cua) chạy dọc theo đường viền đúng 1 vòng mỗi 3 giây, tốc độ ĐỀU theo chiều dài viền.
+ * Đường đi do eyebrow-ring.tsx tính theo kích thước nhãn và chạy bằng Web Animations chỉ đổi transform; vệt sáng xanh nhạt lướt ngang nhãn mỗi
+ * 5 giây (.eyebrow-line__shine::before) cũng chỉ đổi transform. Nhờ vậy trình duyệt chạy cả hai trên GPU: cách cũ (offset-distance, background-position)
+ * buộc vẽ lại mọi nhãn mỗi khung hình ở luồng chính, trang đứng yên mà điện thoại vẫn bận gần hết CPU. Chữ đứng yên nên luôn nét.
+ * Cùng một kiểu trên nền sáng và nền tối.
  * Tắt toàn bộ chuyển động khi người xem chọn giảm chuyển động.
  */
 .eyebrow-line { position: relative; isolation: isolate; display: inline-flex; align-items: center; border-radius: 999px; background: #fff; padding: 6px 16px; color: var(--color-brand-600); font-size: .875rem; font-weight: 700; letter-spacing: .01em; line-height: 1.3; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; box-shadow: 0 0 16px -2px rgb(47 134 246 / .35); }
 .eyebrow-line__ring { position: absolute; inset: -2px; padding: 2px; overflow: hidden; border-radius: 999px; pointer-events: none; background: var(--color-brand-200); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-.eyebrow-line__ring::before { content: ""; position: absolute; top: 0; left: 0; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle closest-side, var(--color-brand-600) 0%, var(--color-brand-500) 32%, rgb(47 134 246 / 0) 100%); offset-path: inset(1px round 999px); offset-rotate: 0deg; offset-distance: 0%; animation: eyebrow-run 3s linear infinite; }
-.eyebrow-line::after { content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(105deg, transparent 36%, rgb(47 134 246 / .14) 50%, transparent 64%); background-size: 300% 100%; background-position: 100% 0; animation: eyebrow-shimmer 5s ease-in-out infinite; }
+/* Đốm sáng ẩn cho tới khi script đặt đường đi (không có JavaScript thì viền đứng yên, không có đốm nằm sai chỗ). */
+.eyebrow-line__dot { position: absolute; top: 0; left: 0; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle closest-side, var(--color-brand-600) 0%, var(--color-brand-500) 32%, rgb(47 134 246 / 0) 100%); opacity: 0; will-change: transform; }
+.eyebrow-line__dot[data-running] { opacity: 1; }
+/* Vệt sáng: dải gradient rộng gấp 3 nhãn trượt từ phải sang trái (giống background-position 100% → 0% với background-size 300%). */
+.eyebrow-line__shine { position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.eyebrow-line__shine::before { content: ""; position: absolute; top: 0; left: 0; width: 300%; height: 100%; background: linear-gradient(105deg, transparent 36%, rgb(47 134 246 / .14) 50%, transparent 64%); transform: translateX(-66.6667%); animation: eyebrow-shimmer 5s ease-in-out infinite; will-change: transform; }
 .eyebrow-line__text { position: relative; z-index: 1; }
 .eyebrow-line--dark { box-shadow: 0 0 18px -2px rgb(160 210 255 / .5); }
 .eyebrow-line--dark .eyebrow-line__ring { background: rgb(255 255 255 / .55); }
-.eyebrow-line--dark .eyebrow-line__ring::before { background: radial-gradient(circle closest-side, #fff 0%, #8fd0ff 34%, rgb(143 208 255 / 0) 100%); }
-@keyframes eyebrow-run { to { offset-distance: 100%; } }
-@keyframes eyebrow-shimmer { 0% { background-position: 100% 0; } 24%, 100% { background-position: 0% 0; } }
-@media (prefers-reduced-motion: reduce) { .eyebrow-line__ring::before { display: none; } .eyebrow-line::after { animation: none; display: none; } }
+.eyebrow-line--dark .eyebrow-line__dot { background: radial-gradient(circle closest-side, #fff 0%, #8fd0ff 34%, rgb(143 208 255 / 0) 100%); }
+@keyframes eyebrow-shimmer { 0% { transform: translateX(-66.6667%); } 24%, 100% { transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) { .eyebrow-line__dot, .eyebrow-line__shine { display: none; } }
 /* Liên kết bỏ qua menu: ẩn khỏi màn hình cho tới khi được focus bằng bàn phím. */
 .skip-link { position: fixed; top: 12px; left: 12px; z-index: 100; border-radius: var(--radius-control, 10px); background: var(--color-brand-700); padding: 10px 16px; color: white; font-weight: 700; transform: translateY(-200%); transition: transform 150ms ease; }
 .skip-link:focus { transform: none; outline: 3px solid var(--color-brand-200); outline-offset: 2px; }

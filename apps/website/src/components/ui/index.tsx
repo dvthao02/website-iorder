@@ -6,6 +6,7 @@ import type { BlockBackground, BlockFrame } from "@iorder/shared/server/pages/bl
 import { isDarkColor } from "@iorder/shared/server/shared/color";
 import type { BlockHeight, BlockMinHeightUnit, BlockVerticalAlign } from "@iorder/shared/server/shared/appearance";
 import { customHeight } from "@/lib/custom-height";
+import { EyebrowRing } from "./eyebrow-ring";
 
 /*
  * Bộ component nền của website. Mọi khối trang ghép từ các viên gạch này, nên giao diện
@@ -113,7 +114,7 @@ function properCase(text: string) {
   return text.split(" ").map((word) => (word.length && !/\p{Lu}/u.test(word.slice(1)) ? word.charAt(0).toLocaleUpperCase("vi") + word.slice(1) : word)).join(" ");
 }
 export function EyebrowPill({ children, dark = false, field = "eyebrow", className = "mb-3" }: { children: ReactNode; dark?: boolean; field?: string; className?: string }) {
-  return <p className={className} data-builder-field={field}><span className={dark ? "eyebrow-line eyebrow-line--dark" : "eyebrow-line"}><span aria-hidden="true" className="eyebrow-line__ring" /><span className="eyebrow-line__text">{typeof children === "string" ? properCase(children) : children}</span></span></p>;
+  return <p className={className} data-builder-field={field}><span className={dark ? "eyebrow-line eyebrow-line--dark" : "eyebrow-line"}><EyebrowRing /><span aria-hidden="true" className="eyebrow-line__shine" /><span className="eyebrow-line__text">{typeof children === "string" ? properCase(children) : children}</span></span></p>;
 }
 export function Eyebrow({ children, dark = false }: { children: ReactNode; dark?: boolean }) {
   return <EyebrowPill dark={dark}>{children}</EyebrowPill>;
