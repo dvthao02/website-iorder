@@ -68,6 +68,51 @@ function CardFace({ card, eager, variant }: { card: DocumentCard; eager: boolean
   </>;
 }
 
+type Translate = ReturnType<typeof useT>;
+type CardImage = NonNullable<DocumentCard["image"]>;
+
+// Ảnh phóng to nổi cạnh thẻ khi rê chuột (gắn thẳng vào body để không bị khung trượt cắt mất).
+function previewPortal(previewCard: DocumentCard | null, preview: Preview | null) {
+  if (!previewCard?.image || !preview) return null;
+  return createPortal(<div aria-hidden="true" className="document-preview" style={{ left: preview.x, top: preview.y }}>
+  <Image alt="" className="document-preview__image" height={previewCard.image.height ?? fallbackSize.height} sizes="340px" src={previewCard.image.url} width={previewCard.image.width ?? fallbackSize.width} />
+  <span className="document-preview__title">{previewCard.title}</span>
+  </div>, document.body);
+}
+
+type ViewerPanelProps = {
+  close: () => void;
+  fullscreen: { supported: boolean; active: boolean };
+  image: CardImage;
+  panelRef: React.RefObject<HTMLDivElement | null>;
+  position: number;
+  step: (direction: 1 | -1) => void;
+  t: Translate;
+  title: string;
+  titleId: string;
+  toggleFullscreen: () => void;
+  total: number;
+};
+
+function DocumentViewerPanel({ close, fullscreen, image, panelRef, position, step, t, title, titleId, toggleFullscreen, total }: ViewerPanelProps) {
+  return <div className="document-viewer__panel" ref={panelRef}>
+    <div className="document-viewer__bar">
+      <p className="document-viewer__title" id={titleId}>{title}</p>
+      {total > 1 ? <span aria-live="polite" className="document-viewer__count">{t("documents.counter", { current: position + 1, total })}</span> : null}
+      {fullscreen.supported ? <button aria-label={t(fullscreen.active ? "documents.exitFullscreen" : "documents.fullscreen")} className="document-viewer__button document-viewer__button--icon" onClick={toggleFullscreen} title={t(fullscreen.active ? "documents.exitFullscreen" : "documents.fullscreen")} type="button">{fullscreen.active ? <Minimize2 aria-hidden="true" size={18} /> : <Maximize2 aria-hidden="true" size={18} />}</button> : null}
+      <button aria-label={t("documents.close")} className="document-viewer__button document-viewer__button--icon" onClick={close} type="button"><X aria-hidden="true" size={18} /></button>
+    </div>
+    <div className="document-viewer__stage">
+      <Image alt={image.alt} className="document-viewer__image" height={image.height ?? fallbackSize.height} sizes="(min-width: 1024px) 640px, 96vw" src={image.url} style={viewerImageStyle(image.width ?? fallbackSize.width, image.height ?? fallbackSize.height)} width={image.width ?? fallbackSize.width} />
+      {total > 1 ? <>
+        <button aria-label={t("documents.previous")} className="document-viewer__nav document-viewer__nav--previous" onClick={() => step(-1)} type="button"><ChevronLeft aria-hidden="true" size={22} /></button>
+        <button aria-label={t("documents.next")} className="document-viewer__nav document-viewer__nav--next" onClick={() => step(1)} type="button"><ChevronRight aria-hidden="true" size={22} /></button>
+      </> : null}
+    </div>
+  </div>;
+}
+
+
 // "Giấy tờ, chứng nhận": một hàng thẻ trượt ngang (cuộn, vuốt hoặc bấm mũi tên) có ảnh bản chụp trong khung nhạt. Rê chuột giữ yên vài phần giây thì
 // ảnh phóng to nổi lên trên thẻ; bấm thẻ mở ảnh đầy đủ trong hộp thoại (Esc, bấm nền hoặc nút Đóng để thoát, mũi tên trái/phải chuyển giữa các giấy tờ).
 // Hàng tự trượt từng thẻ, dừng khi rê chuột/chạm/focus vào hàng hoặc đang mở ảnh lớn, và không tự trượt khi người dùng bật giảm chuyển động.
@@ -254,26 +299,9 @@ export function DocumentGrid({ cards, eager = false, variant = "grid" }: { cards
       })}
     </ul>
     </div>
-    {previewCard?.image && preview ? createPortal(<div aria-hidden="true" className="document-preview" style={{ left: preview.x, top: preview.y }}>
-      <Image alt="" className="document-preview__image" height={previewCard.image.height ?? fallbackSize.height} sizes="340px" src={previewCard.image.url} width={previewCard.image.width ?? fallbackSize.width} />
-      <span className="document-preview__title">{previewCard.title}</span>
-    </div>, document.body) : null}
+    {previewPortal(previewCard, preview)}
     <dialog aria-labelledby={titleId} className="document-viewer" onClick={event => { if (event.target === event.currentTarget) close(); }} onClose={close} onKeyDown={event => { if (event.key === "ArrowLeft") step(-1); if (event.key === "ArrowRight") step(1); }} ref={dialog}>
-      {card?.image ? <div className="document-viewer__panel" ref={panel}>
-        <div className="document-viewer__bar">
-          <p className="document-viewer__title" id={titleId}>{card.title}</p>
-          {viewable.length > 1 ? <span aria-live="polite" className="document-viewer__count">{t("documents.counter", { current: position + 1, total: viewable.length })}</span> : null}
-          {fullscreen.supported ? <button aria-label={t(fullscreen.active ? "documents.exitFullscreen" : "documents.fullscreen")} className="document-viewer__button document-viewer__button--icon" onClick={toggleFullscreen} title={t(fullscreen.active ? "documents.exitFullscreen" : "documents.fullscreen")} type="button">{fullscreen.active ? <Minimize2 aria-hidden="true" size={18} /> : <Maximize2 aria-hidden="true" size={18} />}</button> : null}
-          <button aria-label={t("documents.close")} className="document-viewer__button document-viewer__button--icon" onClick={close} type="button"><X aria-hidden="true" size={18} /></button>
-        </div>
-        <div className="document-viewer__stage">
-          <Image alt={card.image.alt} className="document-viewer__image" height={card.image.height ?? fallbackSize.height} sizes="(min-width: 1024px) 640px, 96vw" src={card.image.url} style={viewerImageStyle(card.image.width ?? fallbackSize.width, card.image.height ?? fallbackSize.height)} width={card.image.width ?? fallbackSize.width} />
-          {viewable.length > 1 ? <>
-            <button aria-label={t("documents.previous")} className="document-viewer__nav document-viewer__nav--previous" onClick={() => step(-1)} type="button"><ChevronLeft aria-hidden="true" size={22} /></button>
-            <button aria-label={t("documents.next")} className="document-viewer__nav document-viewer__nav--next" onClick={() => step(1)} type="button"><ChevronRight aria-hidden="true" size={22} /></button>
-          </> : null}
-        </div>
-      </div> : null}
+      {card?.image ? <DocumentViewerPanel close={close} fullscreen={fullscreen} image={card.image} panelRef={panel} position={position} step={step} t={t} title={card.title} titleId={titleId} toggleFullscreen={toggleFullscreen} total={viewable.length} /> : null}
     </dialog>
   </>;
 }

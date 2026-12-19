@@ -50,6 +50,50 @@ function logoSize(logo: { width?: number | null; height?: number | null } | null
   return { logoHeight, logoWidth: Math.max(1, Math.round(logoHeight * ratio)) };
 }
 
+type HeaderBarProps = Parameters<typeof SiteHeaderBar>[0];
+type Translate = ReturnType<typeof useT>;
+
+// Logo: website nhánh có ô logo iOrder đứng trước thương hiệu của nhánh; chưa có ảnh logo thì hiện chữ.
+function HeaderBrand({ brand, homeHref, logo, parentBrand, t }: Required<Pick<HeaderBarProps, "brand" | "homeHref" | "logo" | "parentBrand">> & { t: Translate }) {
+  const { logoHeight, logoWidth } = logoSize(logo);
+  const parentLogo = logoSize(parentBrand?.logo ?? null, 28);
+  return <>
+    {parentBrand ? <><Link aria-label={parentBrand.label} className="site-header__parent" href={parentBrand.href}>{parentBrand.logo ? <Image alt="" height={parentLogo.logoHeight} loading="eager" src={parentBrand.logo.url} width={parentLogo.logoWidth} /> : <span aria-hidden="true">iOrder</span>}</Link><span aria-hidden="true" className="site-header__divider" /></> : null}
+    <Link aria-label={t("header.homeLink", { brand })} className="brand" href={homeHref}>
+      {logo ? <Image alt={logo.alt} className="h-[2.75rem] w-auto max-sm:h-[2.375rem]" height={logoHeight} preload src={logo.url} width={logoWidth} /> : parentBrand ? <span className="brand__word">{brand.replace(/^i?order\s+/i, "") || brand}</span> : <><span aria-hidden="true" className="brand__mark">i</span>{brand}</>}
+    </Link>
+  </>;
+}
+
+type MobileMenuProps = Required<Pick<HeaderBarProps, "actions" | "backLink" | "links">> & {
+  expanded: string | null;
+  home: string;
+  mobileOpen: boolean;
+  pathname: string;
+  setExpanded: (update: (current: string | null) => string | null) => void;
+  t: Translate;
+};
+
+// Bảng menu điện thoại: mục có con gập/mở từng mục, cuối bảng là liên kết quay về và các nút hành động.
+function MobileMenu({ actions, backLink, expanded, home, links, mobileOpen, pathname, setExpanded, t }: MobileMenuProps) {
+  return <div className={mobileOpen ? "site-mobile-menu site-mobile-menu--open" : "site-mobile-menu"} hidden={!mobileOpen} id="site-mobile-menu">
+    <nav aria-label={t("header.mobileNavigation")}>
+      <ul className="site-mobile-menu__list">{links.map((link) => <li key={link.key}>
+        {link.children.length ? <>
+          <div className="site-mobile-menu__row">
+            <Link aria-current={matches(pathname, home, link.url) ? "page" : undefined} className={isActive(pathname, home, link) ? "site-mobile-menu__link site-mobile-menu__link--active" : "site-mobile-menu__link"} href={link.url} {...external(link)}>{link.label}</Link>
+            <button aria-controls={`site-mobile-sub-${link.key}`} aria-expanded={expanded === link.key} aria-label={t(expanded === link.key ? "header.closeSubmenu" : "header.openSubmenu", { label: link.label })} className="site-mobile-menu__toggle" onClick={() => setExpanded((current) => current === link.key ? null : link.key)} type="button"><ChevronDown aria-hidden="true" className={expanded === link.key ? "rotate-180 transition" : "transition"} size={18} /></button>
+          </div>
+          {expanded === link.key ? <ul className="site-mobile-menu__children" id={`site-mobile-sub-${link.key}`}>{link.children.map((child) => <li key={child.key}><Link aria-current={matches(pathname, home, child.url) ? "page" : undefined} className="site-mobile-menu__child" href={child.url} {...external(child)}>{child.label}</Link></li>)}</ul> : null}
+        </> : <Link className={isActive(pathname, home, link) ? "site-mobile-menu__link site-mobile-menu__link--active" : "site-mobile-menu__link"} href={link.url} {...external(link)}>{link.label}</Link>}
+      </li>)}</ul>
+      {backLink ? <Link className="site-mobile-menu__back" href={backLink.url}><ArrowLeft aria-hidden="true" size={16} />{backLink.label}</Link> : null}
+      {actions.length ? <div className="site-mobile-menu__actions">{actions.map((action, index) => <Link className={`button ${index === actions.length - 1 ? "button--primary" : "button--secondary"}`} href={action.url} key={action.key} {...external(action)}>{action.label}</Link>)}</div> : null}
+    </nav>
+  </div>;
+}
+
+
 // Đầu trang: dính trên cùng, có bóng khi cuộn. Máy tính: menu ngang, mục có con mở bảng thả xuống
 // (nhiều mục thì chia 2 cột). Điện thoại: nút ☰ mở bảng menu toàn chiều ngang, mục có con gập/mở.
 // homeHref: trang chủ mà logo dẫn tới (website nhánh là trang chủ nhánh, vd. /ev); backLink: liên kết quay về website iOrder, chỉ website con có.
@@ -58,8 +102,6 @@ function logoSize(logo: { width?: number | null; height?: number | null } | null
 export function SiteHeaderBar({ actions, backLink = null, brand, homeHref = "/", languages, links, logo, parentBrand = null, tools = null, variant = "main" }: { actions: HeaderLink[]; backLink?: { label: string; url: string } | null; brand: string; homeHref?: string; languages: { current: SiteLocale; options: LanguageOption[] } | null; links: HeaderLink[]; logo: { url: string; alt: string; width?: number | null; height?: number | null } | null; parentBrand?: { href: string; label: string; logo: { url: string; width?: number | null; height?: number | null } | null } | null; tools?: ReactNode; variant?: "main" | "branch" }) {
   const pathname = usePathname();
   const home = homeHref;
-  const { logoHeight, logoWidth } = logoSize(logo);
-  const parentLogo = logoSize(parentBrand?.logo ?? null, 28);
   const t = useT();
   const [scrolled, setScrolled] = useState(false);
   // Menu điện thoại gắn với đường dẫn lúc mở: chuyển trang là tự đóng.
@@ -121,15 +163,15 @@ export function SiteHeaderBar({ actions, backLink = null, brand, homeHref = "/",
     return () => { document.body.style.overflow = ""; window.removeEventListener("keydown", onKey); };
   }, [mobileOpen]);
 
+  // Nút ☰: mở/đóng bảng menu điện thoại, luôn gập các mục con khi bấm.
+  const toggleMenu = () => { setExpanded(null); setOpenOn(mobileOpen ? null : pathname); };
+
   // Bảng menu điện thoại nằm ngoài <header>: header có backdrop-filter nên phần tử fixed bên trong sẽ bị định vị theo header.
   // "Bỏ qua tới nội dung chính": phần tử đầu tiên khi bấm Tab, chỉ hiện khi được focus (người dùng bàn phím, trình đọc màn hình).
   return <><a className="skip-link" href="#noi-dung">{t("header.skipToContent")}</a><header data-builder-region="header" className={`site-header${variant === "branch" ? " site-header--ev" : ""}${scrolled || mobileOpen ? " site-header--scrolled" : ""}`}>
     <div className="site-header__inner">
       {/* Website nhánh: ô logo iOrder dẫn về website chính, đứng trước thương hiệu của nhánh và ngăn bằng một vạch. Chưa có logo riêng thì nhánh chỉ hiện tên không lặp chữ iOrder (iOrder EV → EV), không kèm ô chữ i vì logo iOrder đã đứng ngay bên cạnh. */}
-      {parentBrand ? <><Link aria-label={parentBrand.label} className="site-header__parent" href={parentBrand.href}>{parentBrand.logo ? <Image alt="" height={parentLogo.logoHeight} loading="eager" src={parentBrand.logo.url} width={parentLogo.logoWidth} /> : <span aria-hidden="true">iOrder</span>}</Link><span aria-hidden="true" className="site-header__divider" /></> : null}
-      <Link aria-label={t("header.homeLink", { brand })} className="brand" href={homeHref}>
-        {logo ? <Image alt={logo.alt} className="h-[2.75rem] w-auto max-sm:h-[2.375rem]" height={logoHeight} preload src={logo.url} width={logoWidth} /> : parentBrand ? <span className="brand__word">{brand.replace(/^i?order\s+/i, "") || brand}</span> : <><span aria-hidden="true" className="brand__mark">i</span>{brand}</>}
-      </Link>
+      <HeaderBrand brand={brand} homeHref={homeHref} logo={logo} parentBrand={parentBrand} t={t} />
 
       <nav aria-label={t("header.mainNavigation")} className="site-nav" ref={navRef}>
         <ul className="site-nav__list" onBlur={leaveNav} onMouseLeave={() => moveBar(activeIndex)}>{links.map((link, index) => {
@@ -151,25 +193,11 @@ export function SiteHeaderBar({ actions, backLink = null, brand, homeHref = "/",
         {tools}
         {languages ? <LanguageSwitcher current={languages.current} options={languages.options} pathname={pathname} /> : null}
         {actions.map((action, index) => <Link className={index === actions.length - 1 ? "header-cta header-cta--primary" : "header-cta header-cta--secondary"} href={action.url} key={action.key} {...external(action)}>{action.label}</Link>)}
-        <button aria-controls="site-mobile-menu" aria-expanded={mobileOpen} aria-label={mobileOpen ? t("header.closeMenu") : t("header.openMenu")} className="site-menu-toggle" onClick={() => { setExpanded(null); setOpenOn(mobileOpen ? null : pathname); }} type="button">{mobileOpen ? <X aria-hidden="true" size={22} /> : <Menu aria-hidden="true" size={22} />}</button>
+        <button aria-controls="site-mobile-menu" aria-expanded={mobileOpen} aria-label={mobileOpen ? t("header.closeMenu") : t("header.openMenu")} className="site-menu-toggle" onClick={toggleMenu} type="button">{mobileOpen ? <X aria-hidden="true" size={22} /> : <Menu aria-hidden="true" size={22} />}</button>
       </div>
     </div>
   </header>
 
-    <div className={mobileOpen ? "site-mobile-menu site-mobile-menu--open" : "site-mobile-menu"} hidden={!mobileOpen} id="site-mobile-menu">
-      <nav aria-label={t("header.mobileNavigation")}>
-        <ul className="site-mobile-menu__list">{links.map((link) => <li key={link.key}>
-          {link.children.length ? <>
-            <div className="site-mobile-menu__row">
-              <Link aria-current={matches(pathname, home, link.url) ? "page" : undefined} className={isActive(pathname, home, link) ? "site-mobile-menu__link site-mobile-menu__link--active" : "site-mobile-menu__link"} href={link.url} {...external(link)}>{link.label}</Link>
-              <button aria-controls={`site-mobile-sub-${link.key}`} aria-expanded={expanded === link.key} aria-label={t(expanded === link.key ? "header.closeSubmenu" : "header.openSubmenu", { label: link.label })} className="site-mobile-menu__toggle" onClick={() => setExpanded((current) => current === link.key ? null : link.key)} type="button"><ChevronDown aria-hidden="true" className={expanded === link.key ? "rotate-180 transition" : "transition"} size={18} /></button>
-            </div>
-            {expanded === link.key ? <ul className="site-mobile-menu__children" id={`site-mobile-sub-${link.key}`}>{link.children.map((child) => <li key={child.key}><Link aria-current={matches(pathname, home, child.url) ? "page" : undefined} className="site-mobile-menu__child" href={child.url} {...external(child)}>{child.label}</Link></li>)}</ul> : null}
-          </> : <Link className={isActive(pathname, home, link) ? "site-mobile-menu__link site-mobile-menu__link--active" : "site-mobile-menu__link"} href={link.url} {...external(link)}>{link.label}</Link>}
-        </li>)}</ul>
-        {backLink ? <Link className="site-mobile-menu__back" href={backLink.url}><ArrowLeft aria-hidden="true" size={16} />{backLink.label}</Link> : null}
-        {actions.length ? <div className="site-mobile-menu__actions">{actions.map((action, index) => <Link className={`button ${index === actions.length - 1 ? "button--primary" : "button--secondary"}`} href={action.url} key={action.key} {...external(action)}>{action.label}</Link>)}</div> : null}
-      </nav>
-    </div>
+    <MobileMenu actions={actions} backLink={backLink} expanded={expanded} home={home} links={links} mobileOpen={mobileOpen} pathname={pathname} setExpanded={setExpanded} t={t} />
   </>;
 }

@@ -20,17 +20,38 @@ export function Field({ label, required, optional, className = "", children }: {
   return <label className={`grid content-start gap-1.5 text-small font-semibold text-ink ${className}`.trim()}><span>{label}{required ? <span aria-hidden="true" className="ml-0.5 text-accent-rose">*</span> : null}{optional ? <span className="ml-1.5 text-caption font-normal text-faint">{t("form.optional")}</span> : null}</span>{children}</label>;
 }
 
+type Translate = ReturnType<typeof useT>;
+
+// Các cách liên hệ trực tiếp, mỗi dòng có nhãn; thiếu thông tin nào thì bỏ dòng đó.
+function contactRowsOf(contact: Contact | null, t: Translate) {
+  if (!contact) return [];
+  return [
+    contact.hotline ? { icon: Phone, caption: t("lead.hotlineCaption"), label: contact.hotline, href: `tel:${contact.hotline.replace(/[^\d+]/g, "")}`, strong: true } : null,
+    contact.email ? { icon: Mail, caption: t("lead.emailCaption"), label: contact.email, href: `mailto:${contact.email}`, strong: false } : null,
+    ...addressLines(contact.address).map(line => ({ icon: MapPin, caption: t("lead.addressCaption"), label: line.text, href: null, strong: false })),
+    contact.workingHours ? { icon: Clock, caption: t("lead.workingHoursCaption"), label: contact.workingHours, href: null, strong: false } : null,
+  ].filter(row => row !== null);
+}
+
+function ContactList({ dark, rows }: { dark: boolean; rows: ReturnType<typeof contactRowsOf> }) {
+  if (!rows.length) return null;
+  return <ul className="m-0 mt-8 grid list-none gap-4 p-0">{rows.map(({ icon: Icon, caption, label, href, strong }) => <li className="flex items-center gap-4" key={`${caption}-${label}`}>
+    <span aria-hidden="true" className={`grid size-11 shrink-0 place-items-center rounded-control ${dark ? "bg-white/10 text-white" : "bg-brand-50 text-brand-600"}`}><Icon size={20} /></span>
+    <span className="grid min-w-0 gap-0.5">
+      <span className={`text-caption font-semibold tracking-wide uppercase ${dark ? "text-white/60" : "text-faint"}`}>{caption}</span>
+      {href
+        ? <a className={`break-words hover:underline ${strong ? "text-h3 font-bold" : "text-body font-semibold"} ${dark ? "text-white" : "text-ink hover:text-brand-700"}`} href={href}>{label}</a>
+        : <span className={`text-body font-semibold ${dark ? "text-white/90" : "text-ink"}`}>{label}</span>}
+    </span>
+  </li>)}</ul>;
+}
+
 // Khối "Để lại thông tin": hai cột trên máy tính, một cột trên điện thoại.
 // Trái: lời mời, các cách liên hệ trực tiếp (hotline, email, giờ làm việc lấy từ Cài đặt › Thông tin website; mỗi dòng có nhãn) và lối đi phụ
 // "Dùng thử" (nút viền, để nút Gửi của biểu mẫu là hành động chính duy nhất). Phải: biểu mẫu ngắn — chỉ họ tên và số điện thoại bắt buộc.
 export function LeadForm({ title, description, submitLabel, needOptions, trialTitle, trialLabel, dark = false, trialUrl = null, contact = null }: LeadFormProps) {
   const t = useT();
-  const contactRows = contact ? [
-    contact.hotline ? { icon: Phone, caption: t("lead.hotlineCaption"), label: contact.hotline, href: `tel:${contact.hotline.replace(/[^\d+]/g, "")}`, strong: true } : null,
-    contact.email ? { icon: Mail, caption: t("lead.emailCaption"), label: contact.email, href: `mailto:${contact.email}`, strong: false } : null,
-    ...addressLines(contact.address).map(line => ({ icon: MapPin, caption: t("lead.addressCaption"), label: line.text, href: null, strong: false })),
-    contact.workingHours ? { icon: Clock, caption: t("lead.workingHoursCaption"), label: contact.workingHours, href: null, strong: false } : null,
-  ].filter(row => row !== null) : [];
+  const contactRows = contactRowsOf(contact, t);
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -50,15 +71,7 @@ export function LeadForm({ title, description, submitLabel, needOptions, trialTi
     <div className="lg:sticky lg:top-28" data-testid="lead-contact">
       <h2 className={`mb-0 text-h2 font-bold tracking-tight text-balance ${dark ? "text-white" : "text-ink"}`} data-builder-field="title">{title}</h2>
       {description ? <p className={`mt-4 mb-0 text-lead ${dark ? "text-white/80" : "text-muted"}`} data-builder-field="description">{description}</p> : null}
-      {contactRows.length ? <ul className="m-0 mt-8 grid list-none gap-4 p-0">{contactRows.map(({ icon: Icon, caption, label, href, strong }) => <li className="flex items-center gap-4" key={`${caption}-${label}`}>
-        <span aria-hidden="true" className={`grid size-11 shrink-0 place-items-center rounded-control ${dark ? "bg-white/10 text-white" : "bg-brand-50 text-brand-600"}`}><Icon size={20} /></span>
-        <span className="grid min-w-0 gap-0.5">
-          <span className={`text-caption font-semibold tracking-wide uppercase ${dark ? "text-white/60" : "text-faint"}`}>{caption}</span>
-          {href
-            ? <a className={`break-words hover:underline ${strong ? "text-h3 font-bold" : "text-body font-semibold"} ${dark ? "text-white" : "text-ink hover:text-brand-700"}`} href={href}>{label}</a>
-            : <span className={`text-body font-semibold ${dark ? "text-white/90" : "text-ink"}`}>{label}</span>}
-        </span>
-      </li>)}</ul> : null}
+      <ContactList dark={dark} rows={contactRows} />
       {trialUrl ? <div className={`mt-8 flex flex-wrap items-center gap-x-5 gap-y-3 border-t pt-6 ${dark ? "border-white/20" : "border-line"}`}>
         <p className={`mb-0 text-body font-semibold ${dark ? "text-white" : "text-ink"}`} data-builder-field="trialTitle">{trialTitle || t("lead.trialTitleDefault")}</p>
         <a className={`button ${dark ? "button--outline-light" : "button--secondary"}`} href={trialUrl} rel="noopener noreferrer" target="_blank">{trialLabel || t("lead.trialLabelDefault")}<ArrowRight aria-hidden="true" size={18} /></a>

@@ -41,8 +41,7 @@ export async function BranchProductPage({ siteId, slug }: { siteId: BranchSiteId
   const path = productHref(item.slug);
   const listTitle = listPage?.title || t("evProducts.title");
   const others = [...products.filter((row) => row.id !== item.id && row.groupName === item.groupName), ...products.filter((row) => row.id !== item.id && row.groupName !== item.groupName)].slice(0, 4);
-  const extraImages = await loadBlockImages(item.pageLayout?.hero?.extraMediaIds ?? []);
-  const images = [...(item.coverUrl ? [{ url: item.coverUrl, alt: item.coverAlt ?? item.name }] : []), ...extraImages.map((media) => ({ url: media.url, alt: media.altText ?? item.name }))];
+  const images = await productImages(item);
   const groupHref = branchCategoryHref(site, item.groupSlug);
   const siteUrl = config.siteUrl;
   // Thanh mục trong trang (dính dưới đầu trang khi cuộn): chỉ các phần trang này có.
@@ -55,24 +54,42 @@ export async function BranchProductPage({ siteId, slug }: { siteId: BranchSiteId
         <BranchProductGallery images={images} />
         <BranchProductInfo hotline={frame.hotline} item={item} />
       </section>
-      {sections.length > 1 ? <nav aria-label={t("evProducts.sections")} className="ev-section-nav"><div className="site-container ev-section-nav__inner">{sections.map((section) => <a className="ev-section-nav__link" href={`#${section.id}`} key={section.id}>{section.label}</a>)}</div></nav> : null}
-      {item.specificationGroups.length ? <section className="site-container ev-section" id="thong-so">
-        <h2 className="ev-section__title">{t("evProducts.specs")}</h2>
-        <BranchSpecTables groups={item.specificationGroups} />
-      </section> : null}
-      {item.blocks?.length ? <>
-        <div className="site-container ev-section ev-section--flush" id="mo-ta"><h2 className="ev-section__title">{t("evProducts.description")}</h2></div>
-        <PageBlockRenderer blocks={item.blocks} contact={{ hotline: frame.hotline, email: frame.email }} site={siteId} />
-      </> : null}
-      {others.length ? <section className="site-container ev-section" id="san-pham-khac">
-        <h2 className="ev-section__title">{t("evProducts.others")}</h2>
-        <div className="catalog-grid">{others.map((other) => <BranchProductCard item={other} key={other.id} />)}</div>
-      </section> : null}
+      {productBody({ contact: { hotline: frame.hotline, email: frame.email }, item, others, sections, siteId, t })}
     </main>
   </>;
 }
 
 type Product = NonNullable<Awaited<ReturnType<typeof findProduct>>["item"]>;
+
+// Ảnh của sản phẩm: ảnh bìa rồi các ảnh trượt thêm (bỏ tệp không phải ảnh).
+async function productImages(item: Product) {
+  const extraImages = await loadBlockImages(item.pageLayout?.hero?.extraMediaIds ?? []);
+  const images = [...(item.coverUrl ? [{ url: item.coverUrl, alt: item.coverAlt ?? item.name }] : []), ...extraImages.map((media) => ({ url: media.url, alt: media.altText ?? item.name }))];
+  return images;
+}
+
+type ProductTranslate = Awaited<ReturnType<typeof getT>>;
+type ProductSection = { id: string; label: string };
+type ProductBodyProps = { contact: { hotline: string | null; email: string | null }; item: Product; others: Product[]; sections: ProductSection[]; siteId: BranchSiteId; t: ProductTranslate };
+
+// Phần dưới ảnh: thanh mục trong trang, bảng thông số, các khối Mô tả sản phẩm và Sản phẩm khác (phần nào không có thì bỏ).
+function productBody({ contact, item, others, sections, siteId, t }: ProductBodyProps) {
+  return <>
+    {sections.length > 1 ? <nav aria-label={t("evProducts.sections")} className="ev-section-nav"><div className="site-container ev-section-nav__inner">{sections.map((section) => <a className="ev-section-nav__link" href={`#${section.id}`} key={section.id}>{section.label}</a>)}</div></nav> : null}
+    {item.specificationGroups.length ? <section className="site-container ev-section" id="thong-so">
+      <h2 className="ev-section__title">{t("evProducts.specs")}</h2>
+      <BranchSpecTables groups={item.specificationGroups} />
+    </section> : null}
+    {item.blocks?.length ? <>
+      <div className="site-container ev-section ev-section--flush" id="mo-ta"><h2 className="ev-section__title">{t("evProducts.description")}</h2></div>
+      <PageBlockRenderer blocks={item.blocks} contact={contact} site={siteId} />
+    </> : null}
+    {others.length ? <section className="site-container ev-section" id="san-pham-khac">
+      <h2 className="ev-section__title">{t("evProducts.others")}</h2>
+      <div className="catalog-grid">{others.map((other) => <BranchProductCard item={other} key={other.id} />)}</div>
+    </section> : null}
+  </>;
+}
 
 // Cột thông tin cạnh ảnh: nhóm, tên, mã, tóm tắt, tối đa 6 dòng thông số chính, giá, nút Yêu cầu tư vấn (lead thiết bị) và gọi hotline của nhánh.
 async function BranchProductInfo({ item, hotline }: { item: Product; hotline: string | null }) {

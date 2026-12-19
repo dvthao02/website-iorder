@@ -73,6 +73,62 @@ export async function branchProductsMetadata(siteId: BranchSiteId, searchParams:
   }, parent);
 }
 
+type T = Awaited<ReturnType<typeof getT>>;
+type Catalog = Awaited<ReturnType<typeof loadCatalog>>;
+type Category = NonNullable<Catalog["category"]>;
+type Frame = Catalog["frame"];
+
+// Nút liên hệ khi chưa có sản phẩm: đường dẫn tự đặt ở CMS, không có thì gọi hotline (đủ 8 số).
+function contactAction(frame: Frame) {
+  const phone = frame.hotline?.replace(/[^\d+]/g, "") ?? "";
+  const isPhone = !frame.ctaUrl && phone.length >= 8;
+  return { href: frame.ctaUrl ?? (isPhone ? `tel:${phone}` : null), isPhone };
+}
+
+function breadcrumbData(siteUrl: string | null | undefined, site: BranchSite, frame: Frame, listTitle: string, category: Category | null, t: T) {
+  if (!siteUrl) return null;
+  const productsPath = branchProductsPath(site);
+  return <JsonLd data={[breadcrumbJsonLd(siteUrl, [{ name: t("crumb.home"), path: "/" }, { name: frame.brandName, path: site.path }, { name: listTitle, path: productsPath }, ...(category ? [{ name: category.name, path: branchCategoryHref(site, category.slug) }] : [])])]} />;
+}
+
+function productCrumbs(site: BranchSite, listTitle: string, category: Category | null, query: string | null, t: T) {
+  return [{ name: listTitle, href: branchProductsPath(site) }, ...(category ? [{ name: category.name, href: branchCategoryHref(site, category.slug) }] : []), ...(query ? [{ name: t("evProducts.searchTitle", { query }) }] : [])];
+}
+
+// Thanh công cụ: số sản phẩm đang hiện, sắp xếp theo công suất (liên kết thường, giữ danh mục và từ khóa đang lọc).
+function catalogToolbar(count: number, query: string | null, sort: Sort, sortHref: (value: Sort) => string, t: T) {
+  return <div className="ev-toolbar">
+    {count || query ? <p className="ev-products__count">{t("evProducts.count", { count })}</p> : <span />}
+    {count > 1 ? <nav aria-label={t("evProducts.sortLabel")} className="ev-toolbar__sort"><span className="ev-toolbar__label">{t("evProducts.sortLabel")}</span>{sorts.map(([value, key]) => <Link aria-current={sort === value ? "true" : undefined} className="ev-toolbar__option" href={sortHref(value)} key={key} rel="nofollow" scroll={false}>{t(key)}</Link>)}</nav> : null}
+  </div>;
+}
+
+// Luôn có bước tiếp theo: đang tìm/lọc thì về cả danh mục; chưa có sản phẩm thì liên hệ tư vấn hoặc quay về iOrder.
+function emptyActions(filtering: boolean, productsPath: string, frame: Frame, t: T) {
+  const contact = contactAction(frame);
+  const primary = filtering
+    ? <Link className="button button--primary" href={productsPath}>{t("evProducts.viewAll")}</Link>
+    : contact.href ? <Link className="button button--primary" href={contact.href}>{contact.isPhone ? <Phone aria-hidden="true" size={18} /> : null}{t("evProducts.contactCta")}</Link> : null;
+  return <div className="ev-products__empty-actions">
+    {primary}
+    {filtering ? null : <Link className="button button--secondary" href={frame.backUrl}>{frame.backLabel}</Link>}
+  </div>;
+}
+
+function emptyCatalog(query: string | null, filtering: boolean, productsPath: string, frame: Frame, t: T) {
+  return <section aria-labelledby="ev-empty-title" className="ev-products__empty">
+    <PackageSearch aria-hidden="true" className="ev-products__empty-icon" size={40} strokeWidth={1.5} />
+    <h2 id="ev-empty-title">{query ? t("evProducts.noResultsTitle") : t("evProducts.emptyTitle")}</h2>
+    <p>{query ? `${t("evProducts.noResults", { query })} ${t("evProducts.noResultsHint")}` : t("evProducts.emptyHint")}</p>
+    {emptyActions(filtering, productsPath, frame, t)}
+  </section>;
+}
+
+function listTitles(page: Catalog["page"], category: Category | null, query: string | null, t: T) {
+  const listTitle = page?.title || t("evProducts.title");
+  return { listTitle, title: query ? t("evProducts.searchTitle", { query }) : category?.name ?? listTitle };
+}
+
 // Danh sách sản phẩm website nhánh (thiết bị mang tiền tố của nhánh, vd. ev-…): dải đầu trang + thanh danh mục, đường dẫn, lưới thẻ sản phẩm; lọc theo
 // danh mục (?category=slug nhóm thiết bị) hoặc từ khóa (?q=… từ ô tìm trên đầu trang). Trang CMS `<tiền tố>products` (vd. `ev-products`, nếu có) cho tiêu đề, SEO
 // và các khối nội dung thêm bên dưới lưới.
@@ -84,36 +140,19 @@ export async function BranchProductsPage({ searchParams, siteId }: { searchParam
   if (categorySlug && !category) notFound();
   const items = filterAndSort(category ? category.items : products, query, sort);
   const sortHref = (value: Sort) => catalogHref(site, category?.slug ?? null, query, value);
-  const listTitle = page?.title || t("evProducts.title");
-  const title = query ? t("evProducts.searchTitle", { query }) : category?.name ?? listTitle;
-  const crumbs = [{ name: listTitle, href: productsPath }, ...(category ? [{ name: category.name, href: branchCategoryHref(site, category.slug) }] : []), ...(query ? [{ name: t("evProducts.searchTitle", { query }) }] : [])];
+  const { listTitle, title } = listTitles(page, category, query, t);
   const siteUrl = (await getPublishingConfig()).siteUrl;
-  const phone = frame.hotline?.replace(/[^\d+]/g, "") ?? "";
-  const contactIsPhone = !frame.ctaUrl && phone.length >= 8;
-  const contactHref = frame.ctaUrl ?? (contactIsPhone ? `tel:${phone}` : null);
+  const filtering = Boolean(query || category);
   return <>
-    {siteUrl ? <JsonLd data={[breadcrumbJsonLd(siteUrl, [{ name: t("crumb.home"), path: "/" }, { name: frame.brandName, path: site.path }, { name: listTitle, path: productsPath }, ...(category ? [{ name: category.name, path: branchCategoryHref(site, category.slug) }] : [])])]} /> : null}
+    {breadcrumbData(siteUrl, site, frame, listTitle, category, t)}
     {/* Danh mục còn trống thì không khoe “0 sản phẩm · 0 danh mục”: các con số chỉ hiện khi có gì để đếm. */}
-    <BranchProductsBanner activeCategory={category?.slug ?? null} brand={frame.brandName} categories={categories} crumbs={crumbs} site={site} stats={products.length ? [t("evProducts.count", { count: products.length }), t("evProducts.categoryCount", { count: categories.length })] : []} title={title} />
+    <BranchProductsBanner activeCategory={category?.slug ?? null} brand={frame.brandName} categories={categories} crumbs={productCrumbs(site, listTitle, category, query, t)} site={site} stats={products.length ? [t("evProducts.count", { count: products.length }), t("evProducts.categoryCount", { count: categories.length })] : []} title={title} />
     <main className="ev-products" id="noi-dung">
       <div className="site-container">
-        {/* Thanh công cụ: số sản phẩm đang hiện, sắp xếp theo công suất (liên kết thường, giữ danh mục và từ khóa đang lọc). */}
-        <div className="ev-toolbar">
-          {items.length || query ? <p className="ev-products__count">{t("evProducts.count", { count: items.length })}</p> : <span />}
-          {items.length > 1 ? <nav aria-label={t("evProducts.sortLabel")} className="ev-toolbar__sort"><span className="ev-toolbar__label">{t("evProducts.sortLabel")}</span>{sorts.map(([value, key]) => <Link aria-current={sort === value ? "true" : undefined} className="ev-toolbar__option" href={sortHref(value)} key={key} rel="nofollow" scroll={false}>{t(key)}</Link>)}</nav> : null}
-        </div>
-        {items.length ? <div className="catalog-grid">{items.map((item) => <BranchProductCard item={item} key={item.id} Heading="h2" />)}</div> : <section aria-labelledby="ev-empty-title" className="ev-products__empty">
-          <PackageSearch aria-hidden="true" className="ev-products__empty-icon" size={40} strokeWidth={1.5} />
-          <h2 id="ev-empty-title">{query ? t("evProducts.noResultsTitle") : t("evProducts.emptyTitle")}</h2>
-          <p>{query ? `${t("evProducts.noResults", { query })} ${t("evProducts.noResultsHint")}` : t("evProducts.emptyHint")}</p>
-          {/* Luôn có bước tiếp theo: đang tìm/lọc thì về cả danh mục; chưa có sản phẩm thì liên hệ tư vấn hoặc quay về iOrder. */}
-          <div className="ev-products__empty-actions">
-            {query || category ? <Link className="button button--primary" href={productsPath}>{t("evProducts.viewAll")}</Link> : contactHref ? <Link className="button button--primary" href={contactHref}>{contactIsPhone ? <Phone aria-hidden="true" size={18} /> : null}{t("evProducts.contactCta")}</Link> : null}
-            {query || category ? null : <Link className="button button--secondary" href={frame.backUrl}>{frame.backLabel}</Link>}
-          </div>
-        </section>}
+        {catalogToolbar(items.length, query, sort, sortHref, t)}
+        {items.length ? <div className="catalog-grid">{items.map((item) => <BranchProductCard item={item} key={item.id} Heading="h2" />)}</div> : emptyCatalog(query, filtering, productsPath, frame, t)}
       </div>
-      {page && !query && !category ? <PageBlockRenderer blocks={page.blocks} contact={{ hotline: frame.hotline, email: frame.email }} site={siteId} /> : null}
+      {page && !filtering ? <PageBlockRenderer blocks={page.blocks} contact={{ hotline: frame.hotline, email: frame.email }} site={siteId} /> : null}
     </main>
   </>;
 }

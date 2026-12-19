@@ -34,22 +34,54 @@ export type SectionSpace = keyof typeof spacing;
 // Màu lớp phủ trên ảnh nền khi khối không chọn màu riêng: đúng màu nền của sắc thái đó.
 const overlayColors = { white: "#ffffff", tinted: "var(--color-surface-tinted)", dark: "var(--color-navy)", plain: "#ffffff" } as const;
 
+type SectionProps = { children: ReactNode; tone?: SectionTone; space?: SectionSpace; width?: "default" | "narrow" | "text"; id?: string | null; label?: string; className?: string; background?: BlockBackground | null; contentWidth?: number | null; height?: BlockHeight; minHeight?: number; minHeightUnit?: BlockMinHeightUnit; align?: BlockVerticalAlign; eager?: boolean };
+type SectionWidth = "default" | "narrow" | "text";
+
+// Chiều cao cố định (một màn hình, ¾, ½ hoặc tự đặt) kèm cách căn nội dung theo chiều dọc.
+function sectionHeight({ align, height, minHeight, minHeightUnit }: Pick<SectionProps, "align" | "height" | "minHeight" | "minHeightUnit">) {
+  const fixedHeight = height === "screen" || height === "three_quarter" || height === "half" || height === "custom";
+  const custom = height === "custom" ? customHeight("section", { minHeight, minHeightUnit }) : null;
+  return {
+    custom,
+    attributes: { "data-section-align": fixedHeight ? align ?? "center" : undefined, "data-section-height": fixedHeight ? height : undefined, "data-section-ratio": custom?.ratio ? "" : undefined },
+  };
+}
+
+function sectionStyle(color: string | null, custom: ReturnType<typeof customHeight> | null) {
+  return color || custom ? { ...(color ? { backgroundColor: color } : {}), ...custom?.style } as CSSProperties : undefined;
+}
+
+function sectionBackground(image: string | null, color: string | null, tone: SectionTone, overlay: number | undefined, eager: boolean) {
+  if (!image) return null;
+  return <>
+    <Image alt="" className="-z-20 object-cover" fetchPriority={eager ? "high" : undefined} fill loading={eager ? "eager" : undefined} sizes="100vw" src={image} />
+    <span aria-hidden="true" className="absolute inset-0 -z-10" style={{ background: color ?? overlayColors[tone], opacity: (overlay ?? 80) / 100 }} />
+  </>;
+}
+
+function sectionBody(children: ReactNode, contentWidth: number | null | undefined) {
+  return contentWidth && contentWidth < 100 ? <div className="block-width" style={{ "--block-width": `${contentWidth}%` } as CSSProperties}>{children}</div> : children;
+}
+
+function sectionClass(tone: SectionTone, color: string | null, image: string | null, className: string) {
+  const surface = color ? (tone === "dark" ? "text-white" : "") : tones[tone];
+  return `${surface} ${image ? "relative isolate overflow-hidden" : ""} ${className}`.replace(/\s+/g, " ").trim();
+}
+
 // Một phần trang: nền + khoảng cách trên dưới + khung ngang. Cao theo nội dung (chỉ phần đầu trang chiếm cả màn hình).
 // `background`: màu riêng (thay nền của sắc thái, giữ màu chữ) và/hoặc ảnh nền phủ lớp màu `overlay` % để chữ đọc được.
 // `contentWidth`: % bề ngang khung nội dung (từ màn máy tính bảng; điện thoại luôn rộng hết khung).
-export function Section({ children, tone = "plain", space = "md", width = "default", id, label, className = "", background, contentWidth, height, minHeight, minHeightUnit, align, eager = false }: { children: ReactNode; tone?: SectionTone; space?: SectionSpace; width?: "default" | "narrow" | "text"; id?: string | null; label?: string; className?: string; background?: BlockBackground | null; contentWidth?: number | null; height?: BlockHeight; minHeight?: number; minHeightUnit?: BlockMinHeightUnit; align?: BlockVerticalAlign; eager?: boolean }) {
-  const fixedHeight = height === "screen" || height === "three_quarter" || height === "half" || height === "custom";
-  const custom = height === "custom" ? customHeight("section", { minHeight, minHeightUnit }) : null;
+export function Section(props: SectionProps) {
+  const { children, id, label, background, contentWidth } = props;
+  const tone = props.tone ?? "plain";
+  const space = props.space ?? "md";
+  const width: SectionWidth = props.width ?? "default";
   const color = background?.color ?? null;
   const image = background?.imageUrl ?? null;
-  const surface = color ? (tone === "dark" ? "text-white" : "") : tones[tone];
-  const body = contentWidth && contentWidth < 100 ? <div className="block-width" style={{ "--block-width": `${contentWidth}%` } as CSSProperties}>{children}</div> : children;
-  return <section aria-label={label} className={`${surface} ${image ? "relative isolate overflow-hidden" : ""} ${className}`.replace(/\s+/g, " ").trim()} data-reveal="" data-space={space} data-section-align={fixedHeight ? align ?? "center" : undefined} data-section-height={fixedHeight ? height : undefined} data-section-ratio={custom?.ratio ? "" : undefined} id={id ?? undefined} style={color || custom ? { ...(color ? { backgroundColor: color } : {}), ...custom?.style } as CSSProperties : undefined}>
-    {image ? <>
-      <Image alt="" className="-z-20 object-cover" fetchPriority={eager ? "high" : undefined} fill loading={eager ? "eager" : undefined} sizes="100vw" src={image} />
-      <span aria-hidden="true" className="absolute inset-0 -z-10" style={{ background: color ?? overlayColors[tone], opacity: (background?.overlay ?? 80) / 100 }} />
-    </> : null}
-    <Container className={spacing[space]} width={width}>{body}</Container>
+  const { custom, attributes } = sectionHeight(props);
+  return <section aria-label={label} className={sectionClass(tone, color, image, props.className ?? "")} data-reveal="" data-space={space} {...attributes} id={id ?? undefined} style={sectionStyle(color, custom)}>
+    {sectionBackground(image, color, tone, background?.overlay, props.eager ?? false)}
+    <Container className={spacing[space]} width={width}>{sectionBody(children, contentWidth)}</Container>
   </section>;
 }
 

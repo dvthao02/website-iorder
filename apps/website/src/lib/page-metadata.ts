@@ -30,6 +30,58 @@ type ContentMetadataInput = {
 // Quy tắc dùng chung với bản xem trước Google trong CMS (shared/seo.ts) để hai bên luôn hiện cùng một tiêu đề.
 export { withBrand };
 
+type InheritedMetadata = Awaited<ResolvingMetadata>;
+type PublishingConfig = Awaited<ReturnType<typeof getPublishingConfig>>;
+type SharedMedia = Awaited<ReturnType<typeof getMediaById>>;
+
+function mediaFor(mediaId: string | null | undefined) {
+  return mediaId ? getMediaById(mediaId) : null;
+}
+
+/** Ảnh chia sẻ chọn trong CMS, chỉ khi tệp đó là ảnh. */
+function mediaImage(media: SharedMedia, alt: string) {
+  return media?.mimeType.startsWith("image/") ? [{ url: media.url, alt: media.altText ?? alt }] : undefined;
+}
+
+// Không có metadataBase (chưa cấu hình URL website) thì đường dẫn tương đối không có nghĩa.
+function canonicalFor(input: ContentMetadataInput, config: PublishingConfig, inherited: InheritedMetadata) {
+  return ownCanonical({ override: input.canonicalUrl, path: input.path, siteUrl: config.siteUrl, aliasHosts: parseAliasHosts(process.env.SITE_ALIAS_HOSTS) }) ?? (inherited.metadataBase ? input.path : undefined);
+}
+
+// Thứ tự ảnh chia sẻ: ảnh riêng của nội dung → ảnh mặc định của website (Cài đặt) → ảnh tự sinh theo tên trang
+// (cần metadataBase để thành URL tuyệt đối; chưa có URL website thì không tạo).
+function shareImages(input: ContentMetadataInput, seo: ContentSeo, ogMedia: SharedMedia, config: PublishingConfig, inherited: InheritedMetadata, ogTitle: string) {
+  const siteImages = config.defaultOgMediaId ? inherited.openGraph?.images : undefined;
+  const generated = inherited.metadataBase ? [{ url: ogImagePath(seo.openGraph?.title || input.title), width: ogImageSize.width, height: ogImageSize.height, alt: ogTitle }] : undefined;
+  const ownImage = input.image ? [{ url: input.image.url, alt: input.image.alt ?? input.title }] : undefined;
+  return mediaImage(ogMedia, ogTitle) ?? ownImage ?? siteImages ?? generated;
+}
+
+// modifiedTime không được trước publishedTime (dữ liệu nhập tay/nhập khẩu có thể lệch).
+function articleFields(article: ContentMetadataInput["article"]) {
+  const published = article?.publishedTime ?? undefined;
+  const modified = article?.modifiedTime && (!published || article.modifiedTime >= published) ? article.modifiedTime : undefined;
+  return { type: "article" as const, publishedTime: published?.toISOString(), modifiedTime: modified?.toISOString(), section: article?.section ?? undefined, tags: article?.tags?.length ? [...article.tags] : undefined };
+}
+
+function authorLinks(authors: ContentMetadataInput["authors"]) {
+  return authors?.length ? authors.map((author) => ({ name: author.name, url: author.url ?? undefined })) : undefined;
+}
+
+// alternates của trang thay toàn bộ alternates của layout, nên kế thừa liên kết RSS (types) từ `parent`.
+function alternatesFor(url: string | undefined, inherited: InheritedMetadata): Metadata["alternates"] {
+  return url || inherited.alternates?.types ? { canonical: url, types: inherited.alternates?.types ?? undefined } : undefined;
+}
+
+function robotsFor(preview: boolean, config: PublishingConfig, seo: ContentSeo) {
+  const indexable = !preview && config.allowSearchIndexing;
+  return robotsDirectives(indexable && seo.index !== false, indexable && seo.follow !== false);
+}
+
+function twitterFor(seo: ContentSeo, images: ReturnType<typeof shareImages>, title: string, description: string | undefined): Metadata["twitter"] {
+  return { card: seo.twitter?.card ?? (images?.length ? "summary_large_image" : "summary"), title: seo.twitter?.title || title, description: seo.twitter?.description || description, images };
+}
+
 // Metadata của một trang nội dung: canonical trỏ về chính trang (hoặc canonical CMS) và
 // Open Graph riêng. Metadata được merge nông, nên openGraph ở đây thay toàn bộ openGraph của
 // layout: lấy ảnh và tên site mặc định từ `parent` để không mất khi trang không có ảnh riêng.
@@ -38,38 +90,27 @@ export async function contentMetadata(input: ContentMetadataInput, parent: Resol
   const seo = contentSeoSchema.parse(input.seo ?? {});
   const [config, draft, requestHeaders, ogMedia, twitterMedia] = await Promise.all([
     getPublishingConfig(), draftMode(), headers(),
-    seo.openGraph?.imageMediaId ? getMediaById(seo.openGraph.imageMediaId) : null,
-    seo.twitter?.imageMediaId ? getMediaById(seo.twitter.imageMediaId) : null,
+    mediaFor(seo.openGraph?.imageMediaId),
+    mediaFor(seo.twitter?.imageMediaId),
   ]);
   const preview = draft.isEnabled || Boolean(requestHeaders.get("x-iorder-builder-preview"));
   const locale = await getLocale();
-  // Không có metadataBase (chưa cấu hình URL website) thì đường dẫn tương đối không có nghĩa.
-  const url = ownCanonical({ override: input.canonicalUrl, path: input.path, siteUrl: config.siteUrl, aliasHosts: parseAliasHosts(process.env.SITE_ALIAS_HOSTS) }) ?? (inherited.metadataBase ? input.path : undefined);
+  const url = canonicalFor(input, config, inherited);
   const description = input.description ?? undefined;
   const title = withBrand(input.title);
   const ogTitle = seo.openGraph?.title || title;
   const ogDescription = seo.openGraph?.description || description;
-  // Thứ tự ảnh chia sẻ: ảnh riêng của nội dung → ảnh mặc định của website (Cài đặt) → ảnh tự sinh theo tên trang
-  // (cần metadataBase để thành URL tuyệt đối; chưa có URL website thì không tạo).
-  const siteImages = config.defaultOgMediaId ? inherited.openGraph?.images : undefined;
-  const generated = inherited.metadataBase ? [{ url: ogImagePath(seo.openGraph?.title || input.title), width: ogImageSize.width, height: ogImageSize.height, alt: ogTitle }] : undefined;
-  const images = ogMedia?.mimeType.startsWith("image/") ? [{ url: ogMedia.url, alt: ogMedia.altText ?? ogTitle }] : input.image ? [{ url: input.image.url, alt: input.image.alt ?? input.title }] : siteImages ?? generated;
-  const twitterImages = twitterMedia?.mimeType.startsWith("image/") ? [{ url: twitterMedia.url, alt: twitterMedia.altText ?? input.title }] : images;
+  const images = shareImages(input, seo, ogMedia, config, inherited, ogTitle);
+  const twitterImages = mediaImage(twitterMedia, input.title) ?? images;
   const common = { title: ogTitle, description: ogDescription, url, locale: localeTags[locale].openGraph, siteName: inherited.openGraph?.siteName ?? undefined, images };
-  // modifiedTime không được trước publishedTime (dữ liệu nhập tay/nhập khẩu có thể lệch).
-  const published = input.article?.publishedTime ?? undefined;
-  const modified = input.article?.modifiedTime && (!published || input.article.modifiedTime >= published) ? input.article.modifiedTime : undefined;
-  const openGraph: Metadata["openGraph"] = input.type === "article"
-    ? { ...common, type: "article", publishedTime: published?.toISOString(), modifiedTime: modified?.toISOString(), section: input.article?.section ?? undefined, tags: input.article?.tags?.length ? [...input.article.tags] : undefined }
-    : { ...common, type: "website" };
+  const openGraph: Metadata["openGraph"] = input.type === "article" ? { ...common, ...articleFields(input.article) } : { ...common, type: "website" };
   return {
     title,
     description,
-    authors: input.authors?.length ? input.authors.map((author) => ({ name: author.name, url: author.url ?? undefined })) : undefined,
-    // alternates của trang thay toàn bộ alternates của layout, nên kế thừa liên kết RSS (types) từ `parent`.
-    alternates: url || inherited.alternates?.types ? { canonical: url, types: inherited.alternates?.types ?? undefined } : undefined,
-    robots: robotsDirectives(!preview && config.allowSearchIndexing && seo.index !== false, !preview && config.allowSearchIndexing && seo.follow !== false),
+    authors: authorLinks(input.authors),
+    alternates: alternatesFor(url, inherited),
+    robots: robotsFor(preview, config, seo),
     openGraph,
-    twitter: { card: seo.twitter?.card ?? (twitterImages?.length ? "summary_large_image" : "summary"), title: seo.twitter?.title || ogTitle, description: seo.twitter?.description || ogDescription, images: twitterImages },
+    twitter: twitterFor(seo, twitterImages, ogTitle, ogDescription),
   };
 }

@@ -48,6 +48,61 @@ async function renderPage(request: NextRequest, forwarded: Headers) {
 
 const isBranchSiteRoute = (pathname: string) => pathname.toLowerCase() === branchSiteRoutePrefix || pathname.toLowerCase().startsWith(`${branchSiteRoutePrefix}/`);
 
+// Khung xem trước trong trình dựng trang của CMS: mở bản nháp theo token, chỉ cho CMS nhúng và không cho lưu đệm/lập chỉ mục.
+async function builderPreviewResponse(request: NextRequest, forwarded: Headers) {
+  try {
+    const token = request.nextUrl.searchParams.get("token");
+    const preview = token ? await fetchBuilderPreview(token) : undefined;
+    if (!preview || !token) return new NextResponse("Bản xem trước đã hết hạn. Hãy cập nhật lại trong CMS.", { status: 404, headers: { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } });
+    forwarded.set(builderPreviewHeader, token);
+    const previewUrl = new URL(preview.path, request.url);
+    const branch = await branchSiteRoute(request, previewUrl.pathname);
+    if (branch) { forwarded.set(branchSiteHeader, branch.id); previewUrl.pathname = branch.path; }
+    const response = NextResponse.rewrite(previewUrl, { request: { headers: forwarded } });
+    response.headers.set("content-security-policy", `frame-ancestors ${preview.parentOrigin}`);
+    response.headers.set("referrer-policy", "no-referrer");
+    response.headers.set("cache-control", "private, no-store");
+    response.headers.set("x-robots-tag", "noindex, nofollow");
+    return response;
+  } catch { return new NextResponse("Không tải được bản xem trước. Hãy thử lại trong CMS.", { status: 503, headers: { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } }); }
+}
+
+// Chọn ngôn ngữ bằng liên kết ?lang=en (nút đổi ngôn ngữ, hoặc liên kết chia sẻ): ghi cookie rồi chuyển về đúng địa chỉ không có ?lang để mỗi trang chỉ có một URL
+// (slug không đổi theo ngôn ngữ; công cụ tìm kiếm không gửi cookie nên vẫn thấy tiếng Việt). Giá trị lạ thì chỉ bỏ ?lang, không đổi cookie.
+function languageRedirect(request: NextRequest) {
+  const chosen = request.nextUrl.searchParams.get("lang");
+  const clean = request.nextUrl.clone();
+  clean.searchParams.delete("lang");
+  const response = NextResponse.redirect(clean, 302);
+  if (isSiteLocale(chosen)) {
+    const secure = request.headers.get("x-forwarded-proto") === "https" || request.nextUrl.protocol === "https:";
+    // OpenNext chạy proxy Node.js ở Worker; ghi chuỗi Set-Cookie trực tiếp tránh adapter phải chuyển đổi ResponseCookies.
+    response.headers.set("set-cookie", localeCookieString(chosen, secure));
+  }
+  response.headers.set("cache-control", "private, no-store");
+  return response;
+}
+
+// Redirects are an optimisation for old URLs; a Backend outage must not block every page.
+async function cmsRedirect(request: NextRequest, pathname: string) {
+  let redirect: Awaited<ReturnType<typeof getEnabledRedirect>> = null;
+  try {
+    redirect = await getEnabledRedirect(request.nextUrl.pathname);
+  } catch (error) {
+    logger.error("Không kiểm tra được chuyển hướng URL từ Backend; tiếp tục hiển thị trang.", { request, error });
+  }
+  // Dòng chuyển hướng lưu từ trước khi CMS kiểm tra vòng lặp (ví dụ /privacy-policy → /chinh-sach-bao-mat, mà /chinh-sach-bao-mat lại bị chuyển về /privacy-policy)
+  // làm trình duyệt lặp vô hạn và trang không mở được. Bỏ qua dòng đó để trang vẫn hiển thị; CMS cũng không cho lưu dòng như vậy nữa.
+  if (redirect && redirectLoopsBack(pathname, redirect.destinationPath)) {
+    logger.warn("Bỏ qua chuyển hướng URL vì đích quay về chính đường dẫn này; hãy xóa hoặc sửa dòng đó trong CMS.", { request, sourcePath: pathname, destinationPath: redirect.destinationPath });
+    redirect = null;
+  }
+  if (!redirect) return null;
+  const destination = new URL(redirect.destinationPath, request.url);
+  destination.search = request.nextUrl.search;
+  return NextResponse.redirect(destination, redirect.statusCode);
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const forwarded = new Headers(request.headers);
@@ -55,23 +110,7 @@ export async function proxy(request: NextRequest) {
   forwarded.delete(branchSiteHeader);
   // Route chung của website nhánh chỉ mở qua địa chỉ /<mã>/…, không mở thẳng.
   if (isBranchSiteRoute(pathname)) return new NextResponse("Not found", { status: 404 });
-  if (pathname === "/cms-preview") {
-    try {
-      const token = request.nextUrl.searchParams.get("token");
-      const preview = token ? await fetchBuilderPreview(token) : undefined;
-      if (!preview || !token) return new NextResponse("Bản xem trước đã hết hạn. Hãy cập nhật lại trong CMS.", { status: 404, headers: { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } });
-      forwarded.set(builderPreviewHeader, token);
-      const previewUrl = new URL(preview.path, request.url);
-      const branch = await branchSiteRoute(request, previewUrl.pathname);
-      if (branch) { forwarded.set(branchSiteHeader, branch.id); previewUrl.pathname = branch.path; }
-      const response = NextResponse.rewrite(previewUrl, { request: { headers: forwarded } });
-      response.headers.set("content-security-policy", `frame-ancestors ${preview.parentOrigin}`);
-      response.headers.set("referrer-policy", "no-referrer");
-      response.headers.set("cache-control", "private, no-store");
-      response.headers.set("x-robots-tag", "noindex, nofollow");
-      return response;
-    } catch { return new NextResponse("Không tải được bản xem trước. Hãy thử lại trong CMS.", { status: 503, headers: { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } }); }
-  }
+  if (pathname === "/cms-preview") return builderPreviewResponse(request, forwarded);
 
   // CMS has its own app and origin. Do not query public-site redirects for
   // administrative paths when someone opens the public development port.
@@ -86,40 +125,10 @@ export async function proxy(request: NextRequest) {
   const hostTarget = await canonicalHostTarget(request);
   if (hostTarget) return NextResponse.redirect(hostTarget, 301);
 
-  // Chọn ngôn ngữ bằng liên kết ?lang=en (nút đổi ngôn ngữ, hoặc liên kết chia sẻ): ghi cookie rồi chuyển về đúng địa chỉ không có ?lang để mỗi trang chỉ có một URL
-  // (slug không đổi theo ngôn ngữ; công cụ tìm kiếm không gửi cookie nên vẫn thấy tiếng Việt). Giá trị lạ thì chỉ bỏ ?lang, không đổi cookie.
-  if (request.nextUrl.searchParams.has("lang")) {
-    const chosen = request.nextUrl.searchParams.get("lang");
-    const clean = request.nextUrl.clone();
-    clean.searchParams.delete("lang");
-    const response = NextResponse.redirect(clean, 302);
-    if (isSiteLocale(chosen)) {
-      const secure = request.headers.get("x-forwarded-proto") === "https" || request.nextUrl.protocol === "https:";
-      // OpenNext chạy proxy Node.js ở Worker; ghi chuỗi Set-Cookie trực tiếp tránh adapter phải chuyển đổi ResponseCookies.
-      response.headers.set("set-cookie", localeCookieString(chosen, secure));
-    }
-    response.headers.set("cache-control", "private, no-store");
-    return response;
-  }
+  if (request.nextUrl.searchParams.has("lang")) return languageRedirect(request);
 
-  // Redirects are an optimisation for old URLs; a Backend outage must not block every page.
-  let redirect: Awaited<ReturnType<typeof getEnabledRedirect>> = null;
-  try {
-    redirect = await getEnabledRedirect(request.nextUrl.pathname);
-  } catch (error) {
-    logger.error("Không kiểm tra được chuyển hướng URL từ Backend; tiếp tục hiển thị trang.", { request, error });
-  }
-  // Dòng chuyển hướng lưu từ trước khi CMS kiểm tra vòng lặp (ví dụ /privacy-policy → /chinh-sach-bao-mat, mà /chinh-sach-bao-mat lại bị chuyển về /privacy-policy)
-  // làm trình duyệt lặp vô hạn và trang không mở được. Bỏ qua dòng đó để trang vẫn hiển thị; CMS cũng không cho lưu dòng như vậy nữa.
-  if (redirect && redirectLoopsBack(pathname, redirect.destinationPath)) {
-    logger.warn("Bỏ qua chuyển hướng URL vì đích quay về chính đường dẫn này; hãy xóa hoặc sửa dòng đó trong CMS.", { request, sourcePath: pathname, destinationPath: redirect.destinationPath });
-    redirect = null;
-  }
-  if (redirect) {
-    const destination = new URL(redirect.destinationPath, request.url);
-    destination.search = request.nextUrl.search;
-    return NextResponse.redirect(destination, redirect.statusCode);
-  }
+  const redirect = await cmsRedirect(request, pathname);
+  if (redirect) return redirect;
 
   // URL tiếng Việt cũ (/tin-tuc, /gioi-thieu…) → URL tiếng Anh chuẩn (/news, /about…), để mỗi trang chỉ có một địa chỉ. Chạy sau bảng redirects của CMS.
   // Cùng lượt còn đưa URL viết hoa (/NEWS) về chữ thường, vì Next khớp route không phân biệt hoa thường và một trang sẽ có hai địa chỉ.

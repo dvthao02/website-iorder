@@ -44,6 +44,24 @@ export function warmLeadToken() {
 
 const sleep = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
 
+type LeadResponseBody = { message?: string; error?: { code?: string; message?: string } } | null;
+
+// Mã vừa cấp chưa đủ tuổi thì chờ cho đủ trước khi gửi.
+async function waitForTokenAge(token: LeadToken | null) {
+  if (!token) return;
+  const wait = tokenMinAgeMs - (Date.now() - token.fetchedAt);
+  if (wait > 0) await sleep(wait);
+}
+
+async function postLead(payload: Record<string, FormDataEntryValue>, token: LeadToken | null) {
+  const response = await fetch("/api/v1/leads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(token ? { ...payload, token: token.value } : payload) });
+  const body = await response.json().catch(() => null) as LeadResponseBody;
+  return { response, body };
+}
+
+// Mã hết hạn hoặc bị coi là chưa đủ tuổi: xin mã mới rồi gửi lại.
+const isTokenRejection = (body: LeadResponseBody) => body?.error?.code === "LEAD_TOKEN_INVALID" || body?.error?.code === "LEAD_TOO_FAST";
+
 // Gửi liên hệ tới Backend (qua rewrite `/api/v1/leads`): dùng chung cho biểu mẫu trong trang, biểu mẫu tư vấn tự hiện và hỏi mua thiết bị.
 // Mã phiên hết hạn hoặc bị coi là chưa đủ tuổi thì xin mã mới và gửi lại đúng một lần, khách không phải làm gì thêm.
 // Gửi thành công thì báo sự kiện generate_lead (chỉ tên biểu mẫu và đường dẫn trang, không kèm thông tin khách nhập).
@@ -51,18 +69,13 @@ export async function submitLead(payload: Record<string, FormDataEntryValue>, t:
   try {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const token = await ensureLeadToken(attempt > 0);
-      if (token) {
-        const wait = tokenMinAgeMs - (Date.now() - token.fetchedAt);
-        if (wait > 0) await sleep(wait);
-      }
-      const response = await fetch("/api/v1/leads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(token ? { ...payload, token: token.value } : payload) });
-      const body = await response.json().catch(() => null) as { message?: string; error?: { code?: string; message?: string } } | null;
+      await waitForTokenAge(token);
+      const { response, body } = await postLead(payload, token);
       if (response.ok) {
         if (formName) trackEvent("generate_lead", { form_name: formName });
         return { ok: true, message: body?.message ?? t("submit.success") };
       }
-      const retryable = body?.error?.code === "LEAD_TOKEN_INVALID" || body?.error?.code === "LEAD_TOO_FAST";
-      if (retryable && attempt === 0) { cached = null; continue; }
+      if (isTokenRejection(body) && attempt === 0) { cached = null; continue; }
       return { ok: false, message: body?.error?.message ?? t("submit.failed") };
     }
     return { ok: false, message: t("submit.failed") };

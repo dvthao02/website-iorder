@@ -48,46 +48,69 @@ function children(nodes: RichNode[] | undefined, key: string) {
   return (nodes ?? []).map((node, index) => <RichNodeView key={`${key}-${index}`} node={node} path={`${key}-${index}`} />);
 }
 
+type NodeOf<K extends RichNode["type"]> = RichNode & { type: K };
+type NodeRenderers = { [K in RichNode["type"]]: (node: NodeOf<K>, path: string, headingId?: string) => ReactNode };
+
+const headingClass: Record<2 | 3 | 4, string> = {
+  2: "clear-both pt-6 text-2xl font-bold tracking-tight text-slate-950",
+  3: "pt-2 text-xl font-bold text-slate-950",
+  4: "text-lg font-bold text-slate-900",
+};
+
+function headingNode(node: NodeOf<"heading">, path: string, headingId?: string) {
+  const className = headingClass[node.attrs.level] ?? headingClass[4];
+  if (node.attrs.level === 2) return <h2 className={className} id={headingId}>{children(node.content, path)}</h2>;
+  if (node.attrs.level === 3) return <h3 className={className} id={headingId}>{children(node.content, path)}</h3>;
+  return <h4 className={className}>{children(node.content, path)}</h4>;
+}
+
+function imageNode(node: NodeOf<"image">) {
+  const width = node.attrs.width ?? 100;
+  const align = width >= 100 ? "center" : node.attrs.align ?? "center";
+  return <figure className={`grid gap-2 ${imageAlign[align]}`} style={{ "--image-width": `${width}%` } as CSSProperties}><Image alt={node.attrs.alt ?? ""} className="h-auto w-full rounded-xl" height={800} sizes={`(min-width: 768px) ${Math.ceil(7.6 * width)}px, 100vw`} src={node.attrs.src} width={1200} />{node.attrs.title ? <figcaption className="text-center text-sm text-slate-500">{node.attrs.title}</figcaption> : null}</figure>;
+}
+
+function imageBannerNode(node: NodeOf<"imageBanner">, path: string) {
+  const overlay = bannerOverlay[node.attrs.overlay] ?? bannerOverlay.dark;
+  return <section className={`relative isolate clear-both grid content-center gap-3 overflow-hidden rounded-2xl bg-slate-700 px-6 py-10 text-center md:px-12 ${bannerHeight[node.attrs.height] ?? bannerHeight.medium} ${overlay.text} [&>*]:m-0 [&>*]:pt-0! [&_:is(h2,h3,h4)]:text-current [&_h2]:text-3xl md:[&_h2]:text-4xl [&_blockquote]:border-current [&_blockquote]:bg-transparent [&_blockquote]:text-current`}>
+    <Image alt="" className="-z-20 object-cover" fill sizes="(min-width: 768px) 760px, 100vw" src={node.attrs.src} />
+    {overlay.layer ? <span aria-hidden className="absolute inset-0 -z-10" style={{ background: overlay.layer, opacity: bannerOpacity(node.attrs.overlay, node.attrs.opacity) }} /> : null}
+    {children(node.content, path)}
+  </section>;
+}
+
+// Video YouTube: khung 16:9 căn giữa, rộng theo % khung bài (điện thoại rộng hết khung).
+function youtubeNode(node: NodeOf<"youtube">) {
+  return <figure className="clear-both mx-auto grid w-full gap-2 md:w-[var(--video-width)]" style={{ "--video-width": `${node.attrs.width ?? 100}%` } as CSSProperties}>
+    <YouTubeFrame className="rounded-xl" title={node.attrs.caption ?? "Video YouTube"} videoId={node.attrs.videoId} />
+    {node.attrs.caption ? <figcaption className="text-center text-sm text-slate-500">{node.attrs.caption}</figcaption> : null}
+  </figure>;
+}
+
+const nodeRenderers: NodeRenderers = {
+  text: (node, path) => withMarks(node.text, node.marks, path),
+  hardBreak: () => <br />,
+  paragraph: (node, path) => <p>{children(node.content, path)}</p>,
+  heading: headingNode,
+  bulletList: (node, path) => <ul className="grid list-disc gap-2 pl-6 marker:text-brand-700">{children(node.content, path)}</ul>,
+  orderedList: (node, path) => <ol className="grid list-decimal gap-2 pl-6 marker:font-bold marker:text-brand-700" start={node.attrs.start}>{children(node.content, path)}</ol>,
+  listItem: (node, path) => <li className="[&>p]:m-0">{children(node.content, path)}</li>,
+  blockquote: (node, path) => <blockquote className="border-l-4 border-brand-200 bg-slate-50 py-3 pl-5 pr-4 italic text-slate-600">{children(node.content, path)}</blockquote>,
+  codeBlock: (node) => <pre className="overflow-x-auto rounded-xl bg-slate-900 p-4 text-sm leading-6 text-slate-100"><code>{richPlainText({ type: "doc", content: node.content ?? [] })}</code></pre>,
+  horizontalRule: () => <hr className="clear-both border-slate-200" />,
+  image: imageNode,
+  imageBanner: imageBannerNode,
+  youtube: youtubeNode,
+  table: (node, path) => <div className="clear-both overflow-x-auto rounded-xl border border-slate-200"><table className="w-full border-collapse text-left text-base"><tbody>{children(node.content, path)}</tbody></table></div>,
+  tableRow: (node, path) => <tr className="border-b border-slate-200 last:border-0">{children(node.content, path)}</tr>,
+  tableHeader: (node, path) => <th className="bg-slate-50 px-4 py-3 align-top font-bold text-slate-900 [&>p]:m-0" colSpan={node.attrs.colspan} rowSpan={node.attrs.rowspan}>{children(node.content, path)}</th>,
+  tableCell: (node, path) => <td className="px-4 py-3 align-top [&>p]:m-0" colSpan={node.attrs.colspan} rowSpan={node.attrs.rowspan}>{children(node.content, path)}</td>,
+};
+
 function RichNodeView({ node, path, headingId }: { node: RichNode; path: string; headingId?: string }): ReactNode {
-  switch (node.type) {
-    case "text": return withMarks(node.text, node.marks, path);
-    case "hardBreak": return <br />;
-    case "paragraph": return <p>{children(node.content, path)}</p>;
-    case "heading": {
-      const className = node.attrs.level === 2 ? "clear-both pt-6 text-2xl font-bold tracking-tight text-slate-950" : node.attrs.level === 3 ? "pt-2 text-xl font-bold text-slate-950" : "text-lg font-bold text-slate-900";
-      if (node.attrs.level === 2) return <h2 className={className} id={headingId}>{children(node.content, path)}</h2>;
-      if (node.attrs.level === 3) return <h3 className={className} id={headingId}>{children(node.content, path)}</h3>;
-      return <h4 className={className}>{children(node.content, path)}</h4>;
-    }
-    case "bulletList": return <ul className="grid list-disc gap-2 pl-6 marker:text-brand-700">{children(node.content, path)}</ul>;
-    case "orderedList": return <ol className="grid list-decimal gap-2 pl-6 marker:font-bold marker:text-brand-700" start={node.attrs.start}>{children(node.content, path)}</ol>;
-    case "listItem": return <li className="[&>p]:m-0">{children(node.content, path)}</li>;
-    case "blockquote": return <blockquote className="border-l-4 border-brand-200 bg-slate-50 py-3 pl-5 pr-4 italic text-slate-600">{children(node.content, path)}</blockquote>;
-    case "codeBlock": return <pre className="overflow-x-auto rounded-xl bg-slate-900 p-4 text-sm leading-6 text-slate-100"><code>{richPlainText({ type: "doc", content: node.content ?? [] })}</code></pre>;
-    case "horizontalRule": return <hr className="clear-both border-slate-200" />;
-    case "image": {
-      const width = node.attrs.width ?? 100;
-      const align = width >= 100 ? "center" : node.attrs.align ?? "center";
-      return <figure className={`grid gap-2 ${imageAlign[align]}`} style={{ "--image-width": `${width}%` } as CSSProperties}><Image alt={node.attrs.alt ?? ""} className="h-auto w-full rounded-xl" height={800} sizes={`(min-width: 768px) ${Math.ceil(7.6 * width)}px, 100vw`} src={node.attrs.src} width={1200} />{node.attrs.title ? <figcaption className="text-center text-sm text-slate-500">{node.attrs.title}</figcaption> : null}</figure>;
-    }
-    case "imageBanner": {
-      const overlay = bannerOverlay[node.attrs.overlay] ?? bannerOverlay.dark;
-      return <section className={`relative isolate clear-both grid content-center gap-3 overflow-hidden rounded-2xl bg-slate-700 px-6 py-10 text-center md:px-12 ${bannerHeight[node.attrs.height] ?? bannerHeight.medium} ${overlay.text} [&>*]:m-0 [&>*]:pt-0! [&_:is(h2,h3,h4)]:text-current [&_h2]:text-3xl md:[&_h2]:text-4xl [&_blockquote]:border-current [&_blockquote]:bg-transparent [&_blockquote]:text-current`}>
-        <Image alt="" className="-z-20 object-cover" fill sizes="(min-width: 768px) 760px, 100vw" src={node.attrs.src} />
-        {overlay.layer ? <span aria-hidden className="absolute inset-0 -z-10" style={{ background: overlay.layer, opacity: bannerOpacity(node.attrs.overlay, node.attrs.opacity) }} /> : null}
-        {children(node.content, path)}
-      </section>;
-    }
-    // Video YouTube: khung 16:9 căn giữa, rộng theo % khung bài (điện thoại rộng hết khung).
-    case "youtube": return <figure className="clear-both mx-auto grid w-full gap-2 md:w-[var(--video-width)]" style={{ "--video-width": `${node.attrs.width ?? 100}%` } as CSSProperties}>
-      <YouTubeFrame className="rounded-xl" title={node.attrs.caption ?? "Video YouTube"} videoId={node.attrs.videoId} />
-      {node.attrs.caption ? <figcaption className="text-center text-sm text-slate-500">{node.attrs.caption}</figcaption> : null}
-    </figure>;
-    case "table": return <div className="clear-both overflow-x-auto rounded-xl border border-slate-200"><table className="w-full border-collapse text-left text-base"><tbody>{children(node.content, path)}</tbody></table></div>;
-    case "tableRow": return <tr className="border-b border-slate-200 last:border-0">{children(node.content, path)}</tr>;
-    case "tableHeader": return <th className="bg-slate-50 px-4 py-3 align-top font-bold text-slate-900 [&>p]:m-0" colSpan={node.attrs.colspan} rowSpan={node.attrs.rowspan}>{children(node.content, path)}</th>;
-    case "tableCell": return <td className="px-4 py-3 align-top [&>p]:m-0" colSpan={node.attrs.colspan} rowSpan={node.attrs.rowspan}>{children(node.content, path)}</td>;
-  }
+  if (!Object.hasOwn(nodeRenderers, node.type)) return undefined;
+  const render = nodeRenderers[node.type] as (node: RichNode, path: string, headingId?: string) => ReactNode;
+  return render(node, path, headingId);
 }
 
 /** Mục lục từ tiêu đề H2/H3; chỉ hiện khi bài có từ 2 mục trở lên. */

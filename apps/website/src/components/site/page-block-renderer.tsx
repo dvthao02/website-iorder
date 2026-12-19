@@ -2,7 +2,7 @@ import { visibleBlockItems } from "@iorder/shared/server/pages/visible-block-ite
 import type { BranchSiteId } from "@iorder/shared/server/shared/branch-site-paths";
 import { ArrowRight, Quote } from "lucide-react";
 import Image from "next/image";
-import { Fragment, type CSSProperties } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { SiteLink as Link } from "@/components/site/site-link";
 import { blockUsesScreenHeight, resolveBlockFrames, type BlockFrame, type SectionSurface } from "@iorder/shared/server/pages/block-layout";
 import type { PageBlock } from "@iorder/shared/server/pages/pages.contract";
@@ -14,6 +14,7 @@ import { getMediaById } from "@/lib/backend";
 import { getExternalLinks, getPartners, getSiteProfile, getTestimonials } from "@/lib/backend";
 import { ButtonLink, Card, CardText, CardTitle, FaqList, FrameSection, IconTile, MoreLink, cardFlex, itemAlignClass, SectionHeading, TextLink, gridColumns } from "@/components/ui";
 import { getT } from "@/lib/messages";
+import type { Translate } from "@/lib/translate";
 import { ArticleToc } from "./article-toc";
 import { BlockIcon } from "./block-icon";
 import { BankAccountList } from "./bank-account-list";
@@ -225,183 +226,253 @@ function SplitHeading({ dark, eyebrow, title, description }: { dark: boolean; ey
 // `run`: số khối "Ảnh + chữ" nằm liền ngay phía trên (0 = khối đầu của dãy); dùng cho "Tự động xen kẽ" và số trên ô giữ chỗ ảnh.
 type BlockContact = { hotline: string | null; email: string | null };
 
-async function Block({ block, first, frame: blockFrame, staticPage, contact: contactOverride = null, run = 0, site = "main" }: { block: PageBlock; first: boolean; frame: BlockFrame; staticPage?: StaticPageProfile; contact?: BlockContact | null; site?: "main" | BranchSiteId; run?: number }) {
+type BlockType = PageBlock["type"];
+// Thu hẹp theo loại khối (khối thẻ và Quy trình dùng chung một dạng có nhiều loại nên không dùng Extract).
+type BlockOf<K extends BlockType> = PageBlock & { type: K };
+type BlockContext<K extends BlockType> = { block: BlockOf<K>; first: boolean; frame: BlockFrame; dark: boolean; t: Translate; run: number; staticPage?: StaticPageProfile; contact: BlockContact | null; site: "main" | BranchSiteId };
+type BlockRender<K extends BlockType> = (context: BlockContext<K>) => ReactNode | Promise<ReactNode>;
+type CardBlock = BlockOf<"features" | "industries" | "ecosystem">;
+
+// Kiểu thẻ có khung riêng (bộ sưu tập ảnh, giấy tờ, trượt ngang, ghép ô, quỹ đạo): tiêu đề + thành phần riêng của kiểu đó.
+const cardStyleSections: Partial<Record<NonNullable<CardBlock["data"]["cardStyle"]>, (context: BlockContext<CardBlock["type"]>) => ReactNode>> = {
+  gallery: ({ block, first, frame, dark }) => <FrameSection frame={frame}>
+    <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
+    <StoreGallery first={first} items={block.data.items} />
+  </FrameSection>,
+  document: ({ block, first, frame, dark }) => <FrameSection frame={frame}>
+    <SplitHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
+    <DocumentCards first={first} items={block.data.items} />
+  </FrameSection>,
+  document_slider: ({ block, first, frame, dark }) => <FrameSection frame={frame}>
+    <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
+    <DocumentCards first={first} items={block.data.items} variant="showcase" />
+  </FrameSection>,
+  slider: ({ block, first, frame, dark }) => <FrameSection frame={frame}>
+    <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
+    <StoreSlider first={first} items={block.data.items} label={block.data.title} />
+  </FrameSection>,
+  mosaic: ({ block, first, frame, dark }) => <FrameSection frame={frame}>
+    <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
+    <EcosystemMosaic first={first} items={block.data.items} />
+  </FrameSection>,
+  orbit: ({ block, frame, dark }) => <FrameSection frame={frame}>
+    <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
+    <EcosystemOrbit dark={dark} items={block.data.items} />
+  </FrameSection>,
+};
+
+// Nền tối, kiểu thẻ thường và chưa thẻ nào có ảnh: danh sách ý hai cột thay cho lưới thẻ.
+function usesDarkList(block: CardBlock, dark: boolean) {
+  return dark && !block.data.cardStyle?.match(/visual|bento|network/) && !block.data.items.some(item => item.mediaId);
+}
+
+function cardBlockSection(context: BlockContext<CardBlock["type"]>) {
+  const { block, frame, dark } = context;
+  const styled = block.data.cardStyle ? cardStyleSections[block.data.cardStyle] : undefined;
+  if (styled) return styled(context);
+  if (usesDarkList(block, dark)) return <FrameSection frame={frame} glow>
+    <DarkFeatureList description={block.data.description} eyebrow={block.data.eyebrow} items={block.data.items} title={block.data.title} />
+  </FrameSection>;
+  return <FrameSection frame={frame}>
+    {block.data.cardStyle === "bento" && block.data.items.length === 5
+      // Bento: tiêu đề trái, mô tả phải (thấp hơn tiêu đề căn giữa hai dòng + mô tả hai dòng) để cả phần vừa một màn hình.
+      ? <SplitHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
+      : <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />}
+    <CardGrid bento={block.data.cardStyle === "bento"} items={block.data.items} network={block.data.cardStyle === "network"} visual={block.data.cardStyle === "visual"} />
+  </FrameSection>;
+}
+
+function StatItem({ item, index, dark }: { item: BlockOf<"stats">["data"]["items"][number]; index: number; dark: boolean }) {
+  return <div className={statAlignClass[item.align ?? "left"]} data-builder-item={`items:${index}`}>
+    <dt className="sr-only">{item.label}</dt>
+    <dd className={`m-0 text-display font-bold tracking-tight ${dark ? "text-white" : "text-ink"}`} data-builder-field="value">{item.value}</dd>
+    <dd className={`m-0 mt-2 text-body font-semibold ${dark ? "text-white/85" : "text-ink"}`} data-builder-field="label">{item.label}</dd>
+    {item.note ? <dd className={`m-0 mt-1 text-small ${dark ? "text-white/60" : "text-muted"}`} data-builder-field="note">{item.note}</dd> : null}
+  </div>;
+}
+
+async function processSection({ block, frame, dark }: BlockContext<"process">) {
+  const stepper = block.data.cardStyle === "stepper";
+  return <FrameSection frame={frame}>
+    {stepper ? null : <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />}
+    {stepper
+      ? <ProcessStepper dark={dark} heading={<SectionHeading align="left" className="" dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />} steps={await Promise.all(block.data.items.map(async item => ({ title: item.title, description: item.description, href: item.href, images: (await loadBlockImages([item.mediaId, ...(item.extraMediaIds ?? [])])).map(media => ({ url: media.url, alt: media.altText ?? item.title })) })))} />
+      : <ProcessSteps dark={dark} items={block.data.items} />}
+  </FrameSection>;
+}
+
+type Testimonial = Awaited<ReturnType<typeof getTestimonials>>[number];
+
+function TestimonialCard({ item, t }: { item: Testimonial; t: Translate }) {
+  return <Card as="figure" className="feature-card m-0">
+    {/* Hàng đầu thẻ: số sao (nếu có) bên trái, dấu trích dẫn mờ bên phải. */}
+    <div className="mb-4 flex items-center justify-between gap-3">
+      {item.rating ? <p aria-label={t("common.stars", { rating: item.rating })} className="mb-0 text-accent-amber">{"★".repeat(item.rating)}<span className="text-subtle">{"★".repeat(5 - item.rating)}</span></p> : <span />}
+      <Quote aria-hidden="true" className="text-brand-200" fill="currentColor" size={28} strokeWidth={1.5} />
+    </div>
+    <blockquote className="m-0 flex-1 text-body text-ink/80">{item.quote}</blockquote>
+    <figcaption className="mt-6 flex items-center gap-3 border-t border-line pt-5">
+      {item.avatar ? <Image alt={item.avatar.altText ?? item.authorName} className="size-11 rounded-full object-cover" height={88} src={item.avatar.url} width={88} /> : <span aria-hidden className="grid size-11 place-items-center rounded-full bg-brand-100 text-small font-bold text-brand-700">{initials(item.authorName)}</span>}
+      <span><strong className="block text-body text-ink">{item.authorName}</strong><span className="text-small text-muted">{[item.authorRole, item.company].filter(Boolean).join(", ")}</span></span>
+    </figcaption>
+  </Card>;
+}
+
+async function testimonialsSection({ block, frame, dark, t }: BlockContext<"testimonials">) {
+  const testimonials = (await getTestimonials(true)).slice(0, block.data.limit);
+  if (!testimonials.length) return null;
+  return <FrameSection frame={frame}>
+    <SectionHeading dark={dark} eyebrow={block.data.eyebrow} title={block.data.title} />
+    <div className={`grid gap-5 ${gridColumns(testimonials.length)}`} data-builder-field="limit">{testimonials.map(item => <TestimonialCard item={item} key={item.id} t={t} />)}</div>
+  </FrameSection>;
+}
+
+type Partner = Awaited<ReturnType<typeof getPartners>>[number];
+
+// Một logo đối tác: ảnh logo (nền tối thì chuyển trắng) hoặc tên; có website thì là liên kết mở tab mới. `hidden`: bản sao nối vòng của dải chạy.
+function partnerLogo(item: Partner, dark: boolean, hidden = false) {
+  const content = item.logo ? <Image alt={hidden ? "" : item.logo.altText ?? item.name} className={`max-h-12 w-auto max-w-[150px] object-contain transition duration-200 group-hover:scale-105 ${dark ? "brightness-0 invert" : "mix-blend-multiply"}`} height={96} src={item.logo.url} width={240} /> : <span className={`text-body font-semibold whitespace-nowrap ${dark ? "text-white/80" : "text-muted"}`}>{item.name}</span>;
+  const box = "group flex h-16 items-center justify-center";
+  return item.websiteUrl ? <a aria-label={item.name} className={box} href={item.websiteUrl} rel="noopener noreferrer" tabIndex={hidden ? -1 : undefined} target="_blank">{content}</a> : <div className={box}>{content}</div>;
+}
+
+async function partnersSection({ block, frame, dark }: BlockContext<"partners">) {
+  const partners = (await getPartners(true)).filter(item => block.data.kind === "all" || item.kind === block.data.kind).slice(0, block.data.limit);
+  if (!partners.length) return null;
+  // Dải logo không khung, luôn hiện đúng màu thương hiệu của từng logo không khung, các logo sát nhau (nhích to nhẹ khi rê chuột); nền tối thì logo trắng để đọc được.
+  // Ít logo: lưới ô cùng kích thước (logo nằm gọn trong ô 40px cao × 120px rộng), số cột chia đều để hàng cuối không lẻ.
+  // Từ 8 logo: một dải chạy ngang liên tục (bản sao thứ hai chỉ để nối vòng, ẩn với trình đọc màn hình và phím Tab);
+  // dừng khi rê chuột/focus, bật giảm chuyển động thì thành hàng logo tĩnh xuống dòng (globals.css: .logo-marquee).
+  const marquee = partners.length >= 8;
+  return <FrameSection frame={frame}>
+    <SectionHeading className="mb-8" dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} size="sm" title={block.data.title} />
+    {marquee ? <div className="logo-marquee" data-builder-field="kind" style={{ "--marquee-duration": `${partners.length * 3.5}s` } as CSSProperties}>
+      <div className="logo-marquee__track">
+        <ul className="logo-marquee__list">{partners.map(item => <li key={item.id}>{partnerLogo(item, dark)}</li>)}</ul>
+        <ul aria-hidden="true" className="logo-marquee__list logo-marquee__list--clone">{partners.map(item => <li key={item.id}>{partnerLogo(item, dark, true)}</li>)}</ul>
+      </div>
+    </div>
+    : <ul className={`m-0 grid list-none gap-x-3 gap-y-3 p-0 ${logoGridClass(partners.length)}`}>{partners.map(item => <li key={item.id}>{partnerLogo(item, dark)}</li>)}</ul>}
+  </FrameSection>;
+}
+
+// Hotline/email: của website nhánh nếu có, không thì Thông tin doanh nghiệp; địa chỉ chỉ hiện ở trang Liên hệ.
+async function leadFormSection({ block, frame, staticPage, contact: contactOverride }: BlockContext<"lead_form">) {
+  const profile = await getSiteProfile();
+  const contact = { hotline: contactOverride?.hotline ?? profile?.hotline ?? null, email: contactOverride?.email ?? profile?.salesEmail ?? profile?.supportEmail ?? null, workingHours: profile?.workingHours ?? null, address: staticPage === "contact" ? profile?.address ?? null : null };
+  return <FrameSection frame={frame}><LeadForm {...block.data} contact={contact} dark={frame.tone === "dark"} trialUrl={(await getExternalLinks())?.trial ?? null} /></FrameSection>;
+}
+
+function BlockHeading({ heading }: { heading: string | null | undefined }) {
+  return heading ? <h2 className="mb-6 text-h2 font-bold tracking-tight text-ink" data-builder-field="title">{heading}</h2> : null;
+}
+
+function RichBody({ body, staticPage, t }: { body: BlockOf<"rich_text">["data"]["body"]; staticPage?: StaticPageProfile; t: Translate }) {
+  if (typeof body === "string") return <div className="grid gap-5 text-lead text-ink/80" data-builder-field="body">{body.split("\n").map((paragraph, index) => paragraph ? <p className="mb-0" key={index}>{paragraph}</p> : null)}</div>;
+  return <div data-builder-field="body">{staticPage === "document" ? <RichTableOfContents doc={body} label={t("common.contentTocLabel")} title={t("common.contentTocTitle")} /> : null}<RichContent doc={body} /></div>;
+}
+
+function richTextSection({ block, frame, staticPage, t }: BlockContext<"rich_text">) {
+  // Chính sách / điều khoản (hồ sơ "document") có mục lục: nội dung tối đa 56rem sát mép trái khung site, mục lục bám theo sát mép phải
+  // (từ 1024px), cùng bề rộng với đầu trang và các phần khác như trang bài viết; điện thoại giữ hộp mục lục phía trên nội dung.
+  const body = block.data.body;
+  const toc = staticPage === "document" && typeof body !== "string" ? richTableOfContents(body) : [];
+  if (toc.length >= 2 && typeof body !== "string") return <FrameSection frame={frame}>
+    <div className="document-layout">
+      <div className="document-layout__main">
+        <BlockHeading heading={block.data.heading} />
+        <div data-builder-field="body">
+          <RichTableOfContents className="lg:hidden" doc={body} label={t("common.contentTocLabel")} title={t("common.contentTocTitle")} />
+          <RichContent doc={body} />
+        </div>
+      </div>
+      <aside aria-label={t("common.pageTocLabel")} className="document-layout__toc"><div className="document-layout__sticky"><ArticleToc entries={toc} label={t("common.contentTocLabel")} title={t("common.contentTocTitle")} /></div></aside>
+    </div>
+  </FrameSection>;
+  return <FrameSection frame={frame} width="text">
+    <BlockHeading heading={block.data.heading} />
+    <RichBody body={body} staticPage={staticPage} t={t} />
+  </FrameSection>;
+}
+
+async function imageSection({ block, frame, first }: BlockContext<"image">) {
+  const images = await loadBlockImages([block.data.mediaId, ...(block.data.extraMediaIds ?? [])]);
+  const media = images[0];
+  if (!media) return null;
+  const imageClass = "h-auto w-full rounded-card border border-line";
+  const alt = (fallback: string | null | undefined) => block.data.alt ?? fallback ?? block.data.caption ?? "";
+  return <FrameSection frame={frame}><figure className="m-0">
+    {images.length > 1
+      ? <HeroImages builderItem={null} imageClassName={imageClass} images={images.map(item => ({ url: item.url, alt: alt(item.altText) }))} preload={first} sizes="(min-width: 1152px) 92vw, 100vw" variant="inline" />
+      : <Image alt={alt(media.altText)} className={imageClass} data-builder-field="image" fetchPriority={first ? "high" : undefined} height={800} loading={first ? "eager" : undefined} sizes="(min-width: 1152px) 92vw, 100vw" src={media.url} width={1200} />}
+    {block.data.caption ? <figcaption className="mt-3 text-center text-small text-muted" data-builder-field="caption">{block.data.caption}</figcaption> : null}
+  </figure></FrameSection>;
+}
+
+// Video YouTube 16:9 giữa khung (tối đa ~64rem); trên máy tính thu nhỏ theo chiều cao màn hình để cả phần vừa một màn.
+function videoSection({ block, frame, dark }: BlockContext<"video">) {
+  const videoId = youtubeVideoId(block.data.url);
+  if (!videoId) return null;
+  return <FrameSection frame={frame}>
+    <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
+    <figure className="m-0 mx-auto w-full max-w-5xl lg:max-w-[min(64rem,calc((100svh-16rem)*16/9))]" data-builder-field="url">
+      <YouTubeFrame className={`rounded-card shadow-raised ${dark ? "ring-1 ring-white/15" : "ring-1 ring-line"}`} title={block.data.title ?? block.data.caption ?? "Video YouTube"} videoId={videoId} />
+      {block.data.caption ? <figcaption className={`mt-3 text-center text-small ${dark ? "text-white/70" : "text-muted"}`} data-builder-field="caption">{block.data.caption}</figcaption> : null}
+    </figure>
+  </FrameSection>;
+}
+
+async function bankAccountsSection({ block, frame, dark }: BlockContext<"bank_accounts">) {
+  const accounts = (await getSiteProfile())?.bankAccounts ?? [];
+  if (!accounts.length) return null;
+  return <FrameSection frame={frame}>
+    <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
+    <BankAccountList accounts={accounts} />
+  </FrameSection>;
+}
+
+// Mỗi loại khối một hàm vẽ; loại không có trong bảng thì không vẽ gì.
+const blockRenderers: { [K in BlockType]?: BlockRender<K> } = {
+  hero: ({ block, first, frame }) => <HeroSection data={block.data} first={first} frame={frame} />,
+  media_text: ({ block, first, frame, run }) => <MediaTextSection data={block.data.layout === "auto" ? { ...block.data, layout: run % 2 === 0 ? "image_left" : "image_right" } : block.data} first={first} frame={frame} order={run + 1} />,
+  pricing: ({ block, frame }) => <PricingSection data={block.data} frame={frame} />,
+  grouped_list: ({ block, frame }) => <GroupedListSection data={block.data} frame={frame} />,
+  columns: ({ block, first, frame }) => <ColumnsSection data={block.data} first={first} frame={frame} />,
+  stats: ({ block, frame, dark }) => <FrameSection frame={frame} glow>
+    <SectionHeading dark={dark} eyebrow={block.data.eyebrow} title={block.data.title} />
+    <dl className="m-0 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">{block.data.items.map((item, index) => <StatItem dark={dark} index={index} item={item} key={`${item.label}-${index}`} />)}</dl>
+  </FrameSection>,
+  features: cardBlockSection,
+  industries: cardBlockSection,
+  ecosystem: cardBlockSection,
+  process: processSection,
+  testimonials: testimonialsSection,
+  partners: partnersSection,
+  faq: ({ block, frame, dark }) => <FrameSection frame={frame}>
+    <SectionHeading dark={dark} eyebrow={block.data.eyebrow} title={block.data.title} />
+    <FaqList items={block.data.items} />
+  </FrameSection>,
+  cta: ({ block, frame }) => <FrameSection frame={frame}>
+    <div className="flex flex-col items-start justify-between gap-8 rounded-card bg-gradient-to-br from-brand-700 to-navy px-8 py-12 text-white shadow-raised sm:px-12 md:flex-row md:items-center">
+      <SectionHeading align="left" className="" dark eyebrow={block.data.eyebrow} title={block.data.title} />
+      <ButtonLink action={block.data.action} field="action" variant="light" />
+    </div>
+  </FrameSection>,
+  lead_form: leadFormSection,
+  rich_text: richTextSection,
+  image: imageSection,
+  video: videoSection,
+  bank_accounts: bankAccountsSection,
+  // featured_posts/download_list are kept for stored pages; both render as a collection_list.
+  collection_list: ({ block, frame, site }) => <CollectionList data={block.data} frame={frame} site={site} />,
+  featured_posts: ({ block, frame }) => <CollectionList data={{ source: "posts", eyebrow: block.data.eyebrow, title: block.data.title, description: null, limit: block.data.limit, anchor: null }} frame={frame} />,
+  download_list: ({ block, frame }) => <CollectionList data={{ source: "downloads", eyebrow: block.data.eyebrow, title: block.data.title, description: null, limit: null, anchor: null }} frame={frame} />,
+};
+
+async function Block({ block, first, frame: blockFrame, staticPage, contact = null, run = 0, site = "main" }: { block: PageBlock; first: boolean; frame: BlockFrame; staticPage?: StaticPageProfile; contact?: BlockContact | null; site?: "main" | BranchSiteId; run?: number }) {
   const t = await getT();
   // Khối đầu trang nằm ngay màn hình đầu tiên: ảnh nền của khung và ảnh nội dung tải ngay (không lazy) để không kéo chậm LCP.
   const frame = first ? { ...blockFrame, eager: true } : blockFrame;
-  const dark = frame.tone === "dark";
-  switch (block.type) {
-    case "hero": return <HeroSection data={block.data} first={first} frame={frame} />;
-    case "media_text": return <MediaTextSection data={block.data.layout === "auto" ? { ...block.data, layout: run % 2 === 0 ? "image_left" : "image_right" } : block.data} first={first} frame={frame} order={run + 1} />;
-    case "pricing": return <PricingSection data={block.data} frame={frame} />;
-    case "grouped_list": return <GroupedListSection data={block.data} frame={frame} />;
-    case "columns": return <ColumnsSection data={block.data} first={first} frame={frame} />;
-    case "stats": return <FrameSection frame={frame} glow>
-      <SectionHeading dark={dark} eyebrow={block.data.eyebrow} title={block.data.title} />
-      <dl className="m-0 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">{block.data.items.map((item, index) => <div className={statAlignClass[item.align ?? "left"]} data-builder-item={`items:${index}`} key={`${item.label}-${index}`}>
-        <dt className="sr-only">{item.label}</dt>
-        <dd className={`m-0 text-display font-bold tracking-tight ${dark ? "text-white" : "text-ink"}`} data-builder-field="value">{item.value}</dd>
-        <dd className={`m-0 mt-2 text-body font-semibold ${dark ? "text-white/85" : "text-ink"}`} data-builder-field="label">{item.label}</dd>
-        {item.note ? <dd className={`m-0 mt-1 text-small ${dark ? "text-white/60" : "text-muted"}`} data-builder-field="note">{item.note}</dd> : null}
-      </div>)}</dl>
-    </FrameSection>;
-    case "features":
-    case "industries":
-    case "ecosystem": if (block.data.cardStyle === "gallery") return <FrameSection frame={frame}>
-      <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
-      <StoreGallery first={first} items={block.data.items} />
-    </FrameSection>;
-    if (block.data.cardStyle === "document") return <FrameSection frame={frame}>
-      <SplitHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
-      <DocumentCards first={first} items={block.data.items} />
-    </FrameSection>;
-    if (block.data.cardStyle === "document_slider") return <FrameSection frame={frame}>
-      <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
-      <DocumentCards first={first} items={block.data.items} variant="showcase" />
-    </FrameSection>;
-    if (block.data.cardStyle === "slider") return <FrameSection frame={frame}>
-      <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
-      <StoreSlider first={first} items={block.data.items} label={block.data.title} />
-    </FrameSection>;
-    if (block.data.cardStyle === "mosaic") return <FrameSection frame={frame}>
-      <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
-      <EcosystemMosaic first={first} items={block.data.items} />
-    </FrameSection>;
-    if (block.data.cardStyle === "orbit") return <FrameSection frame={frame}>
-      <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
-      <EcosystemOrbit dark={dark} items={block.data.items} />
-    </FrameSection>;
-    if (dark && !block.data.cardStyle?.match(/visual|bento|network/) && !block.data.items.some(item => item.mediaId)) return <FrameSection frame={frame} glow>
-      <DarkFeatureList description={block.data.description} eyebrow={block.data.eyebrow} items={block.data.items} title={block.data.title} />
-    </FrameSection>;
-    return <FrameSection frame={frame}>
-      {block.data.cardStyle === "bento" && block.data.items.length === 5
-        // Bento: tiêu đề trái, mô tả phải (thấp hơn tiêu đề căn giữa hai dòng + mô tả hai dòng) để cả phần vừa một màn hình.
-        ? <SplitHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
-        : <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />}
-      <CardGrid bento={block.data.cardStyle === "bento"} items={block.data.items} network={block.data.cardStyle === "network"} visual={block.data.cardStyle === "visual"} />
-    </FrameSection>;
-    case "process": return <FrameSection frame={frame}>
-      {block.data.cardStyle === "stepper" ? null : <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />}
-      {block.data.cardStyle === "stepper"
-        ? <ProcessStepper dark={dark} heading={<SectionHeading align="left" className="" dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />} steps={await Promise.all(block.data.items.map(async item => ({ title: item.title, description: item.description, href: item.href, images: (await loadBlockImages([item.mediaId, ...(item.extraMediaIds ?? [])])).map(media => ({ url: media.url, alt: media.altText ?? item.title })) })))} />
-        : <ProcessSteps dark={dark} items={block.data.items} />}
-    </FrameSection>;
-    case "testimonials": {
-      const testimonials = (await getTestimonials(true)).slice(0, block.data.limit);
-      if (!testimonials.length) return null;
-      return <FrameSection frame={frame}>
-        <SectionHeading dark={dark} eyebrow={block.data.eyebrow} title={block.data.title} />
-        <div className={`grid gap-5 ${gridColumns(testimonials.length)}`} data-builder-field="limit">{testimonials.map(item => <Card as="figure" className="feature-card m-0" key={item.id}>
-          {/* Hàng đầu thẻ: số sao (nếu có) bên trái, dấu trích dẫn mờ bên phải. */}
-          <div className="mb-4 flex items-center justify-between gap-3">
-            {item.rating ? <p aria-label={t("common.stars", { rating: item.rating })} className="mb-0 text-accent-amber">{"★".repeat(item.rating)}<span className="text-subtle">{"★".repeat(5 - item.rating)}</span></p> : <span />}
-            <Quote aria-hidden="true" className="text-brand-200" fill="currentColor" size={28} strokeWidth={1.5} />
-          </div>
-          <blockquote className="m-0 flex-1 text-body text-ink/80">{item.quote}</blockquote>
-          <figcaption className="mt-6 flex items-center gap-3 border-t border-line pt-5">
-            {item.avatar ? <Image alt={item.avatar.altText ?? item.authorName} className="size-11 rounded-full object-cover" height={88} src={item.avatar.url} width={88} /> : <span aria-hidden className="grid size-11 place-items-center rounded-full bg-brand-100 text-small font-bold text-brand-700">{initials(item.authorName)}</span>}
-            <span><strong className="block text-body text-ink">{item.authorName}</strong><span className="text-small text-muted">{[item.authorRole, item.company].filter(Boolean).join(", ")}</span></span>
-          </figcaption>
-        </Card>)}</div>
-      </FrameSection>;
-    }
-    case "partners": {
-      const partners = (await getPartners(true)).filter(item => block.data.kind === "all" || item.kind === block.data.kind).slice(0, block.data.limit);
-      if (!partners.length) return null;
-      // Dải logo không khung, luôn hiện đúng màu thương hiệu của từng logo không khung, các logo sát nhau (nhích to nhẹ khi rê chuột); nền tối thì logo trắng để đọc được.
-      // Ít logo: lưới ô cùng kích thước (logo nằm gọn trong ô 40px cao × 120px rộng), số cột chia đều để hàng cuối không lẻ.
-      // Từ 8 logo: một dải chạy ngang liên tục (bản sao thứ hai chỉ để nối vòng, ẩn với trình đọc màn hình và phím Tab);
-      // dừng khi rê chuột/focus, bật giảm chuyển động thì thành hàng logo tĩnh xuống dòng (globals.css: .logo-marquee).
-      const logo = (item: (typeof partners)[number], hidden = false) => {
-        const content = item.logo ? <Image alt={hidden ? "" : item.logo.altText ?? item.name} className={`max-h-12 w-auto max-w-[150px] object-contain transition duration-200 group-hover:scale-105 ${dark ? "brightness-0 invert" : "mix-blend-multiply"}`} height={96} src={item.logo.url} width={240} /> : <span className={`text-body font-semibold whitespace-nowrap ${dark ? "text-white/80" : "text-muted"}`}>{item.name}</span>;
-        const box = "group flex h-16 items-center justify-center";
-        return item.websiteUrl ? <a aria-label={item.name} className={box} href={item.websiteUrl} rel="noopener noreferrer" tabIndex={hidden ? -1 : undefined} target="_blank">{content}</a> : <div className={box}>{content}</div>;
-      };
-      const marquee = partners.length >= 8;
-      return <FrameSection frame={frame}>
-        <SectionHeading className="mb-8" dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} size="sm" title={block.data.title} />
-        {marquee ? <div className="logo-marquee" data-builder-field="kind" style={{ "--marquee-duration": `${partners.length * 3.5}s` } as CSSProperties}>
-          <div className="logo-marquee__track">
-            <ul className="logo-marquee__list">{partners.map(item => <li key={item.id}>{logo(item)}</li>)}</ul>
-            <ul aria-hidden="true" className="logo-marquee__list logo-marquee__list--clone">{partners.map(item => <li key={item.id}>{logo(item, true)}</li>)}</ul>
-          </div>
-        </div>
-        : <ul className={`m-0 grid list-none gap-x-3 gap-y-3 p-0 ${logoGridClass(partners.length)}`}>{partners.map(item => <li key={item.id}>{logo(item)}</li>)}</ul>}
-      </FrameSection>;
-    }
-    case "faq": return <FrameSection frame={frame}>
-      <SectionHeading dark={dark} eyebrow={block.data.eyebrow} title={block.data.title} />
-      <FaqList items={block.data.items} />
-    </FrameSection>;
-    case "cta": return <FrameSection frame={frame}>
-      <div className="flex flex-col items-start justify-between gap-8 rounded-card bg-gradient-to-br from-brand-700 to-navy px-8 py-12 text-white shadow-raised sm:px-12 md:flex-row md:items-center">
-        <SectionHeading align="left" className="" dark eyebrow={block.data.eyebrow} title={block.data.title} />
-        <ButtonLink action={block.data.action} field="action" variant="light" />
-      </div>
-    </FrameSection>;
-    case "lead_form": {
-      const profile = await getSiteProfile();
-      const contact = { hotline: contactOverride?.hotline ?? profile?.hotline ?? null, email: contactOverride?.email ?? profile?.salesEmail ?? profile?.supportEmail ?? null, workingHours: profile?.workingHours ?? null, address: staticPage === "contact" ? profile?.address ?? null : null };
-      return <FrameSection frame={frame}><LeadForm {...block.data} contact={contact} dark={frame.tone === "dark"} trialUrl={(await getExternalLinks())?.trial ?? null} /></FrameSection>;
-    }
-    case "rich_text": {
-      // Chính sách / điều khoản (hồ sơ "document") có mục lục: nội dung tối đa 56rem sát mép trái khung site, mục lục bám theo sát mép phải
-      // (từ 1024px), cùng bề rộng với đầu trang và các phần khác như trang bài viết; điện thoại giữ hộp mục lục phía trên nội dung.
-      const body = block.data.body;
-      const toc = staticPage === "document" && typeof body !== "string" ? richTableOfContents(body) : [];
-      if (toc.length >= 2 && typeof body !== "string") return <FrameSection frame={frame}>
-        <div className="document-layout">
-          <div className="document-layout__main">
-            {block.data.heading ? <h2 className="mb-6 text-h2 font-bold tracking-tight text-ink" data-builder-field="title">{block.data.heading}</h2> : null}
-            <div data-builder-field="body">
-              <RichTableOfContents className="lg:hidden" doc={body} label={t("common.contentTocLabel")} title={t("common.contentTocTitle")} />
-              <RichContent doc={body} />
-            </div>
-          </div>
-          <aside aria-label={t("common.pageTocLabel")} className="document-layout__toc"><div className="document-layout__sticky"><ArticleToc entries={toc} label={t("common.contentTocLabel")} title={t("common.contentTocTitle")} /></div></aside>
-        </div>
-      </FrameSection>;
-      return <FrameSection frame={frame} width="text">
-      {block.data.heading ? <h2 className="mb-6 text-h2 font-bold tracking-tight text-ink" data-builder-field="title">{block.data.heading}</h2> : null}
-      {typeof block.data.body === "string" ? <div className="grid gap-5 text-lead text-ink/80" data-builder-field="body">{block.data.body.split("\n").map((paragraph, index) => paragraph ? <p className="mb-0" key={index}>{paragraph}</p> : null)}</div> : <div data-builder-field="body">{staticPage === "document" ? <RichTableOfContents doc={block.data.body} label={t("common.contentTocLabel")} title={t("common.contentTocTitle")} /> : null}<RichContent doc={block.data.body} /></div>}
-    </FrameSection>;
-    }
-    case "image": {
-      const images = await loadBlockImages([block.data.mediaId, ...(block.data.extraMediaIds ?? [])]);
-      const media = images[0];
-      const imageClass = "h-auto w-full rounded-card border border-line";
-      return media ? <FrameSection frame={frame}><figure className="m-0">
-        {images.length > 1
-          ? <HeroImages builderItem={null} imageClassName={imageClass} images={images.map(item => ({ url: item.url, alt: block.data.alt ?? item.altText ?? block.data.caption ?? "" }))} preload={first} sizes="(min-width: 1152px) 92vw, 100vw" variant="inline" />
-          : <Image alt={block.data.alt ?? media.altText ?? block.data.caption ?? ""} className={imageClass} data-builder-field="image" fetchPriority={first ? "high" : undefined} height={800} loading={first ? "eager" : undefined} sizes="(min-width: 1152px) 92vw, 100vw" src={media.url} width={1200} />}
-        {block.data.caption ? <figcaption className="mt-3 text-center text-small text-muted" data-builder-field="caption">{block.data.caption}</figcaption> : null}
-      </figure></FrameSection> : null;
-    }
-    // Video YouTube 16:9 giữa khung (tối đa ~64rem); trên máy tính thu nhỏ theo chiều cao màn hình để cả phần vừa một màn.
-    case "video": {
-      const videoId = youtubeVideoId(block.data.url);
-      if (!videoId) return null;
-      return <FrameSection frame={frame}>
-        <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
-        <figure className="m-0 mx-auto w-full max-w-5xl lg:max-w-[min(64rem,calc((100svh-16rem)*16/9))]" data-builder-field="url">
-          <YouTubeFrame className={`rounded-card shadow-raised ${dark ? "ring-1 ring-white/15" : "ring-1 ring-line"}`} title={block.data.title ?? block.data.caption ?? "Video YouTube"} videoId={videoId} />
-          {block.data.caption ? <figcaption className={`mt-3 text-center text-small ${dark ? "text-white/70" : "text-muted"}`} data-builder-field="caption">{block.data.caption}</figcaption> : null}
-        </figure>
-      </FrameSection>;
-    }
-    case "bank_accounts": {
-      const accounts = (await getSiteProfile())?.bankAccounts ?? [];
-      if (!accounts.length) return null;
-      return <FrameSection frame={frame}>
-        <SectionHeading dark={dark} description={block.data.description} eyebrow={block.data.eyebrow} title={block.data.title} />
-        <BankAccountList accounts={accounts} />
-      </FrameSection>;
-    }
-    // featured_posts/download_list are kept for stored pages; both render as a collection_list.
-    case "collection_list": return <CollectionList data={block.data} frame={frame} site={site} />;
-    case "featured_posts": return <CollectionList data={{ source: "posts", eyebrow: block.data.eyebrow, title: block.data.title, description: null, limit: block.data.limit, anchor: null }} frame={frame} />;
-    case "download_list": return <CollectionList data={{ source: "downloads", eyebrow: block.data.eyebrow, title: block.data.title, description: null, limit: null, anchor: null }} frame={frame} />;
-    default: return null;
-  }
+  const render = blockRenderers[block.type] as BlockRender<BlockType> | undefined;
+  return render ? render({ block, first, frame, dark: frame.tone === "dark", t, run, staticPage, contact, site }) : null;
 }

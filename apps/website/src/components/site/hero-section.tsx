@@ -110,70 +110,93 @@ export async function HeroSection({ data, first, frame }: { data: HeroData; firs
   return <div className="contents" data-hero-align={height === "auto" ? undefined : frame?.align} data-hero-height={height} data-hero-ratio={custom?.ratio ? "" : undefined} style={custom?.style}>{content}</div>;
 }
 
-async function HeroSectionContent({ data, first, frame }: { data: HeroData; first: boolean; frame?: BlockFrame | null }) {
-  const skin = skinOf(frame, data);
-  if (data.layout === "slider") {
-    const slides = (await Promise.all(data.slides.map(async (slide) => ({ slide, image: await imageOf(slide.mediaId) }))))
-      .filter((entry) => entry.image)
-      .map(({ slide, image }): HeroSlide => ({ url: image!.url, alt: image!.altText ?? slide.title ?? "", title: slide.title, description: slide.description, action: slide.action }));
-    // Nền chọn ở ô "Màu nền" của phần đầu trang (mặc định tối); ảnh trượt nằm ngay dưới menu, cao đúng phần màn hình còn lại sau menu
-    // (CSS `section .hero-slider`), nên dải sau menu trong suốt mang màu nền đã chọn và menu không che ảnh.
-    const surface = { className: skin.color ? "" : backgroundTones[heroToneOf(data)].section, style: skin.color ? { backgroundColor: skin.color } : undefined };
-    if (slides.length) return <section id={skin.anchor ?? undefined} className={`relative border-b border-line ${surface.className}`} style={surface.style} {...heroTop(first, skin.dark ? "dark" : "light")}>
-      {first ? <h1 className="sr-only">{data.title}</h1> : <h2 className="sr-only">{data.title}</h2>}
-      <HeroSlider preload={first} slides={slides} />
-    </section>;
-    // Chưa có ảnh: vẫn hiện tiêu đề trên nền màu thay vì khoảng trống.
-    return <section id={skin.anchor ?? undefined} className={`screen-hero border-b border-line ${surface.className}`} style={surface.style} {...heroTop(first, skin.dark ? "dark" : "light")}><div className={`${container} py-20 sm:py-28 lg:pt-10 lg:pb-24`}><HeroText center dark={skin.dark} data={data} first={first} /></div></section>;
-  }
+type HeroView = { data: HeroData; first: boolean; skin: HeroSkin; images: HeroImage[]; tone: HeroTone };
 
-  if (data.panels?.length) return <PanelHero data={data} first={first} skin={skin} />;
+const skinTop = (first: boolean, skin: HeroSkin) => heroTop(first, skin.dark ? "dark" : "light");
+const sectionToneOf = (tone: HeroTone) => tone === "light" ? "bg-white" : "bg-brand-50";
 
-  // Ảnh đầu là `mediaId`, các ảnh sau là `extraMediaIds` (dữ liệu cũ có thể chưa có); từ 2 ảnh thì tự chuyển ảnh.
-  const images = (await Promise.all([data.mediaId, ...(data.extraMediaIds ?? [])].map(imageOf)))
+// Kiểu trượt ảnh: ảnh nào không còn (đã xóa, không phải ảnh) thì bỏ khỏi dải trượt.
+async function heroSlides(data: HeroData) {
+  return (await Promise.all(data.slides.map(async (slide) => ({ slide, image: await imageOf(slide.mediaId) }))))
+    .filter((entry) => entry.image)
+    .map(({ slide, image }): HeroSlide => ({ url: image!.url, alt: image!.altText ?? slide.title ?? "", title: slide.title, description: slide.description, action: slide.action }));
+}
+
+async function sliderHero(data: HeroData, first: boolean, skin: HeroSkin) {
+  const slides = await heroSlides(data);
+  // Nền chọn ở ô "Màu nền" của phần đầu trang (mặc định tối); ảnh trượt nằm ngay dưới menu, cao đúng phần màn hình còn lại sau menu
+  // (CSS `section .hero-slider`), nên dải sau menu trong suốt mang màu nền đã chọn và menu không che ảnh.
+  const surface = { className: skin.color ? "" : backgroundTones[heroToneOf(data)].section, style: skin.color ? { backgroundColor: skin.color } : undefined };
+  if (slides.length) return <section id={skin.anchor ?? undefined} className={`relative border-b border-line ${surface.className}`} style={surface.style} {...skinTop(first, skin)}>
+    {first ? <h1 className="sr-only">{data.title}</h1> : <h2 className="sr-only">{data.title}</h2>}
+    <HeroSlider preload={first} slides={slides} />
+  </section>;
+  // Chưa có ảnh: vẫn hiện tiêu đề trên nền màu thay vì khoảng trống.
+  return <section id={skin.anchor ?? undefined} className={`screen-hero border-b border-line ${surface.className}`} style={surface.style} {...skinTop(first, skin)}><div className={`${container} py-20 sm:py-28 lg:pt-10 lg:pb-24`}><HeroText center dark={skin.dark} data={data} first={first} /></div></section>;
+}
+
+// Ảnh đầu là `mediaId`, các ảnh sau là `extraMediaIds` (dữ liệu cũ có thể chưa có); từ 2 ảnh thì tự chuyển ảnh.
+async function heroImages(data: HeroData) {
+  return (await Promise.all([data.mediaId, ...(data.extraMediaIds ?? [])].map(imageOf)))
     .flatMap((media): HeroImage[] => media ? [{ url: media.url, alt: media.altText ?? (data.layout === "background" ? "" : data.title) }] : []);
+}
+
+function backgroundHero({ data, first, skin, images, tone }: HeroView) {
   const image = images[0];
   const many = images.length > 1;
-  const tone = heroToneOf(data);
-  if (data.layout === "background") {
-    // Màu tự chọn thay nền; lớp phủ trên ảnh theo màu nền và độ phủ của vỏ chung (Backdrop).
-    const style = backgroundTones[tone];
-    const dark = skin.dark;
-    const overlay = <Backdrop skin={skin} tone={tone} />;
-    return <section id={skin.anchor ?? undefined} className={`screen-hero relative isolate overflow-hidden border-b border-line ${skin.color ? "" : style.section}`} style={skin.color ? { backgroundColor: skin.color } : undefined} {...heroTop(first, dark ? "dark" : "light")}>
-      {image ? <>{many ? <HeroImages images={images} onLight={!dark} preload={first} sizes="100vw" variant="fill" /> : <Image alt={image.alt} className="-z-10 object-cover" data-builder-field="image" data-builder-item="hero.primary" fill preload={first} fetchPriority={first ? "high" : undefined} sizes="100vw" src={image.url} />}{overlay}{first && style.top && !skin.color ? <div aria-hidden className={`absolute inset-x-0 top-0 -z-10 h-[calc(var(--header-height)+160px)] ${style.top}`} /> : null}</> : null}
-      <div {...box(skin, "flex min-h-[520px] items-center py-20 sm:min-h-[620px] lg:min-h-0 lg:pt-10 lg:pb-24")}><div className="max-w-2xl"><HeroText dark={dark} data={data} first={first} /></div></div>
-    </section>;
-  }
+  // Màu tự chọn thay nền; lớp phủ trên ảnh theo màu nền và độ phủ của vỏ chung (Backdrop).
+  const style = backgroundTones[tone];
+  const dark = skin.dark;
+  const overlay = <Backdrop skin={skin} tone={tone} />;
+  const topFade = first && style.top && !skin.color ? <div aria-hidden className={`absolute inset-x-0 top-0 -z-10 h-[calc(var(--header-height)+160px)] ${style.top}`} /> : null;
+  return <section id={skin.anchor ?? undefined} className={`screen-hero relative isolate overflow-hidden border-b border-line ${skin.color ? "" : style.section}`} style={skin.color ? { backgroundColor: skin.color } : undefined} {...heroTop(first, dark ? "dark" : "light")}>
+    {image ? <>{many ? <HeroImages images={images} onLight={!dark} preload={first} sizes="100vw" variant="fill" /> : <Image alt={image.alt} className="-z-10 object-cover" data-builder-field="image" data-builder-item="hero.primary" fill preload={first} fetchPriority={first ? "high" : undefined} sizes="100vw" src={image.url} />}{overlay}{topFade}</> : null}
+    <div {...box(skin, "flex min-h-[520px] items-center py-20 sm:min-h-[620px] lg:min-h-0 lg:pt-10 lg:pb-24")}><div className="max-w-2xl"><HeroText dark={dark} data={data} first={first} /></div></div>
+  </section>;
+}
 
-  const sectionTone = tone === "light" ? "bg-white" : "bg-brand-50";
-  if (data.layout === "centered") {
-    const frame = "h-auto w-full rounded-xl border border-line";
-    const sizes = "(min-width: 1024px) 70vw, 100vw";
-    // Không có ảnh (ví dụ trang Liên hệ): chỉ cao theo nội dung, không chiếm trọn một màn hình để nội dung chính hiện ngay.
-    const surface = skinSection(skin, sectionTone);
-    return <section id={skin.anchor ?? undefined} className={`${image ? "screen-hero" : ""} border-b border-line ${surface.className}`} style={surface.style} {...heroTop(first, skin.dark ? "dark" : "light")}>
-      <SkinLayers skin={skin} tone={tone} />
-      <div {...box(skin, `py-12 sm:py-16 ${image ? "lg:pt-10 lg:pb-24" : "lg:py-20"}`)}>
-        <HeroText center dark={skin.dark} data={data} first={first} />
-        {many ? <HeroImages className="mx-auto mt-10 max-w-4xl" imageClassName={frame} images={images} preload={first} sizes={sizes} variant="inline" />
-          : image ? <Image alt={image.alt} className={`mx-auto mt-10 max-w-4xl ${frame}`} data-builder-field="image" data-builder-item="hero.primary" height={800} preload={first} fetchPriority={first ? "high" : undefined} sizes={sizes} src={image.url} width={1400} /> : null}
-      </div>
-    </section>;
-  }
-
-  // Chữ – ảnh hai cột (mặc định) hoặc đảo chiều.
-  const reverse = data.layout === "split_reverse";
-  const splitSizes = "(min-width: 1024px) 50vw, 100vw";
-  const surface = skinSection(skin, sectionTone);
-  return <section id={skin.anchor ?? undefined} className={`${image ? "screen-hero" : ""} relative overflow-hidden border-b border-line ${surface.className}`} style={surface.style} {...heroTop(first, skin.dark ? "dark" : "light")}>
+function centeredHero({ data, first, skin, images, tone }: HeroView) {
+  const image = images[0];
+  const frame = "h-auto w-full rounded-xl border border-line";
+  const sizes = "(min-width: 1024px) 70vw, 100vw";
+  // Không có ảnh (ví dụ trang Liên hệ): chỉ cao theo nội dung, không chiếm trọn một màn hình để nội dung chính hiện ngay.
+  const surface = skinSection(skin, sectionToneOf(tone));
+  const single = image ? <Image alt={image.alt} className={`mx-auto mt-10 max-w-4xl ${frame}`} data-builder-field="image" data-builder-item="hero.primary" height={800} preload={first} fetchPriority={first ? "high" : undefined} sizes={sizes} src={image.url} width={1400} /> : null;
+  return <section id={skin.anchor ?? undefined} className={`${image ? "screen-hero" : ""} border-b border-line ${surface.className}`} style={surface.style} {...skinTop(first, skin)}>
     <SkinLayers skin={skin} tone={tone} />
-    <div {...box(skin, `hero-split grid items-center gap-12 py-12 sm:py-16 ${image ? `lg:pt-10 lg:pb-24 ${reverse ? "lg:grid-cols-[1fr_1.05fr]" : "lg:grid-cols-[1.05fr_1fr]"}` : "lg:py-20"}`)} data-reverse={reverse ? "" : undefined}>
-      <div className={`${image ? "" : "max-w-3xl"} ${reverse ? "lg:order-2" : ""}`}><HeroText dark={skin.dark} data={data} first={first} /></div>
-      {many ? <HeroImages className={reverse ? "lg:order-1" : ""} images={images} preload={first} sizes={splitSizes} variant="inline" />
-        : image ? <Image alt={image.alt} className={`h-auto w-full ${reverse ? "lg:order-1" : ""}`} data-builder-field="image" data-builder-item="hero.primary" height={800} preload={first} fetchPriority={first ? "high" : undefined} sizes={splitSizes} src={image.url} width={1200} /> : null}
+    <div {...box(skin, `py-12 sm:py-16 ${image ? "lg:pt-10 lg:pb-24" : "lg:py-20"}`)}>
+      <HeroText center dark={skin.dark} data={data} first={first} />
+      {images.length > 1 ? <HeroImages className="mx-auto mt-10 max-w-4xl" imageClassName={frame} images={images} preload={first} sizes={sizes} variant="inline" /> : single}
     </div>
   </section>;
+}
+
+// Chữ – ảnh hai cột (mặc định) hoặc đảo chiều.
+function splitHero({ data, first, skin, images, tone }: HeroView) {
+  const image = images[0];
+  const reverse = data.layout === "split_reverse";
+  const splitSizes = "(min-width: 1024px) 50vw, 100vw";
+  const surface = skinSection(skin, sectionToneOf(tone));
+  const columns = reverse ? "lg:grid-cols-[1fr_1.05fr]" : "lg:grid-cols-[1.05fr_1fr]";
+  const imageOrder = reverse ? "lg:order-1" : "";
+  const single = image ? <Image alt={image.alt} className={`h-auto w-full ${imageOrder}`} data-builder-field="image" data-builder-item="hero.primary" height={800} preload={first} fetchPriority={first ? "high" : undefined} sizes={splitSizes} src={image.url} width={1200} /> : null;
+  return <section id={skin.anchor ?? undefined} className={`${image ? "screen-hero" : ""} relative overflow-hidden border-b border-line ${surface.className}`} style={surface.style} {...skinTop(first, skin)}>
+    <SkinLayers skin={skin} tone={tone} />
+    <div {...box(skin, `hero-split grid items-center gap-12 py-12 sm:py-16 ${image ? `lg:pt-10 lg:pb-24 ${columns}` : "lg:py-20"}`)} data-reverse={reverse ? "" : undefined}>
+      <div className={`${image ? "" : "max-w-3xl"} ${reverse ? "lg:order-2" : ""}`}><HeroText dark={skin.dark} data={data} first={first} /></div>
+      {images.length > 1 ? <HeroImages className={imageOrder} images={images} preload={first} sizes={splitSizes} variant="inline" /> : single}
+    </div>
+  </section>;
+}
+
+async function HeroSectionContent({ data, first, frame }: { data: HeroData; first: boolean; frame?: BlockFrame | null }) {
+  const skin = skinOf(frame, data);
+  if (data.layout === "slider") return sliderHero(data, first, skin);
+  if (data.panels?.length) return <PanelHero data={data} first={first} skin={skin} />;
+  const view: HeroView = { data, first, skin, images: await heroImages(data), tone: heroToneOf(data) };
+  if (data.layout === "background") return backgroundHero(view);
+  if (data.layout === "centered") return centeredHero(view);
+  return splitHero(view);
 }
 
 // Phần đầu trang có nhiều khối nội dung (khối 1 = nội dung chính, các khối sau = `panels`): cả chữ và ảnh trượt cùng nhau

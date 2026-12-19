@@ -19,6 +19,21 @@ function subscribeReducedMotion(onChange: () => void) {
   return () => query.removeEventListener("change", onChange);
 }
 
+// Một trang trình chiếu: ảnh lớn bên trái, bên phải nhãn, tên, tóm tắt, thông số/ý nổi bật và nút xem chi tiết.
+function ShowcaseSlide({ item, t }: { item: ShowcaseProduct; t: ReturnType<typeof useT> }) {
+  return <div className="product-showcase__slide">
+    <div className="product-showcase__media">{item.coverUrl ? <Image alt={item.coverAlt ?? item.name} className="product-showcase__image" height={900} sizes="(min-width: 900px) 50vw, 100vw" src={item.coverUrl} width={1200} /> : <EquipmentImagePlaceholder label={t("common.noImage")} size={48} />}</div>
+    <div className="product-showcase__body">
+      {item.label ? <p className="product-showcase__label">{item.label}</p> : null}
+      <h3 className="product-showcase__name">{item.name}</h3>
+      {item.summary ? <p className="product-showcase__summary">{item.summary}</p> : null}
+      {item.specs.length ? <dl className="product-showcase__specs">{item.specs.map((spec, i) => <div className="product-showcase__spec" key={i}><dt>{spec.label}</dt><dd>{spec.value}</dd></div>)}</dl> : null}
+      {item.points.length ? <ul className="product-showcase__points">{item.points.map((point) => <li key={point}><Check aria-hidden="true" size={18} strokeWidth={2.6} />{point}</li>)}</ul> : null}
+      <Link className="button button--primary product-showcase__cta" href={item.href}>{t("evProducts.viewDetail")}<ArrowRight aria-hidden="true" size={18} /></Link>
+    </div>
+  </div>;
+}
+
 // Trình chiếu sản phẩm chính (khối Danh sách nội dung, kiểu "Trình chiếu sản phẩm"; nguồn Thiết bị, Phần mềm hoặc Giải pháp):
 // thanh chọn phía trên, bên dưới ảnh lớn trên nền có chữ thương hiệu chìm, bên phải nhãn, tên, tóm tắt, thông số/ý nổi bật và nút xem chi tiết.
 // Tự chuyển sau mỗi 6 giây với thanh tiến trình dưới số thứ tự; dừng khi rê chuột hoặc focus vào khung, có nút Tạm dừng/Tiếp tục,
@@ -55,17 +70,7 @@ export function ProductShowcase({ dark = false, items, watermark }: { dark?: boo
     <div aria-labelledby={count > 1 ? `${id}-tab-${index}` : undefined} className="product-showcase__stage" id={`${id}-panel`} role={count > 1 ? "tabpanel" : undefined}>
       {watermark ? <span aria-hidden="true" className="product-showcase__watermark">{watermark}</span> : null}
       <span aria-hidden="true" className="product-showcase__glow" />
-      <div className="product-showcase__slide" key={current.id}>
-        <div className="product-showcase__media">{current.coverUrl ? <Image alt={current.coverAlt ?? current.name} className="product-showcase__image" height={900} sizes="(min-width: 900px) 50vw, 100vw" src={current.coverUrl} width={1200} /> : <EquipmentImagePlaceholder label={t("common.noImage")} size={48} />}</div>
-        <div className="product-showcase__body">
-          {current.label ? <p className="product-showcase__label">{current.label}</p> : null}
-          <h3 className="product-showcase__name">{current.name}</h3>
-          {current.summary ? <p className="product-showcase__summary">{current.summary}</p> : null}
-          {current.specs.length ? <dl className="product-showcase__specs">{current.specs.map((spec, i) => <div className="product-showcase__spec" key={i}><dt>{spec.label}</dt><dd>{spec.value}</dd></div>)}</dl> : null}
-          {current.points.length ? <ul className="product-showcase__points">{current.points.map((point) => <li key={point}><Check aria-hidden="true" size={18} strokeWidth={2.6} />{point}</li>)}</ul> : null}
-          <Link className="button button--primary product-showcase__cta" href={current.href}>{t("evProducts.viewDetail")}<ArrowRight aria-hidden="true" size={18} /></Link>
-        </div>
-      </div>
+      <ShowcaseSlide item={current} key={current.id} t={t} />
     </div>
     {count > 1 ? <div className="product-showcase__controls">
       <button aria-label={t("evProducts.previous")} className="product-showcase__arrow" onClick={() => go(index - 1)} type="button"><ChevronLeft aria-hidden="true" size={22} /></button>

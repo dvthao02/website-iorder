@@ -23,6 +23,56 @@ export async function generateMetadata(_: unknown, parent: ResolvingMetadata): P
 const tel = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
 type Channel = { href: string; title: string; text: string; meta?: string; icon: LucideIcon };
 
+type Translate = Awaited<ReturnType<typeof getT>>;
+type PublishedPage = Awaited<ReturnType<typeof getPublishedPage>>;
+type GuideItem = { href: string; title: string; description: string | null | undefined; categories: string[] };
+type SupportPages = { downloadCount: number; faqCount: number; faqPage: PublishedPage; remotePage: PublishedPage; videosPage: PublishedPage };
+
+// Các kênh hỗ trợ: kênh nào chưa có nội dung (chưa có tệp, trang chưa xuất bản) thì ẩn; "Gửi yêu cầu" luôn có.
+function supportChannels(t: Translate, { downloadCount, faqCount, faqPage, remotePage, videosPage }: SupportPages): Channel[] {
+  return [
+    downloadCount ? { href: "/support/setup", title: t("support.setupTitle"), text: t("support.setupText"), meta: t("support.fileCount", { count: downloadCount }), icon: Download } : null,
+    videosPage ? { href: "/support/videos", title: videosPage.title, text: t("support.videoText"), icon: MonitorPlay } : null,
+    faqPage ? { href: "/support/faq", title: faqPage.title, text: t("support.faqText"), meta: faqCount ? t("support.questionCount", { count: faqCount }) : undefined, icon: CircleHelp } : null,
+    remotePage ? { href: "/support/remote", title: remotePage.title, text: t("support.remoteText"), icon: Headset } : null,
+    { href: "/contact", title: t("support.requestTitle"), text: t("support.requestText"), icon: MessageSquareText },
+  ].filter((channel): channel is Channel => channel !== null);
+}
+
+// Hướng dẫn theo tính năng: lưới thẻ gọn (biểu tượng, tên, mô tả ngắn) cùng kiểu trang Hướng dẫn sử dụng; tối đa 8 bài,
+// còn lại xem ở trang tổng hợp.
+function guidesSection(t: Translate, guideItems: GuideItem[]) {
+  if (!guideItems.length) return null;
+  return <section aria-labelledby="huong-dan-tinh-nang" className="bg-white"><Container className="py-12 sm:py-16">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+      <div>
+        <h2 className="mb-0 text-h2 font-bold tracking-tight text-ink" id="huong-dan-tinh-nang">{t("support.guidesTitle")}</h2>
+        <p className="mt-2 mb-0 text-body text-muted">{t("support.guidesText")}</p>
+      </div>
+      <Link className="text-small font-semibold text-brand-700 hover:underline" href="/support/guides">{t("support.allGuides", { count: guideItems.length })}</Link>
+    </div>
+    <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-4">{guideItems.slice(0, 8).map((item) => {
+      const Icon = iconFor(item.title);
+      return <li key={item.href}><Link className="guide-card group" href={item.href}>
+        <Icon aria-hidden="true" className="guide-card__icon" size={20} strokeWidth={1.7} />
+        <span className="min-w-0 flex-1">
+          <span className="guide-card__title block font-semibold text-ink group-hover:text-brand-700">{item.title}</span>
+          {item.description ? <span className="mt-1 line-clamp-2 text-small text-muted">{item.description}</span> : null}
+        </span>
+      </Link></li>;
+    })}</ul>
+  </Container></section>;
+}
+
+function faqSection(t: Translate, faqs: { question: string; answer: string }[]) {
+  if (!faqs.length) return null;
+  return <section className="bg-surface-tinted"><Container className="py-12 sm:py-16" width="narrow">
+    <SectionHeading align="left" className="mb-6" title={t("support.faqTitle")} />
+    <FaqList items={faqs.slice(0, 6)} />
+    {faqs.length > 6 ? <p className="mt-6 mb-0 text-center"><Link className="font-semibold text-brand-700 hover:underline" href="/support/faq">{t("support.allQuestions", { count: faqs.length })}</Link></p> : null}
+  </Container></section>;
+}
+
 // Trung tâm hỗ trợ (/support): một nơi để tìm mọi kênh hỗ trợ. Toàn bộ nội dung lấy từ CMS — bài hướng dẫn, tệp cài đặt,
 // câu hỏi của trang "Câu hỏi thường gặp", trang Video / Hỗ trợ từ xa (chỉ hiện khi đã xuất bản), hotline, email,
 // giờ làm việc trong Cài đặt — nên thêm/ẩn nội dung ở CMS là trang tự đổi theo, không cần sửa code.
@@ -39,13 +89,7 @@ export default async function SupportCenterPage() {
   const guideDescriptions = await Promise.all(guides.map(guideDescription));
   const guideItems = guides.map((guide, index) => ({ href: `/support/guides/${guide.slug}`, title: guide.title, description: guideDescriptions[index], categories: guide.categories.map((category) => category.name) }));
 
-  const channels: Channel[] = [
-    downloads.length ? { href: "/support/setup", title: t("support.setupTitle"), text: t("support.setupText"), meta: t("support.fileCount", { count: downloads.length }), icon: Download } : null,
-    videosPage ? { href: "/support/videos", title: videosPage.title, text: t("support.videoText"), icon: MonitorPlay } : null,
-    faqPage ? { href: "/support/faq", title: faqPage.title, text: t("support.faqText"), meta: faqs.length ? t("support.questionCount", { count: faqs.length }) : undefined, icon: CircleHelp } : null,
-    remotePage ? { href: "/support/remote", title: remotePage.title, text: t("support.remoteText"), icon: Headset } : null,
-    { href: "/contact", title: t("support.requestTitle"), text: t("support.requestText"), icon: MessageSquareText },
-  ].filter((channel): channel is Channel => channel !== null);
+  const channels = supportChannels(t, { downloadCount: downloads.length, faqCount: faqs.length, faqPage, remotePage, videosPage });
 
   const searchItems: SupportSearchItem[] = [
     ...guideItems.map((item) => ({ title: item.title, href: item.href, kind: t("support.kindGuide"), text: [item.description, ...item.categories].filter(Boolean).join(" ") })),
@@ -68,27 +112,7 @@ export default async function SupportCenterPage() {
         </Container>
       </header>
 
-      {/* Hướng dẫn theo tính năng: lưới thẻ gọn (biểu tượng, tên, mô tả ngắn) cùng kiểu trang Hướng dẫn sử dụng; tối đa 8 bài,
-          còn lại xem ở trang tổng hợp. */}
-      {guideItems.length ? <section aria-labelledby="huong-dan-tinh-nang" className="bg-white"><Container className="py-12 sm:py-16">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <div>
-            <h2 className="mb-0 text-h2 font-bold tracking-tight text-ink" id="huong-dan-tinh-nang">{t("support.guidesTitle")}</h2>
-            <p className="mt-2 mb-0 text-body text-muted">{t("support.guidesText")}</p>
-          </div>
-          <Link className="text-small font-semibold text-brand-700 hover:underline" href="/support/guides">{t("support.allGuides", { count: guideItems.length })}</Link>
-        </div>
-        <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-4">{guideItems.slice(0, 8).map((item) => {
-          const Icon = iconFor(item.title);
-          return <li key={item.href}><Link className="guide-card group" href={item.href}>
-            <Icon aria-hidden="true" className="guide-card__icon" size={20} strokeWidth={1.7} />
-            <span className="min-w-0 flex-1">
-              <span className="guide-card__title block font-semibold text-ink group-hover:text-brand-700">{item.title}</span>
-              {item.description ? <span className="mt-1 line-clamp-2 text-small text-muted">{item.description}</span> : null}
-            </span>
-          </Link></li>;
-        })}</ul>
-      </Container></section> : null}
+      {guidesSection(t, guideItems)}
 
       <section aria-label={t("support.channelsLabel")} className="bg-surface-tinted"><Container className="py-12 sm:py-16">
         <SectionHeading align="left" className="mb-6" description={t("support.channelsText")} title={t("support.channelsTitle")} />
@@ -113,11 +137,7 @@ export default async function SupportCenterPage() {
         <DownloadList columns={1} grouped={false} items={downloads.slice(0, 4)} t={t} />
       </Container></section> : null}
 
-      {faqs.length ? <section className="bg-surface-tinted"><Container className="py-12 sm:py-16" width="narrow">
-        <SectionHeading align="left" className="mb-6" title={t("support.faqTitle")} />
-        <FaqList items={faqs.slice(0, 6)} />
-        {faqs.length > 6 ? <p className="mt-6 mb-0 text-center"><Link className="font-semibold text-brand-700 hover:underline" href="/support/faq">{t("support.allQuestions", { count: faqs.length })}</Link></p> : null}
-      </Container></section> : null}
+      {faqSection(t, faqs)}
 
       <section aria-label={t("support.bandLabel")} className="support-band relative isolate overflow-clip"><DarkGlow /><Container className="flex flex-col items-start gap-6 py-12 md:flex-row md:items-center md:justify-between">
         <div>
