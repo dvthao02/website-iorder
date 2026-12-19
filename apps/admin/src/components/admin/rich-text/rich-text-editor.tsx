@@ -212,7 +212,8 @@ export function RichTextEditor({ value, onChange, onImportTitle, placeholder = "
     if (editor && editor.isEditable === Boolean(disabled)) editor.setEditable(!disabled, false);
   }, [editor, disabled]);
 
-  if (!editor) return <div aria-busy="true" className="admin-rte admin-rte--loading">Đang tải trình soạn thảo…</div>;
+  // Khung chờ dựng đúng khung của trình soạn (thanh công cụ, vùng viết cao tối thiểu, dòng trạng thái) để phần bên dưới không bị đẩy khi trình soạn hiện ra.
+  if (!editor) return <div aria-busy="true" className="admin-rte admin-rte--loading"><div aria-hidden="true" className="admin-rte__toolbar" /><div className="admin-rte__content"><div className="tiptap" /></div><div className="admin-rte__status">Đang tải trình soạn thảo…</div></div>;
   const state = editorState(editor);
   const chain = () => editor.chain().focus();
   const { imageAttrs, bannerAttrs, videoAttrs } = selectionAttrs(editor, state);

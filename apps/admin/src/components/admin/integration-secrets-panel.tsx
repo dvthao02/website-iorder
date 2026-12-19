@@ -345,7 +345,8 @@ export function IntegrationSecretsPanel({ tools, onChanged, refreshPage = false 
     changed();
   }, [changed]);
 
-  if (state.status === "loading") return <p aria-busy="true" className="admin-dashboard__empty">Đang tải danh sách khóa…</p>;
+  // Giữ sẵn chỗ theo số công cụ (mỗi công cụ một hàng) để phần bên dưới không bị đẩy khi danh sách tải xong.
+  if (state.status === "loading") return <p aria-busy="true" className="admin-dashboard__empty" style={{ minHeight: 72 + (tools?.length ?? integrationTools.length) * 104 }}>Đang tải danh sách khóa…</p>;
   if (state.status === "error") return <AdminNotice tone="error">{state.message}</AdminNotice>;
   return <IntegrationSecretsView creatingMasterKey={creatingMasterKey} tools={tools} editingTool={editingTool} masterKeyForm={<MasterKeyForm onCancel={() => setCreatingMasterKey(false)} onDone={masterKeyCreated} />} onCloseEdit={() => setEditingTool(null)} onCloseMasterKey={() => setCreatingMasterKey(false)} onCreateMasterKey={() => setCreatingMasterKey(true)} onEditTool={setEditingTool} overview={state.overview}
     renderForm={(tool, secrets) => <ToolSecretsForm key={tool.id} onCancel={() => setEditingTool(null)} onSaved={saved} secrets={secrets} tool={tool} />} />;

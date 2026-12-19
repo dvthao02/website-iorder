@@ -5,8 +5,11 @@ import { createPortal, flushSync } from "react-dom";
 
 import { AdminHelpTip } from "./admin-help-tip";
 
-/** Chỗ dành cho thanh tab trong tiêu đề của AdminDetailPanel. Không có (ví dụ khi dựng riêng) thì tab nằm tại chỗ. */
-export const AdminEditorViewsSlot = createContext<HTMLElement | null>(null);
+/**
+ * Chỗ dành cho thanh tab trong tiêu đề của AdminDetailPanel: `null` khi khung đã có nhưng chỗ đó chưa gắn vào trang (lần dựng đầu, lúc tải),
+ * `undefined` khi không nằm trong AdminDetailPanel (ví dụ khi dựng riêng) thì tab nằm tại chỗ.
+ */
+export const AdminEditorViewsSlot = createContext<HTMLElement | null | undefined>(undefined);
 
 export type EditorView = "content" | "layout" | "publish";
 type EditorViewTab = readonly [EditorView, string];
@@ -42,5 +45,7 @@ export function AdminEditorViewTabs({ view, onChange, help, tabs = builderTabs }
     <div aria-label="Phần đang sửa" className="contents" role="tablist">{tabs.map(([key, label]) => <button aria-selected={view === key} className="admin-block-tabs__tab" key={key} onClick={() => onChange(key)} role="tab" type="button">{label}</button>)}</div>
     {help ? <span className="admin-editor-views__help"><AdminHelpTip label="Hướng dẫn sửa trang">{help}</AdminHelpTip></span> : null}
   </div>;
-  return slot ? createPortal(bar, slot) : bar;
+  if (slot) return createPortal(bar, slot);
+  // Chưa có chỗ trên tiêu đề: chỉ để dấu cho CSS giữ sẵn hàng tab, tránh tiêu đề cao thêm và đẩy cả trang xuống khi tab chuyển lên.
+  return slot === null ? <span data-editor-views-pending="" hidden /> : bar;
 }

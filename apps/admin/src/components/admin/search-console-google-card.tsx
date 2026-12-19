@@ -194,7 +194,8 @@ export function SearchConsoleGoogleCard({ onChanged }: { onChanged?: () => void 
     return () => { cancelled = true; };
   }, [announce]);
 
-  if (!state) return <p aria-busy="true" className="admin-dashboard__empty">Đang tải trạng thái kết nối Google…</p>;
+  // Giữ sẵn chỗ gần bằng thẻ thật để các thẻ bên dưới không bị đẩy xuống khi trạng thái tải xong.
+  if (!state) return <p aria-busy="true" className="admin-dashboard__empty" style={{ minHeight: 315 }}>Đang tải trạng thái kết nối Google…</p>;
   if ("error" in state) return <AdminNotice tone="error">{state.error}</AdminNotice>;
   const { status } = state;
 

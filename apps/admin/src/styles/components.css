@@ -1109,7 +1109,7 @@
   /* Trình soạn thảo kiểu Word (Tiptap). */
   .admin-rte { display: grid; border: 1px solid var(--cms-border-strong); border-radius: var(--cms-radius-card); background: var(--cms-card); }
   .admin-rte:focus-within { border-color: var(--cms-primary); box-shadow: var(--cms-focus-ring); }
-  .admin-rte--loading { min-height: 240px; place-items: center; color: var(--cms-muted); }
+  .admin-rte--loading .admin-rte__toolbar { min-height: 39px; }
   .admin-rte--disabled { opacity: .7; }
   .admin-rte__toolbar { position: sticky; top: calc(var(--cms-topbar-height) + var(--cms-panel-header-height, 46px)); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; border-bottom: 1px solid var(--cms-border); border-radius: var(--cms-radius-card) var(--cms-radius-card) 0 0; background: var(--cms-subtle); padding: 4px 6px; }
   .admin-rte__tool { display: inline-flex; height: 30px; min-width: 30px; align-items: center; justify-content: center; gap: 4px; border: 0; border-radius: var(--cms-radius-sm); background: transparent; padding: 0 6px; color: var(--cms-text); font: inherit; font-size: var(--cms-text-sm); cursor: pointer; list-style: none; }
@@ -1723,8 +1723,12 @@
   /* Tab của trang soạn thảo là hàng thứ hai của thanh tiêu đề, cuộn tới đâu vẫn đổi tab được. */
   .admin-detail-panel__views { order: 10; min-width: 0; flex: 1 0 100%; }
   .admin-detail-panel__views:empty { display: none; }
-  .admin-detail-panel__header:has(> .admin-detail-panel__views:not(:empty)) { flex-wrap: wrap; row-gap: 2px; padding-bottom: 0; }
-  .admin-detail-panel__header:has(> .admin-detail-panel__views:not(:empty)) > .admin-detail-panel__heading { flex: 1 1 0; }
+  .admin-detail-panel__header:has(> .admin-detail-panel__views:not(:empty)),
+  .admin-detail-panel:has([data-editor-views-pending]) > .admin-detail-panel__header { flex-wrap: wrap; row-gap: 2px; padding-bottom: 0; }
+  .admin-detail-panel__header:has(> .admin-detail-panel__views:not(:empty)) > .admin-detail-panel__heading,
+  .admin-detail-panel:has([data-editor-views-pending]) > .admin-detail-panel__header > .admin-detail-panel__heading { flex: 1 1 0; }
+  /* Lúc trang vừa tải, tab chưa kịp chuyển lên tiêu đề: giữ sẵn chiều cao hàng tab. */
+  .admin-detail-panel:has([data-editor-views-pending]) .admin-detail-panel__views { display: block; min-height: 36px; }
   .admin-detail-panel__views > .admin-editor-views { margin: 0; border-bottom: 0; }
   .admin-page-editor .admin-post-editor__card-head { justify-content: flex-start; align-items: center; gap: 4px 10px; }
   .admin-page-editor .admin-post-editor__card-head > :nth-child(3) { margin-left: auto; }
