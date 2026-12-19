@@ -45,6 +45,57 @@ async function handleGET(_: Request, { params }: OfferingRouteProps) {
   return adminDetailResponse("offering", () => getAdminOfferingById(id), { missing: "Không tìm thấy nội dung.", failed: "Không thể tải nội dung lúc này. Vui lòng thử lại." });
 }
 
+type QuanTriVien = NonNullable<Awaited<ReturnType<typeof getRequestAdministrator>>>;
+type YeuCauDoiTrangThai = ReturnType<typeof contentStateRequestSchema.parse>;
+
+// Màn quản trị khóa theo loại (?type=software|solution): nội dung đang sửa và loại gửi lên phải đúng loại đó.
+async function kiemTraLoaiDaKhoa(request: Request, id: string, body: unknown, stateRequest: YeuCauDoiTrangThai | undefined) {
+  const loaiDaKhoa = layLoaiDaKhoa(request);
+  if (loaiDaKhoa === null) return phanHoiLoi("INVALID_INPUT", "Loại nội dung quản trị không hợp lệ.", 400);
+  if (!loaiDaKhoa) return null;
+  const offeringHienTai = await getAdminOfferingById(id);
+  const loaiGuiLen = typeof body === "object" && body !== null && "type" in body ? body.type : undefined;
+  if (!offeringHienTai) return phanHoiLoi("NOT_FOUND", "Không tìm thấy nội dung cần cập nhật.", 404);
+  if (offeringHienTai.type !== loaiDaKhoa || (!stateRequest && loaiGuiLen !== loaiDaKhoa)) return phanHoiLoi("CONTENT_TYPE_MISMATCH", "Loại nội dung không khớp với màn quản trị đang sử dụng.", 400);
+  return null;
+}
+
+async function doiTrangThaiOffering(administrator: QuanTriVien, id: string, stateRequest: YeuCauDoiTrangThai) {
+  const denied = denyPublishUnless(administrator, "offerings.publish", { stateAction: stateRequest.action });
+  if (denied) return denied;
+  const offering = await changeAdminOfferingState(id, stateRequest.action, administrator.userId, stateRequest.expectedVersion);
+  if (!offering) return phanHoiLoi("NOT_FOUND", "Không tìm thấy nội dung cần cập nhật.", 404);
+  lamMoiNoiDungCatalog(offering.type, offering.slug);
+  return NextResponse.json({ offering });
+}
+
+async function capNhatOffering(administrator: QuanTriVien, id: string, body: unknown) {
+  const { expectedVersion, ...values } = contentUpdateRequestSchema.parse(body);
+  const denied = denyPublishUnless(administrator, "offerings.publish", { requestedStatus: requestedStatusOf(values), currentStatus: (await getAdminOfferingById(id))?.status });
+  if (denied) return denied;
+  const offering = await updateAdminOffering(id, values, administrator.userId, undefined, expectedVersion);
+  if (!offering) {
+    return phanHoiLoi("NOT_FOUND", "Không tìm thấy nội dung cần cập nhật.", 404);
+  }
+
+  lamMoiNoiDungCatalog(offering.type, offering.slug);
+  return NextResponse.json({ offering });
+}
+
+function loiCapNhatOffering(request: Request, error: unknown) {
+  if (error instanceof ContentVersionConflictError) return phanHoiLoi("VERSION_CONFLICT", error.message, 409);
+  if (error instanceof z.ZodError) {
+    return phanHoiLoi("INVALID_INPUT", offeringInputProblem(error.issues).message, 400);
+  }
+
+  if (hasDatabaseErrorCode(error, "23505")) {
+    return phanHoiLoi("DUPLICATE_SLUG", "Đường dẫn này đã được dùng. Hãy đổi đường dẫn khác.", 409);
+  }
+
+  logger.error("Cập nhật Offering trong CMS thất bại.", { request, error });
+  return phanHoiLoi("INTERNAL_ERROR", "Không thể cập nhật nội dung lúc này. Vui lòng thử lại.", 500);
+}
+
 async function handlePATCH(request: Request, { params }: OfferingRouteProps) {
   const administrator = await getRequestAdministrator();
   if (!administrator) {
@@ -65,44 +116,12 @@ async function handlePATCH(request: Request, { params }: OfferingRouteProps) {
 
   try {
     const stateRequest = body && typeof body === "object" && "action" in body ? contentStateRequestSchema.parse(body) : undefined;
-    const loaiDaKhoa = layLoaiDaKhoa(request);
-    if (loaiDaKhoa === null) return phanHoiLoi("INVALID_INPUT", "Loại nội dung quản trị không hợp lệ.", 400);
-    if (loaiDaKhoa) {
-      const offeringHienTai = await getAdminOfferingById(id);
-      const loaiGuiLen = typeof body === "object" && body !== null && "type" in body ? body.type : undefined;
-      if (!offeringHienTai) return phanHoiLoi("NOT_FOUND", "Không tìm thấy nội dung cần cập nhật.", 404);
-      if (offeringHienTai.type !== loaiDaKhoa || (!stateRequest && loaiGuiLen !== loaiDaKhoa)) return phanHoiLoi("CONTENT_TYPE_MISMATCH", "Loại nội dung không khớp với màn quản trị đang sử dụng.", 400);
-    }
-    if (stateRequest) {
-      const denied = denyPublishUnless(administrator, "offerings.publish", { stateAction: stateRequest.action });
-      if (denied) return denied;
-      const offering = await changeAdminOfferingState(id, stateRequest.action, administrator.userId, stateRequest.expectedVersion);
-      if (!offering) return phanHoiLoi("NOT_FOUND", "Không tìm thấy nội dung cần cập nhật.", 404);
-      lamMoiNoiDungCatalog(offering.type, offering.slug);
-      return NextResponse.json({ offering });
-    }
-    const { expectedVersion, ...values } = contentUpdateRequestSchema.parse(body);
-    const denied = denyPublishUnless(administrator, "offerings.publish", { requestedStatus: requestedStatusOf(values), currentStatus: (await getAdminOfferingById(id))?.status });
-    if (denied) return denied;
-    const offering = await updateAdminOffering(id, values, administrator.userId, undefined, expectedVersion);
-    if (!offering) {
-      return phanHoiLoi("NOT_FOUND", "Không tìm thấy nội dung cần cập nhật.", 404);
-    }
-
-    lamMoiNoiDungCatalog(offering.type, offering.slug);
-    return NextResponse.json({ offering });
+    const loiLoai = await kiemTraLoaiDaKhoa(request, id, body, stateRequest);
+    if (loiLoai) return loiLoai;
+    if (stateRequest) return await doiTrangThaiOffering(administrator, id, stateRequest);
+    return await capNhatOffering(administrator, id, body);
   } catch (error: unknown) {
-    if (error instanceof ContentVersionConflictError) return phanHoiLoi("VERSION_CONFLICT", error.message, 409);
-    if (error instanceof z.ZodError) {
-      return phanHoiLoi("INVALID_INPUT", offeringInputProblem(error.issues).message, 400);
-    }
-
-    if (hasDatabaseErrorCode(error, "23505")) {
-      return phanHoiLoi("DUPLICATE_SLUG", "Đường dẫn này đã được dùng. Hãy đổi đường dẫn khác.", 409);
-    }
-
-    logger.error("Cập nhật Offering trong CMS thất bại.", { request, error });
-    return phanHoiLoi("INTERNAL_ERROR", "Không thể cập nhật nội dung lúc này. Vui lòng thử lại.", 500);
+    return loiCapNhatOffering(request, error);
   }
 }
 

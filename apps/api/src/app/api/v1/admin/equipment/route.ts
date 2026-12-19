@@ -38,18 +38,33 @@ async function handleGET(request: Request) {
   }
 }
 
+type Administrator = NonNullable<Awaited<ReturnType<typeof getRequestAdministrator>>>;
+type EquipmentWriteRequest = ReturnType<typeof equipmentWriteRequestSchema.parse>;
+
+const fail = (code: string, message: string, status: number) => NextResponse.json({ error: { code, message } }, { status });
+
+// An enabled group exposes all of its equipment, so groups follow the same
+// publish rule as items: showing a group or editing a visible one needs publish.
+async function equipmentWriteDenial(user: Administrator, body: EquipmentWriteRequest) {
+  const denied = denyUnless(user, body.id ? "equipment.update" : "equipment.create");
+  if (denied) return denied;
+  if (body.kind === "items") return denyPublishUnless(user, "equipment.publish", { requestedStatus: requestedStatusOf(body.values), currentStatus: body.id ? (await getEquipmentById(body.id))?.status : null });
+  return denyPublishUnless(user, "equipment.publish", { requestedStatus: requestedGroupVisibility(body.values), currentStatus: body.id && await getEquipmentGroupVisibility(body.id) ? "published" : null });
+}
+
+function equipmentWriteFailure(error: unknown) {
+  if (error instanceof EquipmentVersionConflictError || error instanceof ContentVersionConflictError) return fail("VERSION_CONFLICT", error.message, 409);
+  if (error instanceof z.ZodError || error instanceof SyntaxError) return fail("INVALID_INPUT", "Kiểm tra nhóm, tên, slug, giá, ảnh và cấu trúc thông số trước khi lưu.", 400);
+  if (hasDatabaseErrorCode(error, "23505")) return fail("DUPLICATE_SLUG", "Slug đã được sử dụng. Vui lòng chọn slug khác.", 409);
+  return fail("INTERNAL_ERROR", "Không thể lưu thiết bị hoặc nhóm lúc này.", 500);
+}
+
 async function handlePOST(request: Request) {
   const user = await getRequestAdministrator();
-  const fail = (code: string, message: string, status: number) => NextResponse.json({ error: { code, message } }, { status });
   if (!user) return fail("UNAUTHORIZED", "Vui lòng đăng nhập lại.", 401);
   try {
     const body = equipmentWriteRequestSchema.parse(await request.json());
-    // An enabled group exposes all of its equipment, so groups follow the same
-    // publish rule as items: showing a group or editing a visible one needs publish.
-    const denied = denyUnless(user, body.id ? "equipment.update" : "equipment.create")
-      ?? (body.kind === "items"
-        ? denyPublishUnless(user, "equipment.publish", { requestedStatus: requestedStatusOf(body.values), currentStatus: body.id ? (await getEquipmentById(body.id))?.status : null })
-        : denyPublishUnless(user, "equipment.publish", { requestedStatus: requestedGroupVisibility(body.values), currentStatus: body.id && await getEquipmentGroupVisibility(body.id) ? "published" : null }));
+    const denied = await equipmentWriteDenial(user, body);
     if (denied) return denied;
     const onlyIfHidden = body.kind === "groups" && !hasCmsPermission(user, "equipment.publish");
     const id = await writeEquipment(body.kind, body.id, body.values, user.userId, undefined, body.expectedVersion, { onlyIfHidden });
@@ -58,10 +73,7 @@ async function handlePOST(request: Request) {
     revalidatePath("/equipment", "layout");
     return NextResponse.json({ id, ...(body.kind === "items" ? { version: body.id ? body.expectedVersion! + 1 : 1 } : {}) });
   } catch (error) {
-    if (error instanceof EquipmentVersionConflictError || error instanceof ContentVersionConflictError) return fail("VERSION_CONFLICT", error.message, 409);
-    if (error instanceof z.ZodError || error instanceof SyntaxError) return fail("INVALID_INPUT", "Kiểm tra nhóm, tên, slug, giá, ảnh và cấu trúc thông số trước khi lưu.", 400);
-    if (hasDatabaseErrorCode(error, "23505")) return fail("DUPLICATE_SLUG", "Slug đã được sử dụng. Vui lòng chọn slug khác.", 409);
-    return fail("INTERNAL_ERROR", "Không thể lưu thiết bị hoặc nhóm lúc này.", 500);
+    return equipmentWriteFailure(error);
   }
 }
 

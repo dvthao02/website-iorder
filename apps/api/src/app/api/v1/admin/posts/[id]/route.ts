@@ -42,6 +42,17 @@ async function handleGET(_: Request, { params }: PostRouteProps) {
   return adminDetailResponse("post", () => getAdminPostById(id), { missing: "Không tìm thấy bài viết.", failed: "Không thể tải bài viết lúc này. Vui lòng thử lại." });
 }
 
+// Lỗi khi cập nhật bài: khóa nội dung, lệch phiên bản, dữ liệu sai, trùng slug; lỗi khác ghi nhật ký rồi báo chung.
+function loiCapNhatBaiViet(request: Request, error: unknown) {
+  if (error instanceof ContentLockedError) return phanHoiLoi("CONTENT_LOCKED", error.message, 423);
+  if (error instanceof ContentVersionConflictError) return phanHoiLoi("VERSION_CONFLICT", error.message, 409);
+  if (error instanceof z.ZodError) return phanHoiLoi("INVALID_INPUT", "Vui lòng kiểm tra lại nội dung và metadata bài viết.", 400);
+  if (hasDatabaseErrorCode(error, "23505")) return phanHoiLoi("DUPLICATE_SLUG", "Slug bài viết đã tồn tại.", 409);
+
+  logger.error("Cập nhật bài viết trong CMS thất bại.", { request, error });
+  return phanHoiLoi("INTERNAL_ERROR", "Không thể cập nhật bài viết lúc này. Vui lòng thử lại.", 500);
+}
+
 async function handlePATCH(request: Request, { params }: PostRouteProps) {
   const administrator = await getRequestAdministrator();
   if (!administrator) return phanHoiLoi("UNAUTHORIZED", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.", 401);
@@ -86,13 +97,7 @@ async function handlePATCH(request: Request, { params }: PostRouteProps) {
     lamMoiNoiDungBaiViet(post.slug);
     return NextResponse.json({ post });
   } catch (error: unknown) {
-    if (error instanceof ContentLockedError) return phanHoiLoi("CONTENT_LOCKED", error.message, 423);
-    if (error instanceof ContentVersionConflictError) return phanHoiLoi("VERSION_CONFLICT", error.message, 409);
-    if (error instanceof z.ZodError) return phanHoiLoi("INVALID_INPUT", "Vui lòng kiểm tra lại nội dung và metadata bài viết.", 400);
-    if (hasDatabaseErrorCode(error, "23505")) return phanHoiLoi("DUPLICATE_SLUG", "Slug bài viết đã tồn tại.", 409);
-
-    logger.error("Cập nhật bài viết trong CMS thất bại.", { request, error });
-    return phanHoiLoi("INTERNAL_ERROR", "Không thể cập nhật bài viết lúc này. Vui lòng thử lại.", 500);
+    return loiCapNhatBaiViet(request, error);
   }
 }
 

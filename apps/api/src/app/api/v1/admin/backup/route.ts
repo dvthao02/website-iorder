@@ -69,6 +69,74 @@ async function rejectedPassword(request: Request, administrator: NonNullable<Awa
   }
 }
 
+type BackupBody = z.infer<typeof bodySchema>;
+type ActionContext = { request: Request; administrator: NonNullable<Awaited<ReturnType<typeof getRequestAdministrator>>> };
+type ActionHandlers = { [A in BackupBody["action"]]: (body: Extract<BackupBody, { action: A }>, context: ActionContext) => Promise<NextResponse> };
+
+/** Lỗi tải bản sao lưu lên: bị từ chối (file sai, quá lớn…) là 400, còn lại là lỗi máy chủ và được ghi nhật ký. */
+function uploadFailure(request: Request, result: { refused?: boolean; message: string }, logMessage: string) {
+  if (!result.refused) logger.error(logMessage, { request, error: new Error(result.message) });
+  return fail(result.refused ? "UPLOAD_REFUSED" : "UPLOAD_FAILED", result.message, result.refused ? 400 : 500);
+}
+
+const backupActions: ActionHandlers = {
+  run: async (_body, { administrator }) => {
+    const result = await runLocalBackup(administrator.userId);
+    return result.ok ? NextResponse.json(result) : fail("BACKUP_FAILED", result.message, 500);
+  },
+  "upload-start": async (body, { request, administrator }) => {
+    const rejected = await rejectedPassword(request, administrator, body.password);
+    if (rejected) return rejected;
+    const result = await startLocalBackupUpload({ userId: administrator.userId, fileName: body.fileName, size: body.size });
+    if (!result.ok) return uploadFailure(request, result, "Không mở được phiên tải bản sao lưu lên.");
+    return NextResponse.json({ uploadId: result.uploadId, chunkBytes: result.chunkBytes });
+  },
+  "upload-finish": async (body, { request, administrator }) => {
+    const result = await finishLocalBackupUpload(body.uploadId, administrator.userId);
+    if (!result.ok) return uploadFailure(request, result, "Không hoàn tất được việc tải bản sao lưu lên.");
+    return NextResponse.json({ stamp: result.stamp, bytes: result.bytes, kind: result.kind });
+  },
+  "upload-cancel": async (body, { administrator }) => {
+    await cancelBackupUpload(body.uploadId, administrator.userId);
+    return NextResponse.json({ cancelled: true });
+  },
+  restore: async (body, { request, administrator }) => {
+    const rejected = await rejectedPassword(request, administrator, body.password);
+    if (rejected) return rejected;
+    const result = await restoreLocalBackup(body.stamp, administrator.userId);
+    return result.ok ? NextResponse.json(result) : fail("RESTORE_FAILED", result.message, 500);
+  },
+  delete: async (body, { administrator }) => {
+    const result = await deleteLocalBackup(body.stamp, administrator.userId);
+    return result.ok ? NextResponse.json({ deleted: body.stamp }) : fail(result.refused ? "DELETE_REFUSED" : "DELETE_FAILED", result.message, result.refused ? 409 : 500);
+  },
+  "clear-history": async (_body, { request, administrator }) => {
+    try {
+      return NextResponse.json({ cleared: await clearBackupHistory(administrator.userId) });
+    } catch (error) {
+      logger.error("Không xóa được lịch sử sao lưu.", { request, error });
+      return fail("INTERNAL_ERROR", "Không xóa được lịch sử sao lưu. Vui lòng thử lại.", 500);
+    }
+  },
+  "set-keep": async (body, { request, administrator }) => {
+    try {
+      return NextResponse.json(await updateBackupKeep(body.keep, administrator.userId, body.expectedVersion));
+    } catch (error) {
+      if (error instanceof ContentVersionConflictError) return fail("VERSION_CONFLICT", error.message, 409);
+      logger.error("Không lưu được số bản sao lưu giữ lại.", { request, error });
+      return fail("INTERNAL_ERROR", "Không lưu được số bản giữ lại. Vui lòng thử lại.", 500);
+    }
+  },
+  "schedule-on": async () => {
+    const result = await scheduleNightlyBackup();
+    return result.ok ? NextResponse.json({ scheduled: true }) : fail("SCHEDULE_FAILED", result.message, 500);
+  },
+  "schedule-off": async () => {
+    const result = await unscheduleNightlyBackup();
+    return result.ok ? NextResponse.json({ scheduled: false }) : fail("SCHEDULE_FAILED", result.message, 500);
+  },
+};
+
 // Chỉ Super Admin gọi được (admin-permission.ts: POST /api/v1/admin/backup không map permission nào).
 // "run"/"restore" chỉ chạy một cú bấm khi local-ops.ts nhận ra môi trường (database ở localhost hoặc Backend trong Docker đã cấu hình).
 async function handlePOST(request: Request) {
@@ -81,66 +149,8 @@ async function handlePOST(request: Request) {
     return fail("INVALID_INPUT", missingPassword ? "Hãy nhập mật khẩu của bạn để xác nhận." : "Yêu cầu không hợp lệ.", 400);
   }
   const body = parsed.data;
-
-  if (body.action === "run") {
-    const result = await runLocalBackup(administrator.userId);
-    return result.ok ? NextResponse.json(result) : fail("BACKUP_FAILED", result.message, 500);
-  }
-  if (body.action === "upload-start") {
-    const rejected = await rejectedPassword(request, administrator, body.password);
-    if (rejected) return rejected;
-    const result = await startLocalBackupUpload({ userId: administrator.userId, fileName: body.fileName, size: body.size });
-    if (!result.ok) {
-      if (!result.refused) logger.error("Không mở được phiên tải bản sao lưu lên.", { request, error: new Error(result.message) });
-      return fail(result.refused ? "UPLOAD_REFUSED" : "UPLOAD_FAILED", result.message, result.refused ? 400 : 500);
-    }
-    return NextResponse.json({ uploadId: result.uploadId, chunkBytes: result.chunkBytes });
-  }
-  if (body.action === "upload-finish") {
-    const result = await finishLocalBackupUpload(body.uploadId, administrator.userId);
-    if (!result.ok) {
-      if (!result.refused) logger.error("Không hoàn tất được việc tải bản sao lưu lên.", { request, error: new Error(result.message) });
-      return fail(result.refused ? "UPLOAD_REFUSED" : "UPLOAD_FAILED", result.message, result.refused ? 400 : 500);
-    }
-    return NextResponse.json({ stamp: result.stamp, bytes: result.bytes, kind: result.kind });
-  }
-  if (body.action === "upload-cancel") {
-    await cancelBackupUpload(body.uploadId, administrator.userId);
-    return NextResponse.json({ cancelled: true });
-  }
-  if (body.action === "restore") {
-    const rejected = await rejectedPassword(request, administrator, body.password);
-    if (rejected) return rejected;
-    const result = await restoreLocalBackup(body.stamp, administrator.userId);
-    return result.ok ? NextResponse.json(result) : fail("RESTORE_FAILED", result.message, 500);
-  }
-  if (body.action === "delete") {
-    const result = await deleteLocalBackup(body.stamp, administrator.userId);
-    return result.ok ? NextResponse.json({ deleted: body.stamp }) : fail(result.refused ? "DELETE_REFUSED" : "DELETE_FAILED", result.message, result.refused ? 409 : 500);
-  }
-  if (body.action === "clear-history") {
-    try {
-      return NextResponse.json({ cleared: await clearBackupHistory(administrator.userId) });
-    } catch (error) {
-      logger.error("Không xóa được lịch sử sao lưu.", { request, error });
-      return fail("INTERNAL_ERROR", "Không xóa được lịch sử sao lưu. Vui lòng thử lại.", 500);
-    }
-  }
-  if (body.action === "set-keep") {
-    try {
-      return NextResponse.json(await updateBackupKeep(body.keep, administrator.userId, body.expectedVersion));
-    } catch (error) {
-      if (error instanceof ContentVersionConflictError) return fail("VERSION_CONFLICT", error.message, 409);
-      logger.error("Không lưu được số bản sao lưu giữ lại.", { request, error });
-      return fail("INTERNAL_ERROR", "Không lưu được số bản giữ lại. Vui lòng thử lại.", 500);
-    }
-  }
-  if (body.action === "schedule-on") {
-    const result = await scheduleNightlyBackup();
-    return result.ok ? NextResponse.json({ scheduled: true }) : fail("SCHEDULE_FAILED", result.message, 500);
-  }
-  const result = await unscheduleNightlyBackup();
-  return result.ok ? NextResponse.json({ scheduled: false }) : fail("SCHEDULE_FAILED", result.message, 500);
+  const handle = backupActions[body.action] as (body: BackupBody, context: ActionContext) => Promise<NextResponse>;
+  return handle(body, { request, administrator });
 }
 
 export const GET = withRequestContext(handleGET);

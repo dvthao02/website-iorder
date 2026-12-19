@@ -46,6 +46,39 @@ async function handleGET(request: Request, { params }: RouteProps) {
   return exportResponse(request, dataset.data, format.data, ids?.data);
 }
 
+type Administrator = NonNullable<Awaited<ReturnType<typeof getRequestAdministrator>>>;
+type ImportFile = { name: string; bytes: Buffer; sheetName: string | undefined };
+type ImportMode = "apply" | "sheets" | "preview";
+
+const importModeOf = (value: FormDataEntryValue | null): ImportMode => value === "apply" ? "apply" : value === "sheets" ? "sheets" : "preview";
+const invalidSheet = (sheet: FormDataEntryValue | null) => sheet !== null && (typeof sheet !== "string" || !sheet || sheet.length > 31);
+
+/** File cần nhập lấy từ form; thiếu, quá lớn hoặc sheet sai thì trả về phản hồi lỗi. */
+async function readImportFile(form: FormData): Promise<{ file: ImportFile } | { response: NextResponse }> {
+  const upload = form.get("file");
+  if (!(upload instanceof File)) return { response: fail("INVALID_INPUT", "Vui lòng chọn file .xlsx hoặc .csv để nhập.", 400) };
+  if (upload.size > maxImportBytes) return { response: fail("INVALID_FILE", "File lớn hơn 2 MB; hãy chia nhỏ file.", 400) };
+  const sheet = form.get("sheet");
+  if (invalidSheet(sheet)) return { response: fail("INVALID_INPUT", "Sheet được chọn không hợp lệ.", 400) };
+  return { file: { name: upload.name, bytes: Buffer.from(await upload.arrayBuffer()), sheetName: typeof sheet === "string" ? sheet : undefined } };
+}
+
+async function applyImport(dataset: TransferDatasetId, file: ImportFile, form: FormData, administrator: Administrator) {
+  const expected = importExpectedSchema.parse(JSON.parse(String(form.get("expected") ?? "{}")));
+  const groups = importGroupsSchema.parse(JSON.parse(String(form.get("groups") ?? "[]")));
+  const result = await applyImportFile(dataset, file, expected, administrator, groups);
+  if (result.created || result.updated || result.createdGroups?.length) for (const path of publicPaths[dataset]) revalidatePath(path, "layout");
+  return NextResponse.json({ result }, { status: result.failed ? 207 : 200 });
+}
+
+function importFailure(error: unknown, request: Request, dataset: TransferDatasetId, mode: ImportMode) {
+  if (error instanceof TabularFileError) return fail("INVALID_FILE", error.message, 400);
+  if (error instanceof ImportBlockedError) return fail(error.status === 409 ? "VERSION_CONFLICT" : "IMPORT_BLOCKED", error.message, error.status);
+  if (error instanceof z.ZodError || error instanceof SyntaxError) return fail("INVALID_INPUT", "Dữ liệu xem trước không hợp lệ; hãy xem trước lại.", 400);
+  logger.error("Nhập dữ liệu từ file thất bại.", { request, error, dataset, mode });
+  return fail("INTERNAL_ERROR", "Không thể nhập dữ liệu lúc này. Vui lòng thử lại.", 500);
+}
+
 // multipart: file (.xlsx/.csv), mode = preview | apply, expected (JSON slug → phiên bản lúc xem trước, chỉ khi apply).
 async function handlePOST(request: Request, { params }: RouteProps) {
   const administrator = await getRequestAdministrator();
@@ -59,28 +92,17 @@ async function handlePOST(request: Request, { params }: RouteProps) {
 
   let form: FormData;
   try { form = await request.formData(); } catch { return fail("INVALID_INPUT", "Vui lòng chọn file .xlsx hoặc .csv để nhập.", 400); }
-  const upload = form.get("file");
-  const mode = form.get("mode") === "apply" ? "apply" : form.get("mode") === "sheets" ? "sheets" : "preview";
-  if (!(upload instanceof File)) return fail("INVALID_INPUT", "Vui lòng chọn file .xlsx hoặc .csv để nhập.", 400);
-  if (upload.size > maxImportBytes) return fail("INVALID_FILE", "File lớn hơn 2 MB; hãy chia nhỏ file.", 400);
-  const sheet = form.get("sheet");
-  if (sheet !== null && (typeof sheet !== "string" || !sheet || sheet.length > 31)) return fail("INVALID_INPUT", "Sheet được chọn không hợp lệ.", 400);
-  const file = { name: upload.name, bytes: Buffer.from(await upload.arrayBuffer()), sheetName: typeof sheet === "string" ? sheet : undefined };
+  const mode = importModeOf(form.get("mode"));
+  const read = await readImportFile(form);
+  if ("response" in read) return read.response;
+  const { file } = read;
 
   try {
     if (mode === "sheets") return NextResponse.json({ sheets: listTableSheets(file) });
     if (mode === "preview") return NextResponse.json({ plan: await previewImport(dataset.data, file, administrator) });
-    const expected = importExpectedSchema.parse(JSON.parse(String(form.get("expected") ?? "{}")));
-    const groups = importGroupsSchema.parse(JSON.parse(String(form.get("groups") ?? "[]")));
-    const result = await applyImportFile(dataset.data, file, expected, administrator, groups);
-    if (result.created || result.updated || result.createdGroups?.length) for (const path of publicPaths[dataset.data]) revalidatePath(path, "layout");
-    return NextResponse.json({ result }, { status: result.failed ? 207 : 200 });
+    return await applyImport(dataset.data, file, form, administrator);
   } catch (error) {
-    if (error instanceof TabularFileError) return fail("INVALID_FILE", error.message, 400);
-    if (error instanceof ImportBlockedError) return fail(error.status === 409 ? "VERSION_CONFLICT" : "IMPORT_BLOCKED", error.message, error.status);
-    if (error instanceof z.ZodError || error instanceof SyntaxError) return fail("INVALID_INPUT", "Dữ liệu xem trước không hợp lệ; hãy xem trước lại.", 400);
-    logger.error("Nhập dữ liệu từ file thất bại.", { request, error, dataset: dataset.data, mode });
-    return fail("INTERNAL_ERROR", "Không thể nhập dữ liệu lúc này. Vui lòng thử lại.", 500);
+    return importFailure(error, request, dataset.data, mode);
   }
 }
 
