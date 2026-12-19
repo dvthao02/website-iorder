@@ -29,9 +29,110 @@ function createPreviewId() {
 /** Đích sửa của đầu trang / chân trang khi bấm vào chúng trên bản xem trước (thành phần dùng chung của cả website, không thuộc khối nào của trang). */
 export type PreviewRegionTargets = Partial<Record<"header" | "footer", { actionLabel: string; scope: string } & ({ href: string; onEdit?: never } | { onEdit: () => void; href?: never })>>;
 
+/** Trạng thái của bản xem trước, dùng để chọn chữ báo ở thanh công cụ, cửa sổ riêng và hộp toàn màn hình. */
+type PreviewState = { valid: boolean; message: string; pending: boolean; outdated: boolean; frameFailed: boolean; incompleteHint: string };
+type RegionKey = "header" | "footer";
+
+const devices = [{ value: "desktop", label: "Máy tính", Icon: Monitor }, { value: "tablet", label: "Máy tính bảng", Icon: Tablet }, { value: "mobile", label: "Điện thoại", Icon: Smartphone }] as const;
+
+function canvasStatusText({ valid, message, pending, outdated, incompleteHint }: PreviewState) {
+  if (!valid) return `Chưa đủ thông tin để cập nhật. Đang hiện lần hợp lệ gần nhất.${incompleteHint}`;
+  if (message) return "Bản xem trước chưa được cập nhật.";
+  if (pending) return "Đang cập nhật…";
+  return outdated ? "Có thay đổi, canvas tự cập nhật sau giây lát (hoặc bấm nút cập nhật)." : "Xem trước đã khớp nội dung đang nhập · Chưa lưu vào nội dung.";
+}
+
+// Nhãn ngắn và biểu tượng của ô trạng thái: lỗi/thiếu thông tin (cảnh báo), đang cập nhật (quay), đã cập nhật.
+function statusBadge(state: PreviewState) {
+  const warn = !state.valid || Boolean(state.message) || state.frameFailed;
+  const busy = state.valid && !state.message && state.pending;
+  const updating = busy || state.outdated;
+  const text = !state.valid ? "Thiếu thông tin" : state.message || state.frameFailed ? "Chưa xem được" : updating ? "Đang cập nhật…" : "Đã cập nhật";
+  return { warn, spinning: !warn && updating, Icon: warn ? TriangleAlert : updating ? LoaderCircle : CircleCheck, text };
+}
+
+function popupHintText({ pending, outdated }: PreviewState) {
+  if (pending) return "Đang cập nhật cửa sổ xem trước…";
+  return outdated ? "Có thay đổi chưa cập nhật. Bấm nút cập nhật xem trước." : "Cửa sổ xem trước đã khớp nội dung đang nhập · Nội dung chưa được lưu.";
+}
+
+function dialogStatusText({ valid, message, pending, outdated, incompleteHint }: PreviewState) {
+  if (!valid) return `Chưa đủ thông tin để cập nhật xem trước.${incompleteHint}`;
+  if (message) return "Bản xem trước chưa được cập nhật.";
+  if (pending) return "Đang cập nhật xem trước…";
+  return outdated ? "Có thay đổi chưa cập nhật. Bấm Làm mới để cập nhật." : "Đã khớp bản đang nhập · Chưa lưu vào nội dung.";
+}
+
+function emptyCanvasText({ valid, message }: PreviewState) {
+  if (!valid) return "Bản xem trước sẽ xuất hiện khi nội dung hợp lệ.";
+  return message ? "Chưa có bản xem trước." : "Đang tải bản xem trước…";
+}
+
+function StatusBadge({ state, canvasStatus }: { state: PreviewState; canvasStatus: string }) {
+  const { warn, spinning, Icon, text } = statusBadge(state);
+  return <span aria-live="polite" className={`admin-canvas-status${warn ? " admin-canvas-status--warn" : ""}`} role="status" title={`${canvasStatus} Bấm vào một phần trên bản xem trước để sửa phần đó.`}><Icon aria-hidden="true" className={spinning ? "admin-canvas-spin" : undefined} size={16} />{text}</span>;
+}
+
+function UndoRedo({ onUndo, onRedo, canUndo, canRedo }: { onUndo?: () => void; onRedo?: () => void; canUndo: boolean; canRedo: boolean }) {
+  if (!onUndo || !onRedo) return null;
+  return <div aria-label="Hoàn tác và làm lại" className="admin-canvas-segment" role="group">
+    <button aria-label="Hoàn tác" className="admin-canvas-tool" disabled={!canUndo} onClick={onUndo} title="Hoàn tác (Ctrl+Z)" type="button"><Undo2 aria-hidden="true" size={16} /></button>
+    <button aria-label="Làm lại" className="admin-canvas-tool" disabled={!canRedo} onClick={onRedo} title="Làm lại (Ctrl+Shift+Z)" type="button"><Redo2 aria-hidden="true" size={16} /></button>
+  </div>;
+}
+
+// Bấm vào đầu trang / chân trang trên bản xem trước: nói rõ đây là phần dùng chung và chỉ chỗ sửa.
+function RegionNotice({ region, regions }: { region: RegionKey | null; regions?: PreviewRegionTargets }) {
+  const target = region ? regions?.[region] : undefined;
+  if (!target) return null;
+  return <div className="admin-canvas-region" role="status"><span><strong>{region === "header" ? "Đầu trang (Header)" : "Chân trang (Footer)"}</strong> — {target.scope}. {target.onEdit ? "Sửa ngay tại đây, không nằm trong nội dung của trang này." : "Sửa ở màn riêng, không nằm trong nội dung của trang này."}</span>{target.onEdit ? <AdminButton onClick={target.onEdit} size="sm" variant="secondary">{target.actionLabel}</AdminButton> : <AdminButton href={target.href ?? "#"} size="sm" target="_blank" variant="secondary">{target.actionLabel}</AdminButton>}</div>;
+}
+
+function RetryNotice({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return <><AdminNotice tone="warning">{message}</AdminNotice><AdminButton onClick={onRetry} size="sm" variant="secondary">Thử cập nhật xem trước</AdminButton></>;
+}
+
+function PopupStatus({ state, onRetry }: { state: PreviewState; onRetry: () => void }) {
+  if (!state.valid) return <AdminNotice tone="warning">Hoàn thiện các trường bắt buộc để cập nhật cửa sổ xem trước. Cửa sổ vẫn giữ lần hợp lệ gần nhất.</AdminNotice>;
+  return state.message ? <RetryNotice message={state.message} onRetry={onRetry} /> : <p className="admin-help">{popupHintText(state)}</p>;
+}
+
+function DialogNotice({ state, onRetry }: { state: PreviewState; onRetry: () => void }) {
+  if (!state.valid) return <AdminNotice tone="warning">Hoàn thiện tên, đường dẫn và các trường bắt buộc để cập nhật xem trước. Bản đang hiển thị là lần hợp lệ gần nhất.</AdminNotice>;
+  return state.message ? <div className="grid gap-2"><RetryNotice message={state.message} onRetry={onRetry} /></div> : null;
+}
+
+// Tài liệu xem trước đã chuẩn hóa: chuỗi để so với lần đã gửi, hợp lệ hay chưa và (nếu chưa) thành phần nào còn thiếu.
+function documentStatus(document: unknown) {
+  const documentCheck = builderPreviewDocumentSchema.safeParse(document);
+  const incompleteBlock = documentCheck.success ? null : incompleteBlockNumber(documentCheck.error.issues[0]?.path ?? []);
+  return { serialized: JSON.stringify(document), validDocument: documentCheck.success, incompleteHint: incompleteBlock ? ` Kiểm tra thành phần số ${incompleteBlock}.` : "" };
+}
+
+function previewAddress(websiteUrl: (path: string) => string, preview: { token: string; sequence: number } | null) {
+  const token = preview?.token ?? "";
+  return { token, previewUrl: token ? websiteUrl(`/cms-preview?token=${encodeURIComponent(token)}&version=${preview?.sequence ?? 0}`) : "" };
+}
+
+/** Nội dung (dạng chuỗi) của lần xem trước đã dựng xong; chưa có thì undefined. */
+const shownDocument = (preview: { document: string } | null) => preview?.document;
+
+// Có thay đổi hợp lệ chưa gửi đi, và lúc này không bận hay lỗi: sẽ tự cập nhật (hoặc bấm nút cập nhật).
+function isOutdated(valid: boolean, pending: boolean, message: string, dirty: boolean) {
+  return valid && !pending && !message && dirty;
+}
+
+function PhoneToggle({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
+  return <button aria-expanded={shown} className="admin-builder-preview__toggle" onClick={onToggle} type="button">{shown ? <EyeOff aria-hidden="true" size={16} /> : <Eye aria-hidden="true" size={16} />}{shown ? "Ẩn bản xem trước" : "Hiện bản xem trước"}</button>;
+}
+
+function FrameProblem({ state, onRetry }: { state: PreviewState; onRetry: () => void }) {
+  if (!state.message && !state.frameFailed) return null;
+  return <div className="grid gap-2"><AdminNotice tone="warning">{state.message || "Website chưa trả về bản xem trước. Nội dung bạn nhập vẫn được giữ."}</AdminNotice><AdminButton onClick={onRetry} size="sm" variant="secondary">Thử cập nhật xem trước</AdminButton></div>;
+}
+
 export function BuilderLivePreview({ refreshSignal = 0, regions, document: rawDocument, documentId, selectedIndex, onSelect, onUndo, onRedo, canUndo = false, canRedo = false }: { refreshSignal?: number; regions?: PreviewRegionTargets; document: unknown; documentId: string | null; selectedIndex: number | null; onSelect: (index: number, item?: string, field?: string) => void; onUndo?: () => void; onRedo?: () => void; canUndo?: boolean; canRedo?: boolean }) {
   const [preview, setPreview] = useState<{ token: string; sequence: number; document: string } | null>(null);
-  const token = preview?.token ?? "";
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -42,7 +143,7 @@ export function BuilderLivePreview({ refreshSignal = 0, regions, document: rawDo
   // Chỉ có tác dụng trên điện thoại (CSS): bản xem trước chiếm cả màn đầu nên mặc định thu gọn.
   const [shownOnPhone, setShownOnPhone] = useState(false);
   const [popupOpen, setPopupOpen] = useState(false);
-  const [region, setRegion] = useState<"header" | "footer" | null>(null);
+  const [region, setRegion] = useState<RegionKey | null>(null);
   const clientReady = useAdminClientReady();
   const dialog = useRef<HTMLDialogElement>(null);
   const popup = useRef<Window | null>(null);
@@ -69,18 +170,14 @@ export function BuilderLivePreview({ refreshSignal = 0, regions, document: rawDo
   useEffect(() => { callbacks.current = { onSelect, selectedIndex }; }, [onSelect, selectedIndex]);
   // Khối đang soạn dở (Hình ảnh chưa chọn ảnh, Video chưa có link) được thay bằng khối ẩn để không làm đứng cả bản xem trước.
   const document = useMemo(() => previewReadyDocument(rawDocument), [rawDocument]);
-  const serialized = JSON.stringify(document);
-  const documentCheck = builderPreviewDocumentSchema.safeParse(document);
-  const validDocument = documentCheck.success;
-  const incompleteBlock = documentCheck.success ? null : incompleteBlockNumber(documentCheck.error.issues[0]?.path ?? []);
-  const incompleteHint = incompleteBlock ? ` Kiểm tra thành phần số ${incompleteBlock}.` : "";
+  const { serialized, validDocument, incompleteHint } = documentStatus(document);
   const websiteUrl = useWebsiteUrl();
   const origin = new URL(websiteUrl("/")).origin;
   // Bản xem trước chỉ gửi lên máy chủ khi mở canvas lần đầu và khi bấm nút cập nhật, không gửi sau mỗi lần gõ.
   const active = clientReady || isOpen || popupOpen;
   const latestDocument = useRef(serialized);
   useEffect(() => { latestDocument.current = serialized; }, [serialized]);
-  const previewUrl = token ? websiteUrl(`/cms-preview?token=${encodeURIComponent(token)}&version=${preview?.sequence ?? 0}`) : "";
+  const { token, previewUrl } = previewAddress(websiteUrl, preview);
 
   useEffect(() => {
     const sent = latestDocument.current ?? "null";
@@ -88,6 +185,7 @@ export function BuilderLivePreview({ refreshSignal = 0, regions, document: rawDo
     if (!active || !parsed.success) return;
     const controller = new AbortController();
     const current = ++sequence.current;
+    const isCurrent = () => !controller.signal.aborted && current === sequence.current;
     void (async () => {
       setPending(true);
       setMessage("");
@@ -99,17 +197,15 @@ export function BuilderLivePreview({ refreshSignal = 0, regions, document: rawDo
         const parsedResponse = builderPreviewResponseSchema.safeParse(body);
         if (!parsedResponse.success) throw new AdminApiError("Phản hồi xem trước không hợp lệ. Hãy thử lại.");
         const result = parsedResponse.data;
-        if (!controller.signal.aborted && current === sequence.current && result.sequence === current) {
-          setPreview({ ...result, document: sent });
-        }
-      } catch (error) { if (!controller.signal.aborted && current === sequence.current) setMessage(error instanceof AdminApiError ? error.message : "Không kết nối được máy chủ xem trước. Bản nhập của bạn vẫn được giữ lại."); }
-      finally { if (!controller.signal.aborted && current === sequence.current) setPending(false); }
+        if (isCurrent() && result.sequence === current) setPreview({ ...result, document: sent });
+      } catch (error) { if (isCurrent()) setMessage(error instanceof AdminApiError ? error.message : "Không kết nối được máy chủ xem trước. Bản nhập của bạn vẫn được giữ lại."); }
+      finally { if (isCurrent()) setPending(false); }
     })();
     return () => controller.abort();
   }, [documentId, attempt, active, refreshSignal]);
 
   // Tự cập nhật khi bạn ngừng thao tác một lúc (không gửi sau mỗi lần gõ); bản đang lỗi và lúc đang gửi thì không tự gửi lại.
-  const dirty = preview?.document !== serialized;
+  const dirty = shownDocument(preview) !== serialized;
   useEffect(() => {
     if (!clientReady || !validDocument || !dirty || pending || message) return;
     const timer = window.setTimeout(() => setAttempt(value => value + 1), 1500);
@@ -138,8 +234,10 @@ export function BuilderLivePreview({ refreshSignal = 0, regions, document: rawDo
   const frameFailed = failedUrl !== "" && failedUrl === previewUrl;
 
   useEffect(() => {
+    // Tin nhắn chỉ nhận từ đúng website và từ khung/cửa sổ xem trước của chính màn này.
+    const fromPreview = (source: MessageEventSource | null) => source === frame.current?.contentWindow || source === canvasFrame.current?.contentWindow || source === popup.current;
     function receive(event: MessageEvent) {
-      if (event.origin !== origin || (event.source !== frame.current?.contentWindow && event.source !== canvasFrame.current?.contentWindow && event.source !== popup.current)) return;
+      if (event.origin !== origin || !fromPreview(event.source)) return;
       const region = builderRegionMessageSchema.safeParse(event.data);
       if (region.success) setRegion(region.data.region);
       const selection = builderSelectionMessageSchema.safeParse(event.data);
@@ -151,7 +249,13 @@ export function BuilderLivePreview({ refreshSignal = 0, regions, document: rawDo
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
   }, [origin]);
-  useEffect(() => { if (selectedIndex !== null) { frame.current?.contentWindow?.postMessage({ type: "iorder:highlight-block", index: selectedIndex }, origin); canvasFrame.current?.contentWindow?.postMessage({ type: "iorder:highlight-block", index: selectedIndex }, origin); if (popup.current && !popup.current.closed) popup.current.postMessage({ type: "iorder:highlight-block", index: selectedIndex }, origin); } }, [selectedIndex, origin]);
+  useEffect(() => {
+    if (selectedIndex === null) return;
+    const highlight = { type: "iorder:highlight-block", index: selectedIndex };
+    frame.current?.contentWindow?.postMessage(highlight, origin);
+    canvasFrame.current?.contentWindow?.postMessage(highlight, origin);
+    if (popup.current && !popup.current.closed) popup.current.postMessage(highlight, origin);
+  }, [selectedIndex, origin]);
 
   function openPopup() {
     if (outdated) refresh();
@@ -164,21 +268,16 @@ export function BuilderLivePreview({ refreshSignal = 0, regions, document: rawDo
     target.focus();
   }
 
-  const outdated = validDocument && !pending && !message && preview?.document !== serialized;
-  const canvasStatus = !validDocument ? `Chưa đủ thông tin để cập nhật. Đang hiện lần hợp lệ gần nhất.${incompleteHint}` : message ? "Bản xem trước chưa được cập nhật." : pending ? "Đang cập nhật…" : outdated ? "Có thay đổi, canvas tự cập nhật sau giây lát (hoặc bấm nút cập nhật)." : "Xem trước đã khớp nội dung đang nhập · Chưa lưu vào nội dung.";
+  const outdated = isOutdated(validDocument, pending, message, dirty);
+  const state: PreviewState = { valid: validDocument, message, pending, outdated, frameFailed, incompleteHint };
   const refresh = () => setAttempt(value => value + 1);
   // "Vừa khung": trang dựng đúng bằng bề ngang canvas (không thu nhỏ khi canvas ≥ 1280px); số cố định: bề ngang = canvas / tỉ lệ.
   const { virtualWidth, fitScale, scale } = canvasSize(device, zoom, box.width);
   // Chiều cao khung của trang luôn lấp đầy canvas (không để dải trống phía dưới). Phần đầu trang "cao một màn hình"
   // được giới hạn riêng trong trang xem trước (builder-preview-bridge) nên không bị kéo giãn theo khung.
   const virtualHeight = box.height ? Math.max(480, Math.round(box.height / scale)) : 720;
-  const busy = validDocument && !message && pending;
-  const warn = !validDocument || Boolean(message) || frameFailed;
-  const StatusIcon = warn ? TriangleAlert : busy || outdated ? LoaderCircle : CircleCheck;
-  const statusText = !validDocument ? "Thiếu thông tin" : message || frameFailed ? "Chưa xem được" : busy || outdated ? "Đang cập nhật…" : "Đã cập nhật";
-  const devices = [{ value: "desktop", label: "Máy tính", Icon: Monitor }, { value: "tablet", label: "Máy tính bảng", Icon: Tablet }, { value: "mobile", label: "Điện thoại", Icon: Smartphone }] as const;
   return <section aria-label="Xem trước trực tiếp" className={`admin-builder-preview${shownOnPhone ? "" : " admin-builder-preview--collapsed"}`} ref={root}>
-    <button aria-expanded={shownOnPhone} className="admin-builder-preview__toggle" onClick={() => setShownOnPhone(value => !value)} type="button">{shownOnPhone ? <EyeOff aria-hidden="true" size={16} /> : <Eye aria-hidden="true" size={16} />}{shownOnPhone ? "Ẩn bản xem trước" : "Hiện bản xem trước"}</button>
+    <PhoneToggle onToggle={() => setShownOnPhone(value => !value)} shown={shownOnPhone} />
     <div className="admin-builder-canvas__toolbar">
       <div aria-label="Thiết bị xem trước" className="admin-canvas-segment" role="radiogroup">
         {devices.map(({ value, label, Icon }) => <button aria-checked={device === value} aria-label={label} className="admin-canvas-tool" key={value} onClick={() => setDevice(value)} role="radio" title={label} type="button"><Icon aria-hidden="true" size={16} /></button>)}
@@ -186,26 +285,23 @@ export function BuilderLivePreview({ refreshSignal = 0, regions, document: rawDo
       <select aria-label="Thu phóng canvas" className="admin-canvas-zoom" onChange={event => setZoom(event.target.value === "fit" ? "fit" : Number(event.target.value) as 0.5 | 0.75 | 1)} title="Thu phóng canvas so với kích thước thật" value={String(zoom)}>
         <option value="fit">Vừa khung ({Math.round(fitScale * 100)}%)</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option>
       </select>
-      {onUndo && onRedo ? <div aria-label="Hoàn tác và làm lại" className="admin-canvas-segment" role="group">
-        <button aria-label="Hoàn tác" className="admin-canvas-tool" disabled={!canUndo} onClick={onUndo} title="Hoàn tác (Ctrl+Z)" type="button"><Undo2 aria-hidden="true" size={16} /></button>
-        <button aria-label="Làm lại" className="admin-canvas-tool" disabled={!canRedo} onClick={onRedo} title="Làm lại (Ctrl+Shift+Z)" type="button"><Redo2 aria-hidden="true" size={16} /></button>
-      </div> : null}
-      <span aria-live="polite" className={`admin-canvas-status${warn ? " admin-canvas-status--warn" : ""}`} role="status" title={`${canvasStatus} Bấm vào một phần trên bản xem trước để sửa phần đó.`}><StatusIcon aria-hidden="true" className={!warn && (busy || outdated) ? "admin-canvas-spin" : undefined} size={16} />{statusText}</span>
+      <UndoRedo canRedo={canRedo} canUndo={canUndo} onRedo={onRedo} onUndo={onUndo} />
+      <StatusBadge canvasStatus={canvasStatusText(state)} state={state} />
       <div className="admin-canvas-actions">
         <button className="admin-canvas-tool admin-canvas-tool--text" disabled={!clientReady} onClick={() => { if (outdated) refresh(); dialog.current?.showModal(); setIsOpen(true); }} type="button"><Maximize2 aria-hidden="true" size={16} />Toàn màn hình</button>
         <button aria-label="Mở trong cửa sổ riêng" className="admin-canvas-tool" disabled={!clientReady || !validDocument} onClick={openPopup} title="Mở trong cửa sổ riêng" type="button"><ExternalLink aria-hidden="true" size={16} /></button>
       </div>
     </div>
-    {region && regions?.[region] ? <div className="admin-canvas-region" role="status"><span><strong>{region === "header" ? "Đầu trang (Header)" : "Chân trang (Footer)"}</strong> — {regions[region].scope}. {regions[region].onEdit ? "Sửa ngay tại đây, không nằm trong nội dung của trang này." : "Sửa ở màn riêng, không nằm trong nội dung của trang này."}</span>{regions[region].onEdit ? <AdminButton onClick={regions[region].onEdit} size="sm" variant="secondary">{regions[region].actionLabel}</AdminButton> : <AdminButton href={regions[region].href ?? "#"} size="sm" target="_blank" variant="secondary">{regions[region].actionLabel}</AdminButton>}</div> : null}
-    {message || frameFailed ? <div className="grid gap-2"><AdminNotice tone="warning">{message || "Website chưa trả về bản xem trước. Nội dung bạn nhập vẫn được giữ."}</AdminNotice><AdminButton onClick={refresh} size="sm" variant="secondary">Thử cập nhật xem trước</AdminButton></div> : null}
+    <RegionNotice region={region} regions={regions} />
+    <FrameProblem onRetry={refresh} state={state} />
     <div className="admin-builder-canvas__viewport" ref={viewport}>
-      {token && box.width > 0 ? <div className="admin-builder-canvas__stage" style={{ width: Math.round(virtualWidth * scale), height: Math.round(virtualHeight * scale) }}><iframe ref={canvasFrame} title="Canvas xem trước website" sandbox="allow-scripts allow-same-origin" referrerPolicy="no-referrer" src={previewUrl} style={{ width: virtualWidth, height: virtualHeight, transform: `scale(${scale})` }} /></div> : <p className="admin-help">{!validDocument ? "Bản xem trước sẽ xuất hiện khi nội dung hợp lệ." : message ? "Chưa có bản xem trước." : "Đang tải bản xem trước…"}</p>}
+      {token && box.width > 0 ? <div className="admin-builder-canvas__stage" style={{ width: Math.round(virtualWidth * scale), height: Math.round(virtualHeight * scale) }}><iframe ref={canvasFrame} title="Canvas xem trước website" sandbox="allow-scripts allow-same-origin" referrerPolicy="no-referrer" src={previewUrl} style={{ width: virtualWidth, height: virtualHeight, transform: `scale(${scale})` }} /></div> : <p className="admin-help">{emptyCanvasText(state)}</p>}
     </div>
-    {popupOpen && !isOpen ? <div className="admin-builder-preview__status" aria-live="polite">{!validDocument ? <AdminNotice tone="warning">Hoàn thiện các trường bắt buộc để cập nhật cửa sổ xem trước. Cửa sổ vẫn giữ lần hợp lệ gần nhất.</AdminNotice> : message ? <><AdminNotice tone="warning">{message}</AdminNotice><AdminButton onClick={() => setAttempt(value => value + 1)} size="sm" variant="secondary">Thử cập nhật xem trước</AdminButton></> : <p className="admin-help">{pending ? "Đang cập nhật cửa sổ xem trước…" : outdated ? "Có thay đổi chưa cập nhật. Bấm nút cập nhật xem trước." : "Cửa sổ xem trước đã khớp nội dung đang nhập · Nội dung chưa được lưu."}</p>}</div> : null}
+    {popupOpen && !isOpen ? <div className="admin-builder-preview__status" aria-live="polite"><PopupStatus onRetry={refresh} state={state} /></div> : null}
     {clientReady ? createPortal(<dialog aria-labelledby="builder-preview-title" className="admin-builder-preview-dialog" onClose={() => setIsOpen(false)} ref={dialog}>
-    <header><strong id="builder-preview-title">Xem trước trang</strong><div className="admin-builder-preview__devices"><AdminButton onClick={() => setAttempt(value => value + 1)} size="sm" variant="ghost">Làm mới</AdminButton><AdminButton aria-pressed={device === "desktop"} onClick={() => setDevice("desktop")} size="sm" variant="ghost">Máy tính</AdminButton><AdminButton aria-pressed={device === "mobile"} onClick={() => setDevice("mobile")} size="sm" variant="ghost">Điện thoại</AdminButton><AdminButton disabled={!validDocument} onClick={openPopup} size="sm" variant="ghost">Cửa sổ riêng ↗</AdminButton><AdminButton onClick={() => dialog.current?.close()} size="sm" variant="secondary">Đóng xem trước</AdminButton></div></header>
-    <p className="admin-help" role="status">{!validDocument ? `Chưa đủ thông tin để cập nhật xem trước.${incompleteHint}` : message ? "Bản xem trước chưa được cập nhật." : pending ? "Đang cập nhật xem trước…" : outdated ? "Có thay đổi chưa cập nhật. Bấm Làm mới để cập nhật." : "Đã khớp bản đang nhập · Chưa lưu vào nội dung."}</p>
-    {!validDocument ? <AdminNotice tone="warning">Hoàn thiện tên, đường dẫn và các trường bắt buộc để cập nhật xem trước. Bản đang hiển thị là lần hợp lệ gần nhất.</AdminNotice> : message ? <div className="grid gap-2"><AdminNotice tone="warning">{message}</AdminNotice><AdminButton onClick={() => setAttempt(value => value + 1)} size="sm" variant="secondary">Thử cập nhật xem trước</AdminButton></div> : null}
+    <header><strong id="builder-preview-title">Xem trước trang</strong><div className="admin-builder-preview__devices"><AdminButton onClick={refresh} size="sm" variant="ghost">Làm mới</AdminButton><AdminButton aria-pressed={device === "desktop"} onClick={() => setDevice("desktop")} size="sm" variant="ghost">Máy tính</AdminButton><AdminButton aria-pressed={device === "mobile"} onClick={() => setDevice("mobile")} size="sm" variant="ghost">Điện thoại</AdminButton><AdminButton disabled={!validDocument} onClick={openPopup} size="sm" variant="ghost">Cửa sổ riêng ↗</AdminButton><AdminButton onClick={() => dialog.current?.close()} size="sm" variant="secondary">Đóng xem trước</AdminButton></div></header>
+    <p className="admin-help" role="status">{dialogStatusText(state)}</p>
+    <DialogNotice onRetry={refresh} state={state} />
     <div className={`admin-builder-preview__viewport${device === "mobile" ? " admin-builder-preview__viewport--mobile" : ""}`}>
       {token && isOpen ? <iframe ref={frame} title="Bản xem trước website" sandbox="allow-scripts allow-same-origin" referrerPolicy="no-referrer" src={previewUrl} /> : <p className="admin-help">Bản xem trước sẽ xuất hiện khi nội dung hợp lệ.</p>}
     </div>

@@ -12,7 +12,7 @@ import { AlignCenter, AlignLeft, AlignRight, ChevronLeft, ChevronRight, CopyPlus
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { collectionPostTypes, collectionSources, heroToneOf, type CollectionListLayout, type CollectionPostType, type CollectionSource, type ColumnItem, type ItemAlign, type HeroTone, type PageBlock } from "@iorder/shared/server/pages/pages.contract";
-import { blockAnchor, isDarkColor } from "@iorder/shared/server/pages/block-layout";
+import { isDarkColor } from "@iorder/shared/server/pages/block-layout";
 import { youtubeEmbedUrl, youtubeVideoId } from "@iorder/shared/server/shared/youtube";
 import { settingLinkHref, settingLinkKey, settingLinkOptions, type SettingLinkKey } from "@iorder/shared/server/pages/setting-links";
 
@@ -647,31 +647,40 @@ function DownloadListFields({ block, onChange }: { block: Extract<PageBlock, { t
   return <><IntroFields eyebrow={block.data.eyebrow} onPatch={patch => onChange({ ...block, data: { ...block.data, ...patch } })} title={block.data.title} /></>;
 }
 
-function BlockFields({ block, onChange, disabled, onUploadingChange }: { block: PageBlock; onChange: (block: PageBlock) => void; disabled?: boolean; onUploadingChange: (pending: boolean) => void }) {
-  switch (block.type) {
-    case "hero": return <HeroFields block={block} disabled={disabled} onChange={onChange} onUploadingChange={onUploadingChange} part="content" />;
-    case "media_text": return <MediaTextFields block={block} disabled={disabled} onChange={onChange} onUploadingChange={onUploadingChange} />;
-    case "pricing": return <PricingFields block={block} onChange={onChange} />;
-    case "grouped_list": return <GroupedListFields block={block} onChange={onChange} />;
-    case "columns": return <ColumnsFields block={block} disabled={disabled} onChange={onChange} onUploadingChange={onUploadingChange} />;
-    case "stats": return <StatsFields block={block} onChange={onChange} />;
-    case "features":
-    case "industries":
-    case "ecosystem":
-    case "process": return <CardBlockFields block={block} onChange={onChange} disabled={disabled} onUploadingChange={onUploadingChange} />;
-    case "testimonials": return <TestimonialsFields block={block} onChange={onChange} />;
-    case "partners": return <PartnersFields block={block} onChange={onChange} />;
-    case "featured_posts": return <FeaturedPostsFields block={block} onChange={onChange} />;
-    case "faq": return <FaqFields block={block} onChange={onChange} />;
-    case "cta": return <CtaFields block={block} onChange={onChange} />;
-    case "lead_form": return <LeadFormFields block={block} onChange={onChange} />;
-    case "rich_text": return <RichTextFields block={block} onChange={onChange} disabled={disabled} />;
-    case "image": return <ImageFields block={block} onChange={onChange} disabled={disabled} onUploadingChange={onUploadingChange} />;
-    case "collection_list": return <CollectionListFields block={block} onChange={onChange} />;
-    case "video": return <VideoFields block={block} onChange={onChange} />;
-    case "download_list": return <DownloadListFields block={block} onChange={onChange} />;
-    case "bank_accounts": return <BankAccountsFields block={block} onChange={onChange} />;
-  }
+type BlockFieldsProps<K extends BlockType = BlockType> = { block: PageBlock & { type: K }; onChange: (block: PageBlock) => void; disabled?: boolean; onUploadingChange: (pending: boolean) => void };
+type CardFieldsType = CardBlock["type"];
+
+const cardFields = ({ block, onChange, disabled, onUploadingChange }: BlockFieldsProps<CardFieldsType>) => <CardBlockFields block={block} onChange={onChange} disabled={disabled} onUploadingChange={onUploadingChange} />;
+
+// Ô nhập nội dung theo loại thành phần.
+const blockFieldRenderers: { [K in BlockType]?: (props: BlockFieldsProps<K>) => ReactNode } = {
+  hero: ({ block, disabled, onChange, onUploadingChange }) => <HeroFields block={block} disabled={disabled} onChange={onChange} onUploadingChange={onUploadingChange} part="content" />,
+  media_text: ({ block, disabled, onChange, onUploadingChange }) => <MediaTextFields block={block} disabled={disabled} onChange={onChange} onUploadingChange={onUploadingChange} />,
+  pricing: ({ block, onChange }) => <PricingFields block={block} onChange={onChange} />,
+  grouped_list: ({ block, onChange }) => <GroupedListFields block={block} onChange={onChange} />,
+  columns: ({ block, disabled, onChange, onUploadingChange }) => <ColumnsFields block={block} disabled={disabled} onChange={onChange} onUploadingChange={onUploadingChange} />,
+  stats: ({ block, onChange }) => <StatsFields block={block} onChange={onChange} />,
+  features: cardFields,
+  industries: cardFields,
+  ecosystem: cardFields,
+  process: cardFields,
+  testimonials: ({ block, onChange }) => <TestimonialsFields block={block} onChange={onChange} />,
+  partners: ({ block, onChange }) => <PartnersFields block={block} onChange={onChange} />,
+  featured_posts: ({ block, onChange }) => <FeaturedPostsFields block={block} onChange={onChange} />,
+  faq: ({ block, onChange }) => <FaqFields block={block} onChange={onChange} />,
+  cta: ({ block, onChange }) => <CtaFields block={block} onChange={onChange} />,
+  lead_form: ({ block, onChange }) => <LeadFormFields block={block} onChange={onChange} />,
+  rich_text: ({ block, onChange, disabled }) => <RichTextFields block={block} onChange={onChange} disabled={disabled} />,
+  image: ({ block, onChange, disabled, onUploadingChange }) => <ImageFields block={block} onChange={onChange} disabled={disabled} onUploadingChange={onUploadingChange} />,
+  collection_list: ({ block, onChange }) => <CollectionListFields block={block} onChange={onChange} />,
+  video: ({ block, onChange }) => <VideoFields block={block} onChange={onChange} />,
+  download_list: ({ block, onChange }) => <DownloadListFields block={block} onChange={onChange} />,
+  bank_accounts: ({ block, onChange }) => <BankAccountsFields block={block} onChange={onChange} />,
+};
+
+function BlockFields(props: BlockFieldsProps) {
+  const render = blockFieldRenderers[props.block.type] as ((props: BlockFieldsProps) => ReactNode) | undefined;
+  return render?.(props);
 }
 
 export type PageBlocksEditorProps = {
@@ -887,6 +896,108 @@ function FixedSectionBody({ section }: { section: FixedSection }) {
   </div>;
 }
 
+type FixedList = ReadonlyArray<FixedSection> | undefined;
+
+/** Chỉ số đang mở hợp lệ: thành phần (>= 0) không vượt quá danh sách; số âm (phần cố định) và null giữ nguyên. */
+function clampOpenIndex(requested: number | null, count: number) {
+  if (requested === null || requested < 0) return requested;
+  return count ? Math.min(requested, count - 1) : null;
+}
+
+// Mục cố định (đầu hoặc cuối danh sách) theo chỉ số âm: -1…-9 là phần đầu, -11… là phần cuối.
+// Phần cố định đã xóa khỏi bố cục không còn dòng, không chọn được; khôi phục ở mục "Phần đã xóa".
+function fixedSectionAt(leads: FixedList, tails: FixedList, index: number | null) {
+  if (index === null || index >= 0) return undefined;
+  const section = index <= -11 ? tails?.[-index - 11] : leads?.[-index - 1];
+  return section?.hidden ? undefined : section;
+}
+
+function visibleCount(list: FixedList) {
+  return list?.filter((section) => !section.hidden).length ?? 0;
+}
+
+function visibleBefore(list: FixedList, index: number) {
+  return list?.slice(0, index).filter((section) => !section.hidden).length ?? 0;
+}
+
+function removedFixedSections(leads: FixedList, tails: FixedList) {
+  return [...(leads ?? []), ...(tails ?? [])].filter((section) => section.hidden && section.onToggleHidden);
+}
+
+// Phần đầu trang luôn ở đầu: trang danh sách, và trang chi tiết cho phép thêm thành phần này (sản phẩm, giải pháp, dịch vụ).
+function isPinnedHero(listing: boolean, allowedTypes: readonly BlockType[] | undefined, blocks: PageBlock[]) {
+  return (listing || Boolean(allowedTypes?.includes("hero"))) && blocks[0]?.type === "hero";
+}
+
+function canAddBlockType(type: BlockType, allowedTypes: readonly BlockType[] | undefined, listing: boolean) {
+  return (!allowedTypes || allowedTypes.includes(type)) && (!listing || type === "hero" || listingBlockTypes.has(type));
+}
+
+const fixedThumbnail = (label: string) => /tư vấn/i.test(label) ? "cta" : /thông số/i.test(label) ? "grouped_list" : "collection_list";
+
+// Phần cố định đã xóa khỏi bố cục quay lại qua "Thêm thành phần" (nhóm "Phần đã xóa"), giữ nguyên nội dung và giao diện cũ.
+function removedLibraryItems(removedFixed: FixedSection[]) {
+  return removedFixed.map((section) => ({ value: `fixed:${section.label}`, label: section.label, description: "Thêm lại phần đã xóa, giữ nội dung và giao diện cũ.", group: "Phần đã xóa", thumbnail: fixedThumbnail(section.label) }));
+}
+
+function heroDisabledReason(type: BlockType, hasHero: boolean) {
+  return type === "hero" && hasHero ? "Trang đã có phần đầu trang (mỗi trang một phần). Muốn đổi kiểu: mở phần đầu trang trong danh sách, chọn tab “Bố cục”." : undefined;
+}
+
+function libraryItemsFor(canAddType: (type: BlockType) => boolean, hasHero: boolean, removedItems: ReturnType<typeof removedLibraryItems>) {
+  return [...libraryBlockOptions.filter((option) => canAddType(option.type)).map((option) => ({ value: option.id, label: option.label, description: option.description, group: option.group, thumbnail: option.id, disabledReason: heroDisabledReason(option.type, hasHero) })), ...removedItems];
+}
+
+function blocksClassName(layout: NonNullable<PageBlocksEditorProps["layout"]>, editing: boolean) {
+  if (layout === "builder") return `admin-blocks admin-blocks--split admin-blocks--builder${editing ? " admin-blocks--editing" : ""}`;
+  return layout === "split" ? "admin-blocks admin-blocks--split" : "admin-blocks";
+}
+
+/** Các dòng phần cố định (đầu hoặc cuối danh sách); `base` 1 cho phần đầu, 11 cho phần cuối (chỉ số -(base + i)). */
+function FixedRows({ sections, base, caption, keyPrefix, numberOffset, openIndex, locked, readOnly, onRemove, onSelect }: { sections: FixedList; base: number; caption: string; keyPrefix: string; numberOffset: number; openIndex: number | null; locked: boolean | undefined; readOnly: boolean; onRemove: (section: FixedSection) => void; onSelect: (index: number) => void }) {
+  return sections?.map((section, index) => section.hidden ? null : <FixedSectionRow active={openIndex === -index - base} caption={caption} disabled={locked} id={`page-block--${index + base}`} key={`${keyPrefix}-${index}`} number={numberOffset + visibleBefore(sections, index) + 1} onRemove={() => onRemove(section)} onSelect={() => onSelect(-index - base)} readOnly={readOnly} section={section} />) ?? null;
+}
+
+function PresetPicker({ presets, locked, canAddType, hasHero, onAdd }: { presets: ReadonlyArray<PageBlockPreset>; locked: boolean | undefined; canAddType: (type: BlockType) => boolean; hasHero: boolean; onAdd: (preset: PageBlockPreset) => void }) {
+  return <section aria-label="Mẫu bố cục nhanh" className="admin-page-presets">
+    <div className="admin-page-presets__heading"><div className="admin-label-row"><strong>Bố cục nhanh</strong><AdminHelpTip label="Giải thích: Bố cục nhanh">Thêm sẵn một nhóm thành phần theo mục đích trang. Bạn có thể sửa, đổi thứ tự hoặc xóa từng phần sau đó.</AdminHelpTip></div></div>
+    <div className="admin-page-presets__grid">{presets.map((preset) => <button disabled={locked} key={preset.id} onClick={() => onAdd(preset)} type="button"><strong>{preset.label}</strong><small>{preset.description}</small><span>{preset.types.filter((type) => canAddType(type) && (type !== "hero" || !hasHero)).length} thành phần</span></button>)}</div>
+  </section>;
+}
+
+/** Bảng thuộc tính (bố cục chia đôi/trình dựng): phần cố định đang chọn, thành phần đang chọn, hoặc lời nhắc khi chưa có gì. */
+function BlockDetail({ fixed, openIndex, selectedBlock, backLink, readOnly, locked, disabled, childLabel, activeItem, renderActions, onRemoveFixed, onClearItem, onUpdate, onSelectItem, onUploading }: {
+  fixed: FixedSection | undefined;
+  openIndex: number | null;
+  selectedBlock: PageBlock | undefined;
+  backLink: ReactNode;
+  readOnly: boolean;
+  locked: boolean | undefined;
+  disabled: boolean | undefined;
+  childLabel: string | null | undefined;
+  activeItem: BuilderItemSelection | null;
+  renderActions: (block: PageBlock, index: number) => ReactNode;
+  onRemoveFixed: (section: FixedSection) => void;
+  onClearItem: () => void;
+  onUpdate: (index: number, block: PageBlock) => void;
+  onSelectItem: (index: number, item: BuilderItemSelection | null) => void;
+  onUploading: (key: string, pending: boolean) => void;
+}) {
+  if (fixed) return <>
+    <header>{backLink}<div className="admin-blocks__editing"><h3>{fixed.label}</h3></div>{!readOnly ? <FixedSectionActions disabled={locked} onRemove={() => onRemoveFixed(fixed)} section={fixed} /> : null}</header>
+    <FixedSectionBody key={openIndex} section={fixed} />
+  </>;
+  if (!selectedBlock || openIndex === null) return <p className="admin-help">Thêm thành phần để bắt đầu nhập nội dung.</p>;
+  return <>
+    <header>{backLink}<div className="admin-blocks__editing"><h3>{childLabel ? <><button className="admin-link" onClick={onClearItem} title="Quay lại thiết lập của cả khối" type="button">{blockDisplayName(selectedBlock)}</button> › <span>{childLabel}</span></> : blockDisplayName(selectedBlock)}</h3></div>{renderActions(selectedBlock, openIndex)}</header>
+    {builderItemCollections(selectedBlock).length ? <details className="admin-blocks__outline" key={`outline-${openIndex}`}>
+      <summary>Sắp xếp, ẩn hoặc nhân bản từng mục</summary>
+      <BuilderItemsTree block={selectedBlock} active={activeItem} disabled={disabled} readOnly={readOnly} onChange={next => onUpdate(openIndex, next)} onSelect={item => onSelectItem(openIndex, item)} />
+    </details> : null}
+    <BlockBody itemSelection={activeItem ?? componentSettingsSelection} key={`${selectedBlock.type}-${openIndex}`} block={selectedBlock} disabled={locked || Boolean(selectedBlock.appearance?.locked)} onChange={next => onUpdate(openIndex, next)} onUploadingChange={(key, pending) => onUploading(`${openIndex}:${key}`, pending)} />
+  </>;
+}
+
 export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange, listing = false, showGroupPicker = false, readOnly = false, allowedTypes, layout = "accordion", preview, leads, tails, selectionRequest, openIndex: openIndexProp, onOpenIndexChange }: PageBlocksEditorProps) {
   const locked = disabled || readOnly;
   const uploads = useRef(new Set<string>());
@@ -899,19 +1010,16 @@ export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange
   const controlled = openIndexProp !== undefined;
   const requestedIndex = controlled ? openIndexProp : internalOpen;
   // Trình dựng: không chọn gì (null) thì cột trái là danh sách; chọn một thành phần thì cột đó thành ô sửa của nó.
-  const openIndex = requestedIndex !== null && requestedIndex >= 0 ? (blocks.length ? Math.min(requestedIndex, blocks.length - 1) : null) : requestedIndex;
+  const openIndex = clampOpenIndex(requestedIndex, blocks.length);
   // Chọn phần mới (từ danh sách hoặc bấm trên bản xem trước) thì ô sửa cuộn về đầu và danh sách cuộn tới phần đó.
   useEffect(() => {
     if (layout !== "builder") return;
     detailPanel.current?.scrollTo({ top: 0 });
     if (openIndex !== null) document.getElementById(`page-block-${openIndex}`)?.scrollIntoView({ block: "nearest" });
   }, [layout, openIndex, itemSelection]);
-  // Mục cố định (đầu hoặc cuối danh sách) theo chỉ số âm: -1…-9 là phần đầu, -11… là phần cuối.
-  // Phần cố định đã xóa khỏi bố cục không còn dòng, không chọn được; khôi phục ở mục "Phần đã xóa".
-  const fixedAt = (index: number | null) => { const section = index === null || index >= 0 ? undefined : index <= -11 ? tails?.[-index - 11] : leads?.[-index - 1]; return section?.hidden ? undefined : section; };
-  const visibleLeadCount = leads?.filter((lead) => !lead.hidden).length ?? 0;
-  const visibleBefore = (list: ReadonlyArray<FixedSection> | undefined, index: number) => list?.slice(0, index).filter((section) => !section.hidden).length ?? 0;
-  const removedFixed = [...(leads ?? []), ...(tails ?? [])].filter((section) => section.hidden && section.onToggleHidden);
+  const fixedAt = (index: number | null) => fixedSectionAt(leads, tails, index);
+  const visibleLeadCount = visibleCount(leads);
+  const removedFixed = removedFixedSections(leads, tails);
   const setOpenIndex = (next: number | null | ((current: number | null) => number | null)) => {
     setItemSelection(null);
     const value = typeof next === "function" ? next(openIndex) : next;
@@ -924,15 +1032,12 @@ export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange
     setOpenIndex(null);
     requestAnimationFrame(() => document.getElementById(`page-block-${from}`)?.querySelector<HTMLElement>(".admin-block__toggle")?.focus());
   };
-  // Phần đầu trang luôn ở đầu: trang danh sách, và trang chi tiết cho phép thêm thành phần này (sản phẩm, giải pháp, dịch vụ).
-  const pinnedHero = (listing || Boolean(allowedTypes?.includes("hero"))) && blocks[0]?.type === "hero";
+  const pinnedHero = isPinnedHero(listing, allowedTypes, blocks);
   const hasHero = blocks.some((block) => block.type === "hero");
-  const canAddType = (type: BlockType) => (!allowedTypes || allowedTypes.includes(type)) && (!listing || type === "hero" || listingBlockTypes.has(type));
+  const canAddType = (type: BlockType) => canAddBlockType(type, allowedTypes, listing);
   const presets = pageBlockPresets.filter((preset) => preset.types.some(canAddType));
-  // Phần cố định đã xóa khỏi bố cục quay lại qua "Thêm thành phần" (nhóm "Phần đã xóa"), giữ nguyên nội dung và giao diện cũ.
-  const fixedThumbnail = (label: string) => /tư vấn/i.test(label) ? "cta" : /thông số/i.test(label) ? "grouped_list" : "collection_list";
-  const removedItems = removedFixed.map((section) => ({ value: `fixed:${section.label}`, label: section.label, description: "Thêm lại phần đã xóa, giữ nội dung và giao diện cũ.", group: "Phần đã xóa", thumbnail: fixedThumbnail(section.label) }));
-  const libraryItems = [...libraryBlockOptions.filter((option) => canAddType(option.type)).map((option) => ({ value: option.id, label: option.label, description: option.description, group: option.group, thumbnail: option.id, disabledReason: option.type === "hero" && hasHero ? "Trang đã có phần đầu trang (mỗi trang một phần). Muốn đổi kiểu: mở phần đầu trang trong danh sách, chọn tab “Bố cục”." : undefined })), ...removedItems];
+  const removedItems = removedLibraryItems(removedFixed);
+  const libraryItems = libraryItemsFor(canAddType, hasHero, removedItems);
 
   function reportUploading(key: string, pending: boolean) {
     if (pending) uploads.current.add(key);
@@ -1018,22 +1123,20 @@ export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange
             </div>;
   }
   // Số dòng đang có trong danh sách, tính cả phần cố định (trang thiết bị, sản phẩm… có phần cố định dù chưa thêm thành phần nào).
-  const sectionCount = blocks.length + [...(leads ?? []), ...(tails ?? [])].filter((section) => !section.hidden).length;
+  const sectionCount = blocks.length + visibleLeadCount + visibleCount(tails);
   const selectedBlock = openIndex === null ? undefined : blocks[openIndex];
   // Tên mục con đang chọn (thẻ, câu hỏi, gói…) để tiêu đề bảng thuộc tính nói rõ đang sửa cấp nào.
   const activeItem = itemSelection?.section === openIndex ? itemSelection.item : null;
   const childLabel = activeChildLabel(selectedBlock, activeItem);
   const editing = Boolean(fixedAt(openIndex) || selectedBlock);
   const backLink = layout === "builder" ? <button className="admin-blocks__back" onClick={backToList} ref={backButton} type="button"><ChevronLeft aria-hidden="true" size={16} />Tất cả thành phần</button> : null;
-  return <section className={layout === "builder" ? `admin-blocks admin-blocks--split admin-blocks--builder${editing ? " admin-blocks--editing" : ""}` : layout === "split" ? "admin-blocks admin-blocks--split" : "admin-blocks"}>
+  const pickerLayout = showGroupPicker && layout !== "builder";
+  return <section className={blocksClassName(layout, editing)}>
     <div className="admin-blocks__navigation">
     {layout !== "accordion" ? <h3>Thành phần ({sectionCount})</h3> : null}
-    {showGroupPicker && layout !== "builder" && blocks.length === 0 ? <section aria-label="Mẫu bố cục nhanh" className="admin-page-presets">
-      <div className="admin-page-presets__heading"><div className="admin-label-row"><strong>Bố cục nhanh</strong><AdminHelpTip label="Giải thích: Bố cục nhanh">Thêm sẵn một nhóm thành phần theo mục đích trang. Bạn có thể sửa, đổi thứ tự hoặc xóa từng phần sau đó.</AdminHelpTip></div></div>
-      <div className="admin-page-presets__grid">{presets.map((preset) => <button disabled={locked} key={preset.id} onClick={() => addPreset(preset)} type="button"><strong>{preset.label}</strong><small>{preset.description}</small><span>{preset.types.filter((type) => canAddType(type) && (type !== "hero" || !hasHero)).length} thành phần</span></button>)}</div>
-    </section> : null}
+    {pickerLayout && blocks.length === 0 ? <PresetPicker canAddType={canAddType} hasHero={hasHero} locked={locked} onAdd={addPreset} presets={presets} /> : null}
     <ol className="admin-blocks__list" ref={blockList}>
-      {leads?.map((lead, leadIndex) => lead.hidden ? null : <FixedSectionRow active={openIndex === -leadIndex - 1} caption="Cố định đầu trang" disabled={locked} id={`page-block--${leadIndex + 1}`} key={`lead-${leadIndex}`} number={visibleBefore(leads, leadIndex) + 1} onRemove={() => void removeFixed(lead)} onSelect={() => openFromList(-leadIndex - 1)} readOnly={readOnly} section={lead} />)}
+      <FixedRows base={1} caption="Cố định đầu trang" keyPrefix="lead" locked={locked} numberOffset={0} onRemove={(section) => void removeFixed(section)} onSelect={openFromList} openIndex={openIndex} readOnly={readOnly} sections={leads} />
       {blocks.map((block, index) => {
         const pinned = pinnedHero && index === 0;
         const open = openIndex === index;
@@ -1048,22 +1151,12 @@ export function PageBlocksEditor({ blocks, onChange, disabled, onUploadingChange
           {open && layout === "accordion" ? <BlockBody block={block} disabled={locked || Boolean(block.appearance?.locked)} onChange={next => update(index, next)} onUploadingChange={(key, pending) => reportUploading(`${index}:${key}`, pending)} /> : null}
         </li>;
       })}
-      {tails?.map((tail, tailIndex) => tail.hidden ? null : <FixedSectionRow active={openIndex === -tailIndex - 11} caption="Cố định cuối trang" disabled={locked} id={`page-block--${tailIndex + 11}`} key={`tail-${tailIndex}`} number={visibleLeadCount + blocks.length + visibleBefore(tails, tailIndex) + 1} onRemove={() => void removeFixed(tail)} onSelect={() => openFromList(-tailIndex - 11)} readOnly={readOnly} section={tail} />)}
+      <FixedRows base={11} caption="Cố định cuối trang" keyPrefix="tail" locked={locked} numberOffset={visibleLeadCount + blocks.length} onRemove={(section) => void removeFixed(section)} onSelect={openFromList} openIndex={openIndex} readOnly={readOnly} sections={tails} />
     </ol>
     {sectionCount === 0 ? <p className="admin-help">Trang đang trống. Bắt đầu bằng một khối ở nhóm “Mở đầu”, rồi thêm các khối nội dung bên dưới.</p> : null}
-    <BlockLibrary disabled={locked} groups={removedItems.length ? [...blockGroups, "Phần đã xóa"] : blockGroups} items={libraryItems} onPick={addLibraryItem} showGroupPicker={showGroupPicker && layout !== "builder"} />
+    <BlockLibrary disabled={locked} groups={removedItems.length ? [...blockGroups, "Phần đã xóa"] : blockGroups} items={libraryItems} onPick={addLibraryItem} showGroupPicker={pickerLayout} />
     </div>
     {preview}
-    {layout !== "accordion" ? <section aria-label="Chỉnh sửa thành phần" className="admin-blocks__detail" ref={detailPanel}>{fixedAt(openIndex) ? <>
-      <header>{backLink}<div className="admin-blocks__editing"><h3>{fixedAt(openIndex)?.label}</h3></div>{!readOnly ? <FixedSectionActions disabled={locked} onRemove={() => void removeFixed(fixedAt(openIndex)!)} section={fixedAt(openIndex)!} /> : null}</header>
-      <FixedSectionBody key={openIndex} section={fixedAt(openIndex)!} />
-    </> : selectedBlock && openIndex !== null ? <>
-      <header>{backLink}<div className="admin-blocks__editing"><h3>{childLabel ? <><button className="admin-link" onClick={() => setItemSelection(null)} title="Quay lại thiết lập của cả khối" type="button">{blockDisplayName(selectedBlock)}</button> › <span>{childLabel}</span></> : blockDisplayName(selectedBlock)}</h3></div>{renderActions(selectedBlock, openIndex)}</header>
-      {builderItemCollections(selectedBlock).length ? <details className="admin-blocks__outline" key={`outline-${openIndex}`}>
-        <summary>Sắp xếp, ẩn hoặc nhân bản từng mục</summary>
-        <BuilderItemsTree block={selectedBlock} active={activeItem} disabled={disabled} readOnly={readOnly} onChange={next => update(openIndex, next)} onSelect={item => setItemSelection(item ? { section: openIndex, item } : null)} />
-      </details> : null}
-      <BlockBody itemSelection={activeItem ?? componentSettingsSelection} key={`${selectedBlock.type}-${openIndex}`} block={selectedBlock} disabled={locked || Boolean(selectedBlock.appearance?.locked)} onChange={next => update(openIndex, next)} onUploadingChange={(key, pending) => reportUploading(`${openIndex}:${key}`, pending)} />
-    </> : <p className="admin-help">Thêm thành phần để bắt đầu nhập nội dung.</p>}</section> : null}
+    {layout !== "accordion" ? <section aria-label="Chỉnh sửa thành phần" className="admin-blocks__detail" ref={detailPanel}><BlockDetail activeItem={activeItem} backLink={backLink} childLabel={childLabel} disabled={disabled} fixed={fixedAt(openIndex)} locked={locked} onClearItem={() => setItemSelection(null)} onRemoveFixed={(section) => void removeFixed(section)} onSelectItem={(index, item) => setItemSelection(item ? { section: index, item } : null)} onUpdate={update} onUploading={reportUploading} openIndex={openIndex} readOnly={readOnly} renderActions={renderActions} selectedBlock={selectedBlock} /></section> : null}
   </section>;
 }

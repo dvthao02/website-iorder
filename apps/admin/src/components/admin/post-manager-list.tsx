@@ -80,50 +80,98 @@ type PostManagerListProps = {
   groupColumn?: GroupColumn;
 };
 
-export function PostManagerList({ baseHref = "/admin/news", createHref = `${baseHref}/new`, initialQuery, initialStatus, result, title = "Tin tức", singularLabel = "bài viết", typeOptions = [], categories = [], tags = [], groupColumn }: PostManagerListProps) {
-  const { navigate, pagination, searchParams, setFilter, setSort, sort } = useListNavigation();
-  const [query, setQuery] = useState(initialQuery);
-  const { selectedIds, setSelectedIds, clear } = useRowSelection(searchParams.toString());
-  const columns = useMemo<AdminDataTableColumn<AdminPostListItem>[]>(() => [
+type ListNavigation = ReturnType<typeof useListNavigation>;
+type PostStatusFilter = PostManagerListProps["initialStatus"];
+
+function listOptions(props: PostManagerListProps) {
+  const baseHref = props.baseHref ?? "/admin/news";
+  return {
+    baseHref,
+    createHref: props.createHref ?? `${baseHref}/new`,
+    title: props.title ?? "Tin tức",
+    singularLabel: props.singularLabel ?? "bài viết",
+    typeOptions: props.typeOptions ?? [],
+    categories: props.categories ?? [],
+    tags: props.tags ?? [],
+  };
+}
+
+function postColumns(baseHref: string, groupColumn: GroupColumn | undefined, singularLabel: string, showType: boolean): AdminDataTableColumn<AdminPostListItem>[] {
+  return [
     { id: "title", label: "Tiêu đề", defaultWidth: 300, minWidth: 210, sortKey: "title", cell: (item) => <AdminRowTitle href={`${baseHref}/${item.id}`} imageUrl={item.coverUrl} locked={item.lockedAt ? (item.lockedByName ? `Đã khóa bởi ${item.lockedByName}` : "Đã khóa") : false} title={item.title} /> },
     ...(groupColumn ? [{ id: "group", label: groupColumn.label, defaultWidth: 190, minWidth: 140, cell: (item: AdminPostListItem) => item.categories.length ? <span>{item.categories.map((category) => category.name).join(", ")}</span> : <span className="admin-text-muted">{groupColumn.empty}</span> }] : []),
-    ...(typeOptions.length > 1 || !groupColumn ? [{ id: "type", label: "Loại", defaultWidth: 170, minWidth: 130, sortKey: "type", cell: (item: AdminPostListItem) => <span className="admin-text-muted">{postTypeLabels[item.type]}</span> }] : []),
+    ...(showType ? [{ id: "type", label: "Loại", defaultWidth: 170, minWidth: 130, sortKey: "type", cell: (item: AdminPostListItem) => <span className="admin-text-muted">{postTypeLabels[item.type]}</span> }] : []),
     { id: "status", label: "Trạng thái", defaultWidth: 150, minWidth: 130, sortKey: "status", cell: (item) => <AdminStatusBadge tone={statusTones[item.status]}>{statusLabels[item.status]}</AdminStatusBadge> },
     { id: "updatedAt", label: "Cập nhật", defaultWidth: 160, minWidth: 140, sortKey: "updatedAt", sortFirst: "desc", cell: (item) => <span className="admin-text-muted">{dateFormatter.format(new Date(item.updatedAt))}</span> },
     { id: "actions", label: "Thao tác", defaultWidth: 120, minWidth: 120, align: "right", cell: (item) => <AdminContentActions module="posts" deleteMutation={item.status === "archived" ? { method: "DELETE", url: `/api/v1/admin/posts/${item.id}`, body: { expectedVersion: item.draftVersion } } : undefined} editHref={`${baseHref}/${item.id}`} isArchived={item.status === "archived"} label={singularLabel} mutation={{ method: "PATCH", url: `/api/v1/admin/posts/${item.id}`, body: { action: item.status === "archived" ? "restore" : "archive", expectedVersion: item.draftVersion } }} viewHref={item.status === "published" ? getPublicPostPath(item) : undefined} /> },
-  ], [baseHref, groupColumn, singularLabel, typeOptions.length]);
+  ];
+}
+
+// Cột của bảng; cột Loại ẩn khi danh sách chỉ có một loại và đã có cột nhóm (hướng dẫn).
+function usePostColumns({ baseHref = "/admin/news", groupColumn, singularLabel = "bài viết", typeOptions }: PostManagerListProps) {
+  const showType = (typeOptions?.length ?? 0) > 1 || !groupColumn;
+  return useMemo(() => postColumns(baseHref, groupColumn, singularLabel, showType), [baseHref, groupColumn, singularLabel, showType]);
+}
+
+type PostFilters = { query: string; status: PostStatusFilter; type: string; categoryId: string; tagId: string };
+
+function postChips(filters: PostFilters, categories: TaxonomyOption[], tags: TaxonomyOption[], clearQuery: () => void, setFilter: ListNavigation["setFilter"]): AdminFilterChip[] {
+  const { query, status, type, categoryId, tagId } = filters;
+  return [
+    ...(query ? [{ key: "query", label: `Từ khóa: “${query}”`, onRemove: clearQuery }] : []),
+    ...(status !== "all" ? [{ key: "status", label: `Trạng thái: ${statusLabels[status]}`, onRemove: () => setFilter("status", undefined) }] : []),
+    ...(type ? [{ key: "type", label: `Loại: ${postTypeLabels[type as AdminPostListItem["type"]] ?? type}`, onRemove: () => setFilter("type", undefined) }] : []),
+    ...(categoryId ? [{ key: "categoryId", label: `Chuyên mục: ${categories.find((item) => item.id === categoryId)?.name ?? "?"}`, onRemove: () => setFilter("categoryId", undefined) }] : []),
+    ...(tagId ? [{ key: "tagId", label: `Thẻ: ${tags.find((item) => item.id === tagId)?.name ?? "?"}`, onRemove: () => setFilter("tagId", undefined) }] : []),
+  ];
+}
+
+function MoreFilters({ setFilter, tagFilter, tags, typeFilter, typeOptions }: { setFilter: ListNavigation["setFilter"]; tagFilter: string; tags: TaxonomyOption[]; typeFilter: string; typeOptions: AdminPostListItem["type"][] }) {
+  return <>
+    {typeOptions.length > 1 ? <select aria-label="Lọc loại bài" onChange={(event) => setFilter("type", event.target.value || undefined)} value={typeFilter}><option value="">Tất cả loại</option>{typeOptions.map((type) => <option key={type} value={type}>{postTypeLabels[type]}</option>)}</select> : null}
+    {tags.length ? <select aria-label="Lọc thẻ" onChange={(event) => setFilter("tagId", event.target.value || undefined)} value={tagFilter}><option value="">Tất cả thẻ</option>{tags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}</select> : null}
+  </>;
+}
+
+function CategoryFilter({ categories, groupColumn, setFilter, value }: { categories: TaxonomyOption[]; groupColumn: GroupColumn | undefined; setFilter: ListNavigation["setFilter"]; value: string }) {
+  return <select aria-label="Lọc chuyên mục" onChange={(event) => setFilter("categoryId", event.target.value || undefined)} value={value}><option value="">Tất cả {(groupColumn?.label ?? "chuyên mục").toLocaleLowerCase("vi")}</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select>;
+}
+
+// Phạm vi xuất: dòng đã chọn, toàn bộ, hoặc đúng các bài khớp bộ lọc đang áp dụng.
+function transferScope(selectedIds: readonly string[], total: number, filtered: boolean, filters: PostFilters) {
+  const filter = { query: filters.query, status: filters.status === "all" ? undefined : filters.status, type: filters.type, categoryId: filters.categoryId, tagId: filters.tagId };
+  return { selectedIds, total, filtered: filtered ? { count: total, filter } : null };
+}
+
+export function PostManagerList(props: PostManagerListProps) {
+  const { initialQuery, initialStatus, result, groupColumn } = props;
+  const { baseHref, createHref, title, singularLabel, typeOptions, categories, tags } = listOptions(props);
+  const { navigate, pagination, searchParams, setFilter, setSort, sort } = useListNavigation();
+  const [query, setQuery] = useState(initialQuery);
+  const { selectedIds, setSelectedIds, clear } = useRowSelection(searchParams.toString());
+  const columns = usePostColumns(props);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     navigate({ page: undefined, query: query.trim() || undefined });
   }
 
-  const typeFilter = searchParams.get("type") ?? "";
-  const categoryFilter = searchParams.get("categoryId") ?? "";
-  const tagFilter = searchParams.get("tagId") ?? "";
-  const chips: AdminFilterChip[] = [
-    ...(initialQuery ? [{ key: "query", label: `Từ khóa: “${initialQuery}”`, onRemove: () => { setQuery(""); setFilter("query", undefined); } }] : []),
-    ...(initialStatus !== "all" ? [{ key: "status", label: `Trạng thái: ${statusLabels[initialStatus]}`, onRemove: () => setFilter("status", undefined) }] : []),
-    ...(typeFilter ? [{ key: "type", label: `Loại: ${postTypeLabels[typeFilter as AdminPostListItem["type"]] ?? typeFilter}`, onRemove: () => setFilter("type", undefined) }] : []),
-    ...(categoryFilter ? [{ key: "categoryId", label: `Chuyên mục: ${categories.find((item) => item.id === categoryFilter)?.name ?? "?"}`, onRemove: () => setFilter("categoryId", undefined) }] : []),
-    ...(tagFilter ? [{ key: "tagId", label: `Thẻ: ${tags.find((item) => item.id === tagFilter)?.name ?? "?"}`, onRemove: () => setFilter("tagId", undefined) }] : []),
-  ];
+  const filters: PostFilters = { query: initialQuery, status: initialStatus, type: searchParams.get("type") ?? "", categoryId: searchParams.get("categoryId") ?? "", tagId: searchParams.get("tagId") ?? "" };
+  const chips = postChips(filters, categories, tags, () => { setQuery(""); setFilter("query", undefined); }, setFilter);
   const filtered = chips.length > 0;
 
   // Cùng component cho Bài viết và Hướng dẫn: bảng xuất/nhập theo màn đang mở.
   const transferKind = baseHref.startsWith("/admin/guides") ? "guides" : "posts";
   const createButton = <AdminButton hideWithoutPermission permission="posts.create" href={createHref} leadingIcon={<Plus aria-hidden="true" size={16} />}>{singularLabel === "bài viết" ? "Viết bài" : `Viết ${singularLabel}`}</AdminButton>;
+  const hasMoreFilters = typeOptions.length > 1 || tags.length > 0;
 
   return <AdminListPage variant="dense">
     <AdminCard>
-      <AdminListHeader actions={<><DataTransferActions dataset={transferKind} label={transferKind === "guides" ? "Hướng dẫn" : "Bài viết"} module="posts" scope={{ selectedIds, total: result.total, filtered: filtered ? { count: result.total, filter: { query: initialQuery, status: initialStatus === "all" ? undefined : initialStatus, type: typeFilter, categoryId: categoryFilter, tagId: tagFilter } } : null }} word={transferKind} />{createButton}</>} description={`${result.total} ${singularLabel}${filtered ? " khớp bộ lọc" : ""}`} title={title} />
+      <AdminListHeader actions={<><DataTransferActions dataset={transferKind} label={transferKind === "guides" ? "Hướng dẫn" : "Bài viết"} module="posts" scope={transferScope(selectedIds, result.total, filtered, filters)} word={transferKind} />{createButton}</>} description={`${result.total} ${singularLabel}${filtered ? " khớp bộ lọc" : ""}`} title={title} />
       {transferKind === "posts" ? <PostsSectionTabs active="posts" /> : null}
-      <AdminFilterBar chips={chips} more={typeOptions.length > 1 || tags.length ? <>
-        {typeOptions.length > 1 ? <select aria-label="Lọc loại bài" onChange={(event) => setFilter("type", event.target.value || undefined)} value={typeFilter}><option value="">Tất cả loại</option>{typeOptions.map((type) => <option key={type} value={type}>{postTypeLabels[type]}</option>)}</select> : null}
-        {tags.length ? <select aria-label="Lọc thẻ" onChange={(event) => setFilter("tagId", event.target.value || undefined)} value={tagFilter}><option value="">Tất cả thẻ</option>{tags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}</select> : null}
-      </> : undefined} moreActiveCount={[typeFilter, tagFilter].filter(Boolean).length} onClearAll={() => { setQuery(""); navigate({ page: undefined, query: undefined, status: undefined, type: undefined, categoryId: undefined, tagId: undefined }); }} onSubmit={submitSearch} search={<AdminSearchField id="post-search" label={`Tìm kiếm ${singularLabel}`} onChange={(event) => setQuery(event.target.value)} placeholder="Tiêu đề hoặc đường dẫn" value={query} />}>
+      <AdminFilterBar chips={chips} more={hasMoreFilters ? <MoreFilters setFilter={setFilter} tagFilter={filters.tagId} tags={tags} typeFilter={filters.type} typeOptions={typeOptions} /> : undefined} moreActiveCount={[filters.type, filters.tagId].filter(Boolean).length} onClearAll={() => { setQuery(""); navigate({ page: undefined, query: undefined, status: undefined, type: undefined, categoryId: undefined, tagId: undefined }); }} onSubmit={submitSearch} search={<AdminSearchField id="post-search" label={`Tìm kiếm ${singularLabel}`} onChange={(event) => setQuery(event.target.value)} placeholder="Tiêu đề hoặc đường dẫn" value={query} />}>
         <select aria-label="Lọc trạng thái" onChange={(event) => setFilter("status", event.target.value === "all" ? undefined : event.target.value)} value={initialStatus}><option value="all">Tất cả trạng thái</option>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-        {categories.length ? <select aria-label="Lọc chuyên mục" onChange={(event) => setFilter("categoryId", event.target.value || undefined)} value={categoryFilter}><option value="">Tất cả {(groupColumn?.label ?? "chuyên mục").toLocaleLowerCase("vi")}</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select> : null}
+        {categories.length ? <CategoryFilter categories={categories} groupColumn={groupColumn} setFilter={setFilter} value={filters.categoryId} /> : null}
       </AdminFilterBar>
       <ContentBulkBar items={result.items} module="posts" noun={singularLabel} onClear={clear} request={(item, action) => ({ method: "PATCH", url: `/api/v1/admin/posts/${item.id}`, body: { action, expectedVersion: item.draftVersion } })} deleteRequest={(item) => ({ method: "DELETE", url: `/api/v1/admin/posts/${item.id}`, body: { expectedVersion: item.draftVersion } })} extra={groupColumn ? <MoveToGroup categories={categories} group={groupColumn} items={result.items} noun={singularLabel} onDone={clear} selectedIds={selectedIds} /> : undefined} selectedIds={selectedIds} />
       <AdminDataTable columns={columns} emptyAction={filtered ? undefined : createButton} emptyMessage={filtered ? "Không có nội dung khớp bộ lọc. Thử đổi từ khóa hoặc bộ lọc." : "Chưa có nội dung nào."} getRowId={(item) => item.id} getRowLabel={(item) => item.title} onSelectionChange={setSelectedIds} onSortChange={setSort} rows={result.items} selectedIds={selectedIds} sort={sort} tableId={`posts-${title.toLocaleLowerCase("vi").replaceAll(" ", "-")}`} />

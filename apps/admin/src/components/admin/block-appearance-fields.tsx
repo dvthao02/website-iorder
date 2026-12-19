@@ -159,6 +159,58 @@ export function ColorPicker({ value, onChange, disabled, allowNone = false, labe
   </div>;
 }
 
+type LookProps = { appearance: BlockAppearance; disabled?: boolean; onChange: (patch: Partial<BlockAppearance>) => void };
+
+function ToneSpacingRow({ appearance, disabled, onChange, options, setTone, showTone, tone, tones }: LookProps & { options: AppearanceEditorOptions; setTone: (next: BlockTone) => void; showTone: boolean; tone: BlockTone; tones: BlockTone[] }) {
+  if (!showTone && options.spacing === false) return null;
+  return <div className="admin-form-grid">
+    {showTone ? <label className="admin-field">Nền<AdminSelect disabled={disabled} onChange={(event) => setTone(event.target.value as BlockTone)} value={tone}>{tones.map((value) => <option key={value} value={value}>{value === "auto" && options.autoLabel ? options.autoLabel : toneLabels[value]}</option>)}</AdminSelect></label> : null}
+    {options.spacing !== false ? <label className="admin-field">Khoảng cách trên dưới<AdminSelect disabled={disabled} onChange={(event) => onChange({ spacing: event.target.value as BlockSpacing })} value={appearance.spacing}>{blockSpacingSchema.options.map((value) => <option key={value} value={value}>{spacingLabels[value]}</option>)}</AdminSelect></label> : null}
+  </div>;
+}
+
+function HeightRow({ appearance, disabled, onChange, options }: LookProps & { options: AppearanceEditorOptions }) {
+  if (!options.height) return null;
+  return <div className="admin-form-grid">
+    <AdminHintedField hint="Các mức theo màn hình tính trên vùng nhìn dưới thanh menu (khung xem trước nhỏ hơn màn hình thật nên thấy ít khác biệt); chọn “Tùy chỉnh” để đặt px, % màn hình hoặc tỉ lệ khung. “Mặc định” giữ nhịp chung của trang." label="Chiều cao phần"><label className="admin-field">Chiều cao phần<AdminSelect disabled={disabled} onChange={(event) => onChange({ height: event.target.value === "default" ? undefined : event.target.value as BlockHeight, ...(event.target.value === "custom" ? { minHeight: appearance.minHeight ?? blockMinHeightLimits.px.fallback, minHeightUnit: appearance.minHeightUnit ?? "px" } : { minHeight: undefined, minHeightUnit: undefined }), ...(event.target.value === "default" || event.target.value === "auto" ? { verticalAlign: undefined } : {}) })} value={appearance.height ?? "default"}>{blockHeightSchema.options.map((value) => <option key={value} value={value}>{heightLabels[value]}</option>)}</AdminSelect></label></AdminHintedField>
+    {appearance.height && appearance.height !== "default" && appearance.height !== "auto" ? <label className="admin-field">Vị trí nội dung theo chiều dọc<AdminSelect disabled={disabled} onChange={(event) => onChange({ verticalAlign: event.target.value === "center" ? undefined : event.target.value as BlockVerticalAlign })} value={appearance.verticalAlign ?? "center"}>{blockVerticalAlignSchema.options.map((value) => <option key={value} value={value}>{alignLabels[value]}</option>)}</AdminSelect></label> : null}
+    {appearance.height === "custom" ? <MinHeightControl disabled={disabled} minHeight={appearance.minHeight} onChange={onChange} unit={appearance.minHeightUnit} /> : null}
+  </div>;
+}
+
+// Cùng quy tắc với website (block-layout.ts): màu tối → chữ trắng; phần không hợp nền tối thì về xanh nhạt.
+function CustomColorRow({ color, darkAllowed, disabled, onChange }: { color: string; darkAllowed: boolean; disabled?: boolean; onChange: (patch: Partial<BlockAppearance>) => void }) {
+  const colorDark = isDarkColor(color);
+  const darkFallback = colorDark && !darkAllowed;
+  return <div className="admin-block-look__colors">
+    <ColorPicker disabled={disabled} hint={colorDark ? "Màu tối: website tự dùng chữ trắng." : "Màu sáng: website dùng chữ đậm như bình thường."} label="Màu nền tự chọn" onChange={(next) => onChange({ backgroundColor: next ?? colorSwatches[1].value })} value={color} />
+    {darkFallback ? <p className="admin-help admin-text-warning">Phần này có nhiều chữ hoặc ô nhập, đặt trên nền tối sẽ khó đọc nên website dùng nền xanh nhạt. Chọn màu sáng hơn để giữ màu riêng.</p> : null}
+  </div>;
+}
+
+function BackgroundRow({ appearance, disabled, onChange, onUploadingChange, options, overlaySlider }: LookProps & { onUploadingChange?: (pending: boolean) => void; options: AppearanceEditorOptions; overlaySlider: ReactNode }) {
+  if (options.image !== false) return <>
+    <MediaPicker disabled={disabled} hint="Ảnh phủ kín nền, bên trên là một lớp màu nền để chữ luôn đọc được. Nên dùng ảnh ngang, ít chi tiết." label="Ảnh nền (tùy chọn)" onChange={(backgroundMediaId) => onChange({ backgroundMediaId })} onUploadingChange={onUploadingChange} preview value={appearance.backgroundMediaId} />
+    {appearance.backgroundMediaId ? overlaySlider : null}
+  </>;
+  return <>
+    {options.imageNote ? <p className="admin-help">{options.imageNote}</p> : null}
+    {options.overlay ? overlaySlider : null}
+  </>;
+}
+
+function WidthField({ appearance, disabled, setWidth }: { appearance: BlockAppearance; disabled?: boolean; setWidth: (next: number) => void }) {
+  const width = appearance.width ?? 100;
+  return <div className="admin-field">
+    <span>Độ rộng nội dung: <strong>{appearance.width ? `${width}%` : "Mặc định (100%)"}</strong></span>
+    <div className="admin-block-look__width">
+      <input aria-label="Độ rộng nội dung (%)" className="admin-range" disabled={disabled} max={blockWidthLimits.max} min={blockWidthLimits.min} onChange={(event) => setWidth(Number(event.target.value))} step={5} type="range" value={width} />
+      <div aria-label="Độ rộng có sẵn" className="admin-chips" role="group">{widthPresets.map((value) => <button aria-pressed={width === value} className={width === value ? "admin-chip admin-chip--active" : "admin-chip"} disabled={disabled} key={value} onClick={() => setWidth(value)} type="button">{value === 100 ? "Mặc định" : `${value}%`}</button>)}</div>
+    </div>
+    <AdminHelpTip className="admin-help-tip--corner" label="Giải thích độ rộng nội dung">Thu hẹp phần nội dung và căn giữa (nền vẫn tràn hết bề ngang). Điện thoại luôn rộng hết khung.</AdminHelpTip>
+  </div>;
+}
+
 /** Trình chỉnh giao diện theo giá trị; `extra` (ví dụ ô mã neo) nằm cuối cột điều khiển. */
 export function AppearanceEditor({ value, onChange, disabled, onUploadingChange, options = {}, extra }: { value: Partial<BlockAppearance> | null | undefined; onChange: (patch: Partial<BlockAppearance>) => void; disabled?: boolean; onUploadingChange?: (pending: boolean) => void; options?: AppearanceEditorOptions; extra?: ReactNode }) {
   const appearance = { ...defaultAppearance, ...value };
@@ -167,13 +219,8 @@ export function AppearanceEditor({ value, onChange, disabled, onUploadingChange,
   const tone = tones.includes(appearance.tone) ? appearance.tone : "auto";
   const setTone = (next: BlockTone) => onChange(next === "custom" && !appearance.backgroundColor ? { tone: next, backgroundColor: colorSwatches[1].value } : { tone: next });
 
-  // Cùng quy tắc với website (block-layout.ts): màu tối → chữ trắng; phần không hợp nền tối thì về xanh nhạt.
   const color = tone === "custom" ? appearance.backgroundColor ?? colorSwatches[1].value : null;
-  const colorDark = color ? isDarkColor(color) : false;
-  const darkFallback = colorDark && !darkAllowed;
-  const width = appearance.width ?? 100;
   const setWidth = (next: number) => onChange({ width: next >= blockWidthLimits.max ? null : Math.max(blockWidthLimits.min, next) });
-  const showImage = options.image !== false;
   const showTone = options.toneSelect !== false;
   const showWidth = options.width !== false;
   const overlaySlider = <AdminHintedField hint="Càng cao ảnh càng mờ, chữ càng dễ đọc. Khoảng 70–85% hợp với phần nhiều chữ; 80% là mặc định." label="Độ phủ màu nền lên ảnh"><label className="admin-field">Độ phủ màu nền lên ảnh: {appearance.backgroundOverlay}%
@@ -182,38 +229,15 @@ export function AppearanceEditor({ value, onChange, disabled, onUploadingChange,
 
   return <div className="admin-block-look">
     <div className="admin-block-look__controls">
-      {showTone || options.spacing !== false ? <div className="admin-form-grid">
-        {showTone ? <label className="admin-field">Nền<AdminSelect disabled={disabled} onChange={(event) => setTone(event.target.value as BlockTone)} value={tone}>{tones.map((value) => <option key={value} value={value}>{value === "auto" && options.autoLabel ? options.autoLabel : toneLabels[value]}</option>)}</AdminSelect></label> : null}
-        {options.spacing !== false ? <label className="admin-field">Khoảng cách trên dưới<AdminSelect disabled={disabled} onChange={(event) => onChange({ spacing: event.target.value as BlockSpacing })} value={appearance.spacing}>{blockSpacingSchema.options.map((value) => <option key={value} value={value}>{spacingLabels[value]}</option>)}</AdminSelect></label> : null}
-      </div> : null}
+      <ToneSpacingRow appearance={appearance} disabled={disabled} onChange={onChange} options={options} setTone={setTone} showTone={showTone} tone={tone} tones={tones} />
 
-      {options.height ? <div className="admin-form-grid">
-        <AdminHintedField hint="Các mức theo màn hình tính trên vùng nhìn dưới thanh menu (khung xem trước nhỏ hơn màn hình thật nên thấy ít khác biệt); chọn “Tùy chỉnh” để đặt px, % màn hình hoặc tỉ lệ khung. “Mặc định” giữ nhịp chung của trang." label="Chiều cao phần"><label className="admin-field">Chiều cao phần<AdminSelect disabled={disabled} onChange={(event) => onChange({ height: event.target.value === "default" ? undefined : event.target.value as BlockHeight, ...(event.target.value === "custom" ? { minHeight: appearance.minHeight ?? blockMinHeightLimits.px.fallback, minHeightUnit: appearance.minHeightUnit ?? "px" } : { minHeight: undefined, minHeightUnit: undefined }), ...(event.target.value === "default" || event.target.value === "auto" ? { verticalAlign: undefined } : {}) })} value={appearance.height ?? "default"}>{blockHeightSchema.options.map((value) => <option key={value} value={value}>{heightLabels[value]}</option>)}</AdminSelect></label></AdminHintedField>
-        {appearance.height && appearance.height !== "default" && appearance.height !== "auto" ? <label className="admin-field">Vị trí nội dung theo chiều dọc<AdminSelect disabled={disabled} onChange={(event) => onChange({ verticalAlign: event.target.value === "center" ? undefined : event.target.value as BlockVerticalAlign })} value={appearance.verticalAlign ?? "center"}>{blockVerticalAlignSchema.options.map((value) => <option key={value} value={value}>{alignLabels[value]}</option>)}</AdminSelect></label> : null}
-        {appearance.height === "custom" ? <MinHeightControl disabled={disabled} minHeight={appearance.minHeight} onChange={onChange} unit={appearance.minHeightUnit} /> : null}
-      </div> : null}
+      <HeightRow appearance={appearance} disabled={disabled} onChange={onChange} options={options} />
 
-      {color && showTone ? <div className="admin-block-look__colors">
-        <ColorPicker disabled={disabled} hint={colorDark ? "Màu tối: website tự dùng chữ trắng." : "Màu sáng: website dùng chữ đậm như bình thường."} label="Màu nền tự chọn" onChange={(next) => onChange({ backgroundColor: next ?? colorSwatches[1].value })} value={color} />
-        {darkFallback ? <p className="admin-help admin-text-warning">Phần này có nhiều chữ hoặc ô nhập, đặt trên nền tối sẽ khó đọc nên website dùng nền xanh nhạt. Chọn màu sáng hơn để giữ màu riêng.</p> : null}
-      </div> : null}
+      {color && showTone ? <CustomColorRow color={color} darkAllowed={darkAllowed} disabled={disabled} onChange={onChange} /> : null}
 
-      {showImage ? <>
-        <MediaPicker disabled={disabled} hint="Ảnh phủ kín nền, bên trên là một lớp màu nền để chữ luôn đọc được. Nên dùng ảnh ngang, ít chi tiết." label="Ảnh nền (tùy chọn)" onChange={(backgroundMediaId) => onChange({ backgroundMediaId })} onUploadingChange={onUploadingChange} preview value={appearance.backgroundMediaId} />
-        {appearance.backgroundMediaId ? overlaySlider : null}
-      </> : <>
-        {options.imageNote ? <p className="admin-help">{options.imageNote}</p> : null}
-        {options.overlay ? overlaySlider : null}
-      </>}
+      <BackgroundRow appearance={appearance} disabled={disabled} onChange={onChange} onUploadingChange={onUploadingChange} options={options} overlaySlider={overlaySlider} />
 
-      {showWidth ? <div className="admin-field">
-        <span>Độ rộng nội dung: <strong>{appearance.width ? `${width}%` : "Mặc định (100%)"}</strong></span>
-        <div className="admin-block-look__width">
-          <input aria-label="Độ rộng nội dung (%)" className="admin-range" disabled={disabled} max={blockWidthLimits.max} min={blockWidthLimits.min} onChange={(event) => setWidth(Number(event.target.value))} step={5} type="range" value={width} />
-          <div aria-label="Độ rộng có sẵn" className="admin-chips" role="group">{widthPresets.map((value) => <button aria-pressed={width === value} className={width === value ? "admin-chip admin-chip--active" : "admin-chip"} disabled={disabled} key={value} onClick={() => setWidth(value)} type="button">{value === 100 ? "Mặc định" : `${value}%`}</button>)}</div>
-        </div>
-        <AdminHelpTip className="admin-help-tip--corner" label="Giải thích độ rộng nội dung">Thu hẹp phần nội dung và căn giữa (nền vẫn tràn hết bề ngang). Điện thoại luôn rộng hết khung.</AdminHelpTip>
-      </div> : null}
+      {showWidth ? <WidthField appearance={appearance} disabled={disabled} setWidth={setWidth} /> : null}
       {extra}
     </div>
   </div>;

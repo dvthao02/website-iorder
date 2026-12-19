@@ -116,28 +116,86 @@ function FooterBlockSwitch({ checked, disabled, id, label, onChange }: { checked
   </label>;
 }
 
-function FooterPreview({ config, profile, links, navigation, seoDescription }: { config: FooterConfig; profile: ProfileInput | null; links: ExternalLinks | null; navigation: NavigationItems; seoDescription: string | null }) {
+function previewContacts(profile: ProfileInput | null) {
+  return [profile?.hotline, profile?.salesEmail, profile?.supportEmail, profile?.workingHours].filter(Boolean);
+}
+
+function previewSocials(links: ExternalLinks | null) {
+  return [["Facebook", links?.facebook], ["Zalo", links?.zalo], ["YouTube", links?.youtube], ...(links?.others ?? []).map((link) => [link.label, link.url])].filter(([, url]) => Boolean(url));
+}
+
+function previewStores(links: ExternalLinks | null) {
+  return [["App Store", links?.appStore], ["Google Play", links?.googlePlay]].filter(([, url]) => Boolean(url));
+}
+
+function previewAddresses(profile: ProfileInput | null) {
+  return (profile?.address ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+
+/** Những gì chân trang sẽ hiện theo cấu hình đang sửa (khối tắt thì rỗng). */
+function footerPreviewData(config: FooterConfig, profile: ProfileInput | null, links: ExternalLinks | null, navigation: NavigationItems, seoDescription: string | null) {
   const items = config.showNavigation ? navigation.filter((item) => item.isEnabled) : [];
-  const groups = items.filter((item) => item.parentKey === null);
   const description = config.showDescription ? config.description || seoDescription : null;
-  const contacts = config.showContact ? [profile?.hotline, profile?.salesEmail, profile?.supportEmail, profile?.workingHours].filter(Boolean) : [];
-  const socials = config.showSocials ? [["Facebook", links?.facebook], ["Zalo", links?.zalo], ["YouTube", links?.youtube], ...(links?.others ?? []).map((link) => [link.label, link.url])].filter(([, url]) => Boolean(url)) : [];
-  const banks = config.showBankAccounts ? profile?.bankAccounts ?? [] : [];
-  const stores = config.showAppDownloads ? [["App Store", links?.appStore], ["Google Play", links?.googlePlay]].filter(([, url]) => Boolean(url)) : [];
-  const addresses = config.showAddresses ? (profile?.address ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean) : [];
-  const showProfile = config.showCompanyInfo || Boolean(description) || contacts.length > 0 || socials.length > 0;
-  const previewSections: Record<FooterSubGroup, ReactNode> = {
+  const contacts = config.showContact ? previewContacts(profile) : [];
+  const socials = config.showSocials ? previewSocials(links) : [];
+  return {
+    items,
+    groups: items.filter((item) => item.parentKey === null),
+    description,
+    contacts,
+    socials,
+    banks: config.showBankAccounts ? profile?.bankAccounts ?? [] : [],
+    stores: config.showAppDownloads ? previewStores(links) : [],
+    addresses: config.showAddresses ? previewAddresses(profile) : [],
+    showProfile: config.showCompanyInfo || Boolean(description) || contacts.length > 0 || socials.length > 0,
+  };
+}
+
+type FooterPreviewData = ReturnType<typeof footerPreviewData>;
+type FooterBank = FooterPreviewData["banks"][number];
+
+function PreviewBank({ bank }: { bank: FooterBank }) {
+  return <li><Landmark aria-hidden="true" size={13} /><span><b>{bank.bankName}</b> · {bank.accountNumber}<br />{bank.accountName}{bank.branch ? ` · ${bank.branch}` : ""}{bank.qrMediaId ? " · có mã QR" : ""}</span></li>;
+}
+
+function previewSectionsFor({ addresses, banks, stores }: FooterPreviewData): Record<FooterSubGroup, ReactNode> {
+  return {
     offices: addresses.length ? <section data-group="offices"><strong>Văn phòng ({addresses.length})</strong><ul>{addresses.map((address) => <li key={address}><MapPin aria-hidden="true" size={13} />{address}</li>)}</ul></section> : null,
-    payment: banks.length ? <section data-group="payment"><strong>Thông tin thanh toán ({banks.length})</strong><ul>{banks.map((bank) => <li key={`${bank.bankName}${bank.accountNumber}`}><Landmark aria-hidden="true" size={13} /><span><b>{bank.bankName}</b> · {bank.accountNumber}<br />{bank.accountName}{bank.branch ? ` · ${bank.branch}` : ""}{bank.qrMediaId ? " · có mã QR" : ""}</span></li>)}</ul></section> : null,
+    payment: banks.length ? <section data-group="payment"><strong>Thông tin thanh toán ({banks.length})</strong><ul>{banks.map((bank) => <PreviewBank bank={bank} key={`${bank.bankName}${bank.accountNumber}`} />)}</ul></section> : null,
     apps: stores.length ? <section data-group="apps"><strong>Tải ứng dụng ({stores.length})</strong><ul><li><Smartphone aria-hidden="true" size={13} />{stores.map(([label]) => label).join(" · ")}</li></ul></section> : null,
   };
+}
 
-  const previewProfile: Record<FooterProfileBlock, ReactNode> = {
-    company: config.showCompanyInfo ? <><strong>{profile?.companyName || "iOrder"}</strong>{profile?.legalName ? <span>{profile.legalName}</span> : null}{profile?.taxCode ? <span>Mã số thuế: {profile.taxCode}</span> : null}</> : null,
+function PreviewCompany({ profile }: { profile: ProfileInput | null }) {
+  return <><strong>{profile?.companyName || "iOrder"}</strong>{profile?.legalName ? <span>{profile.legalName}</span> : null}{profile?.taxCode ? <span>Mã số thuế: {profile.taxCode}</span> : null}</>;
+}
+
+function PreviewContact({ profile }: { profile: ProfileInput | null }) {
+  return <ul>{profile?.hotline ? <li><Phone aria-hidden="true" size={13} />{profile.hotline}</li> : null}{profile?.salesEmail ? <li>{profile.salesEmail}</li> : null}{profile?.supportEmail && profile.supportEmail !== profile.salesEmail ? <li>{profile.supportEmail}</li> : null}{profile?.workingHours ? <li>{profile.workingHours}</li> : null}</ul>;
+}
+
+function previewProfileFor(config: FooterConfig, profile: ProfileInput | null, { description, contacts, socials }: FooterPreviewData): Record<FooterProfileBlock, ReactNode> {
+  return {
+    company: config.showCompanyInfo ? <PreviewCompany profile={profile} /> : null,
     description: description ? <p>{description}</p> : null,
-    contact: contacts.length ? <ul>{profile?.hotline ? <li><Phone aria-hidden="true" size={13} />{profile.hotline}</li> : null}{profile?.salesEmail ? <li>{profile.salesEmail}</li> : null}{profile?.supportEmail && profile.supportEmail !== profile.salesEmail ? <li>{profile.supportEmail}</li> : null}{profile?.workingHours ? <li>{profile.workingHours}</li> : null}</ul> : null,
+    contact: contacts.length ? <PreviewContact profile={profile} /> : null,
     socials: socials.length ? <div className="admin-footer-preview__chips">{socials.map(([label]) => <span key={label}>{label}</span>)}</div> : null,
   };
+}
+
+function PreviewBottom({ config }: { config: FooterConfig }) {
+  if (!config.showCopyright && !config.showDmca) return null;
+  return <div className="admin-footer-preview__bottom">
+    {config.showCopyright ? <span>© {new Date().getFullYear()} {config.copyrightName}{config.developerName ? ` · Phát triển bởi ${config.developerName}` : ""}</span> : null}
+    {config.showDmca ? <span>Bản quyền được bảo vệ bởi {config.dmcaLabel}</span> : null}
+  </div>;
+}
+
+function FooterPreview({ config, profile, links, navigation, seoDescription }: { config: FooterConfig; profile: ProfileInput | null; links: ExternalLinks | null; navigation: NavigationItems; seoDescription: string | null }) {
+  const data = footerPreviewData(config, profile, links, navigation, seoDescription);
+  const { items, groups, showProfile, banks, stores, addresses } = data;
+  const previewSections = previewSectionsFor(data);
+  const previewProfile = previewProfileFor(config, profile, data);
 
   return <figure className="admin-footer-preview" data-testid="footer-preview">
     <div className="admin-footer-preview__canvas">
@@ -150,10 +208,7 @@ function FooterPreview({ config, profile, links, navigation, seoDescription }: {
       {banks.length || stores.length || addresses.length ? <div className="admin-footer-preview__sub" data-testid="footer-preview-sub">
         {config.subOrder.map((key) => <Fragment key={key}>{previewSections[key]}</Fragment>)}
       </div> : null}
-      {config.showCopyright || config.showDmca ? <div className="admin-footer-preview__bottom">
-        {config.showCopyright ? <span>© {new Date().getFullYear()} {config.copyrightName}{config.developerName ? ` · Phát triển bởi ${config.developerName}` : ""}</span> : null}
-        {config.showDmca ? <span>Bản quyền được bảo vệ bởi {config.dmcaLabel}</span> : null}
-      </div> : null}
+      <PreviewBottom config={config} />
     </div>
   </figure>;
 }

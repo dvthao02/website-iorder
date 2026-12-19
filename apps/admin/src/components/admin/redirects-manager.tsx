@@ -40,6 +40,41 @@ function valuesOf(item: Redirect): RedirectInput {
   return { sourcePath: item.sourcePath, destinationPath: item.destinationPath, statusCode: item.statusCode, isEnabled: item.isEnabled };
 }
 
+type RedirectValidation = ReturnType<typeof useAdminFormValidation<keyof RedirectInput>>;
+
+function redirectChips(filters: { query: string; statusFilter: RedirectStatusFilter; codeFilter: string; clearQuery: () => void; clearStatus: () => void; clearCode: () => void }): AdminFilterChip[] {
+  const { query, statusFilter, codeFilter } = filters;
+  return [
+    ...(query.trim() ? [{ key: "query", label: `Từ khóa: “${query.trim()}”`, onRemove: filters.clearQuery }] : []),
+    ...(statusFilter !== "all" ? [{ key: "status", label: `Trạng thái: ${statusFilter === "enabled" ? "Đang bật" : "Đang tắt"}`, onRemove: filters.clearStatus }] : []),
+    ...(codeFilter !== "all" ? [{ key: "code", label: `Mã: ${codeFilter}`, onRemove: filters.clearCode }] : []),
+  ];
+}
+
+function RedirectEditorFooter({ active, busy, dirty, onDiscard, onRemove }: { active: Redirect | undefined; busy: boolean; dirty: boolean; onDiscard: () => void; onRemove: () => void }) {
+  return <>
+  <span className="admin-list-manager__footer-start">{active ? <AdminButton disabled={busy} hideWithoutPermission onClick={onRemove} permission="redirects.delete" variant="danger">Xóa</AdminButton> : null}</span>
+  <span className="flex gap-2">{dirty ? <AdminButton disabled={busy} onClick={onDiscard} variant="secondary"><RotateCcw aria-hidden="true" size={16} />Bỏ thay đổi</AdminButton> : null}<AdminButton disabled={busy || !dirty} form="redirect-editor" permission={active ? "redirects.update" : "redirects.create"} type="submit"><Save aria-hidden="true" size={16} />{busy ? "Đang lưu…" : "Lưu"}</AdminButton></span>
+  </>;
+}
+
+function RedirectPanelHeader({ active, dirty }: { active: Redirect | undefined; dirty: boolean }) {
+  return <header className="admin-list-manager__panel-header"><span className="admin-list-manager__panel-icon"><Link2 aria-hidden="true" size={18} /></span><div><p>{active ? "Chỉnh sửa chuyển hướng" : "Tạo chuyển hướng"}</p><h2>{active?.sourcePath || "Chuyển hướng mới"}</h2><small className={dirty ? "admin-list-manager__dirty" : undefined}>{dirty ? "Có thay đổi chưa lưu." : active ? `${active.destinationPath} · ${active.statusCode}` : "Khai báo URL cũ và đích đến mới."}</small></div></header>;
+}
+
+function RedirectEditorForm({ busy, form, saveError, setForm, validation, onSubmit }: { busy: boolean; form: RedirectInput; saveError: string; setForm: (form: RedirectInput) => void; validation: RedirectValidation; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {
+  return   <form className="admin-list-manager__form" id="redirect-editor" noValidate onSubmit={onSubmit}>
+    {validation.summary}
+    {saveError ? <AdminNotice tone="error">{saveError}</AdminNotice> : null}
+    <fieldset disabled={busy}><AdminFormField hint="Nhập đường dẫn cũ và đích đến mới trên website. Ví dụ: /trang-cu → /trang-moi." id="redirect-sourcePath" label="Đường dẫn cũ"><input {...validation.props("sourcePath")} className="admin-input" onChange={(event) => setForm({ ...form, sourcePath: event.target.value })} placeholder="/giai-phap-cu" required value={form.sourcePath} />{validation.message("sourcePath")}</AdminFormField><AdminFormField id="redirect-destinationPath" label="Đường dẫn mới"><input {...validation.props("destinationPath")} className="admin-input" onChange={(event) => setForm({ ...form, destinationPath: event.target.value })} placeholder="/giai-phap" required value={form.destinationPath} />{validation.message("destinationPath")}</AdminFormField><div className="admin-list-manager__form-grid"><AdminFormField id="redirect-statusCode" label="Mã chuyển hướng"><AdminSelect {...validation.props("statusCode")} onChange={(event) => setForm({ ...form, statusCode: Number(event.target.value) as 301 | 308 })} value={form.statusCode}><option value={301}>301 — Vĩnh viễn</option><option value={308}>308 — Vĩnh viễn, giữ phương thức</option></AdminSelect>{validation.message("statusCode")}</AdminFormField><label className="admin-list-manager__toggle"><input checked={form.isEnabled} onChange={(event) => setForm({ ...form, isEnabled: event.target.checked })} type="checkbox" />Đang bật</label></div></fieldset>
+    <details className="admin-form-help"><summary>Quy tắc đường dẫn và mã chuyển hướng</summary>
+    <AdminNotice tone="info">Chỉ dùng đường dẫn nội bộ bắt đầu bằng <code>/</code>. Nguồn không chứa query (<code>?</code>), fragment (<code>#</code>) hoặc đoạn <code>..</code>. Website giữ query của URL khách truy cập thay cho query cấu hình ở đích. Mã 301 phù hợp hầu hết URL cũ; 308 giữ nguyên HTTP method.</AdminNotice>
+    <AdminNotice tone="info">Khi lưu một chuyển hướng đang bật, các liên kết trong menu (mục URL tùy chỉnh), trang, bài viết, sản phẩm/giải pháp/dịch vụ, thiết bị và cài đặt đang trỏ tới đường dẫn cũ được tự đổi sang đường dẫn mới. Website cũng tự chuyển địa chỉ tiếng Việt cũ (như <code>/chinh-sach-bao-mat</code>) về địa chỉ tiếng Anh chuẩn (<code>/privacy-policy</code>), nên không dùng được địa chỉ cũ đó làm đích nếu nó quay về chính đường dẫn cũ của chuyển hướng.</AdminNotice>
+    </details>
+  </form>;
+}
+
+
 export function RedirectsManager({ initialRedirects }: { initialRedirects: Redirect[] }) {
   const router = useRouter();
   const { confirm } = useAdminConfirm();
@@ -71,11 +106,7 @@ export function RedirectsManager({ initialRedirects }: { initialRedirects: Redir
   useNavigationGuard(dirty || busy);
 
   const [codeFilter, setCodeFilter] = useState("all");
-  const chips: AdminFilterChip[] = [
-    ...(query.trim() ? [{ key: "query", label: `Từ khóa: “${query.trim()}”`, onRemove: () => setQuery("") }] : []),
-    ...(statusFilter !== "all" ? [{ key: "status", label: `Trạng thái: ${statusFilter === "enabled" ? "Đang bật" : "Đang tắt"}`, onRemove: () => setStatusFilter("all") }] : []),
-    ...(codeFilter !== "all" ? [{ key: "code", label: `Mã: ${codeFilter}`, onRemove: () => setCodeFilter("all") }] : []),
-  ];
+  const chips = redirectChips({ query, statusFilter, codeFilter, clearQuery: () => setQuery(""), clearStatus: () => setStatusFilter("all"), clearCode: () => setCodeFilter("all") });
   const statusCodes = [...new Set(rows.map((item) => item.statusCode))].sort();
   const visibleRows = useMemo(() => {
     const keyword = query.trim().toLocaleLowerCase("vi");
@@ -221,30 +252,19 @@ export function RedirectsManager({ initialRedirects }: { initialRedirects: Redir
   ];
 
   const enabledCount = rows.filter((item) => item.isEnabled).length;
-  const footer = form ? <>
-    <span className="admin-list-manager__footer-start">{active ? <AdminButton disabled={busy} hideWithoutPermission onClick={removeCurrent} permission="redirects.delete" variant="danger">Xóa</AdminButton> : null}</span>
-    <span className="flex gap-2">{dirty ? <AdminButton disabled={busy} onClick={discardChanges} variant="secondary"><RotateCcw aria-hidden="true" size={16} />Bỏ thay đổi</AdminButton> : null}<AdminButton disabled={busy || !dirty} form="redirect-editor" permission={active ? "redirects.update" : "redirects.create"} type="submit"><Save aria-hidden="true" size={16} />{busy ? "Đang lưu…" : "Lưu"}</AdminButton></span>
-  </> : null;
+  const footer = form ? <RedirectEditorFooter active={active} busy={busy} dirty={dirty} onDiscard={discardChanges} onRemove={removeCurrent} /> : null;
 
   return <AdminListPage className="admin-list-manager" variant="dense">
     <AdminCard className="admin-list-manager__card">
       <AdminListHeader actions={<><DataTransferActions dataset="redirects" label="Chuyển hướng URL" module="redirects" scope={{ selectedIds: chosen.map((item) => item.id), total: rows.length, filtered: chips.length ? { count: visibleRows.length, ids: visibleRows.map((item) => item.id) } : null }} /><AdminButton hideWithoutPermission permission="redirects.create" leadingIcon={<Plus aria-hidden="true" size={16} />} onClick={() => select()}>Tạo chuyển hướng</AdminButton></>} description={`${rows.length} đường dẫn · ${enabledCount} đang bật`} headingLevel={1} title="Chuyển hướng URL" />
       <AdminFilterBar onSubmit={(event) => event.preventDefault()} chips={chips} onClearAll={() => { setQuery(""); setStatusFilter("all"); setCodeFilter("all"); }} search={<AdminSearchField id="redirect-search" label="Tìm chuyển hướng" onChange={(event) => setQuery(event.target.value)} placeholder="Tìm đường dẫn cũ hoặc đích đến" value={query} />}><select aria-label="Lọc trạng thái" id="redirect-status" onChange={(event) => setStatusFilter(event.target.value as RedirectStatusFilter)} value={statusFilter}><option value="all">Tất cả trạng thái</option><option value="enabled">Đang bật</option><option value="disabled">Đang tắt</option></select>{statusCodes.length > 1 ? <select aria-label="Lọc mã chuyển hướng" onChange={(event) => setCodeFilter(event.target.value)} value={codeFilter}><option value="all">Mọi mã</option>{statusCodes.map((code) => <option key={code} value={String(code)}>{code}</option>)}</select> : null}</AdminFilterBar>
       <AdminBulkBar count={chosen.length} onClear={selection.clear}><AdminBulkMenu actions={bulkActions} busy={bulkBusy} /></AdminBulkBar>
-      <AdminDataTable columns={columns} emptyAction={query.trim() || statusFilter !== "all" || codeFilter !== "all" ? <AdminButton onClick={() => { setQuery(""); setStatusFilter("all"); setCodeFilter("all"); }} variant="secondary">Xóa bộ lọc</AdminButton> : undefined} emptyMessage={rows.length ? "Không có chuyển hướng phù hợp với bộ lọc." : "Chưa có chuyển hướng URL."} getRowId={(item) => item.id} getRowLabel={(item) => item.sourcePath} onRowClick={select} onSelectionChange={selection.setSelectedIds} onSettingsOpenChange={setIsColumnSettingsOpen} selectedIds={selection.selectedIds} rows={paged.rows} settingsOpen={isColumnSettingsOpen} tableId="cms-redirects" />
+      <AdminDataTable columns={columns} emptyAction={chips.length ? <AdminButton onClick={() => { setQuery(""); setStatusFilter("all"); setCodeFilter("all"); }} variant="secondary">Xóa bộ lọc</AdminButton> : undefined} emptyMessage={rows.length ? "Không có chuyển hướng phù hợp với bộ lọc." : "Chưa có chuyển hướng URL."} getRowId={(item) => item.id} getRowLabel={(item) => item.sourcePath} onRowClick={select} onSelectionChange={selection.setSelectedIds} onSettingsOpenChange={setIsColumnSettingsOpen} selectedIds={selection.selectedIds} rows={paged.rows} settingsOpen={isColumnSettingsOpen} tableId="cms-redirects" />
       <AdminPagination label="Phân trang chuyển hướng" unit="chuyển hướng" {...paged.pagination} />
     </AdminCard>
     <AdminSidePanel footer={footer} isOpen={form !== null} label={active ? "Chỉnh sửa chuyển hướng" : "Tạo chuyển hướng"} onClose={closeEditor}>
-      <header className="admin-list-manager__panel-header"><span className="admin-list-manager__panel-icon"><Link2 aria-hidden="true" size={18} /></span><div><p>{active ? "Chỉnh sửa chuyển hướng" : "Tạo chuyển hướng"}</p><h2>{active?.sourcePath || "Chuyển hướng mới"}</h2><small className={dirty ? "admin-list-manager__dirty" : undefined}>{dirty ? "Có thay đổi chưa lưu." : active ? `${active.destinationPath} · ${active.statusCode}` : "Khai báo URL cũ và đích đến mới."}</small></div></header>
-      {form ? <form className="admin-list-manager__form" id="redirect-editor" noValidate onSubmit={save}>
-        {validation.summary}
-        {saveError ? <AdminNotice tone="error">{saveError}</AdminNotice> : null}
-        <fieldset disabled={busy}><AdminFormField hint="Nhập đường dẫn cũ và đích đến mới trên website. Ví dụ: /trang-cu → /trang-moi." id="redirect-sourcePath" label="Đường dẫn cũ"><input {...validation.props("sourcePath")} className="admin-input" onChange={(event) => setForm({ ...form, sourcePath: event.target.value })} placeholder="/giai-phap-cu" required value={form.sourcePath} />{validation.message("sourcePath")}</AdminFormField><AdminFormField id="redirect-destinationPath" label="Đường dẫn mới"><input {...validation.props("destinationPath")} className="admin-input" onChange={(event) => setForm({ ...form, destinationPath: event.target.value })} placeholder="/giai-phap" required value={form.destinationPath} />{validation.message("destinationPath")}</AdminFormField><div className="admin-list-manager__form-grid"><AdminFormField id="redirect-statusCode" label="Mã chuyển hướng"><AdminSelect {...validation.props("statusCode")} onChange={(event) => setForm({ ...form, statusCode: Number(event.target.value) as 301 | 308 })} value={form.statusCode}><option value={301}>301 — Vĩnh viễn</option><option value={308}>308 — Vĩnh viễn, giữ phương thức</option></AdminSelect>{validation.message("statusCode")}</AdminFormField><label className="admin-list-manager__toggle"><input checked={form.isEnabled} onChange={(event) => setForm({ ...form, isEnabled: event.target.checked })} type="checkbox" />Đang bật</label></div></fieldset>
-        <details className="admin-form-help"><summary>Quy tắc đường dẫn và mã chuyển hướng</summary>
-        <AdminNotice tone="info">Chỉ dùng đường dẫn nội bộ bắt đầu bằng <code>/</code>. Nguồn không chứa query (<code>?</code>), fragment (<code>#</code>) hoặc đoạn <code>..</code>. Website giữ query của URL khách truy cập thay cho query cấu hình ở đích. Mã 301 phù hợp hầu hết URL cũ; 308 giữ nguyên HTTP method.</AdminNotice>
-        <AdminNotice tone="info">Khi lưu một chuyển hướng đang bật, các liên kết trong menu (mục URL tùy chỉnh), trang, bài viết, sản phẩm/giải pháp/dịch vụ, thiết bị và cài đặt đang trỏ tới đường dẫn cũ được tự đổi sang đường dẫn mới. Website cũng tự chuyển địa chỉ tiếng Việt cũ (như <code>/chinh-sach-bao-mat</code>) về địa chỉ tiếng Anh chuẩn (<code>/privacy-policy</code>), nên không dùng được địa chỉ cũ đó làm đích nếu nó quay về chính đường dẫn cũ của chuyển hướng.</AdminNotice>
-        </details>
-      </form> : null}
+      <RedirectPanelHeader active={active} dirty={dirty} />
+      {form ? <RedirectEditorForm busy={busy} form={form} onSubmit={save} saveError={saveError} setForm={setForm} validation={validation} /> : null}
     </AdminSidePanel>
   </AdminListPage>;
 }

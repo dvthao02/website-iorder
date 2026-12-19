@@ -120,6 +120,62 @@ function Meter({ label, usedRatio, detail, state }: { label: string; usedRatio: 
   </div>;
 }
 
+type CanOpenPath = ReturnType<typeof useOptionalAdminPermissions>["canOpenPath"];
+
+function ProblemsCard({ problems, status }: { problems: ReturnType<typeof problemsOf>; status: SystemStatus }) {
+  if (!problems.length) return null;
+  return <AdminCard>
+    <div className="admin-status-stack">
+      <AdminNotice tone={status.overall === "error" ? "error" : "warning"}>{status.overall === "error" ? "Có phần đang hỏng, cần xử lý ngay:" : "Có phần cần chú ý:"}</AdminNotice>
+      <ul className="admin-status-list admin-status-list--tight">{problems.map((problem) => <li key={`${problem.label}-${problem.summary}`}><AdminStatusBadge tone={stateBadge[problem.state].tone}>{stateBadge[problem.state].label}</AdminStatusBadge> <strong>{problem.label}</strong>: {problem.summary}</li>)}</ul>
+    </div>
+  </AdminCard>;
+}
+
+function ServicesCard({ canOpenPath, now, services }: { canOpenPath: CanOpenPath; now: Date; services: SystemStatus["services"] }) {
+  const database = services.database;
+  return <AdminCard>
+    <header><div><AdminCardTitle hint="Các thành phần hệ thống phụ thuộc vào nhau; hỏng một thành phần có thể làm lỗi chức năng khác.">Dịch vụ</AdminCardTitle></div></header>
+    <ul className="admin-status-list">
+      <Row check={database} label="Database (PostgreSQL)">{[database.version, database.sizeBytes !== undefined ? `dung lượng ${formatBytes(database.sizeBytes)}` : null, database.connections ? `${database.connections.used}/${database.connections.max} kết nối` : null].filter(Boolean).join(" · ")}</Row>
+      <Row check={services.migrations} label="Migration database">{[services.migrations.lastAppliedAt ? `lần áp dụng gần nhất ${relativeTime(services.migrations.lastAppliedAt, now)}` : null].filter(Boolean).join(" · ")}</Row>
+      <Row check={services.storage} label="Kho tệp (S3)" />
+      <Row check={services.website} label="Website" />
+      <Row check={services.analytics} label="Thống kê Umami">{services.analytics.state !== "ok" && canOpenPath("/admin/analytics") ? <Link className="admin-link" href="/admin/analytics">Nối Umami</Link> : null}</Row>
+      <Row check={services.searchConsole} label="Google Search Console">{services.searchConsole.state !== "ok" && canOpenPath("/admin/search-console") ? <Link className="admin-link" href="/admin/search-console">Mở cài đặt</Link> : null}</Row>
+    </ul>
+  </AdminCard>;
+}
+
+function ServerCard({ server }: { server: SystemStatus["server"] }) {
+  const diskRatio = server.disk && server.disk.totalBytes > 0 ? 1 - server.disk.freeBytes / server.disk.totalBytes : null;
+  const memoryRatio = server.memory.totalBytes > 0 ? 1 - server.memory.freeBytes / server.memory.totalBytes : 0;
+  return <AdminCard>
+    <header><div><h2>Máy chủ</h2><p>Số đo của máy đang chạy Backend ({server.platform}).</p></div><AdminStatusBadge tone={stateBadge[server.state].tone}>{stateBadge[server.state].label}</AdminStatusBadge></header>
+    <p className="admin-status-lead">{server.summary}</p>
+    <div className="admin-status-stack">
+      {diskRatio !== null && server.disk ? <Meter detail={`đã dùng ${formatBytes(server.disk.totalBytes - server.disk.freeBytes)} / ${formatBytes(server.disk.totalBytes)}`} label="Ổ đĩa" state={server.state} usedRatio={diskRatio} /> : <p className="admin-status-note">Không đọc được dung lượng ổ đĩa.</p>}
+      <Meter detail={`đang dùng ${formatBytes(server.memory.totalBytes - server.memory.freeBytes)} / ${formatBytes(server.memory.totalBytes)}`} label="RAM" state={server.state === "error" ? "warn" : server.state} usedRatio={memoryRatio} />
+    </div>
+    <dl className="admin-description-list admin-status-dl">
+      <div><dt>Thời gian chạy liên tục</dt><dd>{formatUptime(server.uptimeSeconds)}</dd></div>
+      <div><dt>Tiến trình Backend dùng</dt><dd>{formatBytes(server.memory.processBytes)}</dd></div>
+      <div><dt>Tải CPU (1 / 5 / 15 phút)</dt><dd>{server.loadAverage ? `${server.loadAverage.map((value) => decimal.format(value)).join(" / ")} (${server.cpuCount} lõi)` : `${server.cpuCount} lõi`}</dd></div>
+      <div><dt>Node.js</dt><dd>{server.nodeVersion}</dd></div>
+    </dl>
+  </AdminCard>;
+}
+
+function BackupCard({ backup, canOpenPath, now }: { backup: SystemStatus["backup"]; canOpenPath: CanOpenPath; now: Date }) {
+  return <AdminCard>
+    <header>
+      <div><h2>Sao lưu</h2><p>Chi tiết và lịch sử ở màn Sao lưu &amp; phục hồi.</p></div>
+      <span className="admin-status-tags"><AdminStatusBadge tone={stateBadge[backup.state].tone}>{stateBadge[backup.state].label}</AdminStatusBadge>{canOpenPath("/admin/backup") ? <Link className="admin-link" href="/admin/backup">Mở Sao lưu &amp; phục hồi</Link> : null}</span>
+    </header>
+    <p className="admin-status-lead">{backup.summary}{backup.lastSuccessAt ? <small className="admin-status-note">Bản thành công gần nhất: {dateTime.format(new Date(backup.lastSuccessAt))} ({relativeTime(backup.lastSuccessAt, now)})</small> : null}</p>
+  </AdminCard>;
+}
+
 /** Phần hiển thị thuần của màn (tách khỏi việc tải dữ liệu để kiểm thử được). `now` truyền vào để thời gian tương đối ổn định khi kiểm thử. */
 export function SystemStatusView({ status, now = new Date(), checking = false, onRefresh, canCleanup = false, cleaning = null, onCleanup }: {
   status: SystemStatus; now?: Date; checking?: boolean; onRefresh?: () => void;
@@ -131,50 +187,19 @@ export function SystemStatusView({ status, now = new Date(), checking = false, o
   const { canOpenPath } = useOptionalAdminPermissions();
   const problems = problemsOf(status);
   const overall = stateBadge[status.overall];
-  const diskRatio = server.disk && server.disk.totalBytes > 0 ? 1 - server.disk.freeBytes / server.disk.totalBytes : null;
-  const memoryRatio = server.memory.totalBytes > 0 ? 1 - server.memory.freeBytes / server.memory.totalBytes : 0;
-  const database = services.database;
   const usageParts = usageBreakdown(usage);
 
   return <div className="admin-status-stack admin-status-stack--wide">
     {/* Câu trả lời cho "có ổn không" đứng một dòng trên cùng; chỉ khi có vấn đề mới thêm khung liệt kê. */}
     <AdminPageBarMeta><span className="admin-status-summary"><AdminStatusBadge tone={overall.tone}>{overallText(status)}</AdminStatusBadge> <span title={`${status.app.environment}${status.app.commit ? ` · bản ${status.app.commit}` : ""}. Tự làm mới mỗi phút.`}>Kiểm tra lúc {dateTime.format(new Date(status.checkedAt))}</span></span></AdminPageBarMeta>
     <AdminPageBarActions><AdminButton disabled={checking} leadingIcon={<RefreshCw aria-hidden="true" />} onClick={onRefresh} variant="secondary">{checking ? "Đang kiểm tra…" : "Kiểm tra lại"}</AdminButton></AdminPageBarActions>
-    {problems.length ? <AdminCard>
-      <div className="admin-status-stack">
-        <AdminNotice tone={status.overall === "error" ? "error" : "warning"}>{status.overall === "error" ? "Có phần đang hỏng, cần xử lý ngay:" : "Có phần cần chú ý:"}</AdminNotice>
-        <ul className="admin-status-list admin-status-list--tight">{problems.map((problem) => <li key={`${problem.label}-${problem.summary}`}><AdminStatusBadge tone={stateBadge[problem.state].tone}>{stateBadge[problem.state].label}</AdminStatusBadge> <strong>{problem.label}</strong>: {problem.summary}</li>)}</ul>
-      </div>
-    </AdminCard> : null}
+    <ProblemsCard problems={problems} status={status} />
 
     <div className="admin-status-columns">
     <div className="admin-status-stack admin-status-stack--wide">
-    <AdminCard>
-      <header><div><AdminCardTitle hint="Các thành phần hệ thống phụ thuộc vào nhau; hỏng một thành phần có thể làm lỗi chức năng khác.">Dịch vụ</AdminCardTitle></div></header>
-      <ul className="admin-status-list">
-        <Row check={database} label="Database (PostgreSQL)">{[database.version, database.sizeBytes !== undefined ? `dung lượng ${formatBytes(database.sizeBytes)}` : null, database.connections ? `${database.connections.used}/${database.connections.max} kết nối` : null].filter(Boolean).join(" · ")}</Row>
-        <Row check={services.migrations} label="Migration database">{[services.migrations.lastAppliedAt ? `lần áp dụng gần nhất ${relativeTime(services.migrations.lastAppliedAt, now)}` : null].filter(Boolean).join(" · ")}</Row>
-        <Row check={services.storage} label="Kho tệp (S3)" />
-        <Row check={services.website} label="Website" />
-        <Row check={services.analytics} label="Thống kê Umami">{services.analytics.state !== "ok" && canOpenPath("/admin/analytics") ? <Link className="admin-link" href="/admin/analytics">Nối Umami</Link> : null}</Row>
-        <Row check={services.searchConsole} label="Google Search Console">{services.searchConsole.state !== "ok" && canOpenPath("/admin/search-console") ? <Link className="admin-link" href="/admin/search-console">Mở cài đặt</Link> : null}</Row>
-      </ul>
-    </AdminCard>
+        <ServicesCard canOpenPath={canOpenPath} now={now} services={services} />
 
-    <AdminCard>
-      <header><div><h2>Máy chủ</h2><p>Số đo của máy đang chạy Backend ({server.platform}).</p></div><AdminStatusBadge tone={stateBadge[server.state].tone}>{stateBadge[server.state].label}</AdminStatusBadge></header>
-      <p className="admin-status-lead">{server.summary}</p>
-      <div className="admin-status-stack">
-        {diskRatio !== null && server.disk ? <Meter detail={`đã dùng ${formatBytes(server.disk.totalBytes - server.disk.freeBytes)} / ${formatBytes(server.disk.totalBytes)}`} label="Ổ đĩa" state={server.state} usedRatio={diskRatio} /> : <p className="admin-status-note">Không đọc được dung lượng ổ đĩa.</p>}
-        <Meter detail={`đang dùng ${formatBytes(server.memory.totalBytes - server.memory.freeBytes)} / ${formatBytes(server.memory.totalBytes)}`} label="RAM" state={server.state === "error" ? "warn" : server.state} usedRatio={memoryRatio} />
-      </div>
-      <dl className="admin-description-list admin-status-dl">
-        <div><dt>Thời gian chạy liên tục</dt><dd>{formatUptime(server.uptimeSeconds)}</dd></div>
-        <div><dt>Tiến trình Backend dùng</dt><dd>{formatBytes(server.memory.processBytes)}</dd></div>
-        <div><dt>Tải CPU (1 / 5 / 15 phút)</dt><dd>{server.loadAverage ? `${server.loadAverage.map((value) => decimal.format(value)).join(" / ")} (${server.cpuCount} lõi)` : `${server.cpuCount} lõi`}</dd></div>
-        <div><dt>Node.js</dt><dd>{server.nodeVersion}</dd></div>
-      </dl>
-    </AdminCard>
+        <ServerCard server={server} />
 
     <AdminCard>
       <header><div><h2>Dữ liệu của iOrder</h2><p>Dung lượng riêng của dự án, không tính phần còn lại của máy.</p></div></header>
@@ -186,13 +211,7 @@ export function SystemStatusView({ status, now = new Date(), checking = false, o
     </div>
 
     <div className="admin-status-stack admin-status-stack--wide">
-    <AdminCard>
-      <header>
-        <div><h2>Sao lưu</h2><p>Chi tiết và lịch sử ở màn Sao lưu &amp; phục hồi.</p></div>
-        <span className="admin-status-tags"><AdminStatusBadge tone={stateBadge[backup.state].tone}>{stateBadge[backup.state].label}</AdminStatusBadge>{canOpenPath("/admin/backup") ? <Link className="admin-link" href="/admin/backup">Mở Sao lưu &amp; phục hồi</Link> : null}</span>
-      </header>
-      <p className="admin-status-lead">{backup.summary}{backup.lastSuccessAt ? <small className="admin-status-note">Bản thành công gần nhất: {dateTime.format(new Date(backup.lastSuccessAt))} ({relativeTime(backup.lastSuccessAt, now)})</small> : null}</p>
-    </AdminCard>
+        <BackupCard backup={backup} canOpenPath={canOpenPath} now={now} />
 
     <AdminCard>
       <header><div><h2>Tác vụ định kỳ</h2><p>Mỗi script tự ghi lần chạy gần nhất khi kết thúc.</p></div></header>

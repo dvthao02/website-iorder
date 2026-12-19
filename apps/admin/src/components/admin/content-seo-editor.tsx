@@ -19,6 +19,24 @@ function RobotsChoice({ label, hint, yes, no, value, onChange }: { label: string
   return <AdminFormField hint={hint} id={id} label={label}><select id={id} onChange={event => onChange(event.target.value === "inherit" ? undefined : event.target.value === "yes")} value={value === undefined ? "inherit" : value ? "yes" : "no"}><option value="inherit">Theo cấu hình mặc định</option><option value="yes">{yes}</option><option value="no">{no}</option></select></AdminFormField>;
 }
 
+type SocialShareProps = { description: string; disabled: boolean; set: (patch: Partial<ContentSeo>) => void; title: string; track: (key: string, pending: boolean) => void; value: ContentSeo };
+
+// Ảnh và chữ khi chia sẻ lên mạng xã hội (Facebook/Zalo, riêng Twitter/X không bắt buộc); để trống thì lấy tiêu đề, mô tả SEO.
+function SocialSharePanel({ description, disabled, set, title, track, value }: SocialShareProps) {
+  return <details className="admin-post-editor__panel"><summary><strong>Ảnh và chữ khi chia sẻ lên Facebook, Zalo</strong></summary><div className="admin-post-editor__panel-body">
+    <SeoTextField hint="Để trống thì dùng tiêu đề, mô tả SEO và ảnh bìa hiện có." label="Tiêu đề chia sẻ Facebook/Zalo" value={value.openGraph?.title} maxLength={220} onChange={next => set({ openGraph: { ...value.openGraph, title: next } })} />
+    <SeoTextField label="Mô tả chia sẻ Facebook/Zalo" value={value.openGraph?.description} multiline onChange={next => set({ openGraph: { ...value.openGraph, description: next } })} />
+    <MediaPicker compact disabled={disabled} social label="Ảnh chia sẻ Facebook/Zalo" onChange={imageMediaId => set({ openGraph: { ...value.openGraph, imageMediaId } })} onUploadingChange={pending => track("og", pending)} value={value.openGraph?.imageMediaId ?? null} />
+    <div aria-label="Xem trước chia sẻ" className="admin-content-section"><small className="admin-help">Khi chia sẻ sẽ hiện</small><strong>{value.openGraph?.title || title}</strong><p>{value.openGraph?.description || description}</p></div>
+    <details className="admin-seo__checks"><summary>Đặt riêng cho Twitter/X (không bắt buộc)</summary><div className="grid gap-3 pt-3">
+      <SeoTextField label="Tiêu đề chia sẻ Twitter/X" value={value.twitter?.title} maxLength={220} onChange={next => set({ twitter: { ...value.twitter, title: next } })} />
+      <SeoTextField label="Mô tả chia sẻ Twitter/X" value={value.twitter?.description} multiline onChange={next => set({ twitter: { ...value.twitter, description: next } })} />
+      <label className="admin-field">Kiểu thẻ Twitter/X<select value={value.twitter?.card ?? "summary_large_image"} onChange={event => set({ twitter: { ...value.twitter, card: event.target.value as "summary" | "summary_large_image" } })}><option value="summary_large_image">Ảnh lớn</option><option value="summary">Tóm tắt</option></select></label>
+      <MediaPicker compact disabled={disabled} social label="Ảnh chia sẻ Twitter/X" onChange={imageMediaId => set({ twitter: { ...value.twitter, imageMediaId } })} onUploadingChange={pending => track("twitter", pending)} value={value.twitter?.imageMediaId ?? null} />
+    </div></details>
+  </div></details>;
+}
+
 /** SEO mở rộng độc lập với Rich Text/Page Builder; dùng chung cho pages, posts và offerings. */
 export function ContentSeoEditor({ value, onChange, title, description, disabled = false, onUploadingChange, children }: { value: ContentSeo; onChange: (value: ContentSeo) => void; title: string; description: string; disabled?: boolean; onUploadingChange?: (pending: boolean) => void; /** Ô kỹ thuật riêng của từng loại nội dung, nằm trong "Nâng cao". */ children?: ReactNode }) {
   const uploads = useRef(new Set<string>());
@@ -30,18 +48,7 @@ export function ContentSeoEditor({ value, onChange, title, description, disabled
   const robotsChoice = (key: RobotsKey, label: string, yes: string, no: string, hint?: string) => <RobotsChoice hint={hint} label={label} no={no} onChange={choice => set({ [key]: choice })} value={value[key]} yes={yes} />;
   return <fieldset className="grid min-w-0 gap-4" disabled={disabled}>
     <legend className="sr-only">Thiết lập SEO mở rộng</legend>
-    <details className="admin-post-editor__panel"><summary><strong>Ảnh và chữ khi chia sẻ lên Facebook, Zalo</strong></summary><div className="admin-post-editor__panel-body">
-      <SeoTextField hint="Để trống thì dùng tiêu đề, mô tả SEO và ảnh bìa hiện có." label="Tiêu đề chia sẻ Facebook/Zalo" value={value.openGraph?.title} maxLength={220} onChange={next => set({ openGraph: { ...value.openGraph, title: next } })} />
-      <SeoTextField label="Mô tả chia sẻ Facebook/Zalo" value={value.openGraph?.description} multiline onChange={next => set({ openGraph: { ...value.openGraph, description: next } })} />
-      <MediaPicker compact disabled={disabled} social label="Ảnh chia sẻ Facebook/Zalo" onChange={imageMediaId => set({ openGraph: { ...value.openGraph, imageMediaId } })} onUploadingChange={pending => track("og", pending)} value={value.openGraph?.imageMediaId ?? null} />
-      <div aria-label="Xem trước chia sẻ" className="admin-content-section"><small className="admin-help">Khi chia sẻ sẽ hiện</small><strong>{value.openGraph?.title || title}</strong><p>{value.openGraph?.description || description}</p></div>
-      <details className="admin-seo__checks"><summary>Đặt riêng cho Twitter/X (không bắt buộc)</summary><div className="grid gap-3 pt-3">
-        <SeoTextField label="Tiêu đề chia sẻ Twitter/X" value={value.twitter?.title} maxLength={220} onChange={next => set({ twitter: { ...value.twitter, title: next } })} />
-        <SeoTextField label="Mô tả chia sẻ Twitter/X" value={value.twitter?.description} multiline onChange={next => set({ twitter: { ...value.twitter, description: next } })} />
-        <label className="admin-field">Kiểu thẻ Twitter/X<select value={value.twitter?.card ?? "summary_large_image"} onChange={event => set({ twitter: { ...value.twitter, card: event.target.value as "summary" | "summary_large_image" } })}><option value="summary_large_image">Ảnh lớn</option><option value="summary">Tóm tắt</option></select></label>
-        <MediaPicker compact disabled={disabled} social label="Ảnh chia sẻ Twitter/X" onChange={imageMediaId => set({ twitter: { ...value.twitter, imageMediaId } })} onUploadingChange={pending => track("twitter", pending)} value={value.twitter?.imageMediaId ?? null} />
-      </div></details>
-    </div></details>
+    <SocialSharePanel description={description} disabled={disabled} set={set} title={title} track={track} value={value} />
     <details className="admin-post-editor__panel"><summary><span><strong>Nâng cao</strong><small>Ẩn khỏi Google, sitemap, dữ liệu cấu trúc. Bình thường không cần đổi.</small></span></summary><div className="admin-post-editor__panel-body">
       <div className="admin-form-grid">{robotsChoice("index", "Cho phép xuất hiện trên công cụ tìm kiếm", "Cho phép (index)", "Không cho phép (noindex)", "Trang noindex tự loại khỏi sitemap. Cấu hình ngăn lập chỉ mục của toàn website luôn được ưu tiên.")}{robotsChoice("follow", "Cho phép theo liên kết trong trang", "Cho phép (follow)", "Không cho phép (nofollow)")}{robotsChoice("sitemap", "Đưa vào sitemap XML", "Có", "Không", "Trang noindex tự loại khỏi sitemap dù chọn Có.")}{robotsChoice("breadcrumbs", "Dữ liệu đường dẫn phân cấp", "Có", "Không")}</div>
       {children}

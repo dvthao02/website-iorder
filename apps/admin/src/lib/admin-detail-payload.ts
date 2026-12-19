@@ -1,29 +1,46 @@
 import { z } from "zod";
 
+type StateCheck = { pathname: string; payload: unknown; request: { id?: string; expectedVersion: number }; status: "archived" | "draft"; version: number };
+
+// Equipment POST returns only ID/version; its response does not expose status.
+function equipmentCollectionConfirmed({ payload, request, version }: StateCheck) {
+  const saved = z.object({ id: z.string().uuid(), version: z.literal(version) }).safeParse(payload);
+  return Boolean(request.id && saved.success && saved.data.id === request.id);
+}
+
+function equipmentItemConfirmed({ pathname, payload, status, version }: StateCheck) {
+  const saved = z.object({ id: z.string().uuid(), status: z.literal(status), version: z.literal(version) }).safeParse(payload && typeof payload === "object" ? Reflect.get(payload, "equipment") : undefined);
+  const expectedId = pathname.split("/").at(-1);
+  return Boolean(expectedId && saved.success && saved.data.id === expectedId);
+}
+
+function contentEntityKey(pathname: string) {
+  if (pathname === "/api/v1/admin/pages") return "page";
+  if (pathname.startsWith("/api/v1/admin/posts/")) return "post";
+  return pathname.startsWith("/api/v1/admin/offerings/") ? "offering" : undefined;
+}
+
+function contentConfirmed({ pathname, payload, request, status, version }: StateCheck) {
+  const key = contentEntityKey(pathname);
+  const expectedId = key === "page" ? request.id : pathname.split("/").at(-1);
+  const entity = payload && typeof payload === "object" && key ? Reflect.get(payload, key) : undefined;
+  const saved = z.object({ id: z.string().uuid(), draftVersion: z.literal(version), status: z.literal(status) }).safeParse(entity);
+  return Boolean(expectedId && saved.success && saved.data.id === expectedId);
+}
+
+function stateConfirmed(check: StateCheck) {
+  if (check.pathname === "/api/v1/admin/equipment") return equipmentCollectionConfirmed(check);
+  if (check.pathname.startsWith("/api/v1/admin/equipment/")) return equipmentItemConfirmed(check);
+  return contentConfirmed(check);
+}
+
 export function validateContentStateResponse(payload: unknown, requestUrl: string, body: unknown, action: "archive" | "restore" | "publish"): void {
   const fail = () => { throw new Error("Chưa xác nhận được kết quả cập nhật. Hãy tải lại danh sách để kiểm tra trước khi thử lại."); };
   const request = z.object({ id: z.string().uuid().optional(), expectedVersion: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1) }).safeParse(body);
   if (!request.success) return fail();
   const pathname = new URL(requestUrl, "http://cms.local").pathname;
   const status = action === "archive" ? "archived" : "draft";
-  const version = request.data.expectedVersion + 1;
-  if (pathname === "/api/v1/admin/equipment") {
-    const saved = z.object({ id: z.string().uuid(), version: z.literal(version) }).safeParse(payload);
-    if (!request.data.id || !saved.success || saved.data.id !== request.data.id) return fail();
-    // Equipment POST returns only ID/version; its response does not expose status.
-    return;
-  }
-  if (pathname.startsWith("/api/v1/admin/equipment/")) {
-    const saved = z.object({ id: z.string().uuid(), status: z.literal(status), version: z.literal(version) }).safeParse(payload && typeof payload === "object" ? Reflect.get(payload, "equipment") : undefined);
-    const expectedId = pathname.split("/").at(-1);
-    if (!expectedId || !saved.success || saved.data.id !== expectedId) return fail();
-    return;
-  }
-  const key = pathname === "/api/v1/admin/pages" ? "page" : pathname.startsWith("/api/v1/admin/posts/") ? "post" : pathname.startsWith("/api/v1/admin/offerings/") ? "offering" : undefined;
-  const expectedId = key === "page" ? request.data.id : pathname.split("/").at(-1);
-  const entity = payload && typeof payload === "object" && key ? Reflect.get(payload, key) : undefined;
-  const saved = z.object({ id: z.string().uuid(), draftVersion: z.literal(version), status: z.literal(status) }).safeParse(entity);
-  if (!expectedId || !saved.success || saved.data.id !== expectedId) return fail();
+  if (!stateConfirmed({ pathname, payload, request: request.data, status, version: request.data.expectedVersion + 1 })) fail();
 }
 
 export function parseDeletedEntityId(payload: unknown, requestUrl: string): string {

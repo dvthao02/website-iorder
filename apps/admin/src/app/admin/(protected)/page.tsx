@@ -40,6 +40,81 @@ function offeringManagerHref(type: string) {
   return "/admin/solutions";
 }
 
+type Analytics = Awaited<ReturnType<typeof getAnalyticsOverview>>;
+type Content = Awaited<ReturnType<typeof getDashboardContentSummary>>;
+type Readiness = Awaited<ReturnType<typeof getPublishingReadiness>>;
+type SeoAudit = NonNullable<Awaited<ReturnType<typeof getSeoAudit>>>;
+type RecentItem = Content["recent"][number];
+type ContentRow = { label: string; href: string; stat: Parameters<typeof contentSegments>[0] };
+type DownloadsRow = { label: string; href: string; segments: ReturnType<typeof contentSegments> } | null;
+type QuickAction = { href: string; label: string; icon: typeof FileText };
+
+function recentTypeLabel(item: RecentItem) {
+  if (item.kind === "page") return "Trang";
+  if (item.kind === "post") return postTypeLabels[item.type] ?? "Bài viết";
+  if (item.kind === "offering") return offeringTypeLabels[item.type] ?? "Nội dung catalog";
+  return "Thiết bị";
+}
+
+function recentHref(item: RecentItem) {
+  if (item.kind === "page") return `/admin/pages/${item.id}`;
+  if (item.kind === "post") return `/admin/news/${item.id}`;
+  if (item.kind === "offering") return `${offeringManagerHref(item.type)}/${item.id}`;
+  return `/admin/equipment/${item.id}`;
+}
+
+// Chưa kết nối/lỗi: một dòng báo gọn thay cho 4 ô "—" và khung biểu đồ rỗng chiếm nửa màn hình.
+function analyticsBlock(analytics: Analytics) {
+  if (analytics.connection !== "connected") return <AdminCard className="admin-dashboard__analytics-off"><AnalyticsTrafficPanel overview={analytics} /></AdminCard>;
+  return <>
+    <AnalyticsMetricTiles overview={analytics} />
+    <section aria-label="Dữ liệu truy cập" className="admin-dashboard__analytics-grid">
+      <AdminCard><header><h2>Lượt xem trang</h2><Link href="/admin/analytics">Xem thống kê</Link></header><AnalyticsTrafficPanel overview={analytics} /></AdminCard>
+      <AdminCard><header><h2>Trang xem nhiều nhất</h2></header><TopPagesList days={analytics.periodDays} pages={analytics.topPages.slice(0, 5)} titles={analytics.pageTitles} /></AdminCard>
+    </section>
+  </>;
+}
+
+function activityCharts({ canViewLeads, content, contentRows, days, leadsInRange }: { canViewLeads: boolean; content: Content; contentRows: ContentRow[]; days: number; leadsInRange: number }) {
+  if (!canViewLeads && !contentRows.length) return null;
+  return <section aria-label={`Hoạt động ${days} ngày`} className="admin-dashboard__charts">
+    {canViewLeads ? <AdminCard><header><div><h2>Khách liên hệ</h2><p>{leadsInRange} liên hệ trong {days} ngày gần đây</p></div><Link href="/admin/leads">Xem danh sách</Link></header><DayBars days={content.leadsDaily} emptyText={`Chưa có khách liên hệ nào trong ${days} ngày qua.`} tone="leads" unit="liên hệ" /></AdminCard> : null}
+    {contentRows.length ? <AdminCard><header><div><h2>Nội dung được chỉnh sửa</h2><p>{days} ngày gần đây</p></div></header><DayBars days={content.activity} emptyText={`Chưa có nội dung nào được chỉnh sửa trong ${days} ngày qua.`} tone="edits" unit="lượt chỉnh sửa" /></AdminCard> : null}
+  </section>;
+}
+
+function contentMixCard({ contentRows, contentTotal, downloadsRow, publishedTotal }: { contentRows: ContentRow[]; contentTotal: number; downloadsRow: DownloadsRow; publishedTotal: number }) {
+  if (!contentRows.length && !downloadsRow) return null;
+  return <AdminCard><header><div><h2>Cơ cấu nội dung</h2><p>{contentTotal ? `${publishedTotal}/${contentTotal} mục đã xuất bản` : "Theo trạng thái từng loại"}</p></div><SegmentLegend /></header><div className="admin-stack-list">{contentRows.map((row) => <StackedRow href={row.href} key={row.label} label={row.label} segments={contentSegments(row.stat)} />)}{downloadsRow ? <StackedRow href={downloadsRow.href} label={downloadsRow.label} segments={downloadsRow.segments} /> : null}</div></AdminCard>;
+}
+
+function workItemsCard(workItems: WorkItem[]) {
+  if (!workItems.length) return null;
+  return <AdminCard><header><h2>Cần xử lý</h2></header><div className="admin-dashboard__list">{workItems.map((item) => <Link href={item.href} key={`${item.label}-${item.detail}`} title={item.detail}><i className="admin-status" /><span><strong>{item.label}</strong><small>{item.detail}</small></span></Link>)}</div></AdminCard>;
+}
+
+function quickActionsCard(quickActions: QuickAction[]) {
+  if (!quickActions.length) return null;
+  return <AdminCard><header><h2>Tạo nhanh</h2></header><div className="admin-dashboard__list">{quickActions.map((action, index) => { const Icon = action.icon; return <Link href={action.href} key={action.label}><span aria-hidden="true" className="admin-quick-icon" data-series={(index % 4) + 1}><Icon size={14} /></span><strong>{action.label}</strong></Link>; })}</div></AdminCard>;
+}
+
+function readinessCard(readiness: Readiness) {
+  const readyChecks = readiness.filter((item) => item.status === "ready").length;
+  // Thẻ ghi "13/14 mục đạt" thì mục chưa đạt phải hiện trước, không bị 4 mục đạt đầu danh sách che mất (sort ổn định: giữ thứ tự gốc trong từng nhóm).
+  const readinessPreview = [...readiness].sort((a, b) => Number(a.status === "ready") - Number(b.status === "ready")).slice(0, 4);
+  return <AdminCard><header><div><h2>Sẵn sàng xuất bản</h2><p>{readyChecks}/{readiness.length} mục đạt</p></div><Link href="/admin/seo/publish-check">Chi tiết</Link></header><div className="admin-dashboard__list">{readinessPreview.map((item) => <Link href={item.href} key={item.id} title={item.detail}><i className={item.status === "ready" ? "admin-status admin-status--ready" : "admin-status"} /><span><strong>{item.label}</strong><small>{item.detail}</small></span></Link>)}</div></AdminCard>;
+}
+
+function seoCard(seoAudit: SeoAudit | null) {
+  if (!seoAudit) return null;
+  const seoScore = seoAverageScore(seoAudit);
+  return <AdminCard>
+    <header><div><h2>Việc SEO nên làm</h2><p>{seoScore !== null ? `Điểm trung bình ${seoScore}/100 · ` : ""}{seoAudit.rows.length ? `${seoAudit.rows.length}/${seoAudit.checked} nội dung cần xem lại` : `${seoAudit.checked} nội dung đều ổn`}</p></div><Link href="/admin/seo/publish-check">Chi tiết</Link></header>
+    {seoAudit.rows.length ? <div className="admin-dashboard__list">{seoAudit.rows.slice(0, 5).map((row) => <Link href={seoEditorHref(row)} key={`${row.kind}-${row.id}`} title={row.issues.map((issue) => issue.message).join(" ")}><i className="admin-status" /><span><strong>{row.label}</strong><small>{seoIssueLabels[row.issues[0].code]}{row.issues.length > 1 ? ` và ${row.issues.length - 1} việc khác` : ""}</small></span></Link>)}</div> : <p className="admin-dashboard__empty">SEO các nội dung đang hiển thị đều ổn.</p>}
+  </AdminCard>;
+}
+
+
 export default async function AdministratorHomePage({ searchParams }: { searchParams: Promise<{ range?: string | string[] }> }) {
   const { range } = await searchParams;
   // Khoảng thời gian của bộ lọc thống kê (7 / 30 / 90 ngày) áp cho ô chỉ số, biểu đồ và số liệu truy cập.
@@ -62,7 +137,6 @@ export default async function AdministratorHomePage({ searchParams }: { searchPa
   const downloadsRow = can("support_downloads.view") ? { label: "Tệp cài đặt", href: "/admin/resources", segments: contentSegments({ total: content.downloads.total, published: content.downloads.enabled, pending: 0, scheduled: 0 }) } : null;
   const publishedTotal = contentRows.reduce((sum, row) => sum + row.stat.published, 0);
   const contentTotal = contentRows.reduce((sum, row) => sum + row.stat.total, 0);
-  const seoScore = seoAudit ? seoAverageScore(seoAudit) : null;
   const canViewLeads = can("leads.view");
   // Khách chưa được liên hệ, chờ lâu nhất xếp trước. Lỗi tải chỉ làm riêng khung này báo lỗi.
   const waitingLeads = canViewLeads ? await getLeadsPage(leadListQuerySchema.parse({ status: "new", sort: "createdAt", dir: "asc", pageSize: 5 })).catch(() => null) : null;
@@ -73,11 +147,7 @@ export default async function AdministratorHomePage({ searchParams }: { searchPa
     { href: "/admin/products/new", label: "Thêm phần mềm", icon: PackagePlus, permission: "offerings.create" },
     { href: "/admin/media", label: "Tải lên media", icon: Image, permission: "media.create" },
   ] satisfies Array<{ permission: CmsPermissionCode } & Record<string, unknown>>).filter((item) => can(item.permission));
-  const contentForRecent: DashboardContent[] = content.recent.map((item) => ({
-    ...item,
-    type: item.kind === "page" ? "Trang" : item.kind === "post" ? postTypeLabels[item.type] ?? "Bài viết" : item.kind === "offering" ? offeringTypeLabels[item.type] ?? "Nội dung catalog" : "Thiết bị",
-    href: item.kind === "page" ? `/admin/pages/${item.id}` : item.kind === "post" ? `/admin/news/${item.id}` : item.kind === "offering" ? `${offeringManagerHref(item.type)}/${item.id}` : `/admin/equipment/${item.id}`,
-  }));
+  const contentForRecent: DashboardContent[] = content.recent.map((item) => ({ ...item, type: recentTypeLabel(item), href: recentHref(item) }));
   const workItems = [
     ...contentWarnings("Trang nội dung", "/admin/pages", content.pages),
     ...contentWarnings("Tin tức", "/admin/news", content.posts),
@@ -85,9 +155,6 @@ export default async function AdministratorHomePage({ searchParams }: { searchPa
     ...contentWarnings("Giải pháp", "/admin/products?type=solution", content.offerings.solutions),
     ...contentWarnings("Thiết bị", "/admin/equipment", content.equipment),
   ].slice(0, 6);
-  const readyChecks = readiness.filter((item) => item.status === "ready").length;
-  // Thẻ ghi "13/14 mục đạt" thì mục chưa đạt phải hiện trước, không bị 4 mục đạt đầu danh sách che mất (sort ổn định: giữ thứ tự gốc trong từng nhóm).
-  const readinessPreview = [...readiness].sort((a, b) => Number(a.status === "ready") - Number(b.status === "ready")).slice(0, 4);
   const canViewAnalytics = can("dashboard.view");
 
   return <AdminPage>
@@ -100,29 +167,16 @@ export default async function AdministratorHomePage({ searchParams }: { searchPa
       <div className="admin-dashboard__primary">
         {canViewLeads ? <DashboardCallList leads={waitingLeads?.items ?? null} total={waitingLeads?.total ?? 0} /> : null}
         {/* Người không có quyền xem thống kê không thấy khối này (trước đây hiện nhầm "chưa kết nối"). */}
-        {/* Chưa kết nối/lỗi: một dòng báo gọn thay cho 4 ô "—" và khung biểu đồ rỗng chiếm nửa màn hình. */}
-        {canViewAnalytics ? analytics.connection === "connected" ? <>
-          <AnalyticsMetricTiles overview={analytics} />
-          <section aria-label="Dữ liệu truy cập" className="admin-dashboard__analytics-grid">
-            <AdminCard><header><h2>Lượt xem trang</h2><Link href="/admin/analytics">Xem thống kê</Link></header><AnalyticsTrafficPanel overview={analytics} /></AdminCard>
-            <AdminCard><header><h2>Trang xem nhiều nhất</h2></header><TopPagesList days={analytics.periodDays} pages={analytics.topPages.slice(0, 5)} titles={analytics.pageTitles} /></AdminCard>
-          </section>
-        </> : <AdminCard className="admin-dashboard__analytics-off"><AnalyticsTrafficPanel overview={analytics} /></AdminCard> : null}
-        {canViewLeads || contentRows.length ? <section aria-label={`Hoạt động ${days} ngày`} className="admin-dashboard__charts">
-          {canViewLeads ? <AdminCard><header><div><h2>Khách liên hệ</h2><p>{leadsInRange} liên hệ trong {days} ngày gần đây</p></div><Link href="/admin/leads">Xem danh sách</Link></header><DayBars days={content.leadsDaily} emptyText={`Chưa có khách liên hệ nào trong ${days} ngày qua.`} tone="leads" unit="liên hệ" /></AdminCard> : null}
-          {contentRows.length ? <AdminCard><header><div><h2>Nội dung được chỉnh sửa</h2><p>{days} ngày gần đây</p></div></header><DayBars days={content.activity} emptyText={`Chưa có nội dung nào được chỉnh sửa trong ${days} ngày qua.`} tone="edits" unit="lượt chỉnh sửa" /></AdminCard> : null}
-        </section> : null}
-        {contentRows.length || downloadsRow ? <AdminCard><header><div><h2>Cơ cấu nội dung</h2><p>{contentTotal ? `${publishedTotal}/${contentTotal} mục đã xuất bản` : "Theo trạng thái từng loại"}</p></div><SegmentLegend /></header><div className="admin-stack-list">{contentRows.map((row) => <StackedRow href={row.href} key={row.label} label={row.label} segments={contentSegments(row.stat)} />)}{downloadsRow ? <StackedRow href={downloadsRow.href} label={downloadsRow.label} segments={downloadsRow.segments} /> : null}</div></AdminCard> : null}
+        {canViewAnalytics ? analyticsBlock(analytics) : null}
+        {activityCharts({ canViewLeads, content, contentRows, days, leadsInRange })}
+        {contentMixCard({ contentRows, contentTotal, downloadsRow, publishedTotal })}
         <AdminCard className="admin-dashboard__recent"><header><h2>Cập nhật gần đây</h2></header><DashboardRecentTable items={contentForRecent} /></AdminCard>
       </div>
       <aside className="admin-dashboard__aside">
-        {workItems.length ? <AdminCard><header><h2>Cần xử lý</h2></header><div className="admin-dashboard__list">{workItems.map((item) => <Link href={item.href} key={`${item.label}-${item.detail}`} title={item.detail}><i className="admin-status" /><span><strong>{item.label}</strong><small>{item.detail}</small></span></Link>)}</div></AdminCard> : null}
-        {quickActions.length ? <AdminCard><header><h2>Tạo nhanh</h2></header><div className="admin-dashboard__list">{quickActions.map((action, index) => { const Icon = action.icon; return <Link href={action.href} key={action.label}><span aria-hidden="true" className="admin-quick-icon" data-series={(index % 4) + 1}><Icon size={14} /></span><strong>{action.label}</strong></Link>; })}</div></AdminCard> : null}
-        <AdminCard><header><div><h2>Sẵn sàng xuất bản</h2><p>{readyChecks}/{readiness.length} mục đạt</p></div><Link href="/admin/seo/publish-check">Chi tiết</Link></header><div className="admin-dashboard__list">{readinessPreview.map((item) => <Link href={item.href} key={item.id} title={item.detail}><i className={item.status === "ready" ? "admin-status admin-status--ready" : "admin-status"} /><span><strong>{item.label}</strong><small>{item.detail}</small></span></Link>)}</div></AdminCard>
-        {seoAudit ? <AdminCard>
-          <header><div><h2>Việc SEO nên làm</h2><p>{seoScore !== null ? `Điểm trung bình ${seoScore}/100 · ` : ""}{seoAudit.rows.length ? `${seoAudit.rows.length}/${seoAudit.checked} nội dung cần xem lại` : `${seoAudit.checked} nội dung đều ổn`}</p></div><Link href="/admin/seo/publish-check">Chi tiết</Link></header>
-          {seoAudit.rows.length ? <div className="admin-dashboard__list">{seoAudit.rows.slice(0, 5).map((row) => <Link href={seoEditorHref(row)} key={`${row.kind}-${row.id}`} title={row.issues.map((issue) => issue.message).join(" ")}><i className="admin-status" /><span><strong>{row.label}</strong><small>{seoIssueLabels[row.issues[0].code]}{row.issues.length > 1 ? ` và ${row.issues.length - 1} việc khác` : ""}</small></span></Link>)}</div> : <p className="admin-dashboard__empty">SEO các nội dung đang hiển thị đều ổn.</p>}
-        </AdminCard> : null}
+        {workItemsCard(workItems)}
+        {quickActionsCard(quickActions)}
+        {readinessCard(readiness)}
+        {seoCard(seoAudit)}
         {/* Số liệu từ Google Search Console: tải sau khi trang mở (lần đầu phải hỏi Google); chưa nối thì thẻ nói rõ, không có quyền xem cài đặt thì không hiện. */}
         {can("settings.view") ? <SearchConsoleCard /> : null}
         {backup ? <BackupStatusCard detailsHref="/admin/backup" status={backup} /> : null}

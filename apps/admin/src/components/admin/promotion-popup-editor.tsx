@@ -63,6 +63,47 @@ function PromoLayoutChoice({ badge, checked, detail, label, layout, onChange }: 
   </label>;
 }
 
+type PromoEditor = ReturnType<typeof usePopupSettingEditor<PromotionPopupSettings>>;
+
+function imageHintOf(layout: PromoLayout) {
+  return layout === "image" ? "Chọn ảnh quảng cáo hoàn chỉnh có sẵn chữ. Ảnh giữ nguyên tỉ lệ." : layout === "split" ? "Bắt buộc có ảnh. Ưu tiên ảnh dọc hoặc vuông, chủ thể nằm giữa." : "Ưu tiên ảnh ngang 16:9. Có thể bỏ trống nếu chỉ muốn hiển thị chữ.";
+}
+
+function editorStatus(uploading: boolean, busy: boolean, isDirty: boolean) {
+  return uploading ? "Đang tải ảnh lên…" : busy ? "Đang lưu…" : isDirty ? "Có thay đổi chưa lưu." : "Đã lưu.";
+}
+
+function PromoContentPanel({ form, hidden, locked, onUploadingChange, update, validation }: { form: PromotionPopupSettings; hidden: boolean; locked: boolean; onUploadingChange: (uploading: boolean) => void; update: PromoEditor["update"]; validation: PromoEditor["validation"] }) {
+  const bannerOnly = form.layout === "image";
+  const usesImage = form.layout === "card" || form.layout === "image" || form.layout === "split";
+  const imageHint = imageHintOf(form.layout);
+  const layoutDescription = layoutChoices.find((choice) => choice.layout === form.layout)?.description;
+  return <div className="admin-consult-form__panel" hidden={hidden} role="tabpanel">
+    <fieldset {...validation.props("layout")} className="admin-consult-popup__choice-field">
+      <legend>Mẫu hiển thị</legend>
+      <div className="admin-consult-popup__layout-choices">
+        {layoutChoices.map((choice) => <PromoLayoutChoice {...choice} checked={form.layout === choice.layout} key={choice.layout} onChange={() => update("layout", choice.layout)} />)}
+      </div>
+      <p className="admin-help">{layoutDescription}</p>
+      {validation.message("layout")}
+    </fieldset>
+    {usesImage ? <div className="admin-field" {...validation.props("mediaId")} tabIndex={-1}><MediaPicker disabled={locked} hint={imageHint} label="Ảnh quảng cáo" onChange={(mediaId) => update("mediaId", mediaId)} onUploadingChange={onUploadingChange} preview value={form.mediaId} />{validation.message("mediaId")}</div> : null}
+    <AdminFormField error={validation.message("title")} hint={bannerOnly ? "Dùng làm mô tả cho trình đọc màn hình, không chèn lên ảnh." : undefined} id={validation.props("title").id} label={bannerOnly ? "Mô tả nội dung ảnh" : "Tiêu đề quảng cáo"} wide><input {...validation.props("title")} className="block w-full" maxLength={120} onChange={(event) => update("title", event.target.value)} value={form.title} /></AdminFormField>
+    {bannerOnly ? null : <AdminFormField error={validation.message("description")} id={validation.props("description").id} label="Mô tả" wide><textarea {...validation.props("description")} className="block w-full" maxLength={400} onChange={(event) => update("description", event.target.value || null)} rows={3} value={form.description ?? ""} /></AdminFormField>}
+    {bannerOnly ? null : <AdminFormField error={validation.message("actionLabel")} id={validation.props("actionLabel").id} label="Chữ trên nút" wide><input {...validation.props("actionLabel")} className="block w-full" maxLength={60} onChange={(event) => update("actionLabel", event.target.value || null)} placeholder="Xem chi tiết" value={form.actionLabel ?? ""} /></AdminFormField>}
+    <AdminFormField error={validation.message("actionUrl")} hint="Dùng /contact cho trang trong website hoặc dán liên kết https:// của Zalo, Facebook…" id={validation.props("actionUrl").id} label="Mở liên kết" wide><input {...validation.props("actionUrl")} className="block w-full" maxLength={1000} onChange={(event) => update("actionUrl", event.target.value || null)} placeholder="/contact hoặc https://…" value={form.actionUrl ?? ""} /></AdminFormField>
+  </div>;
+}
+
+function PromoEditorActions({ busy, isDirty, onRevert, uploading }: { busy: boolean; isDirty: boolean; onRevert: () => void; uploading: boolean }) {
+  const status = editorStatus(uploading, busy, isDirty);
+  return <AdminEditorActions>
+    <p className={isDirty ? "admin-help admin-text-warning" : "admin-help"} role="status">{status}</p>
+    {isDirty ? <AdminButton disabled={busy || uploading} onClick={onRevert} variant="secondary">Bỏ thay đổi</AdminButton> : null}
+    <AdminButton disabled={busy || uploading || !isDirty} permission="settings.update" type="submit">{busy ? "Đang lưu…" : "Lưu thay đổi"}</AdminButton>
+  </AdminEditorActions>;
+}
+
 export function PromotionPopupEditor({ initial, initialVersion, formEnabled }: { initial: PromotionPopupSettings | null; initialVersion: number; formEnabled: boolean }) {
   const [uploading, setUploading] = useState(false);
   const { value: form, saved, update, busy, locked, canUpdate, isDirty, save, discard, validation } = usePopupSettingEditor<PromotionPopupSettings>({
@@ -82,10 +123,6 @@ export function PromotionPopupEditor({ initial, initialVersion, formEnabled }: {
   const { confirm } = useAdminConfirm();
   useNavigationGuard(isDirty && !busy && !uploading);
 
-  const bannerOnly = form.layout === "image";
-  const usesImage = form.layout === "card" || form.layout === "image" || form.layout === "split";
-  const imageHint = form.layout === "image" ? "Chọn ảnh quảng cáo hoàn chỉnh có sẵn chữ. Ảnh giữ nguyên tỉ lệ." : form.layout === "split" ? "Bắt buộc có ảnh. Ưu tiên ảnh dọc hoặc vuông, chủ thể nằm giữa." : "Ưu tiên ảnh ngang 16:9. Có thể bỏ trống nếu chỉ muốn hiển thị chữ.";
-  const layoutDescription = layoutChoices.find((choice) => choice.layout === form.layout)?.description;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     // Ô sai có thể nằm ở tab đang ẩn: mở tab đó trước để người dùng thấy lời nhắc.
@@ -104,7 +141,6 @@ export function PromotionPopupEditor({ initial, initialVersion, formEnabled }: {
     if (await confirm({ title: "Bỏ thay đổi chưa lưu?", message: "Quảng cáo sẽ trở về như bản đang dùng trên website.", confirmLabel: "Bỏ thay đổi", cancelLabel: "Tiếp tục sửa", tone: "danger" })) discard();
   }
 
-  const status = uploading ? "Đang tải ảnh lên…" : busy ? "Đang lưu…" : isDirty ? "Có thay đổi chưa lưu." : "Đã lưu.";
 
   return <div className="admin-consult-popup admin-consult-form" data-testid="promotion-popup-editor">
     {!canUpdate ? <AdminNotice tone="info">Bạn chỉ có quyền xem cấu hình. Cần quyền sửa cài đặt để thay đổi.</AdminNotice> : null}
@@ -116,21 +152,7 @@ export function PromotionPopupEditor({ initial, initialVersion, formEnabled }: {
           <AdminFilterTabs ariaLabel="Nhóm cấu hình quảng cáo" items={tabs} onValueChange={setTab} value={tab} />
           <fieldset className="admin-consult-form__fields" disabled={locked}>
             <legend className="sr-only">Thiết lập quảng cáo</legend>
-            <div className="admin-consult-form__panel" hidden={tab !== "content"} role="tabpanel">
-              <fieldset {...validation.props("layout")} className="admin-consult-popup__choice-field">
-                <legend>Mẫu hiển thị</legend>
-                <div className="admin-consult-popup__layout-choices">
-                  {layoutChoices.map((choice) => <PromoLayoutChoice {...choice} checked={form.layout === choice.layout} key={choice.layout} onChange={() => update("layout", choice.layout)} />)}
-                </div>
-                <p className="admin-help">{layoutDescription}</p>
-                {validation.message("layout")}
-              </fieldset>
-              {usesImage ? <div className="admin-field" {...validation.props("mediaId")} tabIndex={-1}><MediaPicker disabled={locked} hint={imageHint} label="Ảnh quảng cáo" onChange={(mediaId) => update("mediaId", mediaId)} onUploadingChange={setUploading} preview value={form.mediaId} />{validation.message("mediaId")}</div> : null}
-              <AdminFormField error={validation.message("title")} hint={bannerOnly ? "Dùng làm mô tả cho trình đọc màn hình, không chèn lên ảnh." : undefined} id={validation.props("title").id} label={bannerOnly ? "Mô tả nội dung ảnh" : "Tiêu đề quảng cáo"} wide><input {...validation.props("title")} className="block w-full" maxLength={120} onChange={(event) => update("title", event.target.value)} value={form.title} /></AdminFormField>
-              {bannerOnly ? null : <AdminFormField error={validation.message("description")} id={validation.props("description").id} label="Mô tả" wide><textarea {...validation.props("description")} className="block w-full" maxLength={400} onChange={(event) => update("description", event.target.value || null)} rows={3} value={form.description ?? ""} /></AdminFormField>}
-              {bannerOnly ? null : <AdminFormField error={validation.message("actionLabel")} id={validation.props("actionLabel").id} label="Chữ trên nút" wide><input {...validation.props("actionLabel")} className="block w-full" maxLength={60} onChange={(event) => update("actionLabel", event.target.value || null)} placeholder="Xem chi tiết" value={form.actionLabel ?? ""} /></AdminFormField>}
-              <AdminFormField error={validation.message("actionUrl")} hint="Dùng /contact cho trang trong website hoặc dán liên kết https:// của Zalo, Facebook…" id={validation.props("actionUrl").id} label="Mở liên kết" wide><input {...validation.props("actionUrl")} className="block w-full" maxLength={1000} onChange={(event) => update("actionUrl", event.target.value || null)} placeholder="/contact hoặc https://…" value={form.actionUrl ?? ""} /></AdminFormField>
-            </div>
+            <PromoContentPanel form={form} hidden={tab !== "content"} locked={locked} onUploadingChange={setUploading} update={update} validation={validation} />
             <div className="admin-consult-form__panel" hidden={tab !== "display"} role="tabpanel">
               <PopupDisplayFields name="promotion" onChange={update} validation={validation} value={form} />
               <PopupSiblingNote siblingEnabled={formEnabled} siblingHref="/admin/consult-popup" siblingLabel="Biểu mẫu tư vấn" thisEnabled={saved.enabled} />
@@ -146,11 +168,7 @@ export function PromotionPopupEditor({ initial, initialVersion, formEnabled }: {
         {form.enabled ? null : <p className="admin-help">Quảng cáo đang tắt nên khách chưa thấy.</p>}
         <PromotionPreview device={device} value={form} />
       </aside>
-      <AdminEditorActions>
-        <p className={isDirty ? "admin-help admin-text-warning" : "admin-help"} role="status">{status}</p>
-        {isDirty ? <AdminButton disabled={busy || uploading} onClick={() => void revert()} variant="secondary">Bỏ thay đổi</AdminButton> : null}
-        <AdminButton disabled={busy || uploading || !isDirty} permission="settings.update" type="submit">{busy ? "Đang lưu…" : "Lưu thay đổi"}</AdminButton>
-      </AdminEditorActions>
+      <PromoEditorActions busy={busy} isDirty={isDirty} onRevert={() => void revert()} uploading={uploading} />
     </form>
   </div>;
 }

@@ -29,18 +29,43 @@ type LeadDetailPanelProps = {
 
 const deniedUpdate = "Cần quyền cập nhật liên hệ.";
 
+// "Khách cần gì" tóm trong một dòng: nhu cầu, mô hình kinh doanh, số chi nhánh (mục nào trống thì bỏ).
+function leadAbout(lead: Lead) {
+  return [lead.need, lead.businessModel, lead.branches ? `Số chi nhánh: ${lead.branches}` : null].filter(Boolean).join(" · ");
+}
+
+// Dòng lịch sử ở chân khung: lúc gửi, lúc giao việc, lúc xử lý và người xử lý.
+function leadHistory(lead: Lead) {
+  return [
+    `Gửi lúc ${dateTimeFormatter.format(new Date(lead.createdAt))}`,
+    lead.assignedAt ? `Giao việc lúc ${dateTimeFormatter.format(new Date(lead.assignedAt))}` : null,
+    lead.handledAt ? `Xử lý lúc ${dateTimeFormatter.format(new Date(lead.handledAt))}${lead.handledByName ? ` bởi ${lead.handledByName}` : ""}` : null,
+  ].filter(Boolean);
+}
+
+// Khách cần gì: nhu cầu, thiết bị khách hỏi (kèm giá lúc gửi) và lời nhắn; không có gì thì ghi rõ khách chỉ để lại liên lạc.
+function LeadNeedSection({ about, lead }: { about: string; lead: Lead }) {
+  return <section>
+    <h3>Khách cần gì</h3>
+    {about ? <p>{about}</p> : null}
+    {lead.context ? <p className="grid gap-1">
+      <a className="admin-link font-semibold" href={`/admin/equipment/${lead.context.equipmentId}`}>{lead.context.name}</a>
+      <span className="admin-text-muted">{[lead.context.modelCode ? `Mã / quy cách: ${lead.context.modelCode}` : null, lead.context.brand, lead.context.groupName].filter(Boolean).join(" · ")}</span>
+      <span><AdminStatusBadge tone={availabilityTone[lead.context.availability]}>{equipmentAvailabilityLabels[lead.context.availability]}</AdminStatusBadge> · {priceFormatter.format(lead.context.priceVnd)} <span className="admin-text-muted">(lúc {dateTimeFormatter.format(new Date(lead.context.capturedAt))}, có thể khác hiện tại)</span></span>
+    </p> : null}
+    {lead.message ? <p className="admin-lead-detail__message">{lead.message}</p> : null}
+    {about || lead.context || lead.message ? null : <p className="admin-text-muted">Khách chỉ để lại thông tin liên lạc.</p>}
+  </section>;
+}
+
 // Khung chi tiết một liên hệ, xếp theo đúng thứ tự một cuộc gọi: đầu khung là trạng thái và người phụ trách, rồi số để gọi,
 // khách cần gì, ghi lại kết quả. Mục nào khách không điền thì không hiện.
 // Cha đặt `key` theo mã liên hệ nên mở liên hệ khác thì biểu mẫu sửa tự đóng.
 export function LeadDetailPanel({ lead, assignees, userId, myName, canUpdate, busy, onUpdate, onShowSamePhone, noteDraft, onNoteDraft }: LeadDetailPanelProps) {
   const [editing, setEditing] = useState(false);
   const phone = phoneLinks(lead.phone);
-  const about = [lead.need, lead.businessModel, lead.branches ? `Số chi nhánh: ${lead.branches}` : null].filter(Boolean).join(" · ");
-  const history = [
-    `Gửi lúc ${dateTimeFormatter.format(new Date(lead.createdAt))}`,
-    lead.assignedAt ? `Giao việc lúc ${dateTimeFormatter.format(new Date(lead.assignedAt))}` : null,
-    lead.handledAt ? `Xử lý lúc ${dateTimeFormatter.format(new Date(lead.handledAt))}${lead.handledByName ? ` bởi ${lead.handledByName}` : ""}` : null,
-  ].filter(Boolean);
+  const about = leadAbout(lead);
+  const history = leadHistory(lead);
   return <>
     <header className="admin-list-manager__panel-header">
       <h2>{lead.name}</h2>
@@ -63,17 +88,7 @@ export function LeadDetailPanel({ lead, assignees, userId, myName, canUpdate, bu
         </>}
         {lead.sameCustomerCount > 1 ? <p className="admin-text-muted">Số này đã gửi {lead.sameCustomerCount} liên hệ. <button className="admin-link" onClick={onShowSamePhone} type="button">Xem tất cả</button> để chọn và gộp liên hệ trùng.</p> : null}
       </section>
-      <section>
-        <h3>Khách cần gì</h3>
-        {about ? <p>{about}</p> : null}
-        {lead.context ? <p className="grid gap-1">
-          <a className="admin-link font-semibold" href={`/admin/equipment/${lead.context.equipmentId}`}>{lead.context.name}</a>
-          <span className="admin-text-muted">{[lead.context.modelCode ? `Mã / quy cách: ${lead.context.modelCode}` : null, lead.context.brand, lead.context.groupName].filter(Boolean).join(" · ")}</span>
-          <span><AdminStatusBadge tone={availabilityTone[lead.context.availability]}>{equipmentAvailabilityLabels[lead.context.availability]}</AdminStatusBadge> · {priceFormatter.format(lead.context.priceVnd)} <span className="admin-text-muted">(lúc {dateTimeFormatter.format(new Date(lead.context.capturedAt))}, có thể khác hiện tại)</span></span>
-        </p> : null}
-        {lead.message ? <p className="admin-lead-detail__message">{lead.message}</p> : null}
-        {about || lead.context || lead.message ? null : <p className="admin-text-muted">Khách chỉ để lại thông tin liên lạc.</p>}
-      </section>
+      <LeadNeedSection about={about} lead={lead} />
       <section>
         <h3>Ghi chú nội bộ</h3>
         <LeadNoteEditor canUpdate={canUpdate} draft={noteDraft} lead={lead} onDraftChange={onNoteDraft} onSave={(note) => void onUpdate({ internalNote: note })} saving={busy} />

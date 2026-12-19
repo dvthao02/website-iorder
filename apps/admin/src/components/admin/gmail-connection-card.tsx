@@ -35,6 +35,86 @@ async function loadStatus(): Promise<{ status: GmailStatus } | { error: string }
   }
 }
 
+type GmailConnection = GmailStatus["connection"];
+
+// Công tắc chỉ "bật" khi thật sự gửi được: cài đặt bật mà chưa kết nối (hoặc cần kết nối lại) thì hiện tắt, kèm lời giải thích; kết nối xong sẽ gửi lại.
+function switchDescriptionOf(status: GmailStatus, connected: boolean) {
+  const { enabled, cc } = status.settings;
+  if (!connected) return enabled ? "Đang tạm dừng vì chưa kết nối Gmail. Kết nối xong sẽ tự gửi lại." : "Kết nối Gmail ở trên rồi bật công tắc này.";
+  if (!enabled) return "Liên hệ mới vẫn lưu trong CMS nhưng không gửi thư.";
+  return `Mỗi liên hệ mới gửi từ ${status.connection?.email ?? ""} tới chính nó${cc.length ? `, CC ${cc.length} địa chỉ` : ""}.`;
+}
+
+function ConnectionBadge({ connection }: { connection: GmailConnection }) {
+  if (!connection) return <AdminStatusBadge tone="neutral">Chưa kết nối</AdminStatusBadge>;
+  return connection.status === "connected" ? <AdminStatusBadge tone="success">Đã kết nối</AdminStatusBadge> : <AdminStatusBadge tone="warning">Cần kết nối lại</AdminStatusBadge>;
+}
+
+function connectionSummary(connection: NonNullable<GmailConnection>) {
+  return `Kết nối lúc ${dateTime.format(new Date(connection.connectedAt))}${connection.lastSentAt ? ` · thư gần nhất ${dateTime.format(new Date(connection.lastSentAt))}` : " · chưa gửi thư nào"}`;
+}
+
+// Đã nối thì đầu thẻ là chính hộp thư đang gửi (tên trang đã nói đây là Gmail báo liên hệ).
+function GmailHeader({ connection }: { connection: GmailConnection }) {
+  return <header>
+    <div>
+      <h2>{connection ? connection.email : "Chưa kết nối Gmail"}</h2>
+      <p>{connection ? connectionSummary(connection) : "Khi khách gửi liên hệ từ website, CMS gửi thư báo từ chính Gmail của bạn. Chỉ xin quyền gửi thư, không đọc được hộp thư."}</p>
+    </div>
+    <ConnectionBadge connection={connection} />
+  </header>;
+}
+
+function ClientNotice({ status }: { status: GmailStatus }) {
+  if (status.masterKey !== "ok") return <AdminNotice tone="warning">CMS chưa có khóa chủ hợp lệ nên chưa đọc được Client ID và Client secret đã nhập (hoặc chưa lưu được giá trị mới). Bấm <strong>Tạo khóa chủ</strong> ở khung “Mã khách Google (Client ID)” bên dưới, rồi nhập lại hai giá trị đó ở cùng khung.</AdminNotice>;
+  return !status.clientConfigured ? <AdminNotice tone="warning">Chưa có Client ID và Client secret. Điền ở khung “Mã khách Google (Client ID)” bên dưới (bấm Cấu hình), rồi bấm Kết nối Gmail.</AdminNotice> : null;
+}
+
+function LastError({ connection }: { connection: GmailConnection }) {
+  if (!connection?.lastError) return null;
+  return <small className="admin-text-warning">Lần gửi lỗi gần nhất{connection.lastErrorAt ? ` (${dateTime.format(new Date(connection.lastErrorAt))})` : ""}: {connection.lastError}</small>;
+}
+
+function promptButtonText(busy: boolean, prompt: Exclude<Prompt, null>) {
+  if (busy) return "Đang xử lý…";
+  return prompt === "connect" ? "Tiếp tục sang Google" : "Ngắt kết nối";
+}
+
+function PromptForm({ busy, onCancel, onSubmit, password, prompt, setPassword }: { busy: boolean; onCancel: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void; password: string; prompt: Exclude<Prompt, null>; setPassword: (value: string) => void }) {
+  return <form className="admin-status-stack admin-integration-form" noValidate onSubmit={onSubmit}>
+    <AdminFormField hint="Mật khẩu đăng nhập CMS của chính bạn, để xác nhận đây đúng là bạn." id="gmail-password" label="Mật khẩu của bạn">
+      <AdminPasswordInput autoComplete="current-password" disabled={busy} id="gmail-password" onChange={(event) => setPassword(event.target.value)} value={password} />
+    </AdminFormField>
+    <div className="admin-status-tags">
+      <AdminButton disabled={busy} type="submit" variant={prompt === "disconnect" ? "danger" : "primary"}>{promptButtonText(busy, prompt)}</AdminButton>
+      <AdminButton disabled={busy} onClick={onCancel} variant="secondary">Hủy</AdminButton>
+    </div>
+  </form>;
+}
+
+function ConnectionButtons({ busy, clientConfigured, connection, onDisconnect, onConnect, onTest }: { busy: boolean; clientConfigured: boolean; connection: GmailConnection; onConnect: () => void; onDisconnect: () => void; onTest: () => void }) {
+  return <div className="admin-status-tags">
+    <AdminButton disabled={busy || !clientConfigured} leadingIcon={<Plug aria-hidden="true" />} onClick={onConnect} variant={connection?.status === "connected" ? "secondary" : "primary"}>{connection ? "Kết nối lại" : "Kết nối Gmail"}</AdminButton>
+    {connection ? <AdminButton disabled={busy || connection.status !== "connected"} leadingIcon={<Send aria-hidden="true" />} onClick={onTest} variant="secondary">Gửi thư thử</AdminButton> : null}
+    {connection ? <AdminButton disabled={busy} leadingIcon={<Unplug aria-hidden="true" />} onClick={onDisconnect} variant="danger">Ngắt kết nối</AdminButton> : null}
+  </div>;
+}
+
+type CcEditorProps = { busy: boolean; cc: string[]; ccInput: string; dirty: boolean; email: string; onAdd: () => void; onSave: () => void; setCc: (cc: string[]) => void; setCcInput: (value: string) => void };
+
+function CcEditor({ busy, cc, ccInput, dirty, email, onAdd, onSave, setCc, setCcInput }: CcEditorProps) {
+  return <div className="admin-status-stack">
+    <AdminFormField hint={`Các địa chỉ này nhận bản sao (CC) của mỗi thư báo, tối đa ${maxGmailCc} địa chỉ. Thư gửi từ ${email} tới chính nó nên hộp thư này luôn nhận.`} id="gmail-cc" label="Gửi bản sao (CC) tới">
+      <div className="admin-status-tags">
+        <input autoComplete="off" className="admin-input" disabled={busy} id="gmail-cc" inputMode="email" onChange={(event) => setCcInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); onAdd(); } }} placeholder="ten@gmail.com" type="email" value={ccInput} />
+        <AdminButton disabled={busy || !ccInput.trim()} onClick={onAdd} variant="secondary">Thêm</AdminButton>
+      </div>
+    </AdminFormField>
+    {cc.length ? <ul className="admin-integration-rows">{cc.map((address) => <li key={address}><div><strong>{address}</strong></div><AdminButton disabled={busy} onClick={() => setCc(cc.filter((item) => item !== address))} size="sm" variant="ghost">Gỡ</AdminButton></li>)}</ul> : <small className="admin-status-note">Chưa có địa chỉ CC nào.</small>}
+    <div className="admin-status-tags"><AdminButton disabled={busy || !dirty} onClick={onSave} variant="primary">{busy ? "Đang lưu…" : "Lưu cài đặt"}</AdminButton>{dirty ? <small className="admin-status-note">Có thay đổi chưa lưu.</small> : null}</div>
+  </div>;
+}
+
 /** Khung "Gmail báo liên hệ mới" (chỉ Super Admin): bấm Kết nối để Google cấp quyền gửi thư, rồi chọn các địa chỉ nhận bản sao (CC) khi có liên hệ mới. */
 export function GmailConnectionCard() {
   const [state, setState] = useState<{ status: GmailStatus } | { error: string } | null>(null);
@@ -137,61 +217,24 @@ export function GmailConnectionCard() {
     setCcInput("");
   }
 
-  // Công tắc chỉ "bật" khi thật sự gửi được: cài đặt bật mà chưa kết nối (hoặc cần kết nối lại) thì hiện tắt, kèm lời giải thích; kết nối xong sẽ gửi lại.
   const connected = connection?.status === "connected";
-  const switchOn = status.settings.enabled && connected;
-  const switchDescription = !connected ? (status.settings.enabled ? "Đang tạm dừng vì chưa kết nối Gmail. Kết nối xong sẽ tự gửi lại." : "Kết nối Gmail ở trên rồi bật công tắc này.")
-      : status.settings.enabled ? `Mỗi liên hệ mới gửi từ ${connection?.email ?? ""} tới chính nó${status.settings.cc.length ? `, CC ${status.settings.cc.length} địa chỉ` : ""}.`
-        : "Liên hệ mới vẫn lưu trong CMS nhưng không gửi thư.";
-
-  const badge = !connection ? <AdminStatusBadge tone="neutral">Chưa kết nối</AdminStatusBadge>
-    : connection.status === "connected" ? <AdminStatusBadge tone="success">Đã kết nối</AdminStatusBadge>
-      : <AdminStatusBadge tone="warning">Cần kết nối lại</AdminStatusBadge>;
 
   return <AdminCard className="admin-gmail-card">
-    <header>
-      {/* Đã nối thì đầu thẻ là chính hộp thư đang gửi (tên trang đã nói đây là Gmail báo liên hệ). */}
-      <div>
-        <h2>{connection ? connection.email : "Chưa kết nối Gmail"}</h2>
-        <p>{connection ? `Kết nối lúc ${dateTime.format(new Date(connection.connectedAt))}${connection.lastSentAt ? ` · thư gần nhất ${dateTime.format(new Date(connection.lastSentAt))}` : " · chưa gửi thư nào"}` : "Khi khách gửi liên hệ từ website, CMS gửi thư báo từ chính Gmail của bạn. Chỉ xin quyền gửi thư, không đọc được hộp thư."}</p>
-      </div>
-      {badge}
-    </header>
+    <GmailHeader connection={connection} />
     <div className="admin-gmail-card__body">
     <div className="admin-status-stack">
 
-    {status.masterKey !== "ok" ? <AdminNotice tone="warning">CMS chưa có khóa chủ hợp lệ nên chưa đọc được Client ID và Client secret đã nhập (hoặc chưa lưu được giá trị mới). Bấm <strong>Tạo khóa chủ</strong> ở khung “Mã khách Google (Client ID)” bên dưới, rồi nhập lại hai giá trị đó ở cùng khung.</AdminNotice>
-      : !status.clientConfigured ? <AdminNotice tone="warning">Chưa có Client ID và Client secret. Điền ở khung “Mã khách Google (Client ID)” bên dưới (bấm Cấu hình), rồi bấm Kết nối Gmail.</AdminNotice> : null}
-    {connection?.lastError ? <small className="admin-text-warning">Lần gửi lỗi gần nhất{connection.lastErrorAt ? ` (${dateTime.format(new Date(connection.lastErrorAt))})` : ""}: {connection.lastError}</small> : null}
+    <ClientNotice status={status} />
+    <LastError connection={connection} />
 
-    {prompt ? <form className="admin-status-stack admin-integration-form" noValidate onSubmit={(event) => void confirmPrompt(event)}>
-      <AdminFormField hint="Mật khẩu đăng nhập CMS của chính bạn, để xác nhận đây đúng là bạn." id="gmail-password" label="Mật khẩu của bạn">
-        <AdminPasswordInput autoComplete="current-password" disabled={busy} id="gmail-password" onChange={(event) => setPassword(event.target.value)} value={password} />
-      </AdminFormField>
-      <div className="admin-status-tags">
-        <AdminButton disabled={busy} type="submit" variant={prompt === "disconnect" ? "danger" : "primary"}>{busy ? "Đang xử lý…" : prompt === "connect" ? "Tiếp tục sang Google" : "Ngắt kết nối"}</AdminButton>
-        <AdminButton disabled={busy} onClick={() => { setPrompt(null); setPassword(""); }} variant="secondary">Hủy</AdminButton>
-      </div>
-    </form> : <div className="admin-status-tags">
-      <AdminButton disabled={busy || !status.clientConfigured} leadingIcon={<Plug aria-hidden="true" />} onClick={() => setPrompt("connect")} variant={connection?.status === "connected" ? "secondary" : "primary"}>{connection ? "Kết nối lại" : "Kết nối Gmail"}</AdminButton>
-      {connection ? <AdminButton disabled={busy || connection.status !== "connected"} leadingIcon={<Send aria-hidden="true" />} onClick={() => void sendTest()} variant="secondary">Gửi thư thử</AdminButton> : null}
-      {connection ? <AdminButton disabled={busy} leadingIcon={<Unplug aria-hidden="true" />} onClick={() => setPrompt("disconnect")} variant="danger">Ngắt kết nối</AdminButton> : null}
-    </div>}
+    {prompt ? <PromptForm busy={busy} onCancel={() => { setPrompt(null); setPassword(""); }} onSubmit={(event) => void confirmPrompt(event)} password={password} prompt={prompt} setPassword={setPassword} />
+      : <ConnectionButtons busy={busy} clientConfigured={status.clientConfigured} connection={connection} onConnect={() => setPrompt("connect")} onDisconnect={() => setPrompt("disconnect")} onTest={() => void sendTest()} />}
 
     <div className="admin-status-stack">
-      <AdminSwitch checked={switchOn} description={switchDescription} disabled={busy || !connected} label="Gửi thư báo khi có liên hệ mới" onChange={(next) => void toggle(next)} />
+      <AdminSwitch checked={status.settings.enabled && connected} description={switchDescriptionOf(status, connected)} disabled={busy || !connected} label="Gửi thư báo khi có liên hệ mới" onChange={(next) => void toggle(next)} />
     </div>
 
-    {connection ? <div className="admin-status-stack">
-      <AdminFormField hint={`Các địa chỉ này nhận bản sao (CC) của mỗi thư báo, tối đa ${maxGmailCc} địa chỉ. Thư gửi từ ${connection.email} tới chính nó nên hộp thư này luôn nhận.`} id="gmail-cc" label="Gửi bản sao (CC) tới">
-        <div className="admin-status-tags">
-          <input autoComplete="off" className="admin-input" disabled={busy} id="gmail-cc" inputMode="email" onChange={(event) => setCcInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addCc(); } }} placeholder="ten@gmail.com" type="email" value={ccInput} />
-          <AdminButton disabled={busy || !ccInput.trim()} onClick={addCc} variant="secondary">Thêm</AdminButton>
-        </div>
-      </AdminFormField>
-      {cc.length ? <ul className="admin-integration-rows">{cc.map((address) => <li key={address}><div><strong>{address}</strong></div><AdminButton disabled={busy} onClick={() => setCc(cc.filter((item) => item !== address))} size="sm" variant="ghost">Gỡ</AdminButton></li>)}</ul> : <small className="admin-status-note">Chưa có địa chỉ CC nào.</small>}
-      <div className="admin-status-tags"><AdminButton disabled={busy || !dirty} onClick={() => void save()} variant="primary">{busy ? "Đang lưu…" : "Lưu cài đặt"}</AdminButton>{dirty ? <small className="admin-status-note">Có thay đổi chưa lưu.</small> : null}</div>
-    </div> : null}
+    {connection ? <CcEditor busy={busy} cc={cc} ccInput={ccInput} dirty={dirty} email={connection.email} onAdd={addCc} onSave={() => void save()} setCc={setCc} setCcInput={setCcInput} /> : null}
 
     </div>
 

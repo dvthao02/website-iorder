@@ -38,6 +38,47 @@ function countCharacterClasses(password: string) {
   return [/\p{Ll}/u, /\p{Lu}/u, /\p{Nd}/u, /[^\p{L}\p{Nd}]/u].filter((pattern) => pattern.test(password)).length;
 }
 
+type PasswordBase = { length: number; minLength: number };
+type ScoredLevel = "weak" | "fair" | "good" | "strong";
+
+// Chưa nhập hoặc chưa đủ độ dài tối thiểu: chưa chấm điểm, chỉ nhắc yêu cầu độ dài.
+function unscoredAssessment(base: PasswordBase, lenient: boolean): PasswordAssessment | null {
+  const length = base.length;
+  if (length === 0) return { ...base, level: "empty", label: "", segments: 0, acceptable: false, tip: lenient ? `Nên dùng từ ${ownPasswordMinLength} ký tự trở lên.` : `Ít nhất ${ownPasswordMinLength} ký tự, khác mật khẩu đang dùng.` };
+  if (length < ownPasswordMinLength) return { ...base, level: "too_short", label: "Quá ngắn", segments: 1, acceptable: lenient, tip: lenient ? `Rất dễ bị đoán. Vẫn lưu được, nhưng nên dùng từ ${ownPasswordMinLength} ký tự trở lên.` : `Cần thêm ${ownPasswordMinLength - length} ký tự nữa.` };
+  return null;
+}
+
+function lengthPointsOf(length: number) {
+  if (length >= 20) return 4;
+  if (length >= 16) return 3;
+  return length >= 12 ? 2 : 1;
+}
+
+function levelOf(points: number, fewDistinct: boolean): ScoredLevel {
+  if (fewDistinct || points <= 2) return "weak";
+  if (points <= 4) return "fair";
+  return points === 5 ? "good" : "strong";
+}
+
+type TipFacts = { sameAsCurrent: boolean; containsUsername: boolean; containsCommon: boolean; fewDistinct: boolean; level: ScoredLevel; length: number; classes: number };
+
+// Gợi ý theo thứ tự ưu tiên: lỗi chặn lưu trước, rồi từ dễ đoán, rồi cách làm mật khẩu mạnh hơn.
+const tipRules: Array<[(facts: TipFacts) => boolean, string]> = [
+  [(facts) => facts.sameAsCurrent, "Phải khác mật khẩu hiện tại."],
+  [(facts) => facts.containsUsername, "Đừng dùng tên đăng nhập trong mật khẩu."],
+  [(facts) => facts.containsCommon, "Tránh từ dễ đoán như “matkhau” hoặc dãy số 123456."],
+  [(facts) => facts.fewDistinct, "Dùng nhiều ký tự khác nhau hơn."],
+  [(facts) => facts.level === "strong", "Đủ mạnh."],
+  [(facts) => facts.length < 16, "Dài từ 16 ký tự sẽ an toàn hơn."],
+  [(facts) => facts.classes < 3, "Trộn chữ hoa, chữ thường, số và ký hiệu để khó đoán hơn."],
+];
+
+function tipFor(facts: TipFacts) {
+  return tipRules.find(([applies]) => applies(facts))?.[1] ?? "Tốt. Thêm độ dài để mạnh hơn.";
+}
+
+
 /**
  * Ước lượng độ mạnh để người dùng chọn mật khẩu tốt hơn; không thay thế luật của máy chủ (chỉ cần ≥ 10 ký tự và khác mật khẩu hiện tại).
  * Điểm = độ dài (1–4) + số loại ký tự trừ một (0–3), trừ 2 nếu chứa từ dễ đoán hoặc tên đăng nhập.
@@ -46,9 +87,8 @@ function countCharacterClasses(password: string) {
 export function assessPassword(password: string, options: AssessOptions = {}): PasswordAssessment {
   const length = password.length;
   const base = { length, minLength: ownPasswordMinLength };
-  const lenient = options.lenient === true;
-  if (length === 0) return { ...base, level: "empty", label: "", segments: 0, acceptable: false, tip: lenient ? `Nên dùng từ ${ownPasswordMinLength} ký tự trở lên.` : `Ít nhất ${ownPasswordMinLength} ký tự, khác mật khẩu đang dùng.` };
-  if (length < ownPasswordMinLength) return { ...base, level: "too_short", label: "Quá ngắn", segments: 1, acceptable: lenient, tip: lenient ? `Rất dễ bị đoán. Vẫn lưu được, nhưng nên dùng từ ${ownPasswordMinLength} ký tự trở lên.` : `Cần thêm ${ownPasswordMinLength - length} ký tự nữa.` };
+  const unscored = unscoredAssessment(base, options.lenient === true);
+  if (unscored) return unscored;
 
   const folded = foldVietnamese(password);
   const username = options.username ? foldVietnamese(options.username.trim()) : "";
@@ -57,20 +97,11 @@ export function assessPassword(password: string, options: AssessOptions = {}): P
   const fewDistinct = new Set(password).size <= 3;
   const classes = countCharacterClasses(password);
 
-  const lengthPoints = length >= 20 ? 4 : length >= 16 ? 3 : length >= 12 ? 2 : 1;
-  const points = Math.max(0, lengthPoints + (classes - 1) - (containsUsername ? 2 : 0) - (containsCommon ? 2 : 0));
-  const level: "weak" | "fair" | "good" | "strong" = fewDistinct || points <= 2 ? "weak" : points <= 4 ? "fair" : points === 5 ? "good" : "strong";
+  const points = Math.max(0, lengthPointsOf(length) + (classes - 1) - (containsUsername ? 2 : 0) - (containsCommon ? 2 : 0));
+  const level = levelOf(points, fewDistinct);
 
   const sameAsCurrent = options.currentPassword !== undefined && password === options.currentPassword;
-  let tip: string;
-  if (sameAsCurrent) tip = "Phải khác mật khẩu hiện tại.";
-  else if (containsUsername) tip = "Đừng dùng tên đăng nhập trong mật khẩu.";
-  else if (containsCommon) tip = "Tránh từ dễ đoán như “matkhau” hoặc dãy số 123456.";
-  else if (fewDistinct) tip = "Dùng nhiều ký tự khác nhau hơn.";
-  else if (level === "strong") tip = "Đủ mạnh.";
-  else if (length < 16) tip = "Dài từ 16 ký tự sẽ an toàn hơn.";
-  else if (classes < 3) tip = "Trộn chữ hoa, chữ thường, số và ký hiệu để khó đoán hơn.";
-  else tip = "Tốt. Thêm độ dài để mạnh hơn.";
+  const tip = tipFor({ sameAsCurrent, containsUsername, containsCommon, fewDistinct, level, length, classes });
 
   // Trùng mật khẩu hiện tại: máy chủ từ chối, nên luôn hiện mức thấp nhất bất kể mật khẩu đó "mạnh" đến đâu.
   const shown = sameAsCurrent ? "weak" : level;

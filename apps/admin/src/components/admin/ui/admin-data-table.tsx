@@ -116,6 +116,34 @@ function loadSettings<Row>(tableId: string, columns: AdminDataTableColumn<Row>[]
   }
 }
 
+const ariaSortOf = (sortDir: SortDirection | undefined) => sortDir === "asc" ? "ascending" : sortDir === "desc" ? "descending" : undefined;
+
+function headerCellStyle(isActionsColumn: boolean, pinned: boolean, left: number | undefined, width: number): CSSProperties {
+  return isActionsColumn ? { right: 0, position: "sticky", width, zIndex: 5 } : pinned ? { left, position: "sticky", width, zIndex: 3 } : { width };
+}
+
+type HeaderCellProps<Row> = {
+  column: AdminDataTableColumn<Row>; label: string; pinned: boolean; left: number | undefined; width: number; sortable: boolean; sortDir: SortDirection | undefined;
+  onSort: () => void; onTogglePin: () => void; onResizeBy: (delta: number) => void; onResizeStart: (event: ReactPointerEvent<HTMLButtonElement>) => void; trailing: ReactNode;
+};
+
+/** Ô tiêu đề một cột: sắp xếp, ghim, kéo/phím để đổi độ rộng; `trailing` là nút cài đặt ở cột cuối. */
+function HeaderCell<Row>({ column, label, pinned, left, width, sortable, sortDir, onSort, onTogglePin, onResizeBy, onResizeStart, trailing }: HeaderCellProps<Row>) {
+  const isActionsColumn = column.id === "actions";
+  const style = headerCellStyle(isActionsColumn, pinned, left, width);
+  const className = [column.align === "right" && !isActionsColumn ? "admin-data-table__cell--right" : "", pinned ? "admin-data-table__pinned-cell" : "", isActionsColumn ? "admin-data-table__actions-cell" : ""].filter(Boolean).join(" ");
+  const SortIcon = sortDir === "asc" ? ArrowUp : sortDir === "desc" ? ArrowDown : ArrowUpDown;
+  return <th aria-sort={ariaSortOf(sortDir)} className={className || undefined} style={style}><div className="admin-data-table__head">
+    {sortable ? <button className={sortDir ? "admin-data-table__sort admin-data-table__sort--active" : "admin-data-table__sort"} onClick={onSort} title={[column.hint, sortDir ? "Bấm để đổi chiều hoặc bỏ sắp xếp" : `Sắp xếp theo ${label}`].filter(Boolean).join(" — ")} type="button"><span>{label}</span><SortIcon aria-hidden="true" size={13} /></button> : <span title={column.hint ?? label}>{label}</span>}
+    {isActionsColumn ? null : <button aria-label={pinned ? `Bỏ ghim cột ${label}` : `Ghim cột ${label}`} aria-pressed={pinned} className={pinned ? "admin-data-table__pin-toggle admin-data-table__pin-toggle--active" : "admin-data-table__pin-toggle"} onClick={onTogglePin} title={pinned ? "Bỏ ghim cột" : "Ghim cột bên trái khi cuộn ngang"} type="button">{pinned ? <PinOff aria-hidden="true" size={13} /> : <Pin aria-hidden="true" size={13} />}</button>}
+  </div>{isActionsColumn ? null : <button aria-label={`Thay đổi độ rộng cột ${label}`} className="admin-data-table__resize-handle" onKeyDown={(event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    onResizeBy((event.key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? 40 : 10));
+  }} onPointerDown={onResizeStart} title="Kéo để đổi độ rộng, hoặc dùng phím trái/phải (Shift để đổi nhanh)" type="button" />}{trailing}</th>;
+}
+
+
 export function AdminDataTable<Row>({ tableId, columns, rows, getRowId, getRowLabel = getRowId, emptyMessage, emptyAction, onRowClick, settingsOpen: controlledSettingsOpen, onSettingsOpenChange, showSettingsButton = true, sort: controlledSort, onSortChange, selectedIds, onSelectionChange, isRowSelectable, maxHeight }: AdminDataTableProps<Row>) {
   const { show: showToast } = useAdminToast();
   const columnSignature = columns.map((column) => `${column.id}:${column.label}:${column.defaultWidth}:${column.minWidth ?? ""}`).join("|");
@@ -276,27 +304,16 @@ export function AdminDataTable<Row>({ tableId, columns, rows, getRowId, getRowLa
     .filter((column): column is AdminDataTableColumn<Row> => Boolean(column))
     .filter((column) => (draft.labels[column.id] ?? column.label).toLocaleLowerCase("vi").includes(columnQuery.trim().toLocaleLowerCase("vi")));
 
+  const settingsButton = <button aria-label="Cài đặt cột" className="admin-data-table__settings-button" disabled={restoredTableId !== tableId} onClick={openSettings} title={`Cài đặt cột (${visibleColumns.length}/${columns.length} cột đang hiển thị)`} type="button"><Settings2 aria-hidden="true" size={15} /></button>;
+
   return <>
     <div className={["admin-data-table", maxHeight ? "admin-data-table--scrollable" : "", showSettingsButton ? "admin-data-table--settings" : ""].filter(Boolean).join(" ")}>
       <div aria-label="Bảng dữ liệu" className="admin-data-table__scroll" role="region" style={maxHeight ? { maxHeight } : undefined} tabIndex={0}>
         <table style={{ minWidth: minTableWidth }}>
           <colgroup>{selectable ? <col style={{ width: selectColumnWidth }} /> : null}{columnLayout.map(({ column, width }) => <col key={column.id} style={{ width }} />)}</colgroup>
           <thead><tr>{selectable ? <th className="admin-data-table__select-cell admin-data-table__pinned-cell" style={{ left: 0, position: "sticky", zIndex: 4 }}><SelectAllCheckbox checked={selectableRowIds.length > 0 && selectedOnPage === selectableRowIds.length} indeterminate={selectedOnPage > 0 && selectedOnPage < selectableRowIds.length} onChange={togglePage} /></th> : null}{columnLayout.map(({ column, pinned, left }, index) => {
-            const isActionsColumn = column.id === "actions";
-            const style: CSSProperties = isActionsColumn ? { right: 0, position: "sticky", width: widthOf(column), zIndex: 5 } : pinned ? { left, position: "sticky", width: widthOf(column), zIndex: 3 } : { width: widthOf(column) };
-            const className = [column.align === "right" && !isActionsColumn ? "admin-data-table__cell--right" : "", pinned ? "admin-data-table__pinned-cell" : "", isActionsColumn ? "admin-data-table__actions-cell" : ""].filter(Boolean).join(" ");
-            const label = settings.labels[column.id] ?? column.label;
             const sortable = Boolean(onSortChange ? column.sortKey : column.sortValue);
-            const sortDir = sortable && activeSort?.key === (column.sortKey ?? column.id) ? activeSort.dir : undefined;
-            const SortIcon = sortDir === "asc" ? ArrowUp : sortDir === "desc" ? ArrowDown : ArrowUpDown;
-            return <th aria-sort={sortDir === "asc" ? "ascending" : sortDir === "desc" ? "descending" : undefined} className={className || undefined} key={column.id} style={style}><div className="admin-data-table__head">
-              {sortable ? <button className={sortDir ? "admin-data-table__sort admin-data-table__sort--active" : "admin-data-table__sort"} onClick={() => changeSort(column)} title={[column.hint, sortDir ? "Bấm để đổi chiều hoặc bỏ sắp xếp" : `Sắp xếp theo ${label}`].filter(Boolean).join(" — ")} type="button"><span>{label}</span><SortIcon aria-hidden="true" size={13} /></button> : <span title={column.hint ?? label}>{label}</span>}
-              {isActionsColumn ? null : <button aria-label={pinned ? `Bỏ ghim cột ${label}` : `Ghim cột ${label}`} aria-pressed={pinned} className={pinned ? "admin-data-table__pin-toggle admin-data-table__pin-toggle--active" : "admin-data-table__pin-toggle"} onClick={() => togglePinned(column.id)} title={pinned ? "Bỏ ghim cột" : "Ghim cột bên trái khi cuộn ngang"} type="button">{pinned ? <PinOff aria-hidden="true" size={13} /> : <Pin aria-hidden="true" size={13} />}</button>}
-            </div>{isActionsColumn ? null : <button aria-label={`Thay đổi độ rộng cột ${label}`} className="admin-data-table__resize-handle" onKeyDown={(event) => {
-              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-              event.preventDefault();
-              updateWidth(column, widthOf(column) + (event.key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? 40 : 10));
-            }} onPointerDown={(event) => startResize(event, column)} title="Kéo để đổi độ rộng, hoặc dùng phím trái/phải (Shift để đổi nhanh)" type="button" />}{showSettingsButton && index === columnLayout.length - 1 ? <button aria-label="Cài đặt cột" className="admin-data-table__settings-button" disabled={restoredTableId !== tableId} onClick={openSettings} title={`Cài đặt cột (${visibleColumns.length}/${columns.length} cột đang hiển thị)`} type="button"><Settings2 aria-hidden="true" size={15} /></button> : null}</th>;
+            return <HeaderCell column={column} key={column.id} label={settings.labels[column.id] ?? column.label} left={left} onResizeBy={(delta) => updateWidth(column, widthOf(column) + delta)} onResizeStart={(event) => startResize(event, column)} onSort={() => changeSort(column)} onTogglePin={() => togglePinned(column.id)} pinned={pinned} sortDir={sortable && activeSort?.key === (column.sortKey ?? column.id) ? activeSort.dir : undefined} sortable={sortable} trailing={showSettingsButton && index === columnLayout.length - 1 ? settingsButton : null} width={widthOf(column)} />;
           })}</tr></thead>
           <tbody>{sortedRows.map((row) => { const rowId = getRowId(row); const rowSelectable = selectable && (isRowSelectable?.(row) ?? true); return <tr aria-selected={selectable ? selected.has(rowId) : undefined} className={[onRowClick ? "admin-data-table__row--interactive" : "", selected.has(rowId) ? "admin-data-table__row--selected" : ""].filter(Boolean).join(" ") || undefined} key={rowId} onClick={(event) => {
             if (!onRowClick || event.target instanceof Element && event.target.closest("a, button, input, select, textarea, label")) return;

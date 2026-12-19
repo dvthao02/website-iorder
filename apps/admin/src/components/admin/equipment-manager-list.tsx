@@ -49,17 +49,56 @@ type EquipmentManagerListProps = {
 const editHref = (id: string, site?: BranchSiteId) => site ? `/admin/equipment/${id}?from=${site}` : `/admin/equipment/${id}`;
 const groupEditHref = (id: string, site?: BranchSiteId) => `/admin/equipment/groups?edit=${id}${site ? `&site=${site}` : ""}`;
 
+type BranchConfig = ReturnType<typeof branchSiteConfig>;
+type SetListFilter = ReturnType<typeof useListNavigation>["setFilter"];
+
+// Thẻ bộ lọc đang áp dụng phía trên bảng; bấm × trên thẻ nào thì bỏ bộ lọc đó.
+function equipmentChips({ clearQuery, groups, initialGroupId, initialQuery, initialStatus, setFilter }: Pick<EquipmentManagerListProps, "groups" | "initialGroupId" | "initialQuery" | "initialStatus"> & { clearQuery: () => void; setFilter: SetListFilter }): AdminFilterChip[] {
+  return [
+    ...(initialQuery ? [{ key: "query", label: `Từ khóa: “${initialQuery}”`, onRemove: clearQuery }] : []),
+    ...(initialGroupId !== "all" ? [{ key: "groupId", label: `Nhóm: ${groups.find((group) => group.id === initialGroupId)?.name ?? "?"}`, onRemove: () => setFilter("groupId", undefined) }] : []),
+    ...(initialStatus !== "all" ? [{ key: "status", label: `Trạng thái: ${statusLabels[initialStatus]}`, onRemove: () => setFilter("status", undefined) }] : []),
+  ];
+}
+
+// Đổi tab bỏ toàn bộ bộ lọc/sắp xếp của tab kia.
+// Danh sách sản phẩm của nhánh và danh sách của website chính là hai màn riêng: đổi tab vẫn giữ ?site=<mã nhánh>, không lẫn sang website kia.
+function equipmentTabHref(site: BranchSiteId | undefined, tab?: string) {
+  if (site) return `/admin/equipment?site=${site}${tab ? `&tab=${tab}` : ""}`;
+  return `/admin/equipment${tab ? `?tab=${tab}` : ""}`;
+}
+
+function createHref(activeTab: EquipmentManagerListProps["initialTab"], site: BranchSiteId | undefined) {
+  if (activeTab === "items") return site ? `/admin/equipment/new?site=${site}` : "/admin/equipment/new";
+  return site ? `/admin/equipment/groups?create=1&site=${site}` : "/admin/equipment/groups?create=1";
+}
+
+function createLabel(activeTab: EquipmentManagerListProps["initialTab"], branch: BranchConfig | undefined) {
+  if (activeTab === "items") return branch ? `Thêm sản phẩm ${branch.shortName}` : "Thêm thiết bị";
+  return branch ? `Thêm danh mục ${branch.shortName}` : "Thêm nhóm thiết bị";
+}
+
+function listTitle(activeTab: EquipmentManagerListProps["initialTab"], branch: BranchConfig | undefined) {
+  if (branch) return `Sản phẩm ${branch.shortName}`;
+  return activeTab === "groups" ? "Nhóm thiết bị" : "Thiết bị";
+}
+
+const groupsLabel = (branch: BranchConfig | undefined) => branch ? `Danh mục ${branch.shortName}` : "Nhóm thiết bị";
+
+// Phạm vi xuất khi đang lọc: đúng bộ lọc đang xem (bỏ các bộ lọc "Tất cả").
+function filteredExport({ filtered, initialGroupId, initialQuery, initialStatus, total }: Pick<EquipmentManagerListProps, "initialGroupId" | "initialQuery" | "initialStatus"> & { filtered: boolean; total: number }) {
+  if (!filtered) return null;
+  return { count: total, filter: { query: initialQuery, status: initialStatus === "all" ? undefined : initialStatus, groupId: initialGroupId === "all" ? undefined : initialGroupId } };
+}
+
 export function EquipmentManagerList({ groups, initialGroupId, initialQuery, initialStatus, initialTab, result, site }: EquipmentManagerListProps) {
   const branch = site ? branchSiteConfig(site) : undefined;
   const activeTab = initialTab;
   const { navigate, pagination, searchParams, setFilter, setSort, sort } = useListNavigation();
   const [query, setQuery] = useState(initialQuery);
   const { selectedIds, setSelectedIds, clear } = useRowSelection(searchParams.toString());
-  const chips: AdminFilterChip[] = [
-    ...(initialQuery ? [{ key: "query", label: `Từ khóa: “${initialQuery}”`, onRemove: () => { setQuery(""); navigate({ page: undefined, query: undefined }); } }] : []),
-    ...(initialGroupId !== "all" ? [{ key: "groupId", label: `Nhóm: ${groups.find((group) => group.id === initialGroupId)?.name ?? "?"}`, onRemove: () => setFilter("groupId", undefined) }] : []),
-    ...(initialStatus !== "all" ? [{ key: "status", label: `Trạng thái: ${statusLabels[initialStatus]}`, onRemove: () => setFilter("status", undefined) }] : []),
-  ];
+  const clearQuery = () => { setQuery(""); navigate({ page: undefined, query: undefined }); };
+  const chips = equipmentChips({ clearQuery, groups, initialGroupId, initialQuery, initialStatus, setFilter });
   const filtered = chips.length > 0;
   const columns = useMemo<AdminDataTableColumn<EquipmentItem>[]>(() => [
     // Tổng độ rộng mặc định ≤ ~1130px để bảng vừa khung ở màn 1440px mà không cuộn ngang.
@@ -72,23 +111,20 @@ export function EquipmentManagerList({ groups, initialGroupId, initialQuery, ini
     { id: "actions", label: "Thao tác", defaultWidth: 120, minWidth: 120, align: "right", cell: (item) => <AdminContentActions module="equipment" deleteMutation={item.status === "archived" ? { method: "DELETE", url: `/api/v1/admin/equipment/${item.id}?expectedVersion=${item.version}` } : undefined} editHref={editHref(item.id, site)} isArchived={item.status === "archived"} label="thiết bị" mutation={{ method: "PATCH", url: `/api/v1/admin/equipment/${item.id}`, body: { action: item.status === "archived" ? "restore" : "archive", expectedVersion: item.version } }} viewHref={item.status === "published" ? `/equipment/${item.slug}` : undefined} /> },
   ], [site]);
   const groupColumns = useMemo<AdminDataTableColumn<EquipmentGroup>[]>(() => [
-    { id: "name", label: branch ? `Danh mục ${branch.shortName}` : "Nhóm thiết bị", defaultWidth: 280, minWidth: 200, sortValue: (group) => group.name, cell: (group) => <Link href={groupEditHref(group.id, site)}>{group.name}</Link> },
+    { id: "name", label: groupsLabel(branch), defaultWidth: 280, minWidth: 200, sortValue: (group) => group.name, cell: (group) => <Link href={groupEditHref(group.id, site)}>{group.name}</Link> },
     { id: "path", label: "Đường dẫn", defaultWidth: 220, minWidth: 160, cell: (group) => <code className="admin-text-muted">{group.slug}</code> },
     { id: "visibility", label: "Hiển thị", defaultWidth: 150, minWidth: 130, sortValue: (group) => (group.isEnabled ? 0 : 1), cell: (group) => <AdminStatusBadge tone={group.isEnabled ? "success" : "neutral"}>{group.isEnabled ? "Đang hiển thị" : "Đã ẩn"}</AdminStatusBadge> },
     { id: "sort", label: "Thứ tự", defaultWidth: 120, minWidth: 100, sortValue: (group) => group.sortOrder, cell: (group) => <span className="admin-text-muted">{group.sortOrder}</span> },
     { id: "actions", label: "Thao tác", defaultWidth: 130, minWidth: 120, align: "right", cell: (group) => <EquipmentGroupActions group={group} site={site} /> },
   ], [branch, site]);
 
-  // Đổi tab bỏ toàn bộ bộ lọc/sắp xếp của tab kia.
-  // Danh sách sản phẩm của nhánh và danh sách của website chính là hai màn riêng: đổi tab vẫn giữ ?site=<mã nhánh>, không lẫn sang website kia.
-  const tabHref = (tab?: string) => `/admin/equipment${site ? `?site=${site}${tab ? `&tab=${tab}` : ""}` : tab ? `?tab=${tab}` : ""}`;
   function submitSearch(event: FormEvent<HTMLFormElement>) { event.preventDefault(); navigate({ page: undefined, query: query.trim() || undefined }); }
 
-  const createButton = <AdminButton hideWithoutPermission permission="equipment.create" href={activeTab === "items" ? (site ? `/admin/equipment/new?site=${site}` : "/admin/equipment/new") : site ? `/admin/equipment/groups?create=1&site=${site}` : "/admin/equipment/groups?create=1"} leadingIcon={<Plus aria-hidden="true" size={16} />}>{activeTab === "items" ? (branch ? `Thêm sản phẩm ${branch.shortName}` : "Thêm thiết bị") : branch ? `Thêm danh mục ${branch.shortName}` : "Thêm nhóm thiết bị"}</AdminButton>;
+  const createButton = <AdminButton hideWithoutPermission permission="equipment.create" href={createHref(activeTab, site)} leadingIcon={<Plus aria-hidden="true" size={16} />}>{createLabel(activeTab, branch)}</AdminButton>;
 
   return <AdminListPage variant="dense">
-    <AdminCard><AdminListHeader actions={<>{activeTab === "items" ? <DataTransferActions dataset="equipment" key="equipment" label="Thiết bị" module="equipment" scope={{ selectedIds, total: result.total, base: { site: site ?? "main" }, filtered: filtered ? { count: result.total, filter: { query: initialQuery, status: initialStatus === "all" ? undefined : initialStatus, groupId: initialGroupId === "all" ? undefined : initialGroupId } } : null }} /> : <DataTransferActions dataset="equipment-groups" key="equipment-groups" label="Nhóm thiết bị" module="equipment" />}{createButton}</>} description={`${result.total} thiết bị${filtered ? " khớp bộ lọc" : ""} · ${groups.length} nhóm`} title={branch ? `Sản phẩm ${branch.shortName}` : activeTab === "groups" ? "Nhóm thiết bị" : "Thiết bị"} />
-      {site ? <AdminRouteTabs ariaLabel="Loại nội dung thiết bị" items={[{ label: `Thiết bị (${result.total})`, value: "items", href: tabHref() }, { label: `${branch ? `Danh mục ${branch.shortName}` : "Nhóm thiết bị"} (${groups.length})`, value: "groups", href: tabHref("groups") }]} value={activeTab} /> : null}
+    <AdminCard><AdminListHeader actions={<>{activeTab === "items" ? <DataTransferActions dataset="equipment" key="equipment" label="Thiết bị" module="equipment" scope={{ selectedIds, total: result.total, base: { site: site ?? "main" }, filtered: filteredExport({ filtered, initialGroupId, initialQuery, initialStatus, total: result.total }) }} /> : <DataTransferActions dataset="equipment-groups" key="equipment-groups" label="Nhóm thiết bị" module="equipment" />}{createButton}</>} description={`${result.total} thiết bị${filtered ? " khớp bộ lọc" : ""} · ${groups.length} nhóm`} title={listTitle(activeTab, branch)} />
+      {site ? <AdminRouteTabs ariaLabel="Loại nội dung thiết bị" items={[{ label: `Thiết bị (${result.total})`, value: "items", href: equipmentTabHref(site) }, { label: `${groupsLabel(branch)} (${groups.length})`, value: "groups", href: equipmentTabHref(site, "groups") }]} value={activeTab} /> : null}
       {activeTab === "items" ? <><AdminFilterBar onSubmit={submitSearch} chips={chips} onClearAll={() => { setQuery(""); navigate({ page: undefined, query: undefined, status: undefined, groupId: undefined }); }} search={<AdminSearchField id="equipment-search" label="Tìm kiếm thiết bị" onChange={(event) => setQuery(event.target.value)} placeholder="Tìm tên, đường dẫn hoặc model" value={query} />}><select aria-label="Lọc theo nhóm" onChange={(event) => setFilter("groupId", event.target.value === "all" ? undefined : event.target.value)} value={initialGroupId}><option value="all">Tất cả nhóm</option>{groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select><select aria-label="Lọc theo trạng thái" onChange={(event) => setFilter("status", event.target.value === "all" ? undefined : event.target.value)} value={initialStatus}><option value="all">Tất cả trạng thái</option>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></AdminFilterBar><ContentBulkBar items={result.items} module="equipment" noun="thiết bị" onClear={clear} request={(item, action) => ({ method: "PATCH", url: `/api/v1/admin/equipment/${item.id}`, body: { action, expectedVersion: item.version } })} deleteRequest={(item) => ({ method: "DELETE", url: `/api/v1/admin/equipment/${item.id}?expectedVersion=${item.version}` })} selectedIds={selectedIds} /><AdminDataTable columns={columns} emptyAction={filtered ? undefined : createButton} emptyMessage={filtered ? "Không có thiết bị khớp bộ lọc." : "Chưa có thiết bị nào."} getRowId={(item) => item.id} getRowLabel={(item) => item.name} onSelectionChange={setSelectedIds} onSortChange={setSort} rows={result.items} selectedIds={selectedIds} sort={sort} tableId="equipment" /><AdminPagination unit="thiết bị" page={result.page} pageSize={result.pageSize} total={result.total} totalPages={result.totalPages} {...pagination} /></> : <AdminDataTable columns={groupColumns} emptyAction={createButton} emptyMessage="Chưa có nhóm thiết bị nào. Hãy tạo nhóm trước khi thêm thiết bị." getRowId={(group) => group.id} getRowLabel={(group) => group.name} rows={groups} tableId="equipment-groups" />}
     </AdminCard>
   </AdminListPage>;

@@ -1,7 +1,7 @@
 "use client";
 
 import { Camera, ZoomIn } from "lucide-react";
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type PointerEvent, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
 
@@ -33,6 +33,41 @@ const avatarTypes = ["image/png", "image/jpeg", "image/webp"];
 const avatarMaxBytes = 2 * 1024 * 1024;
 const saveResponseSchema = z.object({ profile: z.object({ fullName: z.string(), email: z.string().nullable(), phone: z.string().nullable() }) });
 const avatarResponseSchema = z.object({ avatarUrl: z.string().min(1) });
+
+type ProfileAvatarProps = {
+  avatarBusy: boolean;
+  avatarUrl: string | null;
+  fileInput: RefObject<HTMLInputElement | null>;
+  fullName: string;
+  onChoose: (event: ChangeEvent<HTMLInputElement>) => void;
+  onOpen: () => void;
+  onPick: () => void;
+  onRemove: () => void;
+  roleName: string;
+  startPeek: (event: PointerEvent<HTMLElement>) => void;
+  stopPeek: () => void;
+  username: string;
+};
+
+// Ảnh đại diện là nút: có ảnh thì rê chuột xem nhanh, bấm xem lớn; chưa có ảnh thì bấm để chọn. Nút máy ảnh ở góc đổi ảnh
+// (luôn hiện để thiết bị cảm ứng không cần rê chuột). Quy định ảnh và ai quản lý tên đăng nhập, vai trò nằm trong chú thích ⓘ.
+function ProfileAvatar({ avatarBusy, avatarUrl, fileInput, fullName, onChoose, onOpen, onPick, onRemove, roleName, startPeek, stopPeek, username }: ProfileAvatarProps) {
+  return <div className="admin-profile-avatar">
+    <div className="admin-profile-avatar__frame">
+      <button aria-label={avatarUrl ? "Xem ảnh đại diện" : "Chọn ảnh đại diện"} className="admin-profile-avatar__main" data-busy={avatarBusy ? "" : undefined} data-empty={avatarUrl ? undefined : ""} disabled={avatarBusy} onClick={avatarUrl ? onOpen : onPick} onPointerEnter={avatarUrl ? startPeek : undefined} onPointerLeave={avatarUrl ? stopPeek : undefined} type="button">
+        <AdminAvatar avatarUrl={avatarUrl} fullName={fullName || username} size={88} />
+        <span aria-hidden="true" className="admin-profile-avatar__hover">{avatarUrl ? <ZoomIn size={20} /> : <Camera size={20} />}<small>{avatarBusy ? "Đang xử lý…" : avatarUrl ? "Xem ảnh" : "Chọn ảnh"}</small></span>
+      </button>
+      <button aria-label="Đổi ảnh đại diện" className="admin-profile-avatar__badge" disabled={avatarBusy} onClick={onPick} title="Đổi ảnh" type="button"><Camera aria-hidden="true" size={15} /></button>
+      <input accept={avatarTypes.join(",")} aria-label="Chọn tệp ảnh đại diện" hidden onChange={onChoose} ref={fileInput} type="file" />
+    </div>
+    <div className="admin-profile-avatar__info">
+      <span className="admin-profile-avatar__name"><strong>@{username}</strong><AdminHelpTip label="Giải thích: ảnh đại diện, tên đăng nhập và vai trò">Ảnh PNG, JPEG hoặc WebP, tối đa 2 MB, lưu ngay khi chọn. Tên đăng nhập và vai trò do quản trị viên quản lý ở mục Người dùng CMS.</AdminHelpTip></span>
+      <span className="admin-profile-avatar__role">{roleName}</span>
+      {avatarUrl ? <AdminButton className="admin-profile-avatar__remove" disabled={avatarBusy} onClick={onRemove} size="sm" type="button" variant="ghost">Xóa ảnh</AdminButton> : null}
+    </div>
+  </div>;
+}
 
 // Hồ sơ của chính người đang đăng nhập: họ tên, email, số điện thoại (lưu bằng nút Lưu) và ảnh đại diện (lưu ngay khi chọn ảnh).
 export function ProfileForm({ initial, avatarUrl: initialAvatarUrl, username, roleName, onStatusChange }: ProfileFormProps) {
@@ -154,24 +189,8 @@ export function ProfileForm({ initial, avatarUrl: initialAvatarUrl, username, ro
     setViewer("open");
   };
 
-  // Ảnh đại diện là nút: có ảnh thì rê chuột xem nhanh, bấm xem lớn; chưa có ảnh thì bấm để chọn. Nút máy ảnh ở góc đổi ảnh
-  // (luôn hiện để thiết bị cảm ứng không cần rê chuột). Quy định ảnh và ai quản lý tên đăng nhập, vai trò nằm trong chú thích ⓘ.
   return <div className="admin-account-form">
-    <div className="admin-profile-avatar">
-      <div className="admin-profile-avatar__frame">
-        <button aria-label={avatarUrl ? "Xem ảnh đại diện" : "Chọn ảnh đại diện"} className="admin-profile-avatar__main" data-busy={avatarBusy ? "" : undefined} data-empty={avatarUrl ? undefined : ""} disabled={avatarBusy} onClick={avatarUrl ? openViewer : pickAvatar} onPointerEnter={avatarUrl ? startPeek : undefined} onPointerLeave={avatarUrl ? stopPeek : undefined} type="button">
-          <AdminAvatar avatarUrl={avatarUrl} fullName={form.fullName || username} size={88} />
-          <span aria-hidden="true" className="admin-profile-avatar__hover">{avatarUrl ? <ZoomIn size={20} /> : <Camera size={20} />}<small>{avatarBusy ? "Đang xử lý…" : avatarUrl ? "Xem ảnh" : "Chọn ảnh"}</small></span>
-        </button>
-        <button aria-label="Đổi ảnh đại diện" className="admin-profile-avatar__badge" disabled={avatarBusy} onClick={pickAvatar} title="Đổi ảnh" type="button"><Camera aria-hidden="true" size={15} /></button>
-        <input accept={avatarTypes.join(",")} aria-label="Chọn tệp ảnh đại diện" hidden onChange={chooseAvatar} ref={fileInput} type="file" />
-      </div>
-      <div className="admin-profile-avatar__info">
-        <span className="admin-profile-avatar__name"><strong>@{username}</strong><AdminHelpTip label="Giải thích: ảnh đại diện, tên đăng nhập và vai trò">Ảnh PNG, JPEG hoặc WebP, tối đa 2 MB, lưu ngay khi chọn. Tên đăng nhập và vai trò do quản trị viên quản lý ở mục Người dùng CMS.</AdminHelpTip></span>
-        <span className="admin-profile-avatar__role">{roleName}</span>
-        {avatarUrl ? <AdminButton className="admin-profile-avatar__remove" disabled={avatarBusy} onClick={removeAvatar} size="sm" type="button" variant="ghost">Xóa ảnh</AdminButton> : null}
-      </div>
-    </div>
+    <ProfileAvatar avatarBusy={avatarBusy} avatarUrl={avatarUrl} fileInput={fileInput} fullName={form.fullName} onChoose={chooseAvatar} onOpen={openViewer} onPick={pickAvatar} onRemove={removeAvatar} roleName={roleName} startPeek={startPeek} stopPeek={stopPeek} username={username} />
     {avatarUrl ? <AdminImageLightbox alt="Ảnh đại diện" caption={form.fullName || username} mode={viewer} onClose={() => setViewer(null)} src={avatarUrl} /> : null}
     <form className="admin-account-form" noValidate onSubmit={submit}>
       {validation.summary}

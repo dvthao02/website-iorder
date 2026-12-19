@@ -51,6 +51,140 @@ type RichTextEditorProps = {
   showTemplates?: boolean;
 };
 
+type Chain = () => ReturnType<Editor["chain"]>;
+type EditorState = ReturnType<typeof editorState>;
+type ImageAttrs = { alt: string | null; title: string | null; width: number; align: ImageAlign };
+type BannerAttrs = { overlay: BannerOverlay; height: BannerHeight; opacity: number | null };
+type VideoAttrs = { videoId: string; caption: string | null; width: number };
+type SetAttrs = (attrs: Record<string, unknown>, focus?: boolean) => void;
+
+function editorState(editor: Editor) {
+  return {
+    paragraph: editor.isActive("paragraph"),
+    h2: editor.isActive("heading", { level: 2 }), h3: editor.isActive("heading", { level: 3 }), h4: editor.isActive("heading", { level: 4 }),
+    bold: editor.isActive("bold"), italic: editor.isActive("italic"), underline: editor.isActive("underline"), strike: editor.isActive("strike"),
+    bullet: editor.isActive("bulletList"), ordered: editor.isActive("orderedList"), quote: editor.isActive("blockquote"),
+    link: editor.isActive("link"), table: editor.isActive("table"),
+    image: editor.isActive("image"), banner: editor.isActive("imageBanner"), video: editor.isActive("youtube"),
+    canUndo: editor.can().undo(), canRedo: editor.can().redo(),
+    words: editor.getText().split(/\s+/).filter(Boolean).length,
+  };
+}
+
+// Thuộc tính của ảnh / khối ảnh nền / video đang chọn (null khi không chọn loại đó).
+function selectionAttrs(editor: Editor, state: EditorState) {
+  return {
+    imageAttrs: state.image ? editor.getAttributes("image") as ImageAttrs : null,
+    bannerAttrs: state.banner ? editor.getAttributes("imageBanner") as BannerAttrs : null,
+    videoAttrs: state.video ? editor.getAttributes("youtube") as VideoAttrs : null,
+  };
+}
+
+const bannerOpacityOf = (attrs: BannerAttrs) => attrs.opacity ?? (attrs.overlay === "light" ? bannerOverlayDefaults.light : bannerOverlayDefaults.dark);
+
+type ToolbarProps = {
+  chain: Chain; locked: boolean; state: EditorState; showTemplates: boolean;
+  onLink: () => void; onImage: () => void; onBanner: () => void; onVideo: () => void; onFile: () => void; onPick: (value: ContentLibraryValue) => void;
+};
+
+function EditorToolbar({ chain, locked, state, showTemplates, onLink, onImage, onBanner, onVideo, onFile, onPick }: ToolbarProps) {
+  return <div aria-label="Định dạng nội dung" className="admin-rte__toolbar" role="toolbar">
+    <ToolButton disabled={locked || !state.canUndo} label="Hoàn tác (Ctrl+Z)" onClick={() => chain().undo().run()}><Undo2 size={16} /></ToolButton>
+    <ToolButton disabled={locked || !state.canRedo} label="Làm lại (Ctrl+Y)" onClick={() => chain().redo().run()}><Redo2 size={16} /></ToolButton>
+    <span className="admin-rte__divider" />
+    <ToolButton active={state.paragraph} disabled={locked} label="Đoạn văn" onClick={() => chain().setParagraph().run()}><Pilcrow size={16} /></ToolButton>
+    <ToolButton active={state.h2} disabled={locked} label="Tiêu đề lớn (H2) — hiện trong mục lục" onClick={() => chain().toggleHeading({ level: 2 }).run()}><Heading2 size={16} /></ToolButton>
+    <ToolButton active={state.h3} disabled={locked} label="Tiêu đề nhỏ (H3) — hiện trong mục lục" onClick={() => chain().toggleHeading({ level: 3 }).run()}><Heading3 size={16} /></ToolButton>
+    <ToolButton active={state.h4} disabled={locked} label="Tiêu đề phụ (H4)" onClick={() => chain().toggleHeading({ level: 4 }).run()}><Heading4 size={16} /></ToolButton>
+    <span className="admin-rte__divider" />
+    <ToolButton active={state.bold} disabled={locked} label="In đậm (Ctrl+B)" onClick={() => chain().toggleBold().run()}><Bold size={16} /></ToolButton>
+    <ToolButton active={state.italic} disabled={locked} label="In nghiêng (Ctrl+I)" onClick={() => chain().toggleItalic().run()}><Italic size={16} /></ToolButton>
+    <ToolButton active={state.underline} disabled={locked} label="Gạch chân (Ctrl+U)" onClick={() => chain().toggleUnderline().run()}><Underline size={16} /></ToolButton>
+    <ToolButton active={state.strike} disabled={locked} label="Gạch ngang" onClick={() => chain().toggleStrike().run()}><Strikethrough size={16} /></ToolButton>
+    <ToolButton active={state.link} disabled={locked} label="Chèn liên kết" onClick={onLink}><Link2 size={16} /></ToolButton>
+    {state.link ? <ToolButton disabled={locked} label="Bỏ liên kết" onClick={() => chain().extendMarkRange("link").unsetLink().run()}><Unlink size={16} /></ToolButton> : null}
+    <ToolButton disabled={locked} label="Xóa định dạng" onClick={() => chain().unsetAllMarks().clearNodes().run()}><RemoveFormatting size={16} /></ToolButton>
+    <span className="admin-rte__divider" />
+    <ToolButton active={state.bullet} disabled={locked} label="Danh sách chấm" onClick={() => chain().toggleBulletList().run()}><List size={16} /></ToolButton>
+    <ToolButton active={state.ordered} disabled={locked} label="Danh sách số" onClick={() => chain().toggleOrderedList().run()}><ListOrdered size={16} /></ToolButton>
+    <ToolButton active={state.quote} disabled={locked} label="Trích dẫn" onClick={() => chain().toggleBlockquote().run()}><Quote size={16} /></ToolButton>
+    <ToolButton disabled={locked} label="Đường kẻ ngang" onClick={() => chain().setHorizontalRule().run()}><Minus size={16} /></ToolButton>
+    <ToolButton disabled={locked} label="Chèn ảnh (tải lên Thư viện hình ảnh & tệp)" onClick={onImage}><ImagePlus size={16} /></ToolButton>
+    <ToolButton active={state.banner} disabled={locked} label="Khối ảnh nền (chữ đè lên ảnh)" onClick={onBanner}><Wallpaper size={16} /></ToolButton>
+    <ToolButton active={state.video} disabled={locked} label="Chèn video YouTube (dán link)" onClick={onVideo}><SquarePlay size={16} /></ToolButton>
+    <ToolButton active={state.table} disabled={locked} label="Chèn bảng 3×3" onClick={() => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><TableIcon size={16} /></ToolButton>
+    {state.table ? <>
+      <ToolButton disabled={locked} label="Thêm hàng bên dưới" onClick={() => chain().addRowAfter().run()}><Rows3 size={16} /></ToolButton>
+      <ToolButton disabled={locked} label="Thêm cột bên phải" onClick={() => chain().addColumnAfter().run()}><Columns3 size={16} /></ToolButton>
+      <ToolButton disabled={locked} label="Xóa hàng đang chọn" onClick={() => chain().deleteRow().run()}><Rows3 className="admin-rte__danger" size={16} /></ToolButton>
+      <ToolButton disabled={locked} label="Xóa bảng" onClick={() => chain().deleteTable().run()}><Trash2 className="admin-rte__danger" size={16} /></ToolButton>
+    </> : null}
+    <span className="admin-rte__spacer" />
+    <BlockLibrary disabled={locked} groups={showTemplates ? contentLibraryGroups : contentLibraryGroups.filter((group) => group !== "Mẫu bài")} items={contentLibraryItems(showTemplates)} onPick={onPick} trigger={{ className: "admin-rte__tool admin-rte__tool--text", icon: <Plus size={16} />, title: "Chèn mẫu bài, hình ảnh, video, bảng hoặc trích dẫn" }} searchPlaceholder="Tìm: mẫu bài, ảnh nền, video…" thumbnails={contentLibraryThumbnails} />
+    <ToolButton disabled={locked} label="Nhập từ file Word (.docx), Markdown (.md) hoặc HTML" onClick={onFile}><FileUp size={16} /><span>Nhập file</span></ToolButton>
+  </div>;
+}
+
+// Ô nhập một dòng (liên kết, link YouTube): Enter để áp dụng, Esc để hủy. Không có bản nháp thì không hiện.
+function DraftBar({ label, placeholder, value, applyLabel, onChange, onApply }: { label: string; placeholder: string; value: string | null; applyLabel: string; onChange: (value: string | null) => void; onApply: () => void }) {
+  if (value === null) return null;
+  return <div className="admin-rte__linkbar">
+    <input aria-label={label} autoFocus onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); onApply(); } if (event.key === "Escape") onChange(null); }} placeholder={placeholder} value={value} />
+    <button className="admin-button admin-button--primary admin-button--sm" onClick={onApply} type="button">{applyLabel}</button>
+    <button className="admin-button admin-button--ghost admin-button--sm" onClick={() => onChange(null)} type="button">Hủy</button>
+  </div>;
+}
+
+function VideoBar({ attrs, chain, locked, setAttrs, onChangeLink }: { attrs: VideoAttrs | null; chain: Chain; locked: boolean; setAttrs: SetAttrs; onChangeLink: (url: string) => void }) {
+  if (!attrs) return null;
+  const width = attrs.width ?? 100;
+  return <div aria-label="Tùy chỉnh video" className="admin-rte__contextbar" role="group">
+    <Segmented disabled={locked} label={`Rộng ${width}%`} onChange={(value) => setAttrs({ width: Number(value) })} options={videoWidthOptions} value={String(width)} />
+    <label className="admin-rte__field">Chú thích<input disabled={locked} maxLength={500} onChange={(event) => setAttrs({ caption: event.target.value || null }, false)} placeholder="Hiện dưới video (không bắt buộc)" value={attrs.caption ?? ""} /></label>
+    <a className="admin-button admin-button--ghost admin-button--sm" href={youtubeWatchUrl(attrs.videoId)} rel="noopener noreferrer" target="_blank">Xem trên YouTube</a>
+    <button className="admin-button admin-button--ghost admin-button--sm" disabled={locked} onClick={() => onChangeLink(youtubeWatchUrl(attrs.videoId))} type="button"><SquarePlay size={14} />Đổi link</button>
+    <button className="admin-button admin-button--ghost admin-button--sm admin-rte__danger" disabled={locked} onClick={() => chain().deleteSelection().run()} type="button"><Trash2 size={14} />Xóa video</button>
+  </div>;
+}
+
+function ImageBar({ attrs, locked, setAttrs }: { attrs: ImageAttrs | null; locked: boolean; setAttrs: SetAttrs }) {
+  if (!attrs) return null;
+  const width = attrs.width ?? 100;
+  const wrap = attrs.width >= 100 ? "center" : attrs.align;
+  return <div aria-label="Tùy chỉnh ảnh" className="admin-rte__contextbar" role="group">
+    <Segmented disabled={locked} label={`Rộng ${width}%`} onChange={(value) => setAttrs({ width: Number(value), ...(value === "100" ? { align: "center" } : {}) })} options={widthOptions} value={String(width)} />
+    <div aria-label="Ngắt dòng" className="admin-rte__segmented" role="group">
+      <span>Ngắt dòng</span>
+      {imageWraps.map(({ value, label, Icon }) => <ToolButton active={wrap === value} disabled={locked} key={value} label={label} onClick={() => setAttrs({ align: value, ...(value !== "center" && attrs.width >= 100 ? { width: 50 } : {}) })}><Icon size={16} /></ToolButton>)}
+    </div>
+    <label className="admin-rte__field">Mô tả ảnh<input disabled={locked} maxLength={500} onChange={(event) => setAttrs({ alt: event.target.value }, false)} placeholder="Cho Google và người khiếm thị" value={attrs.alt ?? ""} /></label>
+    <label className="admin-rte__field">Chú thích<input disabled={locked} maxLength={500} onChange={(event) => setAttrs({ title: event.target.value }, false)} placeholder="Hiện dưới ảnh (không bắt buộc)" value={attrs.title ?? ""} /></label>
+  </div>;
+}
+
+function BannerBar({ attrs, chain, locked, setAttrs, onChangeImage }: { attrs: BannerAttrs | null; chain: Chain; locked: boolean; setAttrs: SetAttrs; onChangeImage: () => void }) {
+  if (!attrs) return null;
+  const opacity = bannerOpacityOf(attrs);
+  return <div aria-label="Tùy chỉnh khối ảnh nền" className="admin-rte__contextbar" role="group">
+    <Segmented disabled={locked} label="Lớp phủ" onChange={(overlay) => setAttrs({ overlay })} options={overlayOptions} value={attrs.overlay ?? "dark"} />
+    {attrs.overlay !== "none" ? <label className="admin-rte__field admin-rte__field--range">Độ đậm lớp phủ {opacity}%<input aria-valuetext={`${opacity}%`} disabled={locked} max={bannerOpacityLimits.max} min={bannerOpacityLimits.min} onChange={(event) => setAttrs({ opacity: Number(event.target.value) })} step={5} type="range" value={opacity} /></label> : null}
+    <Segmented disabled={locked} label="Chiều cao" onChange={(height) => setAttrs({ height })} options={heightOptions} value={attrs.height ?? "medium"} />
+    <button className="admin-button admin-button--ghost admin-button--sm" disabled={locked} onClick={onChangeImage} type="button"><Wallpaper size={14} />Đổi ảnh nền</button>
+    <button className="admin-button admin-button--ghost admin-button--sm admin-rte__danger" disabled={locked} onClick={() => chain().deleteNode("imageBanner").run()} type="button"><Trash2 size={14} />Xóa khối</button>
+  </div>;
+}
+
+// Kiểm tra file nhập có nội dung (chữ hoặc ảnh).
+const hasImportedContent = (html: string) => Boolean(html.replace(/<[^>]+>/g, "").trim()) || /<img/i.test(html);
+
+function importConfirmMessage(fileName: string, imageCount: number, warnings: string[], empty: boolean) {
+  const images = imageCount ? `, có ${imageCount} ảnh` : "";
+  const notes = warnings.length ? ` ${warnings.join(" ")}` : "";
+  return `Đã đọc “${fileName}”${images}.${notes} ${empty ? "Nhập nội dung này vào bài viết?" : "Thay toàn bộ nội dung hiện tại? Có thể bấm Hoàn tác (Ctrl+Z) nếu đổi ý."}`;
+}
+
+const errorText = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
+
 /** Trình soạn thảo kiểu Word: tiêu đề, định dạng chữ, danh sách, trích dẫn, liên kết, ảnh, bảng, mẫu bài, nhập file. */
 export function RichTextEditor({ value, onChange, onImportTitle, placeholder = "Bắt đầu viết nội dung…", disabled, showTemplates = true }: RichTextEditorProps) {
   const { show } = useAdminToast();
@@ -79,24 +213,12 @@ export function RichTextEditor({ value, onChange, onImportTitle, placeholder = "
   }, [editor, disabled]);
 
   if (!editor) return <div aria-busy="true" className="admin-rte admin-rte--loading">Đang tải trình soạn thảo…</div>;
-  const state = {
-    paragraph: editor.isActive("paragraph"),
-    h2: editor.isActive("heading", { level: 2 }), h3: editor.isActive("heading", { level: 3 }), h4: editor.isActive("heading", { level: 4 }),
-    bold: editor.isActive("bold"), italic: editor.isActive("italic"), underline: editor.isActive("underline"), strike: editor.isActive("strike"),
-    bullet: editor.isActive("bulletList"), ordered: editor.isActive("orderedList"), quote: editor.isActive("blockquote"),
-    link: editor.isActive("link"), table: editor.isActive("table"),
-    image: editor.isActive("image"), banner: editor.isActive("imageBanner"), video: editor.isActive("youtube"),
-    canUndo: editor.can().undo(), canRedo: editor.can().redo(),
-    words: editor.getText().split(/\s+/).filter(Boolean).length,
-  };
+  const state = editorState(editor);
   const chain = () => editor.chain().focus();
-  const imageAttrs = state.image ? editor.getAttributes("image") as { alt: string | null; title: string | null; width: number; align: ImageAlign } : null;
-  const bannerAttrs = state.banner ? editor.getAttributes("imageBanner") as { overlay: BannerOverlay; height: BannerHeight; opacity: number | null } : null;
-  const bannerOpacity = bannerAttrs ? bannerAttrs.opacity ?? (bannerAttrs.overlay === "light" ? bannerOverlayDefaults.light : bannerOverlayDefaults.dark) : 0;
+  const { imageAttrs, bannerAttrs, videoAttrs } = selectionAttrs(editor, state);
   // Ô nhập mô tả/chú thích giữ focus, nên cập nhật thuộc tính ảnh mà không kéo focus về editor.
   const setImageAttrs = (attrs: Record<string, unknown>, focus = true) => (focus ? chain() : editor.chain()).updateAttributes("image", attrs).run();
   const setBannerAttrs = (attrs: Record<string, unknown>) => chain().updateAttributes("imageBanner", attrs).run();
-  const videoAttrs = state.video ? editor.getAttributes("youtube") as { videoId: string; caption: string | null; width: number } : null;
   const setVideoAttrs = (attrs: Record<string, unknown>, focus = true) => (focus ? chain() : editor.chain()).updateAttributes("youtube", attrs).run();
   const locked = disabled || busy !== null;
 
@@ -125,7 +247,7 @@ export function RichTextEditor({ value, onChange, onImportTitle, placeholder = "
       const src = await uploadImage(file);
       chain().setImage({ src, alt: file.name.replace(/\.[^.]+$/, "") }).run();
     } catch (error) {
-      show(error instanceof Error ? error.message : "Không tải được ảnh lên.", "error");
+      show(errorText(error, "Không tải được ảnh lên."), "error");
     } finally {
       setBusy(null);
       if (imageInput.current) imageInput.current.value = "";
@@ -144,7 +266,7 @@ export function RichTextEditor({ value, onChange, onImportTitle, placeholder = "
         { type: "paragraph", content: [{ type: "text", text: "Một câu giới thiệu ngắn hiển thị trên nền ảnh." }] },
       ] }).run();
     } catch (error) {
-      show(error instanceof Error ? error.message : "Không tải được ảnh lên.", "error");
+      show(errorText(error, "Không tải được ảnh lên."), "error");
     } finally {
       setBusy(null);
       if (bannerInput.current) bannerInput.current.value = "";
@@ -157,18 +279,18 @@ export function RichTextEditor({ value, onChange, onImportTitle, placeholder = "
     try {
       let imageCount = 0;
       const preview = await importFile(file, async () => { imageCount++; return "/media/xem-truoc"; });
-      if (!preview.html.replace(/<[^>]+>/g, "").trim() && !/<img/i.test(preview.html)) throw new Error("File không có nội dung đọc được.");
+      if (!hasImportedContent(preview.html)) throw new Error("File không có nội dung đọc được.");
       const warnings = preview.warnings.filter((warning) => !warning.startsWith("Đã tải"));
       setBusy(null);
-      if (!(await confirm({ title: "Kiểm tra nội dung nhập", message: `Đã đọc “${file.name}”${imageCount ? `, có ${imageCount} ảnh` : ""}.${warnings.length ? ` ${warnings.join(" ")}` : ""} ${isEmptyDoc(editor) ? "Nhập nội dung này vào bài viết?" : "Thay toàn bộ nội dung hiện tại? Có thể bấm Hoàn tác (Ctrl+Z) nếu đổi ý."}`, confirmLabel: "Xác nhận nhập" }))) return;
+      if (!(await confirm({ title: "Kiểm tra nội dung nhập", message: importConfirmMessage(file.name, imageCount, warnings, isEmptyDoc(editor)), confirmLabel: "Xác nhận nhập" }))) return;
       setBusy("Đang nhập file…");
       const result = await importFile(file, uploadImage);
-      if (!result.html.replace(/<[^>]+>/g, "").trim() && !/<img/i.test(result.html)) throw new Error("File không có nội dung đọc được.");
+      if (!hasImportedContent(result.html)) throw new Error("File không có nội dung đọc được.");
       editor.chain().focus().setContent(result.html, { emitUpdate: true }).run();
       if (result.title) onImportTitle?.(result.title);
       show(["Đã nhập nội dung từ file.", ...result.warnings].join(" "), result.warnings.some((warning) => warning.startsWith("Bỏ")) ? "warning" : "success");
     } catch (error) {
-      show(error instanceof Error ? error.message : "Không đọc được file.", "error");
+      show(errorText(error, "Không đọc được file."), "error");
     } finally {
       setBusy(null);
       if (fileInput.current) fileInput.current.value = "";
@@ -182,85 +304,27 @@ export function RichTextEditor({ value, onChange, onImportTitle, placeholder = "
     else chain().insertContent(template.html).run();
   }
 
+  const libraryActions: Partial<Record<ContentLibraryValue, () => void>> = {
+    image: () => imageInput.current?.click(),
+    banner: () => bannerInput.current?.click(),
+    video: () => setVideoDraft(""),
+    table: () => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+    quote: () => chain().toggleBlockquote().run(),
+    divider: () => chain().setHorizontalRule().run(),
+  };
+
   function pickFromLibrary(value: ContentLibraryValue) {
     if (value.startsWith("template:")) void insertTemplate(value.slice("template:".length));
-    else if (value === "image") imageInput.current?.click();
-    else if (value === "banner") bannerInput.current?.click();
-    else if (value === "video") setVideoDraft("");
-    else if (value === "table") chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
-    else if (value === "quote") chain().toggleBlockquote().run();
-    else if (value === "divider") chain().setHorizontalRule().run();
+    else if (Object.hasOwn(libraryActions, value)) libraryActions[value]?.();
   }
 
   return <div className={disabled ? "admin-rte admin-rte--disabled" : "admin-rte"}>
-    <div aria-label="Định dạng nội dung" className="admin-rte__toolbar" role="toolbar">
-      <ToolButton disabled={locked || !state.canUndo} label="Hoàn tác (Ctrl+Z)" onClick={() => chain().undo().run()}><Undo2 size={16} /></ToolButton>
-      <ToolButton disabled={locked || !state.canRedo} label="Làm lại (Ctrl+Y)" onClick={() => chain().redo().run()}><Redo2 size={16} /></ToolButton>
-      <span className="admin-rte__divider" />
-      <ToolButton active={state.paragraph} disabled={locked} label="Đoạn văn" onClick={() => chain().setParagraph().run()}><Pilcrow size={16} /></ToolButton>
-      <ToolButton active={state.h2} disabled={locked} label="Tiêu đề lớn (H2) — hiện trong mục lục" onClick={() => chain().toggleHeading({ level: 2 }).run()}><Heading2 size={16} /></ToolButton>
-      <ToolButton active={state.h3} disabled={locked} label="Tiêu đề nhỏ (H3) — hiện trong mục lục" onClick={() => chain().toggleHeading({ level: 3 }).run()}><Heading3 size={16} /></ToolButton>
-      <ToolButton active={state.h4} disabled={locked} label="Tiêu đề phụ (H4)" onClick={() => chain().toggleHeading({ level: 4 }).run()}><Heading4 size={16} /></ToolButton>
-      <span className="admin-rte__divider" />
-      <ToolButton active={state.bold} disabled={locked} label="In đậm (Ctrl+B)" onClick={() => chain().toggleBold().run()}><Bold size={16} /></ToolButton>
-      <ToolButton active={state.italic} disabled={locked} label="In nghiêng (Ctrl+I)" onClick={() => chain().toggleItalic().run()}><Italic size={16} /></ToolButton>
-      <ToolButton active={state.underline} disabled={locked} label="Gạch chân (Ctrl+U)" onClick={() => chain().toggleUnderline().run()}><Underline size={16} /></ToolButton>
-      <ToolButton active={state.strike} disabled={locked} label="Gạch ngang" onClick={() => chain().toggleStrike().run()}><Strikethrough size={16} /></ToolButton>
-      <ToolButton active={state.link} disabled={locked} label="Chèn liên kết" onClick={() => setLinkDraft(editor.getAttributes("link").href ?? "https://")}><Link2 size={16} /></ToolButton>
-      {state.link ? <ToolButton disabled={locked} label="Bỏ liên kết" onClick={() => chain().extendMarkRange("link").unsetLink().run()}><Unlink size={16} /></ToolButton> : null}
-      <ToolButton disabled={locked} label="Xóa định dạng" onClick={() => chain().unsetAllMarks().clearNodes().run()}><RemoveFormatting size={16} /></ToolButton>
-      <span className="admin-rte__divider" />
-      <ToolButton active={state.bullet} disabled={locked} label="Danh sách chấm" onClick={() => chain().toggleBulletList().run()}><List size={16} /></ToolButton>
-      <ToolButton active={state.ordered} disabled={locked} label="Danh sách số" onClick={() => chain().toggleOrderedList().run()}><ListOrdered size={16} /></ToolButton>
-      <ToolButton active={state.quote} disabled={locked} label="Trích dẫn" onClick={() => chain().toggleBlockquote().run()}><Quote size={16} /></ToolButton>
-      <ToolButton disabled={locked} label="Đường kẻ ngang" onClick={() => chain().setHorizontalRule().run()}><Minus size={16} /></ToolButton>
-      <ToolButton disabled={locked} label="Chèn ảnh (tải lên Thư viện hình ảnh & tệp)" onClick={() => imageInput.current?.click()}><ImagePlus size={16} /></ToolButton>
-      <ToolButton active={state.banner} disabled={locked} label="Khối ảnh nền (chữ đè lên ảnh)" onClick={() => bannerInput.current?.click()}><Wallpaper size={16} /></ToolButton>
-      <ToolButton active={state.video} disabled={locked} label="Chèn video YouTube (dán link)" onClick={() => setVideoDraft(videoAttrs ? youtubeWatchUrl(videoAttrs.videoId) : "")}><SquarePlay size={16} /></ToolButton>
-      <ToolButton active={state.table} disabled={locked} label="Chèn bảng 3×3" onClick={() => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><TableIcon size={16} /></ToolButton>
-      {state.table ? <>
-        <ToolButton disabled={locked} label="Thêm hàng bên dưới" onClick={() => chain().addRowAfter().run()}><Rows3 size={16} /></ToolButton>
-        <ToolButton disabled={locked} label="Thêm cột bên phải" onClick={() => chain().addColumnAfter().run()}><Columns3 size={16} /></ToolButton>
-        <ToolButton disabled={locked} label="Xóa hàng đang chọn" onClick={() => chain().deleteRow().run()}><Rows3 className="admin-rte__danger" size={16} /></ToolButton>
-        <ToolButton disabled={locked} label="Xóa bảng" onClick={() => chain().deleteTable().run()}><Trash2 className="admin-rte__danger" size={16} /></ToolButton>
-      </> : null}
-      <span className="admin-rte__spacer" />
-      <BlockLibrary disabled={locked} groups={showTemplates ? contentLibraryGroups : contentLibraryGroups.filter((group) => group !== "Mẫu bài")} items={contentLibraryItems(showTemplates)} onPick={pickFromLibrary} trigger={{ className: "admin-rte__tool admin-rte__tool--text", icon: <Plus size={16} />, title: "Chèn mẫu bài, hình ảnh, video, bảng hoặc trích dẫn" }} searchPlaceholder="Tìm: mẫu bài, ảnh nền, video…" thumbnails={contentLibraryThumbnails} />
-      <ToolButton disabled={locked} label="Nhập từ file Word (.docx), Markdown (.md) hoặc HTML" onClick={() => fileInput.current?.click()}><FileUp size={16} /><span>Nhập file</span></ToolButton>
-    </div>
-    {linkDraft !== null ? <div className="admin-rte__linkbar">
-      <input aria-label="Địa chỉ liên kết" autoFocus onChange={(event) => setLinkDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); applyLink(); } if (event.key === "Escape") setLinkDraft(null); }} placeholder="https://… hoặc /trang-trong-website" value={linkDraft} />
-      <button className="admin-button admin-button--primary admin-button--sm" onClick={applyLink} type="button">Áp dụng</button>
-      <button className="admin-button admin-button--ghost admin-button--sm" onClick={() => setLinkDraft(null)} type="button">Hủy</button>
-    </div> : null}
-    {videoDraft !== null ? <div className="admin-rte__linkbar">
-      <input aria-label="Link video YouTube" autoFocus onChange={(event) => setVideoDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); applyVideo(); } if (event.key === "Escape") setVideoDraft(null); }} placeholder="Dán link YouTube: https://www.youtube.com/watch?v=… hoặc https://youtu.be/…" value={videoDraft} />
-      <button className="admin-button admin-button--primary admin-button--sm" onClick={applyVideo} type="button">{state.video ? "Đổi video" : "Chèn video"}</button>
-      <button className="admin-button admin-button--ghost admin-button--sm" onClick={() => setVideoDraft(null)} type="button">Hủy</button>
-    </div> : null}
-    {videoAttrs ? <div aria-label="Tùy chỉnh video" className="admin-rte__contextbar" role="group">
-      <Segmented disabled={locked} label={`Rộng ${videoAttrs.width ?? 100}%`} onChange={(value) => setVideoAttrs({ width: Number(value) })} options={videoWidthOptions} value={String(videoAttrs.width ?? 100)} />
-      <label className="admin-rte__field">Chú thích<input disabled={locked} maxLength={500} onChange={(event) => setVideoAttrs({ caption: event.target.value || null }, false)} placeholder="Hiện dưới video (không bắt buộc)" value={videoAttrs.caption ?? ""} /></label>
-      <a className="admin-button admin-button--ghost admin-button--sm" href={youtubeWatchUrl(videoAttrs.videoId)} rel="noopener noreferrer" target="_blank">Xem trên YouTube</a>
-      <button className="admin-button admin-button--ghost admin-button--sm" disabled={locked} onClick={() => setVideoDraft(youtubeWatchUrl(videoAttrs.videoId))} type="button"><SquarePlay size={14} />Đổi link</button>
-      <button className="admin-button admin-button--ghost admin-button--sm admin-rte__danger" disabled={locked} onClick={() => chain().deleteSelection().run()} type="button"><Trash2 size={14} />Xóa video</button>
-    </div> : null}
-    {imageAttrs ? <div aria-label="Tùy chỉnh ảnh" className="admin-rte__contextbar" role="group">
-      <Segmented disabled={locked} label={`Rộng ${imageAttrs.width ?? 100}%`} onChange={(value) => setImageAttrs({ width: Number(value), ...(value === "100" ? { align: "center" } : {}) })} options={widthOptions} value={String(imageAttrs.width ?? 100)} />
-      <div aria-label="Ngắt dòng" className="admin-rte__segmented" role="group">
-        <span>Ngắt dòng</span>
-        {imageWraps.map(({ value, label, Icon }) => <ToolButton active={(imageAttrs.width >= 100 ? "center" : imageAttrs.align) === value} disabled={locked} key={value} label={label} onClick={() => setImageAttrs({ align: value, ...(value !== "center" && imageAttrs.width >= 100 ? { width: 50 } : {}) })}><Icon size={16} /></ToolButton>)}
-      </div>
-      <label className="admin-rte__field">Mô tả ảnh<input disabled={locked} maxLength={500} onChange={(event) => setImageAttrs({ alt: event.target.value }, false)} placeholder="Cho Google và người khiếm thị" value={imageAttrs.alt ?? ""} /></label>
-      <label className="admin-rte__field">Chú thích<input disabled={locked} maxLength={500} onChange={(event) => setImageAttrs({ title: event.target.value }, false)} placeholder="Hiện dưới ảnh (không bắt buộc)" value={imageAttrs.title ?? ""} /></label>
-    </div> : null}
-    {bannerAttrs ? <div aria-label="Tùy chỉnh khối ảnh nền" className="admin-rte__contextbar" role="group">
-      <Segmented disabled={locked} label="Lớp phủ" onChange={(overlay) => setBannerAttrs({ overlay })} options={overlayOptions} value={bannerAttrs.overlay ?? "dark"} />
-      {bannerAttrs.overlay !== "none" ? <label className="admin-rte__field admin-rte__field--range">Độ đậm lớp phủ {bannerOpacity}%<input aria-valuetext={`${bannerOpacity}%`} disabled={locked} max={bannerOpacityLimits.max} min={bannerOpacityLimits.min} onChange={(event) => setBannerAttrs({ opacity: Number(event.target.value) })} step={5} type="range" value={bannerOpacity} /></label> : null}
-      <Segmented disabled={locked} label="Chiều cao" onChange={(height) => setBannerAttrs({ height })} options={heightOptions} value={bannerAttrs.height ?? "medium"} />
-      <button className="admin-button admin-button--ghost admin-button--sm" disabled={locked} onClick={() => bannerInput.current?.click()} type="button"><Wallpaper size={14} />Đổi ảnh nền</button>
-      <button className="admin-button admin-button--ghost admin-button--sm admin-rte__danger" disabled={locked} onClick={() => chain().deleteNode("imageBanner").run()} type="button"><Trash2 size={14} />Xóa khối</button>
-    </div> : null}
+    <EditorToolbar chain={chain} locked={locked} onBanner={() => bannerInput.current?.click()} onFile={() => fileInput.current?.click()} onImage={() => imageInput.current?.click()} onLink={() => setLinkDraft(editor.getAttributes("link").href ?? "https://")} onPick={pickFromLibrary} onVideo={() => setVideoDraft(videoAttrs ? youtubeWatchUrl(videoAttrs.videoId) : "")} showTemplates={showTemplates} state={state} />
+    <DraftBar applyLabel="Áp dụng" label="Địa chỉ liên kết" onApply={applyLink} onChange={setLinkDraft} placeholder="https://… hoặc /trang-trong-website" value={linkDraft} />
+    <DraftBar applyLabel={state.video ? "Đổi video" : "Chèn video"} label="Link video YouTube" onApply={applyVideo} onChange={setVideoDraft} placeholder="Dán link YouTube: https://www.youtube.com/watch?v=… hoặc https://youtu.be/…" value={videoDraft} />
+    <VideoBar attrs={videoAttrs} chain={chain} locked={locked} onChangeLink={setVideoDraft} setAttrs={setVideoAttrs} />
+    <ImageBar attrs={imageAttrs} locked={locked} setAttrs={setImageAttrs} />
+    <BannerBar attrs={bannerAttrs} chain={chain} locked={locked} onChangeImage={() => bannerInput.current?.click()} setAttrs={setBannerAttrs} />
     <EditorContent className="admin-rte__content" editor={editor} />
     <div className="admin-rte__status">{busy ?? `Khoảng ${state.words} từ`} · Dán từ Word/Google Docs giữ được tiêu đề, đậm/nghiêng, danh sách, bảng.</div>
     <input accept={imageMediaAccept} hidden onChange={(event) => void insertImage(event.target.files?.[0])} ref={imageInput} type="file" />

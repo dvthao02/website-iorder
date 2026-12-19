@@ -3,7 +3,7 @@
 import { adminApiError, readAdminJson, requestAdmin } from "@/lib/admin-api";
 import { FolderOpen, LoaderCircle, Upload, ZoomIn } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useRef, useState, type DragEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from "react";
 
 import type { MediaAsset, MediaUsage } from "@iorder/shared/server/media/media.contract";
 import { mediaAssetSchema, mediaListResponseSchema, mediaUsageSchema } from "@iorder/shared/server/media/media.contract";
@@ -68,7 +68,154 @@ function MediaAltPrompt({ asset, disabled, onSaved }: { asset: MediaAsset; disab
   </div>;
 }
 
-export function MediaPicker({ disabled = false, value, onChange, files = false, social = false, onUploaded, onUploadingChange, label: customLabel, hint, preview = false, compact = false }: MediaPickerProps) {
+type DropTarget = { onDragOver: (event: DragEvent<HTMLElement>) => void; onDragLeave: () => void; onDrop: (event: DragEvent<HTMLElement>) => void };
+type UsageResult = { id: string; items: MediaUsage[]; error?: string } | null;
+type MetadataResult = { id: string; error?: string } | null;
+
+// Chữ khác nhau giữa trường tệp tải xuống và trường ảnh: tra bảng thay vì rẽ nhánh ở từng chỗ.
+const pickerWords = {
+  files: { label: "Tệp tải xuống", upload: "Kéo tệp vào đây hoặc bấm để chọn", another: "Tải tệp khác", remove: "Bỏ tệp", search: "Tìm tệp", unit: "tệp" },
+  images: { label: "Ảnh bìa", upload: "Kéo ảnh vào đây hoặc bấm để chọn", another: "Tải ảnh khác", remove: "Bỏ ảnh", search: "Tìm ảnh", unit: "ảnh" },
+};
+type PickerWords = (typeof pickerWords)["files"];
+const fileTypeLabels: Record<string, string> = { "application/pdf": "Tài liệu PDF", "application/zip": "Tệp ZIP" };
+
+const errorText = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
+
+/** Tải tệp lên thư viện; trả null khi đã hủy (rời màn), ném lỗi dễ hiểu khi máy chủ từ chối hoặc tệp sai định dạng cho trường. */
+async function uploadMediaFile(file: File, signal: AbortSignal, files: boolean, social: boolean) {
+  const body = new FormData();
+  body.set("file", file);
+  const payload = await requestAdmin("/api/v1/admin/media", { method: "POST", body, signal }, "Không thể tải tệp lên.") as { asset?: MediaAsset } | null;
+  if (signal.aborted) return null;
+  if (!payload?.asset) throw adminApiError(payload, "Không thể tải tệp lên.");
+  const parsed = mediaAssetSchema.safeParse(payload.asset);
+  if (!parsed.success) throw new Error("Máy chủ đã nhận tệp nhưng phản hồi không hợp lệ. Hãy kiểm tra thư viện trước khi tải lại để tránh trùng tệp.");
+  if (!isSelectableMediaType(parsed.data.mimeType, files, social)) throw new Error("Tệp đã tải lên thư viện nhưng không đúng định dạng cho trường này. Hãy kiểm tra thư viện và chọn tệp phù hợp.");
+  return parsed.data;
+}
+
+const dropClass = (base: string, dragging: boolean) => dragging ? `${base} ${base}--drop` : base;
+const isImage = (asset: MediaAsset) => asset.mimeType.startsWith("image/");
+const fileTypeLabel = (asset: MediaAsset) => fileTypeLabels[asset.mimeType] ?? (isImage(asset) ? "Ảnh đã chọn" : "Tệp đã chọn");
+
+function pickerOptions(props: MediaPickerProps) {
+  return { ...props, disabled: props.disabled ?? false, files: props.files ?? false, social: props.social ?? false, preview: props.preview ?? false, compact: props.compact ?? false };
+}
+
+function acceptFor(files: boolean, social: boolean) {
+  if (files) return documentMediaAccept;
+  return social ? socialImageMediaAccept : imageMediaAccept;
+}
+
+function formatsFor(files: boolean, social: boolean) {
+  if (files) return `${documentMediaFormats}, tối đa 20 MB`;
+  return `${social ? socialImageMediaFormats : imageMediaFormats} · tối đa 20 MB`;
+}
+
+function uploadTitle(isUploading: boolean, dragging: boolean, words: PickerWords) {
+  if (isUploading) return "Đang tải tệp lên…";
+  return dragging ? "Thả tệp để tải lên" : words.upload;
+}
+
+function uploadNote({ files, hint, compact, formats }: { files: boolean; hint?: string; compact: boolean; formats: string }) {
+  if (files) return "Tệp mới sẽ được gắn và lưu ngay vào mục này.";
+  return hint || compact ? formats : "Tải trực tiếp từ máy tính của bạn.";
+}
+
+/** Nơi dùng tệp đang chọn (null khi chưa có hoặc lỗi) và lỗi kiểm tra, chỉ tính kết quả của đúng tệp đang chọn. */
+function usageOf(result: UsageResult, value: string | null) {
+  const current = result?.id === value ? result : null;
+  return { usage: current && !current.error ? current.items : null, usageError: current?.error };
+}
+
+/** Ảnh đã chọn còn thiếu mô tả thì hỏi ngay tại chỗ; tệp tải xuống không cần. */
+function altPromptAsset(selected: MediaAsset | undefined, files: boolean) {
+  if (!selected || files) return null;
+  return isImage(selected) && !selected.altText ? selected : null;
+}
+
+function PickerHeading({ compact, label, hint, formats }: { compact: boolean; label: string; hint?: string; formats: string }) {
+  if (compact) return <><h3 className="sr-only">{label}</h3>{hint ? <AdminHelpTip className="admin-help-tip--corner" label={`Giải thích: ${label}`}>{hint}</AdminHelpTip> : null}</>;
+  return <div className="media-picker__heading"><div className="admin-label-row"><h3>{label}</h3><AdminHelpTip label={`Giải thích: ${label}`}>{hint ?? formats}</AdminHelpTip></div></div>;
+}
+
+function SelectedPreview({ selected, thumbnail, dragging, dropTarget, viewer, onOpen, onPeekStart, onPeekStop, onClose }: { selected: MediaAsset; thumbnail: ReactNode; dragging: boolean; dropTarget: DropTarget; viewer: "peek" | "open" | null; onOpen: () => void; onPeekStart: (event: PointerEvent<HTMLElement>) => void; onPeekStop: () => void; onClose: () => void }) {
+  return <>
+    <div className={dropClass("media-picker__file", dragging)} {...dropTarget}>
+      <button aria-label={`Xem lớn ảnh ${selected.originalName}`} className="media-picker__peek" onClick={onOpen} onPointerEnter={onPeekStart} onPointerLeave={onPeekStop} title="Rê chuột hoặc bấm để xem lớn" type="button">{thumbnail}<ZoomIn aria-hidden="true" size={14} /></button>
+      <span><strong>{selected.originalName}</strong></span>
+      <button className="media-picker__view" onClick={onOpen} type="button">Xem ảnh</button>
+    </div>
+    <AdminImageLightbox alt={selected.altText ?? ""} caption={selected.originalName} mode={viewer} onClose={onClose} src={selected.url} />
+  </>;
+}
+
+function UploadBox({ busy, isUploading, dragging, dropTarget, words, note, onPick }: { busy: boolean; isUploading: boolean; dragging: boolean; dropTarget: DropTarget; words: PickerWords; note: string; onPick: () => void }) {
+  return <button className={dropClass("media-picker__upload", dragging)} disabled={busy} onClick={onPick} type="button" {...dropTarget}>
+    {isUploading ? <LoaderCircle aria-hidden="true" className="animate-spin" size={20} /> : <Upload aria-hidden="true" size={20} />}
+    <span><strong>{uploadTitle(isUploading, dragging, words)}</strong><small>{note}</small></span>
+  </button>;
+}
+
+function SelectedFileRow({ selected, thumbnail, dragging, dropTarget }: { selected: MediaAsset; thumbnail: ReactNode; dragging: boolean; dropTarget: DropTarget }) {
+  return <div className={dropClass("media-picker__file", dragging)} {...dropTarget}><span className="media-picker__file-icon">{thumbnail ?? <AdminFileIcon kind={fileKindOf(selected.mimeType)} />}</span><span><strong>{selected.originalName}</strong><small>{fileTypeLabel(selected)}</small></span><a href={selected.url} rel="noreferrer" target="_blank">Mở tệp</a></div>;
+}
+
+function LibraryActions({ value, busy, isUploading, isLibraryOpen, words, onPick, onToggle, onRemove }: { value: string | null; busy: boolean; isUploading: boolean; isLibraryOpen: boolean; words: PickerWords; onPick: () => void; onToggle: () => void; onRemove: () => void }) {
+  return <div className="media-picker__library">{value ? <button disabled={busy} onClick={onPick} type="button"><Upload aria-hidden="true" size={16} />{isUploading ? "Đang tải…" : words.another}</button> : null}<button aria-expanded={isLibraryOpen} disabled={busy} onClick={onToggle} type="button"><FolderOpen aria-hidden="true" size={16} />{isLibraryOpen ? "Đóng thư viện" : "Chọn từ thư viện"}</button>{value ? <button disabled={busy} onClick={onRemove} type="button">{words.remove}</button> : null}</div>;
+}
+
+type LibraryView = { value: string | null; selected?: MediaAsset; assets: MediaAsset[]; locked: boolean; loaded: boolean; onPick: (id: string | null) => void };
+
+function LibraryFileSelect({ value, selected, assets, locked, onPick }: LibraryView) {
+  const missing = value && !assets.some(asset => asset.id === value);
+  return <label className="media-picker__library-select">Tệp đã tải lên trước đó<AdminSelect disabled={locked} onChange={(event) => onPick(event.target.value || null)} value={value ?? ""}>
+    <option value="">Chưa chọn tệp</option>
+    {missing ? <option value={value}>{selected?.originalName ?? "Tệp đang liên kết"} (đang chọn)</option> : null}
+    {assets.map(asset => <option key={asset.id} value={asset.id}>{asset.originalName}</option>)}
+  </AdminSelect></label>;
+}
+
+function LibraryImageGrid({ value, assets, locked, loaded, onPick }: LibraryView) {
+  return <div aria-label="Ảnh trong thư viện" className="media-picker__grid" role="listbox">
+    {assets.map(asset => <button aria-label={asset.originalName} aria-selected={asset.id === value} className={asset.id === value ? "media-picker__thumb media-picker__thumb--selected" : "media-picker__thumb"} disabled={locked} key={asset.id} onClick={() => onPick(asset.id)} role="option" title={asset.originalName} type="button">
+      <Image alt="" height={96} src={asset.url} width={128} />
+      <span>{asset.originalName}</span>
+    </button>)}
+    {loaded && !assets.length ? <p className="admin-help">Không có ảnh phù hợp.</p> : null}
+  </div>;
+}
+
+function LibraryPager({ page, pages, total, loaded, locked, unit, onPage }: { page: number; pages: number; total: number; loaded: boolean; locked: boolean; unit: string; onPage: (step: number) => void }) {
+  const paged = pages > 1;
+  const summary = loaded ? `${total} ${unit}${paged ? ` · Trang ${page}/${pages}` : ""}` : "Đang tải kết quả…";
+  return <div className="flex flex-wrap items-center gap-3">
+    {paged ? <button disabled={locked || page <= 1} onClick={() => onPage(-1)} type="button">Trang trước</button> : null}
+    <span className="admin-help" role="status">{summary}</span>
+    {paged ? <button disabled={locked || page >= pages} onClick={() => onPage(1)} type="button">Trang sau</button> : null}
+  </div>;
+}
+
+function UsageLine({ value, usage }: { value: string | null; usage: MediaUsage[] | null }) {
+  if (!value || !usage?.length) return null;
+  return <p className="media-picker__usage" title={usage.map((item) => `${item.location}: ${item.label}`).join("\n")}>Đang dùng tại {usage.length} vị trí: {usage.slice(0, 2).map((item) => item.label).join(", ")}{usage.length > 2 ? "…" : ""}</p>;
+}
+
+function MetadataStatus({ value, result, busy, onRetry }: { value: string | null; result: MetadataResult; busy: boolean; onRetry: () => void }) {
+  if (!value) return null;
+  if (result?.id !== value) return <p role="status">Đang tải thông tin tệp đang chọn…</p>;
+  return result.error ? <div role="alert"><p className="media-picker__error">{result.error}</p><button disabled={busy} onClick={onRetry} type="button">Thử tải lại thông tin tệp</button></div> : null;
+}
+
+function LibraryStatus({ open, error, loaded, disabled, onRetry }: { open: boolean; error: string; loaded: boolean; disabled: boolean; onRetry: () => void }) {
+  if (!open) return null;
+  if (error) return <div role="alert"><p className="media-picker__error">{error}</p><button disabled={disabled} onClick={onRetry} type="button">Thử tải lại thư viện</button></div>;
+  return loaded ? null : <p role="status">Đang tải thư viện tệp…</p>;
+}
+
+export function MediaPicker(props: MediaPickerProps) {
+  const { disabled, value, onChange, files, social, onUploaded, onUploadingChange, label: customLabel, hint, preview, compact } = pickerOptions(props);
   const inputRef = useRef<HTMLInputElement>(null);
   const uploading = useRef(false);
   const uploadController = useRef<AbortController | null>(null);
@@ -103,9 +250,6 @@ export function MediaPicker({ disabled = false, value, onChange, files = false, 
   const [libraryPages, setLibraryPages] = useState(1);
   const [metadataResult, setMetadataResult] = useState<{ id: string; error?: string } | null>(null);
   const [usageResult, setUsageResult] = useState<{ id: string; items: MediaUsage[]; error?: string } | null>(null);
-  const usage = usageResult?.id === value && !usageResult.error ? usageResult.items : null;
-  const usageError = usageResult?.id === value ? usageResult.error : undefined;
-  const shouldLoadLibrary = isLibraryOpen;
 
   useEffect(() => {
     if (!value) return;
@@ -126,7 +270,7 @@ export function MediaPicker({ disabled = false, value, onChange, files = false, 
   }, [value, files, social, libraryAttempt]);
 
   useEffect(() => {
-    if (!shouldLoadLibrary) return;
+    if (!isLibraryOpen) return;
     const controller = new AbortController();
     const params = new URLSearchParams({ page: String(libraryPage), pageSize: "25", query: libraryQuery, type: files ? "documents" : "images" });
     fetch(`/api/v1/admin/media?${params}`, { signal: controller.signal }).then(async (response) => {
@@ -145,7 +289,7 @@ export function MediaPicker({ disabled = false, value, onChange, files = false, 
       if (!controller.signal.aborted) setLibraryError(loadError instanceof Error ? loadError.message : "Không tải được thư viện tệp.");
     });
     return () => controller.abort();
-  }, [files, social, libraryAttempt, shouldLoadLibrary, libraryPage, libraryQuery]);
+  }, [files, social, libraryAttempt, isLibraryOpen, libraryPage, libraryQuery]);
 
   useEffect(() => {
     if (!value) return;
@@ -173,38 +317,39 @@ export function MediaPicker({ disabled = false, value, onChange, files = false, 
     setError("");
     setIsUploading(true);
     try {
-      const body = new FormData();
-      body.set("file", file);
-      const payload = await requestAdmin("/api/v1/admin/media", { method: "POST", body, signal: controller.signal }, "Không thể tải tệp lên.") as { asset?: MediaAsset } | null;
-      if (controller.signal.aborted) return;
-      if (!payload?.asset) throw adminApiError(payload, "Không thể tải tệp lên.");
-      const parsed = mediaAssetSchema.safeParse(payload.asset);
-      if (!parsed.success) throw new Error("Máy chủ đã nhận tệp nhưng phản hồi không hợp lệ. Hãy kiểm tra thư viện trước khi tải lại để tránh trùng tệp.");
-      const asset = parsed.data;
-      if (!isSelectableMediaType(asset.mimeType, initialFiles, social)) throw new Error("Tệp đã tải lên thư viện nhưng không đúng định dạng cho trường này. Hãy kiểm tra thư viện và chọn tệp phù hợp.");
+      const asset = await uploadMediaFile(file, controller.signal, initialFiles, social);
+      if (!asset) return;
       setAssets((current) => mergeMediaAssets(current, [asset]).slice(-26));
       if (attachment.current.value !== initialSelection || attachment.current.files !== initialFiles) {
         setError("Tệp đã được tải lên thư viện nhưng lựa chọn đã thay đổi. Hãy chọn lại tệp từ thư viện nếu cần gắn vào nội dung.");
         return;
       }
-      try {
-        attachment.current.onChange(asset.id);
-        await attachment.current.onUploaded?.(asset);
-      } catch (attachmentError) {
-        const detail = attachmentError instanceof Error ? attachmentError.message : "Không thể lưu liên kết tệp.";
-        if (!controller.signal.aborted) setError(`Tệp đã được tải lên thư viện, nhưng chưa hoàn tất gắn vào nội dung. ${detail}`);
-      }
+      await attachUploaded(asset, controller.signal);
     } catch (uploadError) {
-      if (!controller.signal.aborted) setError(uploadError instanceof Error ? uploadError.message : "Không thể tải tệp lên.");
+      if (!controller.signal.aborted) setError(errorText(uploadError, "Không thể tải tệp lên."));
     } finally {
-      uploading.current = false;
-      uploadController.current = null;
-      if (!controller.signal.aborted) {
-        setIsUploading(false);
-        uploadingCallback.current?.(false);
-      }
-      if (inputRef.current) inputRef.current.value = "";
+      finishUpload(controller.signal);
     }
+  }
+
+  // Gắn tệp vừa tải vào nội dung; lỗi lúc gắn vẫn báo là tệp đã nằm trong thư viện.
+  async function attachUploaded(asset: MediaAsset, signal: AbortSignal) {
+    try {
+      attachment.current.onChange(asset.id);
+      await attachment.current.onUploaded?.(asset);
+    } catch (attachmentError) {
+      if (!signal.aborted) setError(`Tệp đã được tải lên thư viện, nhưng chưa hoàn tất gắn vào nội dung. ${errorText(attachmentError, "Không thể lưu liên kết tệp.")}`);
+    }
+  }
+
+  function finishUpload(signal: AbortSignal) {
+    uploading.current = false;
+    uploadController.current = null;
+    if (!signal.aborted) {
+      setIsUploading(false);
+      uploadingCallback.current?.(false);
+    }
+    if (inputRef.current) inputRef.current.value = "";
   }
 
   function dropFile(event: DragEvent<HTMLElement>) {
@@ -217,12 +362,19 @@ export function MediaPicker({ disabled = false, value, onChange, files = false, 
     onDragLeave: () => setDragging(false),
     onDrop: dropFile,
   };
-  const formats = files ? `${documentMediaFormats}, tối đa 20 MB` : `${social ? socialImageMediaFormats : imageMediaFormats} · tối đa 20 MB`;
+  const words = files ? pickerWords.files : pickerWords.images;
+  const formats = formatsFor(files, social);
   const selected = assets.find((asset) => asset.id === value);
   // Ảnh đã chọn hiện bản xem trước nhỏ thay cho biểu tượng tệp; qua bộ thu nhỏ của Next để không tải ảnh gốc vài MB.
-  const thumbnail = selected?.mimeType.startsWith("image/") ? <Image alt="" height={55} src={selected.url} width={104} /> : null;
-  const label = customLabel ?? (files ? "Tệp tải xuống" : "Ảnh bìa");
+  const thumbnail = selected && isImage(selected) ? <Image alt="" height={55} src={selected.url} width={104} /> : null;
+  const label = customLabel ?? words.label;
   const showPreview = preview && Boolean(thumbnail);
+  const busy = disabled || isUploading;
+  // Thư viện đã tải xong đúng từ khóa đang gõ: mới cho chọn (tránh chọn nhầm ảnh của kết quả cũ).
+  const locked = busy || !loaded || searchDraft !== libraryQuery;
+  const { usage, usageError } = usageOf(usageResult, value);
+  const altAsset = altPromptAsset(selected, files);
+  const pickFile = () => inputRef.current?.click();
   // Ảnh đã chọn chỉ hiện thu nhỏ để form không bị kéo dài; rê chuột (sau một nhịp ngắn) hoặc bấm mới xem lớn giữa màn hình.
   const startPeek = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType !== "mouse") return;
@@ -237,49 +389,35 @@ export function MediaPicker({ disabled = false, value, onChange, files = false, 
     if (peekTimer.current) clearTimeout(peekTimer.current);
     setViewer("open");
   };
+  const toggleLibrary = () => { setLoaded(false); setLibraryError(""); setIsLibraryOpen((current) => !current); };
+  // Chọn từ thư viện: bỏ qua khi đang tải lên hoặc kết quả chưa khớp từ khóa; lưới ảnh chọn xong thì đóng thư viện.
+  const pickFromLibrary = (id: string | null) => {
+    if (disabled || uploading.current || locked) return;
+    onChange(id);
+    if (!files) setIsLibraryOpen(false);
+  };
+  const library: LibraryView = { value, selected, assets: libraryAssets, locked, loaded, onPick: pickFromLibrary };
 
   return <section className="media-picker">
-    {compact ? <><h3 className="sr-only">{label}</h3>{hint ? <AdminHelpTip className="admin-help-tip--corner" label={`Giải thích: ${label}`}>{hint}</AdminHelpTip> : null}</> : <div className="media-picker__heading"><div className="admin-label-row"><h3>{label}</h3><AdminHelpTip label={`Giải thích: ${label}`}>{hint ?? formats}</AdminHelpTip></div></div>}
-    <input accept={files ? documentMediaAccept : social ? socialImageMediaAccept : imageMediaAccept} aria-label={`Chọn tệp cho ${label}`} className="sr-only" tabIndex={-1} disabled={disabled || isUploading} onChange={(event) => void upload(event.target.files?.[0])} ref={inputRef} type="file" />
-    {showPreview && selected ? <div className={dragging ? "media-picker__file media-picker__file--drop" : "media-picker__file"} {...dropTarget}>
-      <button aria-label={`Xem lớn ảnh ${selected.originalName}`} className="media-picker__peek" onClick={openViewer} onPointerEnter={startPeek} onPointerLeave={stopPeek} title="Rê chuột hoặc bấm để xem lớn" type="button">{thumbnail}<ZoomIn aria-hidden="true" size={14} /></button>
-      <span><strong>{selected.originalName}</strong></span>
-      <button className="media-picker__view" onClick={openViewer} type="button">Xem ảnh</button>
-    </div> : null}
-    {showPreview && selected ? <AdminImageLightbox alt={selected.altText ?? ""} caption={selected.originalName} mode={viewer} onClose={() => setViewer(null)} src={selected.url} /> : null}
+    <PickerHeading compact={compact} formats={formats} hint={hint} label={label} />
+    <input accept={acceptFor(files, social)} aria-label={`Chọn tệp cho ${label}`} className="sr-only" tabIndex={-1} disabled={busy} onChange={(event) => void upload(event.target.files?.[0])} ref={inputRef} type="file" />
+    {showPreview && selected ? <SelectedPreview dragging={dragging} dropTarget={dropTarget} onClose={() => setViewer(null)} onOpen={openViewer} onPeekStart={startPeek} onPeekStop={stopPeek} selected={selected} thumbnail={thumbnail} viewer={viewer} /> : null}
     {/* Đã có tệp thì chỉ còn dòng tệp (kéo thả tệp mới vào dòng đó để thay), không hiện thêm khung tải lên. */}
-    {showPreview || value ? null : <button className={dragging ? "media-picker__upload media-picker__upload--drop" : "media-picker__upload"} disabled={disabled || isUploading} onClick={() => inputRef.current?.click()} type="button" {...dropTarget}>
-      {isUploading ? <LoaderCircle aria-hidden="true" className="animate-spin" size={20} /> : <Upload aria-hidden="true" size={20} />}
-      <span><strong>{isUploading ? "Đang tải tệp lên…" : dragging ? "Thả tệp để tải lên" : files ? "Kéo tệp vào đây hoặc bấm để chọn" : "Kéo ảnh vào đây hoặc bấm để chọn"}</strong><small>{files ? "Tệp mới sẽ được gắn và lưu ngay vào mục này." : hint || compact ? formats : "Tải trực tiếp từ máy tính của bạn."}</small></span>
-    </button>}
-    {selected && !showPreview ? <div className={dragging ? "media-picker__file media-picker__file--drop" : "media-picker__file"} {...dropTarget}><span className="media-picker__file-icon">{thumbnail ?? <AdminFileIcon kind={fileKindOf(selected.mimeType)} />}</span><span><strong>{selected.originalName}</strong><small>{selected.mimeType === "application/pdf" ? "Tài liệu PDF" : selected.mimeType === "application/zip" ? "Tệp ZIP" : selected.mimeType.startsWith("image/") ? "Ảnh đã chọn" : "Tệp đã chọn"}</small></span><a href={selected.url} rel="noreferrer" target="_blank">Mở tệp</a></div> : null}
-    <div className="media-picker__library">{value ? <button disabled={disabled || isUploading} onClick={() => inputRef.current?.click()} type="button"><Upload aria-hidden="true" size={16} />{isUploading ? "Đang tải…" : files ? "Tải tệp khác" : "Tải ảnh khác"}</button> : null}<button aria-expanded={isLibraryOpen} disabled={disabled || isUploading} onClick={() => { setLoaded(false); setLibraryError(""); setIsLibraryOpen((current) => !current); }} type="button"><FolderOpen aria-hidden="true" size={16} />{isLibraryOpen ? "Đóng thư viện" : "Chọn từ thư viện"}</button>{value ? <button disabled={disabled || isUploading} onClick={() => onChange(null)} type="button">{files ? "Bỏ tệp" : "Bỏ ảnh"}</button> : null}</div>
+    {showPreview || value ? null : <UploadBox busy={busy} dragging={dragging} dropTarget={dropTarget} isUploading={isUploading} note={uploadNote({ files, hint, compact, formats })} onPick={pickFile} words={words} />}
+    {selected && !showPreview ? <SelectedFileRow dragging={dragging} dropTarget={dropTarget} selected={selected} thumbnail={thumbnail} /> : null}
+    <LibraryActions busy={busy} isLibraryOpen={isLibraryOpen} isUploading={isUploading} onPick={pickFile} onRemove={() => onChange(null)} onToggle={toggleLibrary} value={value} words={words} />
     {isLibraryOpen ? <div className="grid gap-3">
-      <label>{files ? "Tìm tệp" : "Tìm ảnh"}<input className="admin-input" disabled={disabled || isUploading} maxLength={160} onChange={event => setSearchDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} placeholder="Tên tệp, mô tả hoặc chú thích…" value={searchDraft} /></label>
-      {files ? <label className="media-picker__library-select">Tệp đã tải lên trước đó<AdminSelect disabled={disabled || isUploading || !loaded || searchDraft !== libraryQuery} onChange={(event) => { if (!disabled && !uploading.current && loaded && searchDraft === libraryQuery) onChange(event.target.value || null); }} value={value ?? ""}>
-        <option value="">Chưa chọn tệp</option>
-        {value && !libraryAssets.some(asset => asset.id === value) ? <option value={value}>{selected?.originalName ?? "Tệp đang liên kết"} (đang chọn)</option> : null}
-        {libraryAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.originalName}</option>)}
-      </AdminSelect></label> : <div aria-label="Ảnh trong thư viện" className="media-picker__grid" role="listbox">
-        {libraryAssets.map(asset => <button aria-label={asset.originalName} aria-selected={asset.id === value} className={asset.id === value ? "media-picker__thumb media-picker__thumb--selected" : "media-picker__thumb"} disabled={disabled || isUploading || !loaded || searchDraft !== libraryQuery} key={asset.id} onClick={() => { if (!disabled && !uploading.current && loaded && searchDraft === libraryQuery) { onChange(asset.id); setIsLibraryOpen(false); } }} role="option" title={asset.originalName} type="button">
-          <Image alt="" height={96} src={asset.url} width={128} />
-          <span>{asset.originalName}</span>
-        </button>)}
-        {loaded && !libraryAssets.length ? <p className="admin-help">Không có ảnh phù hợp.</p> : null}
-      </div>}
+      <label>{words.search}<input className="admin-input" disabled={busy} maxLength={160} onChange={event => setSearchDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} placeholder="Tên tệp, mô tả hoặc chú thích…" value={searchDraft} /></label>
+      {files ? <LibraryFileSelect {...library} /> : <LibraryImageGrid {...library} />}
       {/* Chỉ hiện nút trang khi có nhiều trang; luôn báo số kết quả. */}
-      <div className="flex flex-wrap items-center gap-3">
-        {libraryPages > 1 ? <button disabled={disabled || isUploading || !loaded || libraryPage <= 1 || searchDraft !== libraryQuery} onClick={() => { setLoaded(false); setLibraryPage(page => page - 1); }} type="button">Trang trước</button> : null}
-        <span className="admin-help" role="status">{loaded ? `${libraryTotal} ${files ? "tệp" : "ảnh"}${libraryPages > 1 ? ` · Trang ${libraryPage}/${libraryPages}` : ""}` : "Đang tải kết quả…"}</span>
-        {libraryPages > 1 ? <button disabled={disabled || isUploading || !loaded || libraryPage >= libraryPages || searchDraft !== libraryQuery} onClick={() => { setLoaded(false); setLibraryPage(page => page + 1); }} type="button">Trang sau</button> : null}
-      </div>
+      <LibraryPager loaded={loaded} locked={locked} onPage={(step) => { setLoaded(false); setLibraryPage(page => page + step); }} page={libraryPage} pages={libraryPages} total={libraryTotal} unit={words.unit} />
     </div> : null}
-    {selected && !files && selected.mimeType.startsWith("image/") && !selected.altText ? <MediaAltPrompt asset={selected} disabled={disabled || isUploading} onSaved={saved => setAssets(current => mergeMediaAssets(current, [saved]))} /> : null}
+    {altAsset ? <MediaAltPrompt asset={altAsset} disabled={busy} onSaved={saved => setAssets(current => mergeMediaAssets(current, [saved]))} /> : null}
     {/* Một dòng nhỏ: tệp đang được dùng ở đâu (để biết đổi/xóa tệp sẽ ảnh hưởng chỗ nào); danh sách đầy đủ khi rê chuột. */}
-    {value && usage?.length ? <p className="media-picker__usage" title={usage.map((item) => `${item.location}: ${item.label}`).join("\n")}>Đang dùng tại {usage.length} vị trí: {usage.slice(0, 2).map((item) => item.label).join(", ")}{usage.length > 2 ? "…" : ""}</p> : null}
+    <UsageLine usage={usage} value={value} />
     {error ? <p className="media-picker__error" role="alert">{error}</p> : null}
-    {value && metadataResult?.id === value && metadataResult.error ? <div role="alert"><p className="media-picker__error">{metadataResult.error}</p><button disabled={disabled || isUploading} onClick={() => { setMetadataResult(null); setLibraryAttempt(attempt => attempt + 1); }} type="button">Thử tải lại thông tin tệp</button></div> : value && metadataResult?.id !== value ? <p role="status">Đang tải thông tin tệp đang chọn…</p> : null}
-    {shouldLoadLibrary && libraryError ? <div role="alert"><p className="media-picker__error">{libraryError}</p><button disabled={disabled} onClick={() => { setLibraryError(""); setLoaded(false); setLibraryAttempt((attempt) => attempt + 1); }} type="button">Thử tải lại thư viện</button></div> : shouldLoadLibrary && !loaded ? <p role="status">Đang tải thư viện tệp…</p> : null}
+    <MetadataStatus busy={busy} onRetry={() => { setMetadataResult(null); setLibraryAttempt(attempt => attempt + 1); }} result={metadataResult} value={value} />
+    <LibraryStatus disabled={disabled} error={libraryError} loaded={loaded} onRetry={() => { setLibraryError(""); setLoaded(false); setLibraryAttempt((attempt) => attempt + 1); }} open={isLibraryOpen} />
     {usageError ? <p className="media-picker__error" role="alert">{usageError}</p> : null}
   </section>;
 }

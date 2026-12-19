@@ -33,6 +33,67 @@ function valuesOf(role: CmsRole): RoleForm {
   return { name: role.name, description: role.description ?? "", permissions: [...role.permissions].sort() };
 }
 
+const roleFields = {
+  name: { label: "Tên vai trò", message: "Nhập tên vai trò từ 2 đến 120 ký tự." },
+  description: { label: "Mô tả", message: "Mô tả không vượt quá 500 ký tự." },
+  permissions: { label: "Quyền", message: "Kiểm tra các quyền được chọn (tối đa 200 quyền)." },
+};
+type RoleValidation = ReturnType<typeof useAdminFormValidation<keyof typeof roleFields>>;
+
+const failureMessage = (error: unknown) => error instanceof Error ? error.message : "Không kết nối được máy chủ.";
+
+function RoleEditorFooter({ active, busy, canDelete, dirty, onDiscard, onRemove, readOnly }: { active: CmsRole | undefined; busy: boolean; canDelete: boolean; dirty: boolean; onDiscard: () => void; onRemove: () => void; readOnly: boolean }) {
+  const inUse = (active?.userCount ?? 0) > 0;
+  return <>
+    <span className="admin-list-manager__footer-start">{canDelete ? <AdminButton disabled={busy || inUse} onClick={onRemove} title={inUse ? "Chuyển các tài khoản sang vai trò khác trước khi xóa." : undefined} variant="danger">Xóa</AdminButton> : null}</span>
+    {readOnly ? null : <span className="flex gap-2">{dirty ? <AdminButton disabled={busy} onClick={onDiscard} variant="secondary"><RotateCcw aria-hidden="true" size={16} />Bỏ thay đổi</AdminButton> : null}<AdminButton disabled={busy || !dirty} form="role-editor" type="submit"><Save aria-hidden="true" size={16} />{busy ? "Đang lưu…" : "Lưu vai trò"}</AdminButton></span>}
+  </>;
+}
+
+function roleEditorTitle(active: CmsRole | undefined, readOnly: boolean) {
+  if (!active) return "Tạo vai trò";
+  return readOnly ? "Xem vai trò" : "Chỉnh sửa vai trò";
+}
+
+function roleStatusText({ active, busy, dirty, readOnly }: { active: CmsRole | undefined; busy: boolean; dirty: boolean; readOnly: boolean }) {
+  if (busy) return "Đang lưu vai trò…";
+  if (readOnly) return "Chỉ xem.";
+  if (dirty) return "Có thay đổi chưa lưu.";
+  return active ? "Không có thay đổi chưa lưu." : "Nhập thông tin và chọn quyền để tạo vai trò.";
+}
+
+function RoleEditorHeader(props: { active: CmsRole | undefined; busy: boolean; dirty: boolean; name: string | undefined; readOnly: boolean }) {
+  return <header className="admin-list-manager__panel-header"><span className="admin-list-manager__panel-icon"><ShieldCheck aria-hidden="true" size={18} /></span><div><p>{roleEditorTitle(props.active, props.readOnly)}</p><h2>{props.name || "Vai trò mới"}</h2><small className={props.dirty ? "admin-list-manager__dirty" : undefined}>{roleStatusText(props)}</small></div></header>;
+}
+
+function RoleNotices({ isSystem, readOnly }: { isSystem: boolean; readOnly: boolean }) {
+  return <>
+    {isSystem ? <AdminNotice tone="info">Super Admin luôn có toàn quyền và được bảo vệ: không thể sửa, xóa hoặc gỡ khỏi Super Admin cuối cùng.</AdminNotice> : null}
+    {!isSystem && !readOnly ? <AdminNotice tone="info">Bạn chỉ cấp được những quyền mà chính bạn đang có.</AdminNotice> : null}
+    {readOnly && !isSystem ? <AdminNotice tone="info">Bạn đang xem vai trò. Cần quyền sửa vai trò để lưu thay đổi.</AdminNotice> : null}
+  </>;
+}
+
+// Super Admin hiện đủ mọi quyền (toàn quyền), vai trò khác hiện đúng quyền đã chọn.
+function selectedPermissions(isSystem: boolean, modules: MatrixModule[], permissions: string[]) {
+  return new Set(isSystem ? modules.flatMap((module) => module.actions.map((action) => permissionCode(module, action))) : permissions);
+}
+
+type RoleEditorFormProps = { actionLabels: Record<CmsAction, string>; busy: boolean; canGrant: (code: string) => boolean; form: RoleForm; isSystem: boolean; modules: MatrixModule[]; onSubmit: (event: FormEvent<HTMLFormElement>) => void; readOnly: boolean; saveError: string; setForm: (form: RoleForm) => void; validation: RoleValidation };
+
+function RoleEditorForm({ actionLabels, busy, canGrant, form, isSystem, modules, onSubmit, readOnly, saveError, setForm, validation }: RoleEditorFormProps) {
+  return <form className="admin-list-manager__form" id="role-editor" noValidate onSubmit={onSubmit}>
+    {validation.summary}
+    {saveError ? <AdminNotice tone="error">{saveError}</AdminNotice> : null}
+    <RoleNotices isSystem={isSystem} readOnly={readOnly} />
+    <fieldset disabled={busy}>
+      <AdminFormField id="cms-role-name" label="Tên vai trò" error={validation.message("name")}><input {...validation.props("name")} className="admin-input" maxLength={120} minLength={2} onChange={(event) => setForm({ ...form, name: event.target.value })} readOnly={readOnly} required value={form.name} /></AdminFormField>
+      <AdminFormField id="cms-role-description" label="Mô tả" error={validation.message("description")}><textarea {...validation.props("description")} className="admin-input" maxLength={500} onChange={(event) => setForm({ ...form, description: event.target.value })} readOnly={readOnly} rows={2} value={form.description} /></AdminFormField>
+      <div {...validation.props("permissions")} className="min-w-0" tabIndex={-1}><PermissionMatrix actionLabels={actionLabels} canGrant={canGrant} modules={modules} onChange={(next) => setForm({ ...form, permissions: [...next].sort() })} selected={selectedPermissions(isSystem, modules, form.permissions)} />{validation.message("permissions")}</div>
+    </fieldset>
+  </form>;
+}
+
 export function RolesManager({ roles, modules, actionLabels, tabs }: RolesManagerProps & { tabs?: ReactNode }) {
   const router = useRouter();
   const ready = useAdminClientReady();
@@ -45,14 +106,11 @@ export function RolesManager({ roles, modules, actionLabels, tabs }: RolesManage
   const [busy, setBusy] = useState(false);
   const mutationPending = useRef(false);
   const [saveError, setSaveError] = useState("");
-  const validation = useAdminFormValidation("cms-role", {
-    name: { label: "Tên vai trò", message: "Nhập tên vai trò từ 2 đến 120 ký tự." },
-    description: { label: "Mô tả", message: "Mô tả không vượt quá 500 ký tự." },
-    permissions: { label: "Quyền", message: "Kiểm tra các quyền được chọn (tối đa 200 quyền)." },
-  });
+  const validation = useAdminFormValidation("cms-role", roleFields);
   const [isColumnSettingsOpen, setIsColumnSettingsOpen] = useState(false);
   const active = roles.find((role) => role.id === activeId);
-  const readOnly = Boolean(active?.isSystem) || !can(active ? "roles.update" : "roles.create");
+  const isSystem = Boolean(active?.isSystem);
+  const readOnly = isSystem || !can(active ? "roles.update" : "roles.create");
   const dirty = JSON.stringify(form) !== JSON.stringify(initialValues);
   const canGrant = (code: string) => !readOnly && can(code as CmsPermissionCode);
   useNavigationGuard(dirty || busy);
@@ -77,11 +135,15 @@ export function RolesManager({ roles, modules, actionLabels, tabs }: RolesManage
     setInitialValues(values);
   }
 
-  function closeEditor() {
-    if (!allowSelectionChange()) return;
+  function clearEditor() {
     setActiveId(null);
     setForm(null);
     setInitialValues(null);
+  }
+
+  function closeEditor() {
+    if (!allowSelectionChange()) return;
+    clearEditor();
   }
 
   function discardChanges() {
@@ -90,6 +152,22 @@ export function RolesManager({ roles, modules, actionLabels, tabs }: RolesManage
     setSaveError("");
     setForm(initialValues);
     showToast("Đã bỏ các thay đổi chưa lưu.", "info");
+  }
+
+  // Khóa thao tác trong lúc gửi; lỗi hiện ở khung báo lỗi và toast.
+  async function mutate(run: () => Promise<void>) {
+    mutationPending.current = true;
+    setBusy(true);
+    try {
+      await run();
+    } catch (error) {
+      const message = failureMessage(error);
+      setSaveError(message);
+      showToast(message, "error");
+    } finally {
+      mutationPending.current = false;
+      setBusy(false);
+    }
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -102,9 +180,7 @@ export function RolesManager({ roles, modules, actionLabels, tabs }: RolesManage
       return;
     }
     validation.reset();
-    mutationPending.current = true;
-    setBusy(true);
-    try {
+    await mutate(async () => {
       const payload = cmsRoleSaveResponseSchema.safeParse(await requestAdminJson("/api/v1/admin/roles", "POST", { id: activeId, values: parsed.data }, "Không thể lưu vai trò."));
       if (!payload.success) throw new Error("Phản hồi lưu vai trò không hợp lệ. Vui lòng tải lại để kiểm tra.");
       const saved = { name: parsed.data.name, description: parsed.data.description ?? "", permissions: parsed.data.permissions };
@@ -113,36 +189,18 @@ export function RolesManager({ roles, modules, actionLabels, tabs }: RolesManage
       setInitialValues(saved);
       showToast(active ? "Đã lưu vai trò." : "Đã tạo vai trò.", "success");
       router.refresh();
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Không kết nối được máy chủ.";
-      setSaveError(message);
-      showToast(message, "error");
-    } finally {
-      mutationPending.current = false;
-      setBusy(false);
-    }
+    });
   }
 
   async function removeCurrent() {
     if (!active || mutationPending.current) return;
     if (!await confirm({ title: "Xác nhận xóa vai trò", message: `Xóa vai trò “${active.name}”? Thao tác không thể hoàn tác.`, confirmLabel: "Xóa", tone: "danger" })) return;
-    mutationPending.current = true;
-    setBusy(true);
-    try {
+    await mutate(async () => {
       await requestAdminJson("/api/v1/admin/roles", "DELETE", { id: active.id }, "Không thể xóa vai trò.");
-      setActiveId(null);
-      setForm(null);
-      setInitialValues(null);
+      clearEditor();
       showToast("Đã xóa vai trò.", "success");
       router.refresh();
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Không kết nối được máy chủ.";
-      setSaveError(message);
-      showToast(message, "error");
-    } finally {
-      mutationPending.current = false;
-      setBusy(false);
-    }
+    });
   }
 
   const columns: AdminDataTableColumn<CmsRole>[] = [
@@ -154,10 +212,6 @@ export function RolesManager({ roles, modules, actionLabels, tabs }: RolesManage
   ];
 
   const canDelete = Boolean(active && !active.isSystem && can("roles.delete"));
-  const footer = form ? <>
-    <span className="admin-list-manager__footer-start">{canDelete ? <AdminButton disabled={busy || active!.userCount > 0} onClick={removeCurrent} title={active!.userCount > 0 ? "Chuyển các tài khoản sang vai trò khác trước khi xóa." : undefined} variant="danger">Xóa</AdminButton> : null}</span>
-    {readOnly ? null : <span className="flex gap-2">{dirty ? <AdminButton disabled={busy} onClick={discardChanges} variant="secondary"><RotateCcw aria-hidden="true" size={16} />Bỏ thay đổi</AdminButton> : null}<AdminButton disabled={busy || !dirty} form="role-editor" type="submit"><Save aria-hidden="true" size={16} />{busy ? "Đang lưu…" : "Lưu vai trò"}</AdminButton></span>}
-  </> : null;
 
   return <AdminListPage className="admin-list-manager" variant="dense">
     <AdminCard className="admin-list-manager__card">
@@ -165,20 +219,9 @@ export function RolesManager({ roles, modules, actionLabels, tabs }: RolesManage
       {tabs}
       <AdminDataTable columns={columns} emptyMessage="Chưa có vai trò." getRowId={(role) => role.id} onRowClick={select} onSettingsOpenChange={setIsColumnSettingsOpen} rows={roles} settingsOpen={isColumnSettingsOpen} tableId="cms-roles" />
     </AdminCard>
-    <AdminSidePanel footer={footer} isOpen={form !== null} label={readOnly ? "Xem vai trò" : active ? "Chỉnh sửa vai trò" : "Tạo vai trò"} onClose={closeEditor}>
-      <header className="admin-list-manager__panel-header"><span className="admin-list-manager__panel-icon"><ShieldCheck aria-hidden="true" size={18} /></span><div><p>{active ? (readOnly ? "Xem vai trò" : "Chỉnh sửa vai trò") : "Tạo vai trò"}</p><h2>{form?.name || "Vai trò mới"}</h2><small className={dirty ? "admin-list-manager__dirty" : undefined}>{busy ? "Đang lưu vai trò…" : readOnly ? "Chỉ xem." : dirty ? "Có thay đổi chưa lưu." : active ? "Không có thay đổi chưa lưu." : "Nhập thông tin và chọn quyền để tạo vai trò."}</small></div></header>
-      {form ? <form className="admin-list-manager__form" id="role-editor" noValidate onSubmit={save}>
-        {validation.summary}
-        {saveError ? <AdminNotice tone="error">{saveError}</AdminNotice> : null}
-        {active?.isSystem ? <AdminNotice tone="info">Super Admin luôn có toàn quyền và được bảo vệ: không thể sửa, xóa hoặc gỡ khỏi Super Admin cuối cùng.</AdminNotice> : null}
-        {!active?.isSystem && !readOnly ? <AdminNotice tone="info">Bạn chỉ cấp được những quyền mà chính bạn đang có.</AdminNotice> : null}
-        {readOnly && !active?.isSystem ? <AdminNotice tone="info">Bạn đang xem vai trò. Cần quyền sửa vai trò để lưu thay đổi.</AdminNotice> : null}
-        <fieldset disabled={busy}>
-          <AdminFormField id="cms-role-name" label="Tên vai trò" error={validation.message("name")}><input {...validation.props("name")} className="admin-input" maxLength={120} minLength={2} onChange={(event) => setForm({ ...form, name: event.target.value })} readOnly={readOnly} required value={form.name} /></AdminFormField>
-          <AdminFormField id="cms-role-description" label="Mô tả" error={validation.message("description")}><textarea {...validation.props("description")} className="admin-input" maxLength={500} onChange={(event) => setForm({ ...form, description: event.target.value })} readOnly={readOnly} rows={2} value={form.description} /></AdminFormField>
-          <div {...validation.props("permissions")} className="min-w-0" tabIndex={-1}><PermissionMatrix actionLabels={actionLabels} canGrant={canGrant} modules={modules} onChange={(next) => setForm({ ...form, permissions: [...next].sort() })} selected={new Set(active?.isSystem ? modules.flatMap((module) => module.actions.map((action) => permissionCode(module, action))) : form.permissions)} />{validation.message("permissions")}</div>
-        </fieldset>
-      </form> : null}
+    <AdminSidePanel footer={form ? <RoleEditorFooter active={active} busy={busy} canDelete={canDelete} dirty={dirty} onDiscard={discardChanges} onRemove={removeCurrent} readOnly={readOnly} /> : null} isOpen={form !== null} label={readOnly ? "Xem vai trò" : roleEditorTitle(active, false)} onClose={closeEditor}>
+      <RoleEditorHeader active={active} busy={busy} dirty={dirty} name={form?.name} readOnly={readOnly} />
+      {form ? <RoleEditorForm actionLabels={actionLabels} busy={busy} canGrant={canGrant} form={form} isSystem={isSystem} modules={modules} onSubmit={save} readOnly={readOnly} saveError={saveError} setForm={setForm} validation={validation} /> : null}
     </AdminSidePanel>
   </AdminListPage>;
 }
