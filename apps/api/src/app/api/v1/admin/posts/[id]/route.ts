@@ -5,9 +5,9 @@ import { z } from "zod";
 
 import { getRequestAdministrator } from "@iorder/shared/server/auth/request-administrator";
 import { hasDatabaseErrorCode } from "@iorder/shared/server/shared/database-error";
-import { ContentLockedError, contentDeleteRequestSchema, contentStateRequestSchema, contentUpdateRequestSchema, ContentVersionConflictError } from "@iorder/shared/server/shared/content-version";
+import { ContentLockedError, contentDeleteRequestSchema, contentStateRequestSchema, ContentVersionConflictError } from "@iorder/shared/server/shared/content-version";
 import { changeAdminPostCategories, changeAdminPostState, deleteArchivedAdminPost, getAdminPostById, updateAdminPost } from "@iorder/shared/server/posts/posts.service";
-import { postCategoriesRequestSchema } from "@iorder/shared/server/posts/posts.contract";
+import { postCategoriesRequestSchema, postUpdateRequestSchema } from "@iorder/shared/server/posts/posts.contract";
 import { denyPublishUnless, requestedStatusOf } from "@/lib/admin-access";
 import { logger } from "@iorder/shared/server/shared/logger";
 import { withRequestContext } from "@/lib/request-context";
@@ -46,7 +46,7 @@ async function handleGET(_: Request, { params }: PostRouteProps) {
 function loiCapNhatBaiViet(request: Request, error: unknown) {
   if (error instanceof ContentLockedError) return phanHoiLoi("CONTENT_LOCKED", error.message, 423);
   if (error instanceof ContentVersionConflictError) return phanHoiLoi("VERSION_CONFLICT", error.message, 409);
-  if (error instanceof z.ZodError) return phanHoiLoi("INVALID_INPUT", "Vui lòng kiểm tra lại nội dung và metadata bài viết.", 400);
+  if (error instanceof z.ZodError) return phanHoiLoi("INVALID_INPUT", error.issues.find((issue) => issue.path[0] === "publishedAt")?.message ?? "Vui lòng kiểm tra lại nội dung và metadata bài viết.", 400);
   if (hasDatabaseErrorCode(error, "23505")) return phanHoiLoi("DUPLICATE_SLUG", "Slug bài viết đã tồn tại.", 409);
 
   logger.error("Cập nhật bài viết trong CMS thất bại.", { request, error });
@@ -88,10 +88,11 @@ async function handlePATCH(request: Request, { params }: PostRouteProps) {
       lamMoiNoiDungBaiViet(post.slug);
       return NextResponse.json({ post });
     }
-    const { expectedVersion, ...values } = contentUpdateRequestSchema.parse(body);
-    const denied = denyPublishUnless(administrator, "posts.publish", { requestedStatus: requestedStatusOf(values), currentStatus: (await getAdminPostById(id))?.status });
+    const { expectedVersion, publishedAt, ...values } = postUpdateRequestSchema.parse(body);
+    // Đổi ngày đăng là việc của người có quyền xuất bản, kể cả khi bài đang là nháp hoặc lưu trữ.
+    const denied = denyPublishUnless(administrator, "posts.publish", { requestedStatus: publishedAt ? "published" : requestedStatusOf(values), currentStatus: (await getAdminPostById(id))?.status });
     if (denied) return denied;
-    const post = await updateAdminPost(id, values, administrator.userId, undefined, expectedVersion);
+    const post = await updateAdminPost(id, values, administrator.userId, undefined, expectedVersion, publishedAt);
     if (!post) return phanHoiLoi("NOT_FOUND", "Không tìm thấy bài viết cần cập nhật.", 404);
 
     lamMoiNoiDungBaiViet(post.slug);

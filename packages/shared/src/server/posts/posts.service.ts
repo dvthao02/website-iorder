@@ -126,7 +126,7 @@ export async function createAdminPost(input: unknown, editorId: string) {
   return adminPostSchema.parse(withoutTaxonomy(post));
 }
 
-export async function updateAdminPost(id: string, input: unknown, editorId: string, changeNote = "Cập nhật bài viết trong CMS", expectedVersion?: number) {
+export async function updateAdminPost(id: string, input: unknown, editorId: string, changeNote = "Cập nhật bài viết trong CMS", expectedVersion?: number, chosenPublishedAt?: Date) {
   const values = adminPostInputSchema.parse(input);
   await validateCoverMedia(values.coverMediaId);
   await validateSeoMedia(values.seo);
@@ -147,7 +147,7 @@ export async function updateAdminPost(id: string, input: unknown, editorId: stri
   if (values.authorTitle === undefined) values.authorTitle = existing.authorTitle;
   if (values.authorUrl === undefined) values.authorUrl = existing.authorUrl;
   if (expectedVersion !== undefined) assertContentVersion(existing.draftVersion, expectedVersion);
-  const publishedAt = publicationDate(values, existing, new Date());
+  const publishedAt = publicationDate(values, existing, new Date(), chosenPublishedAt);
   const versionNumber = existing.draftVersion + 1;
   const snapshot = { ...values, authorId: existing.authorId, coverMediaId: values.coverMediaId === undefined ? existing.coverMediaId : values.coverMediaId, publishedAt: publishedAt?.toISOString() ?? null };
   // Phiên bản đã khóa ở câu UPDATE nên `existing` đúng là bản trước khi lưu khi ghi thành công.

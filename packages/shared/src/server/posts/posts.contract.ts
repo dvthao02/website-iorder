@@ -1,5 +1,6 @@
 import { contentSeoSchema, contentSeoVisibilitySchema } from "../shared/content-seo";
 import { postAuthorProfileSchema } from "../authors/authors.contract";
+import { contentUpdateRequestSchema } from "../shared/content-version";
 import { z } from "zod";
 import { richDocumentSchema, type RichDocument, type RichNode } from "../shared/rich-text";
 
@@ -104,6 +105,13 @@ export const adminPostInputSchema = z
       context.addIssue({ code: "custom", path: ["scheduledAt"], message: "Bài viết hẹn giờ cần có thời điểm xuất bản." });
     }
   });
+
+// Ngày đăng chỉnh tay ở trình soạn. Cố ý nằm ngoài adminPostInputSchema: đổi trạng thái, khôi phục phiên bản
+// và nhập file chép lại các trường của schema đó, không được ghi đè ngày đăng.
+export const postPublishedAtSchema = z.string({ message: "Ngày đăng không hợp lệ." }).datetime({ message: "Ngày đăng không hợp lệ." })
+  .refine((value) => Date.parse(value) <= Date.now(), "Ngày đăng không được ở tương lai. Muốn đăng sau, hãy chọn Hẹn giờ.")
+  .transform((value) => new Date(value));
+export const postUpdateRequestSchema = contentUpdateRequestSchema.extend({ publishedAt: postPublishedAtSchema.optional() });
 
 export const adminPostSchema = adminPostInputSchema.safeExtend({
   id: z.string().uuid(),

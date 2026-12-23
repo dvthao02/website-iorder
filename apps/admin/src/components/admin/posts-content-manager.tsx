@@ -56,6 +56,11 @@ function dateTimeInputValue(value: Date | null) {
   return formatLocalDateTime(value);
 }
 
+// Ô “Ngày đăng” chỉ nhận ngày đã công khai; lịch hẹn còn ở tương lai nằm ở ô “Thời điểm đăng”.
+function publicDateInput(value: Date | null | undefined) {
+  return value && new Date(value).getTime() <= Date.now() ? dateTimeInputValue(value) : "";
+}
+
 function dateTimeOrNull(value: string) {
   return value ? new Date(value).toISOString() : null;
 }
@@ -91,6 +96,7 @@ function postToForm(post: AdminPost | undefined, defaultType: AdminPost["type"] 
     authorTitle: savedValue(post, "authorTitle", ""),
     authorUrl: savedValue(post, "authorUrl", ""),
     scheduledAt: dateTimeInputValue(savedValue(post, "scheduledAt", null)),
+    publishedAt: publicDateInput(post?.publishedAt),
     categoryIds: savedValue(post, "categoryIds", [] as string[]),
     tagIds: savedValue(post, "tagIds", [] as string[]),
   };
@@ -369,6 +375,7 @@ function PublishAside({ kit, post, isDirty, canPublish, contentType, missing, on
       <SavedPostState isDirty={isDirty} post={post} />
       <ContentStatusChoice canPublish={canPublish} noun={postNoun} onChange={(status) => update("status", status)} savedStatus={post?.status} value={form.status} />
       {form.status === "scheduled" ? <label className={labelClassName}>Thời điểm đăng<AdminInput onChange={(event) => update("scheduledAt", event.target.value)} required type="datetime-local" value={form.scheduledAt} /></label> : null}
+      {post && form.status !== "scheduled" && (post.publishedAt || form.status === "published") ? <label className={labelClassName}>Ngày đăng<AdminInput disabled={!canPublish} max={dateTimeInputValue(new Date())} onChange={(event) => update("publishedAt", event.target.value)} type="datetime-local" value={form.publishedAt} /><small className="admin-help">Hiện trên website và quyết định thứ tự trong danh sách. Để trống thì giữ ngày đang có.</small></label> : null}
       {goingLive ? <PrepublishHints missing={missing} onJump={onJump} /> : null}
     </section>
     <section className="admin-content-section">
@@ -435,7 +442,7 @@ export function PostEditor({ post, taxonomy, onSaved, onError, contentType, onDi
   }
   const { can } = useAdminPermissions();
   const { canPublish, canLock, locked, canEdit } = postAccess(can, post);
-  const { isDirty, markSaved } = useUnsavedChanges(form);
+  const { isDirty, markSaved, getSavedValue } = useUnsavedChanges(form);
   const previewDocument = useMemo(() => postPreviewDocument(form), [form]);
   useEffect(() => onDirtyChange?.(isDirty), [isDirty, onDirtyChange]);
 
@@ -475,10 +482,15 @@ export function PostEditor({ post, taxonomy, onSaved, onError, contentType, onDi
 
     try {
       const payload = formToPayload(form);
-      const result = await requestJson(post ? `/api/v1/admin/posts/${post.id}` : "/api/v1/admin/posts", post ? "PATCH" : "POST", post ? { ...payload, expectedVersion: savedVersion } : payload);
+      // Chỉ gửi ngày đăng khi người dùng sửa ô đó, để không ghi đè ngày (kèm giây) đang lưu.
+      const chosenDate = post && form.publishedAt !== getSavedValue().publishedAt ? dateTimeOrNull(form.publishedAt) : null;
+      const result = await requestJson(post ? `/api/v1/admin/posts/${post.id}` : "/api/v1/admin/posts", post ? "PATCH" : "POST", post ? { ...payload, expectedVersion: savedVersion, ...(chosenDate ? { publishedAt: chosenDate } : {}) } : payload);
       const saved = checkSavedPost(result, post, savedVersion);
       setSavedVersion(saved.draftVersion);
-      markSaved();
+      // Máy chủ có thể vừa đặt ngày (đăng lần đầu): hiện lại đúng ngày đã lưu.
+      const next = { ...form, publishedAt: publicDateInput(saved.publishedAt) };
+      setForm(next);
+      markSaved(next);
       onSaved(saved, !post);
     } catch (error: unknown) {
       onError(error instanceof Error ? error.message : "Không thể lưu bài viết.");
