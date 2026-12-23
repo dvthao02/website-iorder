@@ -353,7 +353,7 @@ function HistoryPanel({ post, open, onToggle, savedVersion, disabled, restore }:
 function SavedPostState({ post, isDirty }: { post?: AdminPost; isDirty: boolean }) {
   if (!post) return <p className="admin-help">Bài mới — chưa lưu.</p>;
   return <>
-    <p className="admin-post-editor__state"><AdminStatusBadge tone={statusBadge[post.status].tone}>{statusBadge[post.status].label}</AdminStatusBadge>{post.publishedAt ? <small className="admin-help">Đăng lúc {formatDisplayDateTime(post.publishedAt)}</small> : null}</p>
+    <p className="admin-post-editor__state"><AdminStatusBadge tone={statusBadge[post.status].tone}>{statusBadge[post.status].label}</AdminStatusBadge>{post.publishedAt ? <small className="admin-help">{post.status === "published" || post.status === "scheduled" ? "Đăng lúc" : "Từng đăng lúc"} {formatDisplayDateTime(post.publishedAt)}</small> : null}</p>
     {/* Bản đã lưu (không gồm thay đổi đang gõ dở) dưới dạng Word để gửi duyệt/chỉnh ngoài CMS rồi nhập lại. */}
     <a className="admin-link admin-post-editor__word admin-file-tone--word" download href={`/api/v1/admin/posts/${post.id}/word`}><FileText aria-hidden="true" size={14} />Tải bản Word (.docx){isDirty ? " — bản đã lưu" : ""}</a>
   </>;

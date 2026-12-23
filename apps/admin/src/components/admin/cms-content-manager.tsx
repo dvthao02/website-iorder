@@ -264,7 +264,7 @@ function HistoryPanel({ offering, open, onToggle, savedVersion, disabled, restor
 
 function SavedState({ offering, offeringTypeLabel }: { offering?: AdminOffering; offeringTypeLabel: string }) {
   if (!offering) return <p className="admin-help">{offeringTypeLabel} mới — chưa lưu.</p>;
-  return <p className="admin-post-editor__state"><AdminStatusBadge tone={contentStatusBadge[offering.status].tone}>{contentStatusBadge[offering.status].label}</AdminStatusBadge>{offering.publishedAt ? <small className="admin-help">Đăng lúc {formatDisplayDateTime(offering.publishedAt)}</small> : null}</p>;
+  return <p className="admin-post-editor__state"><AdminStatusBadge tone={contentStatusBadge[offering.status].tone}>{contentStatusBadge[offering.status].label}</AdminStatusBadge>{offering.publishedAt ? <small className="admin-help">{offering.status === "published" || offering.status === "scheduled" ? "Đăng lúc" : "Từng đăng lúc"} {formatDisplayDateTime(offering.publishedAt)}</small> : null}</p>;
 }
 
 function PublishAside({ kit, offering, offeringType, offeringTypeLabel, hasUnsavedChanges, canPublish, missing, onJump }: { kit: OfferingKit; offering?: AdminOffering; offeringType?: PublicOfferingType; offeringTypeLabel: string; hasUnsavedChanges: boolean; canPublish: boolean; missing: Array<{ id: string; label: string }>; onJump: (id: string) => void }) {
