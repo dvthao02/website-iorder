@@ -41,9 +41,9 @@ function supportChannels(t: Translate, { downloadCount, faqCount, faqPage, remot
 
 // Hướng dẫn theo tính năng: lưới thẻ gọn (biểu tượng, tên, mô tả ngắn) cùng kiểu trang Hướng dẫn sử dụng; tối đa 8 bài,
 // còn lại xem ở trang tổng hợp.
-function guidesSection(t: Translate, guideItems: GuideItem[]) {
+function guidesSection(t: Translate, guideItems: GuideItem[], surface: string) {
   if (!guideItems.length) return null;
-  return <section aria-labelledby="huong-dan-tinh-nang" className="bg-white"><Container className="py-12 sm:py-16">
+  return <section aria-labelledby="huong-dan-tinh-nang" className={surface}><Container className="py-12 sm:py-16">
     <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
       <div>
         <h2 className="mb-0 text-h2 font-bold tracking-tight text-ink" id="huong-dan-tinh-nang">{t("support.guidesTitle")}</h2>
@@ -64,9 +64,9 @@ function guidesSection(t: Translate, guideItems: GuideItem[]) {
   </Container></section>;
 }
 
-function faqSection(t: Translate, faqs: { question: string; answer: string }[]) {
+function faqSection(t: Translate, faqs: { question: string; answer: string }[], surface: string) {
   if (!faqs.length) return null;
-  return <section className="bg-surface-tinted"><Container className="py-12 sm:py-16" width="narrow">
+  return <section className={surface}><Container className="py-12 sm:py-16" width="narrow">
     <SectionHeading align="left" className="mb-6" title={t("support.faqTitle")} />
     <FaqList items={faqs.slice(0, 6)} />
     {faqs.length > 6 ? <p className="mt-6 mb-0 text-center"><Link className="font-semibold text-brand-700 hover:underline" href="/support/faq">{t("support.allQuestions", { count: faqs.length })}</Link></p> : null}
@@ -97,6 +97,10 @@ export default async function SupportCenterPage() {
     ...faqs.map((faq) => ({ title: faq.question, href: "/support/faq", kind: t("support.kindFaq"), text: faq.answer })),
   ];
 
+  // Phần đầu trắng, các phần bên dưới xen kẽ xám / trắng; chỉ đếm phần đang hiện để phần bị ẩn không làm lệch nhịp.
+  const sections = [guideItems.length ? "guides" : null, "channels", downloads.length ? "downloads" : null, faqs.length ? "faq" : null].filter(Boolean);
+  const surfaceOf = (key: string) => sections.indexOf(key) % 2 === 0 ? "bg-surface-tinted" : "bg-white";
+
   return <>
     <SiteHeader />
     <BreadcrumbJsonLd crumbs={[{ name: t("crumb.support"), path: "/support" }]} />
@@ -112,9 +116,9 @@ export default async function SupportCenterPage() {
         </Container>
       </header>
 
-      {guidesSection(t, guideItems)}
+      {guidesSection(t, guideItems, surfaceOf("guides"))}
 
-      <section aria-label={t("support.channelsLabel")} className="bg-surface-tinted"><Container className="py-12 sm:py-16">
+      <section aria-label={t("support.channelsLabel")} className={surfaceOf("channels")}><Container className="py-12 sm:py-16">
         <SectionHeading align="left" className="mb-6" description={t("support.channelsText")} title={t("support.channelsTitle")} />
         {/* Số cột theo số kênh để hàng cuối không lẻ một thẻ: 4 kênh → 2 cột, 5–6 kênh → 3 cột. */}
         <ul className={`m-0 grid list-none gap-4 p-0 sm:grid-cols-2 ${channels.length === 4 || channels.length === 2 ? "" : "lg:grid-cols-3"}`}>{channels.map(({ href, title, text, meta, icon: Icon }) => <li key={href}>
@@ -129,7 +133,7 @@ export default async function SupportCenterPage() {
         </li>)}</ul>
       </Container></section>
 
-      {downloads.length ? <section className="bg-white"><Container className="grid gap-8 py-12 sm:py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-12">
+      {downloads.length ? <section className={surfaceOf("downloads")}><Container className="grid gap-8 py-12 sm:py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-12">
         <div>
           <SectionHeading align="left" className="mb-0" description={t("support.downloadsText")} title={t("support.downloadsTitle")} />
           <Link className="mt-5 inline-flex items-center gap-1.5 font-semibold text-brand-700 hover:underline" href="/support/setup">{downloads.length > 4 ? t("support.allFiles", { count: downloads.length }) : t("support.setupGuide")} <ChevronRight aria-hidden="true" size={16} /></Link>
@@ -137,7 +141,7 @@ export default async function SupportCenterPage() {
         <DownloadList columns={1} grouped={false} items={downloads.slice(0, 4)} t={t} />
       </Container></section> : null}
 
-      {faqSection(t, faqs)}
+      {faqSection(t, faqs, surfaceOf("faq"))}
 
       <section aria-label={t("support.bandLabel")} className="support-band relative isolate overflow-clip"><DarkGlow /><Container className="flex flex-col items-start gap-6 py-12 md:flex-row md:items-center md:justify-between">
         <div>

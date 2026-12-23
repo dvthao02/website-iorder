@@ -101,6 +101,11 @@ export function sectionFrame(appearance: FrameAppearance, options: { fallback: S
   };
 }
 
+/** Nền "Tự động" của phần nằm ngay dưới một phần nền `previous`: trắng ↔ xanh nhạt. Không có phần phía trên thì trắng. */
+export function nextSurface(previous: SectionSurface | null): "white" | "tinted" {
+  return previous === "white" ? "tinted" : "white";
+}
+
 /**
  * Nền và khoảng cách của từng khối theo thứ tự trên trang. Nền "Tự động" luôn khác khối ngay trước
  * (trắng ↔ xanh nhạt), nên hai phần liền nhau không dính vào nhau dù người vận hành không chọn gì.
@@ -115,7 +120,7 @@ export function resolveBlockFrames(blocks: readonly PageBlock[], previous: Secti
     if (block.type === "hero") {
       const tone = heroToneOf(block.data);
       fallback = tone === "light" ? "white" : tone;
-    } else fallback = legacyTone(block) ?? fixedTone[block.type] ?? (last === "white" ? "tinted" : "white");
+    } else fallback = legacyTone(block) ?? fixedTone[block.type] ?? nextSurface(last);
     // Nền của phần đầu trang chọn trong dữ liệu khối; vỏ chung chỉ ghi đè bằng màu tự chọn.
     const appearance = block.type === "hero" && block.appearance?.tone !== "custom" ? { ...block.appearance, tone: "auto" as const } : block.appearance;
     const frame = sectionFrame(appearance, { fallback, darkAllowed: darkCapable.has(block.type), spacing: block.type === "hero" ? "md" : defaultSpacing(block), anchor });

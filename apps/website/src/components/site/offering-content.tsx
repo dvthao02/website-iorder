@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { SiteLink as Link } from "@/components/site/site-link";
 import { ArrowRight, Check, Sparkles, UsersRound } from "lucide-react";
 import type { OfferingContent, OfferingSectionKey } from "@iorder/shared/server/offerings/offering-content.contract";
-import { sectionFrame, type BlockFrame, type SectionSurface } from "@iorder/shared/server/pages/block-layout";
+import { nextSurface, resolveBlockFrames, sectionFrame, type BlockFrame, type SectionSurface } from "@iorder/shared/server/pages/block-layout";
 import { resolveSettingLinks } from "@iorder/shared/server/pages/setting-links";
 import { getExternalLinks, getMediaById } from "@/lib/backend";
 import { FaqList, FrameSection, IconTile, SectionHeading, cardFlex } from "@/components/ui";
@@ -23,7 +23,7 @@ async function offeringFrames(content: OfferingContent, present: readonly Offeri
   let last: SectionSurface = "tinted";
   const frames = {} as Record<OfferingSectionKey, BlockFrame>;
   for (const key of present) {
-    const frame = sectionFrame(content.appearance?.[key], { fallback: last === "white" ? "tinted" : "white", darkAllowed: true, spacing: "md", anchor: key === "pricing" ? "bang-gia" : null });
+    const frame = sectionFrame(content.appearance?.[key], { fallback: nextSurface(last), darkAllowed: true, spacing: "md", anchor: key === "pricing" ? "bang-gia" : null });
     last = frame.tone;
     const media = frame.background?.mediaId ? await getMediaById(frame.background.mediaId) : null;
     frames[key] = frame.background ? { ...frame, background: { ...frame.background, imageUrl: media?.mimeType.startsWith("image/") ? media.url : null } } : frame;
@@ -120,26 +120,39 @@ function blockRelated(items: RelatedItem[], frame: BlockFrame, inBuilder: boolea
   </FrameSection></BuilderAnchor> : null;
 }
 
+// "Đọc thêm" nhận nền xen kẽ với phần ngay trên nó nên được truyền vào dưới dạng hàm.
+type Reading = (tone: "white" | "tinted") => ReactNode;
+
+// Trang dựng bằng khối: các khối CMS → phần liên quan → "Đọc thêm"; hai phần sau xen kẽ tiếp theo khối cuối cùng đang bật.
+async function blockBody(content: OfferingContent, blocks: NonNullable<OfferingContent["blocks"]>, reading: Reading | null, inBuilder: boolean, t: T) {
+  const lastBlockTone = resolveBlockFrames(blocks.filter(block => block.isEnabled), "white").at(-1)?.tone ?? "white";
+  // Giao diện từ Bố cục khối; ảnh nền lưu theo mã media nên phải tra thành địa chỉ ảnh.
+  const relatedFrame = await withBackgroundImage(sectionFrame(content.appearance?.related, { fallback: nextSurface(lastBlockTone), darkAllowed: true, spacing: "md" }));
+  const related = content.items.length > 0 && !relatedFrame.hidden;
+  return <>
+    <PageBlockRenderer blocks={blocks} previous="white" />
+    {blockRelated(content.items, relatedFrame, inBuilder, t)}
+    {reading?.(nextSurface(related ? relatedFrame.tone : lastBlockTone))}
+  </>;
+}
+
 // Nội dung trang chi tiết sản phẩm/giải pháp/dịch vụ (dữ liệu từ CMS › Sản phẩm), cùng hệ thống với trang chủ:
 // tổng quan + tính năng (hai cột) → lợi ích (thẻ) → bảng giá → nội dung liên quan + hỏi đáp (hai cột) → dải tư vấn cuối trang.
 // Mỗi phần một bố cục khác nhau thay vì chuỗi "tiêu đề giữa + hàng thẻ" giống hệt; nền trắng / xanh nhạt xen kẽ.
 // Nền, màu tự chọn, ảnh nền, độ rộng, khoảng cách của từng phần chỉnh ở CMS › Sản phẩm › Giao diện các phần (cùng vỏ chung với khối trang).
-// `reading`: phần "Đọc thêm" (bài viết liên quan) đặt ngay trước dải tư vấn.
-export async function OfferingContent({ content, closing = null, reading = null }: { content: OfferingContent; closing?: Closing | null; reading?: ReactNode }) {
+// `reading`: phần "Đọc thêm" (bài viết liên quan) đặt ngay trước dải tư vấn; nhận nền xen kẽ với phần ngay trên nó.
+export async function OfferingContent({ content, closing = null, reading = null }: { content: OfferingContent; closing?: Closing | null; reading?: Reading | null }) {
   const t = await getT();
   const inBuilder = Boolean(await getBuilderPreviewContext());
   const pricing = content.pricing ? resolveSettingLinks(content.pricing, await getExternalLinks()) : null;
   const related = (content.items.length > 0 || content.faq.length > 0) && !content.appearance?.related?.hidden;
   const present = (["overview", content.benefits.length ? "benefits" : null, pricing ? "pricing" : null, related ? "related" : null] as const).filter((key): key is OfferingSectionKey => key !== null);
   const frames = await offeringFrames(content, present);
-  // Phần liên quan và dải tư vấn cuối trang: giao diện từ Bố cục khối; ảnh nền lưu theo mã media nên phải tra thành địa chỉ ảnh.
-  const relatedFrame = await withBackgroundImage(sectionFrame(content.appearance?.related, { fallback: "tinted", darkAllowed: true, spacing: "md" }));
+  // Dải tư vấn cuối trang: giao diện từ Bố cục khối.
   const consultFrame = await withBackgroundImage(sectionFrame(content.appearance?.consult, { fallback: "dark", darkAllowed: true, spacing: "sm" }));
   const dark = (key: OfferingSectionKey) => frames[key]?.tone === "dark";
   if (content.blocks) return <>
-    <PageBlockRenderer blocks={content.blocks} previous="white" />
-    {blockRelated(content.items, relatedFrame, inBuilder, t)}
-    {reading}
+    {await blockBody(content, content.blocks, reading, inBuilder, t)}
     {consultBand(closing, consultFrame, inBuilder, t)}
   </>;
   return <>
@@ -147,7 +160,7 @@ export async function OfferingContent({ content, closing = null, reading = null 
     {benefitsSection(content.benefits, frames.benefits, dark("benefits"), t)}
     {pricing ? <PricingSection data={pricing} frame={frames.pricing} /> : null}
     {related ? relatedSection(content, frames.related, dark("related"), t) : null}
-    {reading}
+    {reading?.(nextSurface(frames[present[present.length - 1]].tone))}
     {consultBand(closing, consultFrame, inBuilder, t)}
   </>;
 }

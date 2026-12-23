@@ -1,7 +1,9 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import { notFound } from "next/navigation";
 
+import { nextSurface, resolveBlockFrames } from "@iorder/shared/server/pages/block-layout";
 import { ConsultBand } from "@/components/site/consult-band";
+import { listingHeaderSurface } from "@/components/site/listing-page-header";
 import { ListingPageView } from "@/components/site/listing-page-view";
 import { RelatedReading } from "@/components/site/related-reading";
 import { getPublishedOfferingSummaries, getSiteProfile } from "@/lib/backend";
@@ -46,6 +48,9 @@ export default async function OfferingListPage({ params }: OfferingListPageProps
   const closingKey = closingKeys[catalog as keyof typeof closingKeys];
   const closing = closingKey ? { title: t(closingKey.title), description: t(closingKey.description) } : undefined;
   // Đọc thêm: bài viết gần với các sản phẩm trong danh sách (đường Google tìm tới bài mới từ trang danh sách đã đọc).
-  const reading = <RelatedReading tone="tinted" topic={offerings.map(item => `${item.title} ${item.category ?? ""}`).join(" ")} />;
+  // Nền xen kẽ tiếp theo khối cuối của trang (cùng cách tính với ListingPageView).
+  const headerTone = listingHeaderSurface(content.hero);
+  const lastTone = resolveBlockFrames(content.blocks, headerTone).at(-1)?.tone ?? headerTone;
+  const reading = <RelatedReading tone={nextSurface(lastTone)} topic={offerings.map(item => `${item.title} ${item.category ?? ""}`).join(" ")} />;
   return <ListingPageView closing={<>{reading}{closing && !hasCallToAction ? <ConsultBand description={closing.description} hotline={profile?.hotline ?? null} title={closing.title} /> : null}</>} content={content} crumb={{ name: crumbKeys[catalog as keyof typeof crumbKeys] ? t(crumbKeys[catalog as keyof typeof crumbKeys]) : content.header.title, path: `/${catalog}` }} />;
 }

@@ -159,7 +159,7 @@ export default async function OfferingDetailPage({ params }: OfferingDetailPageP
       {/* Phần đầu chiếm một màn hình như trang chủ; các phần nội dung phía dưới cũng mỗi phần một màn hình. */}
       <main id="noi-dung">
         {heroIsBlock ? null : offeringHero(page, heroExtraImages, inBuilder)}
-        <OfferingContent closing={{ title: offering.title, hotline: profile?.hotline ?? null }} content={offering.content} reading={inBuilder ? null : <RelatedReading topic={relatedTopic(offering)} />} />
+        <OfferingContent closing={{ title: offering.title, hotline: profile?.hotline ?? null }} content={offering.content} reading={inBuilder ? null : tone => <RelatedReading tone={tone} topic={relatedTopic(offering)} />} />
       </main>
     </>
   );
