@@ -9,12 +9,13 @@ import { getT } from "@/lib/messages";
 import { equipmentPriceText } from "@/lib/equipment-price";
 import { DetailHero } from "@/components/site/detail-hero";
 import { loadBlockImages } from "@/components/site/section-blocks";
-import { FrameSection, IconTile, SectionHeading, TextLink } from "@/components/ui";
+import { FrameSection, SectionHeading, TextLink } from "@/components/ui";
 import { withBackgroundImage } from "@/lib/frame-media";
 import { sectionFrame } from "@iorder/shared/server/pages/block-layout";
 import { ConsultBand } from "@/components/site/consult-band";
 import { EquipmentInquiry } from "@/components/site/equipment-inquiry";
 import { EquipmentCard } from "@/components/site/collection-list";
+import { EquipmentSpecTable } from "@/components/site/equipment-spec-table";
 import { getBranchSiteList, getEquipment, getPublishingConfig, getSiteProfile } from "@/lib/backend";
 import { ContentJsonLd } from "@/components/site/content-json-ld";
 import { PageBlockRenderer } from "@/components/site/page-block-renderer";
@@ -81,17 +82,7 @@ function specsSection(item: Equipment, frame: Frame, inBuilder: boolean, t: T) {
   if (!item.specificationGroups.length || frame.hidden) return null;
   return <BuilderAnchor active={inBuilder} index={-2}><FrameSection frame={frame}>
     <SectionHeading align="left" dark={frame.tone === "dark"} eyebrow={t("equipment.specsEyebrow")} title={t("equipment.specsTitle")} />
-    {/* Mỗi nhóm một thẻ cao bằng nhau; đầu thẻ có ô số + tên nhóm và vạch ngăn, cùng kiểu với khối "Danh sách theo nhóm". */}
-    <div className={`grid gap-5 ${item.specificationGroups.length > 1 ? "lg:grid-cols-2" : "mx-auto max-w-3xl"}`}>{item.specificationGroups.map((group, index) => <section className="feature-card rounded-card border border-line bg-white p-6 shadow-card sm:p-7" data-builder-field={`specGroup:${index}`} key={index}>
-      <div className="mb-2 flex items-center gap-4 border-b border-line pb-5">
-        <IconTile>{String(index + 1).padStart(2, "0")}</IconTile>
-        <h3 className="mb-0 min-w-0 text-h3 font-bold tracking-tight text-ink">{group.title}</h3>
-      </div>
-      <dl className="m-0 divide-y divide-line">{group.items.map((spec, i) => {
-        const importedFreeText = /^Thông tin \d+$/.test(spec.label);
-        return <div className={`grid gap-1 py-3 ${importedFreeText ? "grid-cols-1" : "sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-4"}`} data-builder-field={`spec:${index}:${i}`} key={i}><dt className={importedFreeText ? "sr-only" : "text-muted"}>{importedFreeText ? t("equipment.freeTextDetail", { group: group.title }) : spec.label}</dt><dd className="m-0 font-medium whitespace-pre-line text-ink">{spec.value}</dd></div>;
-      })}</dl>
-    </section>)}</div>
+    <EquipmentSpecTable freeTextLabel={(group) => t("equipment.freeTextDetail", { group })} groups={item.specificationGroups} />
   </FrameSection></BuilderAnchor>;
 }
 
