@@ -15,23 +15,43 @@ export const landingLeadSnippet = (name: string) => `<form id="lead-form">
   <button>Gửi</button>
   <p role="status"></p>
 </form>
-<script>
+<script type="module">
+  // Gửi khách về CMS iOrder. GIỮ ĐÚNG THỨ TỰ: xin mã ngay khi mở trang, chờ mã đủ 2,3 giây rồi mới gửi.
+  // Máy chủ từ chối mã vừa cấp chưa đủ 2 giây hoặc đã quá 3 giờ, nên đừng chuyển việc xin mã sang lúc bấm Gửi.
+  const api = "/api/v1/leads";
   const form = document.getElementById("lead-form");
   const status = form.querySelector("[role=status]");
-  const token = fetch("/api/v1/leads").then((response) => response.json());
+  let session;
+  const renew = () => session = fetch(api, { cache: "no-store" }).then((response) => response.json()).then(({ token }) => ({ token, at: Date.now() })).catch(() => null);
+  renew();
+
+  async function send(fields) {
+    const current = await session ?? await renew();
+    if (!current) throw new Error("Chưa xin được mã.");
+    await new Promise((resolve) => setTimeout(resolve, 2300 - (Date.now() - current.at)));
+    const response = await fetch(api, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...fields, token: current.token, need: ${JSON.stringify(`Liên hệ từ ${name}`).replaceAll("<", "\\u003c")} }),
+    });
+    return { ok: response.ok, result: await response.json() };
+  }
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = form.querySelector("button");
+    const fields = Object.fromEntries(new FormData(form));
     button.disabled = true;
+    status.textContent = "Đang gửi…";
     try {
-      const response = await fetch("/api/v1/leads", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...Object.fromEntries(new FormData(form)), ...(await token), need: ${JSON.stringify(`Liên hệ từ ${name}`).replaceAll("<", "\\u003c")} }),
-      });
-      const result = await response.json();
-      status.textContent = response.ok ? result.message : result.error.message;
-      if (response.ok) form.reset();
+      let { ok, result } = await send(fields);
+      // Mã hết hạn hoặc quá mới: xin mã khác rồi gửi lại đúng một lần.
+      if (["LEAD_TOO_FAST", "LEAD_TOKEN_INVALID"].includes(result.error?.code)) {
+        renew();
+        ({ ok, result } = await send(fields));
+      }
+      status.textContent = ok ? result.message : result.error.message;
+      if (ok) form.reset();
     } catch {
       status.textContent = "Chưa gửi được. Vui lòng thử lại.";
     }
@@ -47,7 +67,7 @@ export function LandingLeadSnippet({ name }: { name: string }) {
     catch { show("Trình duyệt không cho sao chép. Hãy bôi đen đoạn mã rồi sao chép.", "error"); }
   }
   return <LandingSection description="Đoạn mã biểu mẫu để khách gửi vào thẳng Khách hàng tiềm năng." id="landing-leads" title="Nhận khách liên hệ về CMS">
-    <p>Dán đoạn mã này vào trang. Liên hệ gửi về ghi nhu cầu “Liên hệ từ {name}”.</p>
+    <p>Dán đoạn mã này vào trang, hoặc đưa cho AI làm mẫu và dặn giữ nguyên thứ tự gửi. Liên hệ gửi về ghi nhu cầu “Liên hệ từ {name}”.</p>
     <pre className="admin-landing-snippet" tabIndex={0}><code>{code}</code></pre>
     <div className="admin-landing-actions"><AdminButton leadingIcon={<Copy aria-hidden="true" size={16} />} onClick={() => void copy()} variant="secondary">Sao chép đoạn mã</AdminButton></div>
   </LandingSection>;
