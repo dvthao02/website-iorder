@@ -176,6 +176,7 @@ export const landingFilesWriteSchema = z.object({
 export const landingReleaseWriteSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("publish"), expectedVersion: expectedVersionSchema, note: z.string().trim().max(300).default("") }).strict(),
   z.object({ action: z.literal("activate"), expectedVersion: expectedVersionSchema, number: z.number().int().positive() }).strict(),
+  z.object({ action: z.literal("remove_release"), expectedVersion: expectedVersionSchema, number: z.number().int().positive() }).strict(),
 ]);
 
 export const landingDomainCheckSchema = z.object({
@@ -202,6 +203,12 @@ export const landingSiteDetailSchema = landingSiteSummarySchema.extend({
   domainCheck: landingDomainCheckSchema.nullable(), releases: z.array(landingReleaseSchema),
 });
 export type LandingSiteDetail = z.infer<typeof landingSiteDetailSchema>;
+
+/** Mã băm chỉ phiên bản sắp xóa còn dùng: không có trong bản nháp hay phiên bản nào khác, nên xóa khỏi kho được. */
+export function unusedLandingBlobs(removed: readonly LandingFile[], kept: readonly (readonly LandingFile[])[]): string[] {
+  const used = new Set(kept.flat().map((file) => file.sha256));
+  return [...new Set(removed.map((file) => file.sha256))].filter((sha256) => !used.has(sha256));
+}
 
 /** Landing mà website cần biết để nhận yêu cầu theo tên miền; `files` là bản đang chạy (null: chưa bật hoặc chưa xuất bản). */
 export const landingRuntimeSchema = z.object({

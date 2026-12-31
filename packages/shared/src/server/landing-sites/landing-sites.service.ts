@@ -11,7 +11,7 @@ import { assertContentVersion, ContentVersionConflictError } from "../shared/con
 import { logger } from "../shared/logger";
 import {
   landingContentType, landingCreateSchema, landingDomainCheckSchema, landingDomainProblem, landingEntryPathSchema, landingFilesSchema, landingFilesWriteSchema, landingMaxFileBytes, landingMaxFiles, landingMaxTotalBytes, landingNotFoundModeSchema,
-  landingReleaseWriteSchema, landingRuleProblem, landingRuleSchema, landingSettingsWriteSchema,
+  landingReleaseWriteSchema, landingRuleProblem, landingRuleSchema, landingSettingsWriteSchema, unusedLandingBlobs,
   type LandingDomainCheck, type LandingFile, type LandingRegistry, type LandingRuntime, type LandingSiteDetail, type LandingSiteSummary,
 } from "./landing-sites.contract";
 
@@ -176,9 +176,31 @@ async function releaseFiles(tx: Transaction, siteId: string, number: number) {
   return filesOf(release.files);
 }
 
-/** Đưa bản nháp lên thành phiên bản mới (lần đầu thì bật landing luôn), hoặc quay lại một phiên bản cũ: khách thấy bản đó ngay và bản nháp cũng về bản đó. */
+/** Xóa tệp trong kho sau khi DB đã xóa nơi dùng chúng; lỗi dọn chỉ để lại tệp thừa nên chỉ ghi log. */
+async function cleanStorage(siteId: string, readKeys: () => Promise<string[]>, problem: string) {
+  try { for (const key of await readKeys()) await removeStoredObject(key); }
+  catch (error) { logger.error(problem, { siteId, error }); }
+}
+
+/** Xóa hẳn một phiên bản cũ cùng những tệp chỉ phiên bản đó dùng. Bản đang chạy không xóa được. */
+async function removeLandingRelease(id: string, number: number, expectedVersion: number, userId: string) {
+  let unused: string[] = [];
+  const site = await mutate(id, expectedVersion, userId, "landing_site.remove_release", async (row, tx) => {
+    if (row.liveReleaseNumber === number) throw new LandingSiteError(`Bản ${number} đang chạy nên chưa xóa được. Hãy chuyển sang bản khác trước.`);
+    const files = await releaseFiles(tx, id, number);
+    await tx.delete(landingSiteReleases).where(and(eq(landingSiteReleases.siteId, id), eq(landingSiteReleases.number, number)));
+    const rest = await tx.select({ files: landingSiteReleases.files }).from(landingSiteReleases).where(eq(landingSiteReleases.siteId, id));
+    unused = unusedLandingBlobs(files, [filesOf(row.draftFiles), ...rest.map((release) => filesOf(release.files))]);
+    return { set: {}, before: { number, files: files.length } };
+  });
+  await cleanStorage(id, async () => unused.map((sha256) => landingStorageKey(id, sha256)), "Không dọn hết tệp của phiên bản landing page đã xóa.");
+  return site;
+}
+
+/** Đưa bản nháp lên thành phiên bản mới (lần đầu thì bật landing luôn), quay lại một phiên bản cũ (khách thấy bản đó ngay và bản nháp cũng về bản đó), hoặc xóa một phiên bản cũ. */
 export async function writeLandingRelease(id: string, raw: unknown, userId: string) {
   const input = landingReleaseWriteSchema.parse(raw);
+  if (input.action === "remove_release") return removeLandingRelease(id, input.number, input.expectedVersion, userId);
   return mutate(id, input.expectedVersion, userId, `landing_site.${input.action}`, async (row, tx) => {
     if (input.action === "activate") {
       const draftFiles = await releaseFiles(tx, id, input.number);
@@ -194,7 +216,7 @@ export async function writeLandingRelease(id: string, raw: unknown, userId: stri
   });
 }
 
-/** Xóa hẳn landing: mọi phiên bản và tệp trong kho. Dọn kho sau khi DB đã xóa; lỗi dọn chỉ để lại tệp thừa nên chỉ ghi log. */
+/** Xóa hẳn landing: mọi phiên bản và tệp trong kho. */
 export async function deleteLandingSite(id: string, expectedVersion: number, userId: string) {
   await getDb().transaction(async (tx) => {
     const [row] = await tx.select().from(landingSites).where(eq(landingSites.id, id)).for("update");
@@ -204,8 +226,7 @@ export async function deleteLandingSite(id: string, expectedVersion: number, use
     await tx.delete(landingSites).where(eq(landingSites.id, id));
     await tx.insert(auditLogs).values({ userId, action: "landing_site.delete", entityType: "landing_site", entityId: id, beforeData: { code: row.code, name: row.name, domain: row.domain }, afterData: null });
   });
-  try { for (const object of await listStoredObjects(landingStorageKey(id, ""))) await removeStoredObject(object.key); }
-  catch (error) { logger.error("Không dọn hết tệp của landing page đã xóa.", { siteId: id, error }); }
+  await cleanStorage(id, async () => (await listStoredObjects(landingStorageKey(id, ""))).map((object) => object.key), "Không dọn hết tệp của landing page đã xóa.");
 }
 
 /** Tệp trong bản nháp để CMS mở sửa hoặc tải về. */

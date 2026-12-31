@@ -20,7 +20,7 @@ const verbs: Record<string, string> = {
 const actionOverrides: Record<string, string> = {
   "secret.set": "Lưu khóa API", "secret.clear": "Xóa khóa API", "secret.reauth_failed": "Xác nhận mật khẩu thất bại khi đổi khóa API", "secret.master_key_created": "Tạo khóa chủ mã hóa",
   "branch_site.create": "Tạo website nhánh", "branch_site.enable": "Bật website nhánh", "branch_site.disable": "Tắt website nhánh", "branch_site.recreate": "Tạo lại website nhánh", "branch_site.delete": "Xóa website nhánh", "branch_site.remove": "Gỡ website nhánh đã xóa khỏi danh sách",
-  "landing_site.files": "Sửa mã nguồn landing page", "landing_site.publish": "Đưa landing page lên mạng", "landing_site.activate": "Quay lại phiên bản cũ của landing page",
+  "landing_site.files": "Sửa mã nguồn landing page", "landing_site.publish": "Đưa landing page lên mạng", "landing_site.activate": "Quay lại phiên bản cũ của landing page", "landing_site.remove_release": "Xóa phiên bản cũ của landing page",
   "gmail.connect": "Kết nối Gmail", "gmail.disconnect": "Ngắt kết nối Gmail", "gmail.settings_update": "Đổi cài đặt Gmail báo liên hệ mới", "gmail.test_send": "Gửi thư thử qua Gmail", "search_console.connect": "Đăng nhập Google cho Search Console", "search_console.setup": "Tự thiết lập Search Console (xác minh, thêm website, gửi sitemap)", "search_console.disconnect": "Ngắt kết nối Google Search Console", "search_console.sitemap_remove": "Gỡ sơ đồ trang cũ khỏi Google Search Console",
   "user.login": "Đăng nhập", "user.login_failed": "Đăng nhập thất bại (sai mật khẩu)", "user.logout": "Đăng xuất",
   "backup.run": "Chạy sao lưu", "backup.restore": "Phục hồi dữ liệu", "backup.delete": "Xóa bản sao lưu", "backup.export": "Tải bản sao lưu về", "backup.upload": "Tải bản sao lưu lên",
