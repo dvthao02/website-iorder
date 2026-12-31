@@ -1,8 +1,7 @@
 import { getFixedWebsitePage } from "@iorder/shared/server/pages/pages.contract";
 import { equipmentPublicPath, pagePublicPath } from "@iorder/shared/server/shared/content-paths";
-import { branchOfEquipmentSlug } from "@iorder/shared/server/shared/branch-site-paths";
 import { isSitemapEligible } from "@iorder/shared/server/shared/content-seo";
-import { getBranchSiteFrame, getBranchSiteList, getEquipment, getExternalLinks, getPublishedOfferingSummaries, getPublishedPage, getPublishedPageSummaries, getPublishedPostSummaries, getPublishingConfig, getSiteProfile } from "@/lib/backend";
+import { getEquipment, getExternalLinks, getPublishedOfferingSummaries, getPublishedPage, getPublishedPageSummaries, getPublishedPostSummaries, getPublishingConfig, getSiteProfile } from "@/lib/backend";
 import { addressLines } from "@/lib/address-lines";
 import { buildLlmsTxt, type LlmsLink } from "@/lib/llms-txt";
 import { brandProfileUrls, faqItemsOfBlocks } from "@/lib/structured-data";
@@ -87,11 +86,6 @@ export async function GET() {
   const visiblePages = pageLinks.filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   const eligiblePosts = posts.filter((post) => isSitemapEligible(post.seo)).sort(newest);
 
-  // Mỗi website nhánh có sản phẩm một mục riêng, đặt theo tên thương hiệu của nhánh.
-  const branchSections = await Promise.all((await getBranchSiteList()).filter((site) => site.hasProducts).map(async (site) => ({
-    title: `Sản phẩm ${(await getBranchSiteFrame(site.id)).brandName}`,
-    links: equipment.filter((item) => branchOfEquipmentSlug(item.slug)?.id === site.id && isSitemapEligible(item.seo)).slice(0, maxPerSection).map((item) => ({ title: item.name, url: url(equipmentPublicPath(item.slug)), description: item.summary })),
-  })));
   const text = buildLlmsTxt({
     name: config.defaultTitle ?? profile?.companyName ?? "iOrder",
     summary: config.defaultDescription,
@@ -99,8 +93,7 @@ export async function GET() {
     sections: [
       { title: "Trang chính", links: visiblePages.filter((entry) => !entry.legal).map((entry) => entry.link) },
       ...catalogs.map((catalog, index) => ({ title: catalog.title, links: offeringLists[index].filter((item) => isSitemapEligible(item.seo)).slice(0, maxPerSection).map((item) => ({ title: item.title, url: url(`${catalog.prefix}/${item.slug}`), description: item.summary })) })),
-      { title: "Thiết bị bán hàng", links: equipment.filter((item) => !branchOfEquipmentSlug(item.slug) && isSitemapEligible(item.seo)).slice(0, maxPerSection).map((item) => ({ title: item.name, url: url(equipmentPublicPath(item.slug)), description: equipmentDescription(item) })) },
-      ...branchSections,
+      { title: "Thiết bị bán hàng", links: equipment.filter((item) => isSitemapEligible(item.seo)).slice(0, maxPerSection).map((item) => ({ title: item.name, url: url(equipmentPublicPath(item.slug)), description: equipmentDescription(item) })) },
       { title: "Hướng dẫn sử dụng", links: eligiblePosts.filter((post) => post.type === "guide").slice(0, maxPerSection).map((post) => ({ title: post.title, url: url(`/support/guides/${post.slug}`), description: post.excerpt })) },
       { title: "Tin tức", links: eligiblePosts.filter((post) => post.type !== "guide").slice(0, 20).map((post) => ({ title: post.title, url: url(`/news/${post.slug}`), description: post.excerpt })) },
       { title: "Kênh chính thức", links: officialLinks(externalLinks) },

@@ -27,7 +27,7 @@ function createPreviewId() {
 }
 
 /** Đích sửa của đầu trang / chân trang khi bấm vào chúng trên bản xem trước (thành phần dùng chung của cả website, không thuộc khối nào của trang). */
-export type PreviewRegionTargets = Partial<Record<"header" | "footer", { actionLabel: string; scope: string } & ({ href: string; onEdit?: never } | { onEdit: () => void; href?: never })>>;
+export type PreviewRegionTargets = Partial<Record<"header" | "footer", { actionLabel: string; scope: string; href: string }>>;
 
 /** Trạng thái của bản xem trước, dùng để chọn chữ báo ở thanh công cụ, cửa sổ riêng và hộp toàn màn hình. */
 type PreviewState = { valid: boolean; message: string; pending: boolean; outdated: boolean; frameFailed: boolean; incompleteHint: string };
@@ -85,7 +85,7 @@ function UndoRedo({ onUndo, onRedo, canUndo, canRedo }: { onUndo?: () => void; o
 function RegionNotice({ region, regions }: { region: RegionKey | null; regions?: PreviewRegionTargets }) {
   const target = region ? regions?.[region] : undefined;
   if (!target) return null;
-  return <div className="admin-canvas-region" role="status"><span><strong>{region === "header" ? "Đầu trang (Header)" : "Chân trang (Footer)"}</strong> — {target.scope}. {target.onEdit ? "Sửa ngay tại đây, không nằm trong nội dung của trang này." : "Sửa ở màn riêng, không nằm trong nội dung của trang này."}</span>{target.onEdit ? <AdminButton onClick={target.onEdit} size="sm" variant="secondary">{target.actionLabel}</AdminButton> : <AdminButton href={target.href ?? "#"} size="sm" target="_blank" variant="secondary">{target.actionLabel}</AdminButton>}</div>;
+  return <div className="admin-canvas-region" role="status"><span><strong>{region === "header" ? "Đầu trang (Header)" : "Chân trang (Footer)"}</strong> — {target.scope}. Sửa ở màn riêng, không nằm trong nội dung của trang này.</span><AdminButton href={target.href} size="sm" target="_blank" variant="secondary">{target.actionLabel}</AdminButton></div>;
 }
 
 function RetryNotice({ message, onRetry }: { message: string; onRetry: () => void }) {
@@ -131,7 +131,7 @@ function FrameProblem({ state, onRetry }: { state: PreviewState; onRetry: () => 
   return <div className="grid gap-2"><AdminNotice tone="warning">{state.message || "Website chưa trả về bản xem trước. Nội dung bạn nhập vẫn được giữ."}</AdminNotice><AdminButton onClick={onRetry} size="sm" variant="secondary">Thử cập nhật xem trước</AdminButton></div>;
 }
 
-export function BuilderLivePreview({ refreshSignal = 0, regions, document: rawDocument, documentId, selectedIndex, onSelect, onUndo, onRedo, canUndo = false, canRedo = false }: { refreshSignal?: number; regions?: PreviewRegionTargets; document: unknown; documentId: string | null; selectedIndex: number | null; onSelect: (index: number, item?: string, field?: string) => void; onUndo?: () => void; onRedo?: () => void; canUndo?: boolean; canRedo?: boolean }) {
+export function BuilderLivePreview({ regions, document: rawDocument, documentId, selectedIndex, onSelect, onUndo, onRedo, canUndo = false, canRedo = false }: { regions?: PreviewRegionTargets; document: unknown; documentId: string | null; selectedIndex: number | null; onSelect: (index: number, item?: string, field?: string) => void; onUndo?: () => void; onRedo?: () => void; canUndo?: boolean; canRedo?: boolean }) {
   const [preview, setPreview] = useState<{ token: string; sequence: number; document: string } | null>(null);
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
@@ -202,7 +202,7 @@ export function BuilderLivePreview({ refreshSignal = 0, regions, document: rawDo
       finally { if (isCurrent()) setPending(false); }
     })();
     return () => controller.abort();
-  }, [documentId, attempt, active, refreshSignal]);
+  }, [documentId, attempt, active]);
 
   // Tự cập nhật khi bạn ngừng thao tác một lúc (không gửi sau mỗi lần gõ); bản đang lỗi và lúc đang gửi thì không tự gửi lại.
   const dirty = shownDocument(preview) !== serialized;

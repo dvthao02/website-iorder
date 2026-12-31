@@ -44,9 +44,8 @@ export function orderNavigation(groups: SidebarGroup[], order: SidebarPreference
 }
 
 /**
- * Cây thanh bên sau khi áp tùy chỉnh: theo thứ tự tự sắp; mục đã ghim chuyển lên nhóm “Đã ghim” (đầu thanh bên, theo thứ tự ghim; mục
- * trong thư mục có đường dẫn như iOrder EV mang theo “/ev” để phân biệt với mục cùng tên); mục đã ẩn bị bỏ trừ `keepHref` (mục của
- * trang đang mở); thư mục và nhóm rỗng bị bỏ. Nhóm có nút cạnh tên (Website nhánh) vẫn giữ khi mọi mục đã ẩn.
+ * Cây thanh bên sau khi áp tùy chỉnh: theo thứ tự tự sắp; mục đã ghim chuyển lên nhóm “Đã ghim” (đầu thanh bên, theo thứ tự ghim); mục đã ẩn bị bỏ trừ `keepHref` (mục của
+ * trang đang mở); thư mục và nhóm rỗng bị bỏ. Nhóm có nút cạnh tên (Landing page) vẫn giữ khi mọi mục đã ẩn.
  */
 export function customizeNavigation(groups: SidebarGroup[], preferences: SidebarPreferences, keepHref?: string): SidebarGroup[] {
   const pinnedHrefs = new Set(preferences.pinned);
@@ -54,14 +53,14 @@ export function customizeNavigation(groups: SidebarGroup[], preferences: Sidebar
   if (keepHref) hidden.delete(keepHref);
   const pinned = new Map<string, NavigationItem>();
 
-  function strip(entries: NavigationEntry[], folderHint?: string): NavigationEntry[] {
+  function strip(entries: NavigationEntry[]): NavigationEntry[] {
     return entries.flatMap((entry): NavigationEntry[] => {
       if (isNavigationFolder(entry)) {
-        const items = strip(entry.items, entry.hint ?? folderHint);
+        const items = strip(entry.items);
         return items.length ? [{ ...entry, items }] : [];
       }
       if (pinnedHrefs.has(entry.href)) {
-        pinned.set(entry.href, folderHint && !entry.hint ? { ...entry, hint: folderHint } : entry);
+        pinned.set(entry.href, entry);
         return [];
       }
       return hidden.has(entry.href) ? [] : [entry];

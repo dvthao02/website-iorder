@@ -9,3 +9,4 @@ export * from "./site";
 export * from "./supporting";
 export * from "./builder-previews";
 export * from "./seo";
+export * from "./landing";

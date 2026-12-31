@@ -10,7 +10,7 @@ import { cache } from "react";
 import { mediaListQuerySchema, mediaListResponseSchema, type MediaListQuery } from "@iorder/shared/server/media/media.contract";
 import { cmsUserListPageSchema, cmsUserListQuerySchema, cmsUserRoleOptionsSchema, type CmsUserListQuery } from "@iorder/shared/server/users/users.contract";
 import { readSidebarPreferences, type SidebarPreferences } from "@iorder/shared/server/auth/cms-preferences.contract";
-import { branchSiteRegistrySchema, branchSitesResponseSchema, branchSiteStatusMap, readBranchSiteStates, type BranchSiteRegistry, type BranchSitesResponse, type BranchSiteStatusMap } from "@iorder/shared/server/settings/branch-sites.contract";
+import { landingSiteDetailSchema, landingSiteSummarySchema, type LandingSiteDetail, type LandingSiteSummary } from "@iorder/shared/server/landing-sites/landing-sites.contract";
 import { cmsRoleListSchema } from "@iorder/shared/server/roles/roles.contract";
 import type { CmsAction } from "@iorder/shared/server/auth/permissions";
 import type { MatrixModule } from "@/components/admin/ui/role-permission-matrix";
@@ -53,8 +53,6 @@ import type { getConsultForm as getConsultFormFromCore, getPromotionPopup as get
 import type { getExternalLinks as getExternalLinksFromCore } from "@iorder/shared/server/settings/external-links.service";
 import type { getFooterConfig as getFooterConfigFromCore } from "@iorder/shared/server/settings/footer-config.service";
 import { defaultFooterConfig } from "@iorder/shared/server/settings/footer-config.contract";
-import { branchSiteFrameSchema, defaultBranchSiteFrame, type BranchSiteFrame } from "@iorder/shared/server/settings/branch-site-frame.contract";
-import { branchMenuLocations, customBranchSiteInputs, findBranchSite, setBranchSites, type BranchSiteId } from "@iorder/shared/server/shared/branch-site-paths";
 import type { TranslationOverview } from "@iorder/shared/server/translations/translations.contract";
 import type { getSiteProfile as getSiteProfileFromCore } from "@iorder/shared/server/settings/profile.service";
 import type { getPublishingConfig as getPublishingConfigFromCore } from "@iorder/shared/server/settings/publishing.service";
@@ -174,31 +172,18 @@ export async function getOwnSidebarPreferences(): Promise<SidebarPreferences> {
     return readSidebarPreferences(null);
   }
 }
-/**
- * Website nhánh tạo ở CMS và trạng thái của mọi nhánh: mỗi lượt vẽ trang hỏi Backend một lần rồi nạp lại khuôn (branch-site-paths.ts), để đường dẫn,
- * nhãn và thanh bên biết nhánh vừa tạo. Trang dùng hàm đường dẫn của nhánh gọi `ensureBranchSites()` trước. Lỗi thì giữ danh sách đang có và coi mọi
- * nhánh đang bật, CMS vẫn mở được.
- */
-export const getBranchSiteRegistry = cache(async (): Promise<BranchSiteRegistry> => {
-  let statuses: Record<string, { status: BranchSiteStatusMap[string]; changedAt: null }> | null = null;
+// getData đổi chuỗi ngày thành Date; hợp đồng landing page dùng chuỗi ISO (màn chạy ở trình duyệt) nên đưa về JSON trước khi kiểm schema.
+const plainJson = (value: unknown): unknown => value == null ? value : JSON.parse(JSON.stringify(value));
+/** Landing page tên miền riêng cho thanh bên và màn Landing page; lỗi Backend thì trả danh sách trống để CMS vẫn mở được. */
+export const getLandingSites = cache(async (): Promise<LandingSiteSummary[]> => {
   try {
-    const parsed = branchSiteRegistrySchema.safeParse(await getData<unknown>("/api/v1/admin/branch-sites/status"));
-    if (parsed.success) {
-      setBranchSites(parsed.data.custom);
-      statuses = Object.fromEntries(Object.entries(parsed.data.statuses).map(([id, status]) => [id, { status, changedAt: null }]));
-    }
-  } catch { /* giữ danh sách đang có */ }
-  return { custom: customBranchSiteInputs(), statuses: branchSiteStatusMap(readBranchSiteStates(statuses)) };
+    const parsed = z.object({ sites: z.array(landingSiteSummarySchema) }).safeParse(plainJson(await getData<unknown>("/api/v1/admin/landing-sites")));
+    return parsed.success ? parsed.data.sites : [];
+  } catch { return []; }
 });
-export async function ensureBranchSites() { await getBranchSiteRegistry(); }
-/** Trạng thái website nhánh cho thanh bên (ẩn nhánh đã xóa, đánh dấu nhánh đang tắt). */
-export async function getBranchSiteStatuses(): Promise<BranchSiteStatusMap> { return (await getBranchSiteRegistry()).statuses; }
-/** Danh sách website nhánh kèm số liệu (CMS › Website nhánh). */
-export async function getBranchSitesOverview(): Promise<BranchSitesResponse | null> {
-  // getData đổi chuỗi ngày ISO thành Date; thẻ nhánh (máy khách) cần chuỗi nên đưa về JSON trước khi kiểm schema.
-  const payload = await getData<unknown>("/api/v1/admin/branch-sites");
-  const parsed = branchSitesResponseSchema.safeParse(payload == null ? payload : JSON.parse(JSON.stringify(payload)));
-  return parsed.success ? parsed.data : null;
+export async function getLandingSite(id: string): Promise<LandingSiteDetail | undefined> {
+  const payload = plainJson(await getData<unknown>(`/api/v1/admin/landing-sites/${encodeURIComponent(id)}`));
+  return payload == null ? undefined : z.object({ site: landingSiteDetailSchema }).parse(payload).site;
 }
 export async function getAdminNotifications(): Promise<AdminNotifications> {
   try {
@@ -343,11 +328,9 @@ export async function getPostEditorChoices() {
 }
 export async function getTaxonomy(): Promise<Taxonomy> { return (await getData<{ taxonomy: Taxonomy }>("/api/v1/admin/taxonomy"))?.taxonomy ?? { categories: [], tags: [] }; }
 export async function getAdminNavigation(location = "header"): Promise<Navigation> { return (await getData<{ menu: Navigation }>(`/api/v1/admin/navigation?location=${encodeURIComponent(location)}`))?.menu ?? { id: null, location: "header", version: 0, items: [] }; }
-/** Mọi vị trí menu: website chính và menu của từng website nhánh (trình sửa menu giữ bản nháp của mọi vị trí; mỗi màn chỉ mở các vị trí của website đó). */
+/** Mọi vị trí menu (trình sửa menu giữ bản nháp của mọi vị trí). */
 export async function getAllAdminNavigation() {
-  await ensureBranchSites();
-  const locations: NavigationLocation[] = [...mainNavigationLocations, ...branchMenuLocations()];
-  const entries = await Promise.all(locations.map(async (location) => [location, await getAdminNavigation(location)] as const));
+  const entries = await Promise.all(mainNavigationLocations.map(async (location) => [location, await getAdminNavigation(location)] as const));
   return Object.fromEntries(entries) as Record<NavigationLocation, Navigation>;
 }
 export async function getPublishedNavigationTargets(): Promise<NavigationTargets> { return (await getData<{ targets: NavigationTargets }>("/api/v1/admin/navigation/targets"))?.targets ?? []; }
@@ -367,12 +350,6 @@ export async function getPromotionPopup(): Promise<PromotionPopup> { return (awa
 export async function getPromotionPopupVersion() { return getSettingVersion("/api/v1/admin/promotion-popup"); }
 export async function getExternalLinksVersion() { return getSettingVersion("/api/v1/admin/external-links"); }
 export async function getFooterConfigVersion() { return getSettingVersion("/api/v1/admin/footer-config"); }
-/** Khung của một website nhánh (tên, logo, nút header, liên hệ) kèm phiên bản để lưu; lỗi hoặc chưa lưu thì dùng khung mặc định. */
-export async function getBranchSiteFrame(id: BranchSiteId): Promise<{ frame: BranchSiteFrame; version: number }> {
-  const data = await getData<{ frame?: unknown; version?: unknown }>(`/api/v1/admin/branch-sites/${id}/frame`);
-  const frame = branchSiteFrameSchema.safeParse(data?.frame);
-  return { frame: frame.success ? frame.data : defaultBranchSiteFrame(findBranchSite(id) ?? { name: id }), version: typeof data?.version === "number" ? data.version : 0 };
-}
 export async function getRedirects(): Promise<Redirects> { return (await getData<{ redirects: Redirects }>("/api/v1/admin/redirects"))?.redirects ?? []; }
 export async function getPartnersPage(input: PartnerListQuery) {
   const query = partnerListQuerySchema.parse(input);

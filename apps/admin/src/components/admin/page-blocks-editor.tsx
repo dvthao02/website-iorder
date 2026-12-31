@@ -716,7 +716,7 @@ const collectionLayoutOptions: ReadonlyArray<LayoutOption<CollectionListLayout>>
   { value: "featured", label: "Nổi bật + danh sách", hint: "Bài đầu tiên to bên trái (ảnh lớn, tóm tắt, “Đọc tiếp”), các bài sau là danh sách gọn bên phải. Đặt số mục tối đa 4–5 cho trang chủ; bài mới nhất sẽ là bài nổi bật.", preview: collectionLayoutPreviews.featured },
   { value: "list", label: "Danh sách ngang", hint: "Mỗi bài một hàng: ảnh bên trái, chữ bên phải, hai cột trên máy tính. Hợp khi tóm tắt đủ dài để người đọc chọn bài nhanh.", preview: collectionLayoutPreviews.list },
 ];
-// Nguồn "Thiết bị": lưới chọn thiết bị (mặc định) hoặc trình chiếu sản phẩm chính (trang chủ website iOrder EV).
+// Nguồn "Thiết bị": lưới chọn thiết bị (mặc định) hoặc trình chiếu sản phẩm chính.
 const catalogHint = "Lưới thẻ ảnh vuông nền nhạt (4 cột trên máy tính, 2 cột trên điện thoại): nhãn, tên và viên thông số; rê chuột thì thẻ nhô lên, dải chữ chuyển nền xanh. Bấm thẻ sang trang chi tiết.";
 const equipmentLayoutOptions: ReadonlyArray<LayoutOption<"grid" | "catalog" | "showcase">> = [
   { value: "grid", label: "Lưới thiết bị", hint: "Lưới thẻ thiết bị, bấm thẻ mở chi tiết ngay dưới hàng. Hiện tất cả thì chia theo nhóm.", preview: collectionLayoutPreviews.grid },

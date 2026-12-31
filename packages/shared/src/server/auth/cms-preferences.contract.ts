@@ -6,23 +6,15 @@ import { z } from "zod";
  * "groups" là thứ tự nhóm, mã nhóm là thứ tự mục/thư mục trong nhóm, mã thư mục là thứ tự mục trong thư mục. Mục nhận diện bằng
  * đường dẫn /admin… (không trùng trong cả cây), thư mục và nhóm bằng mã. Giá trị cũ hoặc lạ (mục đã đổi tên) bị bỏ qua khi vẽ.
  */
-// Màn CMS đã đổi địa chỉ: mục đã ghim, ẩn hoặc sắp xếp theo địa chỉ cũ vẫn giữ (màn iOrder EV nay là màn chung của website nhánh).
-const movedAdminPaths: ReadonlyArray<readonly [string, string]> = [["/admin/ev-site", "/admin/branch-sites/ev"]];
-const currentAdminHref = (href: string) => {
-  const moved = movedAdminPaths.find(([from]) => href === from || href.startsWith(`${from}?`) || href.startsWith(`${from}/`));
-  return moved ? `${moved[1]}${href.slice(moved[0].length)}` : href;
-};
-const adminHref = z.string().min(1).max(300).startsWith("/admin").transform(currentAdminHref);
+const adminHref = z.string().min(1).max(300).startsWith("/admin");
 const orderKey = z.string().min(1).max(300);
-/** Phần tử trong một vùng sắp xếp: đường dẫn mục hoặc mã thư mục. */
-const orderEntry = orderKey.transform(currentAdminHref);
 const uniqueList = <T extends z.ZodType<string>>(item: T, max: number) => z.array(item).max(max).transform((list) => [...new Set(list)]);
 
 export const sidebarPreferencesSchema = z.object({
   hidden: uniqueList(adminHref, 200).default([]),
   pinned: uniqueList(adminHref, 50).default([]),
   showHints: z.boolean().default(true),
-  order: z.record(orderKey, uniqueList(orderEntry, 100)).refine((value) => Object.keys(value).length <= 100, "Quá nhiều vùng sắp xếp.").default({}),
+  order: z.record(orderKey, uniqueList(orderKey, 100)).refine((value) => Object.keys(value).length <= 100, "Quá nhiều vùng sắp xếp.").default({}),
 }).strict();
 
 export type SidebarPreferences = z.output<typeof sidebarPreferencesSchema>;

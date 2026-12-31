@@ -4,6 +4,7 @@ import {
   GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -98,10 +99,24 @@ export async function putStoredObject({ storageKey, body, mimeType }: { storageK
   await getStorageClient().send(new PutObjectCommand({ Bucket: config.bucket, Key: storageKey, Body: body, ContentType: mimeType }));
 }
 
-export async function getStoredObject(storageKey: string) {
+/** `range`: tiêu đề Range của trình duyệt ("bytes=0-1023"), để tua video. */
+export async function getStoredObject(storageKey: string, range?: string) {
   const config = getStorageConfig();
 
-  return getStorageClient().send(new GetObjectCommand({ Bucket: config.bucket, Key: storageKey }));
+  return getStorageClient().send(new GetObjectCommand({ Bucket: config.bucket, Key: storageKey, ...(range ? { Range: range } : {}) }));
+}
+
+/** Mọi tệp dưới một tiền tố (khóa và dung lượng). */
+export async function listStoredObjects(prefix: string): Promise<Array<{ key: string; size: number }>> {
+  const config = getStorageConfig();
+  const objects: Array<{ key: string; size: number }> = [];
+  let token: string | undefined;
+  do {
+    const page = await getStorageClient().send(new ListObjectsV2Command({ Bucket: config.bucket, Prefix: prefix, ContinuationToken: token }));
+    for (const item of page.Contents ?? []) if (item.Key) objects.push({ key: item.Key, size: item.Size ?? 0 });
+    token = page.NextContinuationToken;
+  } while (token);
+  return objects;
 }
 
 export async function removeStoredObject(storageKey: string) {

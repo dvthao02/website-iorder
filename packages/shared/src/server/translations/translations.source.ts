@@ -6,8 +6,6 @@ import { getPublishedPage, getPublishedPageSummaries } from "../pages/pages.serv
 import { getPublishedPostBySlug, getPublishedPostSummaries } from "../posts/posts.service";
 import { getCatalogContent } from "../settings/catalog-content.service";
 import { getConsultPopup } from "../settings/consult-popup.service";
-import { getBranchSiteFrames } from "../settings/branch-site-frame.service";
-import { listBranchSites } from "../shared/branch-site-paths";
 import { getExternalLinks } from "../settings/external-links.service";
 import { getFooterConfig } from "../settings/footer-config.service";
 import { getListingContent } from "../settings/listing-content.service";
@@ -45,8 +43,8 @@ export async function collectSourceUnits(): Promise<Map<string, SourceUnit>> {
     }, scope);
   };
 
-  const [config, profile, externalLinks, footerConfig, consultPopup, catalogContent, listingContent, branchFrames, header, headerCta, footer] = await Promise.all([
-    getPublishingConfig(), getSiteProfile(), getExternalLinks(), getFooterConfig(), getConsultPopup(), getCatalogContent(), getListingContent(), getBranchSiteFrames(),
+  const [config, profile, externalLinks, footerConfig, consultPopup, catalogContent, listingContent, header, headerCta, footer] = await Promise.all([
+    getPublishingConfig(), getSiteProfile(), getExternalLinks(), getFooterConfig(), getConsultPopup(), getCatalogContent(), getListingContent(),
     getNavigation("header"), getNavigation("header_cta"), getNavigation("footer"),
   ]);
   add("shared.config", config, "site");
@@ -59,12 +57,6 @@ export async function collectSourceUnits(): Promise<Map<string, SourceUnit>> {
   add("navigation.header", header, "navigation");
   add("navigation.headerCta", headerCta, "navigation");
   add("navigation.footer", footer, "navigation");
-  // Website nhánh: khung (tên, mô tả, nút) và hai menu riêng của từng nhánh.
-  for (const site of listBranchSites()) {
-    add(`shared.branchFrames.${site.id}`, branchFrames[site.id], "site");
-    add(`navigation.${site.menus.header}`, await getNavigation(site.menus.header), "navigation");
-    add(`navigation.${site.menus.footer}`, await getNavigation(site.menus.footer), "navigation");
-  }
 
   for (const summary of await getPublishedPageSummaries()) add(`page:${summary.slug}`, await getPublishedPage(summary.slug), "pages");
 

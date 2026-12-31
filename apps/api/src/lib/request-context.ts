@@ -1,8 +1,6 @@
 import { logger, normalizeRequestId, requestIdHeader } from "@iorder/shared/server/shared/logger";
 import { runWithRequestContext, type RequestContext } from "@iorder/shared/server/shared/request-context";
 
-import { ensureBranchSiteRegistry } from "@iorder/shared/server/settings/branch-site-registry";
-
 import { getClientAddress } from "./client-address";
 
 export function requestContextFrom(request: Request): RequestContext {
@@ -13,8 +11,7 @@ export function requestContextFrom(request: Request): RequestContext {
   };
 }
 
-// Bọc route handler admin: mọi bản ghi nhật ký tạo trong request tự mang IP, thiết bị, mã request. Nạp sẵn danh sách website nhánh (nhánh tạo ở
-// CMS) để các hàm đổi slug ↔ đường dẫn (chuyển hướng khi đổi đường dẫn, lọc trang/thiết bị theo nhánh) biết mọi nhánh.
+// Bọc route handler admin: mọi bản ghi nhật ký tạo trong request tự mang IP, thiết bị, mã request.
 // Next luôn gọi handler với (request, context), kể cả khi handler không khai báo tham số.
 export function withRequestContext<Args extends unknown[], Result>(handler: (...args: Args) => Promise<Result>) {
   return (...args: Args): Promise<Result> => {
@@ -22,7 +19,6 @@ export function withRequestContext<Args extends unknown[], Result>(handler: (...
     if (!(request instanceof Request)) return handler(...args);
     const context = requestContextFrom(request);
     return runWithRequestContext(context, async () => {
-      await ensureBranchSiteRegistry();
       const result = await handler(...args);
       await recordUnloggedServerError(request, context, result);
       return result;

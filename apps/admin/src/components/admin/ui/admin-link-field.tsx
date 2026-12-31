@@ -23,7 +23,7 @@ function kindOf(value: string, targets: readonly NavigationTarget[]): LinkKind {
  * Ô chọn liên kết dùng chung (nút header, liên kết về website chính, nút và CTA của CMS): chọn trang đã xuất bản bằng cách gõ tìm, nhập đường dẫn
  * hoặc URL ngoài, số điện thoại (lưu `tel:`) hay email (lưu `mailto:`). Giá trị luôn là một chuỗi liên kết hợp lệ; trang nội bộ lưu đường dẫn hiện tại
  * và tự đổi theo khi trang đổi slug (Backend đổi liên kết nội bộ cùng lúc tạo chuyển hướng 301).
- * `shortcuts`: lối tắt một chạm tới các đích hay dùng (trang chủ website, trang chủ nhánh). `inputProps`: id/aria của ô nhập để thanh lỗi biểu mẫu nhảy tới đúng ô.
+ * `shortcuts`: lối tắt một chạm tới các đích hay dùng (trang chủ website). `inputProps`: id/aria của ô nhập để thanh lỗi biểu mẫu nhảy tới đúng ô.
  */
 export function AdminLinkField({ disabled = false, error, hint, inputProps, label, onChange, placeholder, shortcuts = [], targets, value, wide = false }: {
   disabled?: boolean;

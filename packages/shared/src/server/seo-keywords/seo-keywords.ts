@@ -10,7 +10,7 @@ export const targetKeywordGroups: readonly TargetKeywordGroup[] = [
   { id: "fnb", label: "F&B", keywords: ["phần mềm quản lý nhà hàng", "phần mềm quản lý quán ăn", "phần mềm quản lý quán cà phê", "phần mềm gọi món tại bàn", "phần mềm quản lý bếp", "phần mềm tích hợp grabfood shopeefood", "phần mềm quản lý đơn giao đồ ăn"] },
   { id: "inventory", label: "Kho", keywords: ["phần mềm quản lý nhập xuất tồn", "quản lý kho nguyên liệu", "phần mềm kiểm kê hàng hóa", "quản lý giá vốn món ăn"] },
   { id: "equipment", label: "Thiết bị", keywords: ["máy pos bán hàng", "máy in hóa đơn", "máy quét mã vạch", "thiết bị bán hàng nhà hàng"] },
-  { id: "ev", label: "iOrder EV", keywords: ["phần mềm quản lý trạm sạc xe điện", "phần mềm quản lý trụ sạc", "quản lý doanh thu trạm sạc", "hệ thống quản lý trạm sạc ocpp"] },
+  { id: "ev", label: "Trạm sạc xe điện (ProEVC)", keywords: ["phần mềm quản lý trạm sạc xe điện", "phần mềm quản lý trụ sạc", "quản lý doanh thu trạm sạc", "hệ thống quản lý trạm sạc ocpp"] },
 ];
 
 /** Chữ thường, bỏ dấu tiếng Việt và ký tự lạ, gộp khoảng trắng: dùng để so khớp, không dùng để hiển thị. */

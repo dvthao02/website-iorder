@@ -65,11 +65,13 @@ const nextConfig: NextConfig = {
     // và mỗi mốc là một mục trong srcset của từng ảnh. Bỏ mốc 3840; 2048 vẫn đủ nét cho màn retina của laptop.
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048],
   },
-  // Nhóm `pageHeaders` loại /cms-preview bằng regex phủ định; Next so khớp theo đường dẫn khách gọi, trước khi proxy.ts rewrite.
+  // proxy.ts tự bỏ dấu / cuối cho website iOrder; landing page tên miền riêng cần giữ nó cho trang trong thư mục.
+  skipTrailingSlashRedirect: true,
+  // Nhóm `pageHeaders` loại /cms-preview và /landing-preview/… (bản xem trước tự đặt CSP sandbox trong proxy) bằng regex phủ định; Next so khớp theo đường dẫn khách gọi, trước khi proxy.ts rewrite.
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
-      { source: "/:path((?!cms-preview$).*)", headers: pageHeaders },
+      { source: "/:path((?!cms-preview$|landing-preview/).*)", headers: pageHeaders },
     ];
   },
   // Only proxy what the public site uses from the browser. Admin APIs stay

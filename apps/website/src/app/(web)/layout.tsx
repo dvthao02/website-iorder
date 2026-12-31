@@ -6,7 +6,6 @@ import { ConsultPopup } from "@/components/site/consult-popup";
 import { FloatingActions } from "@/components/site/floating-actions";
 import { PreviewBanner } from "@/components/site/preview-banner";
 import { loadBlockImages } from "@/components/site/section-blocks";
-import { getLiveBranches, SiteBranchLinks } from "@/components/site/site-branch-links";
 import { SiteFooter } from "@/components/site/site-footer";
 import { getBuilderPreviewContext } from "@/lib/builder-preview";
 import { BuilderPreviewBridge } from "@/components/site/builder-preview-bridge";
@@ -30,7 +29,7 @@ function floatingActions(profile: SiteProfile, externalLinks: ExternalLinks) {
 // Khung chung của website: nội dung trang (mỗi trang tự gọi SiteHeader), chân trang và nút liên hệ nổi.
 export default async function PublicLayout({ children }: { children: ReactNode }) {
   const [profile, footerNavigation, externalLinks, footerConfig, publishing, storedPopup, draft] = await Promise.all([getSiteProfile(), getNavigation("footer"), getExternalLinks(), getFooterConfig(), getPublishingConfig(), getConsultPopup(), draftMode()]);
-  const [builder, branches] = await Promise.all([getBuilderPreviewContext(), getLiveBranches()]);
+  const builder = await getBuilderPreviewContext();
   // Biểu mẫu tư vấn và quảng cáo tự hiện (hai cấu hình độc lập): chưa cấu hình trong CMS thì dùng mặc định; không hiện khi xem trước bản nháp hoặc trong trình dựng trang.
   const popup = storedPopup ?? defaultConsultPopup;
   const popupEnabled = popup.form.enabled || popup.promo.enabled;
@@ -40,7 +39,7 @@ export default async function PublicLayout({ children }: { children: ReactNode }
     {builder ? <BuilderPreviewBridge parentOrigin={builder.parentOrigin} /> : null}
     {draft.isEnabled ? <PreviewBanner /> : null}
     {children}
-    <SiteFooter config={footerConfig} extra={branches.length ? <SiteBranchLinks branches={branches} /> : null} externalLinks={externalLinks} navigation={footerNavigation ?? []} profile={profile} seoDescription={publishing.defaultDescription} />
+    <SiteFooter config={footerConfig} externalLinks={externalLinks} navigation={footerNavigation ?? []} profile={profile} seoDescription={publishing.defaultDescription} />
     {popupEnabled && !popupHidden ? <ConsultPopup hotline={profile?.hotline ?? null} image={popupImage(popup, popupMedia)} popup={popup} /> : null}
     {floatingActions(profile, externalLinks)}
   </div>;

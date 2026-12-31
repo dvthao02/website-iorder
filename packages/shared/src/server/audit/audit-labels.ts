@@ -4,7 +4,7 @@ export const auditEntityLabels: Record<string, string> = {
   partner: "Đối tác", testimonial: "Đánh giá", support_download: "Tệp hỗ trợ",
   contact_lead: "Liên hệ khách hàng", user: "Tài khoản", menu: "Menu điều hướng",
   category: "Chuyên mục", tag: "Thẻ", author: "Tác giả", redirect: "Chuyển hướng",
-  site_setting: "Cấu hình website", site_profile: "Thông tin doanh nghiệp", backup: "Sao lưu & phục hồi", audit: "Nhật ký hoạt động", error_log: "Nhật ký lỗi", maintenance: "Dọn dữ liệu", translation: "Bản dịch", role: "Vai trò", secure_setting: "Khóa API", seo_target_keyword: "Từ khóa mục tiêu",
+  site_setting: "Cấu hình website", site_profile: "Thông tin doanh nghiệp", backup: "Sao lưu & phục hồi", audit: "Nhật ký hoạt động", error_log: "Nhật ký lỗi", maintenance: "Dọn dữ liệu", translation: "Bản dịch", role: "Vai trò", secure_setting: "Khóa API", seo_target_keyword: "Từ khóa mục tiêu", landing_site: "Landing page",
 };
 const actionSubjects: Record<string, string> = {
   ...auditEntityLabels, lead: "Liên hệ khách hàng", navigation: "Menu điều hướng",
@@ -20,6 +20,7 @@ const verbs: Record<string, string> = {
 const actionOverrides: Record<string, string> = {
   "secret.set": "Lưu khóa API", "secret.clear": "Xóa khóa API", "secret.reauth_failed": "Xác nhận mật khẩu thất bại khi đổi khóa API", "secret.master_key_created": "Tạo khóa chủ mã hóa",
   "branch_site.create": "Tạo website nhánh", "branch_site.enable": "Bật website nhánh", "branch_site.disable": "Tắt website nhánh", "branch_site.recreate": "Tạo lại website nhánh", "branch_site.delete": "Xóa website nhánh", "branch_site.remove": "Gỡ website nhánh đã xóa khỏi danh sách",
+  "landing_site.files": "Sửa mã nguồn landing page", "landing_site.publish": "Đưa landing page lên mạng", "landing_site.activate": "Quay lại phiên bản cũ của landing page",
   "gmail.connect": "Kết nối Gmail", "gmail.disconnect": "Ngắt kết nối Gmail", "gmail.settings_update": "Đổi cài đặt Gmail báo liên hệ mới", "gmail.test_send": "Gửi thư thử qua Gmail", "search_console.connect": "Đăng nhập Google cho Search Console", "search_console.setup": "Tự thiết lập Search Console (xác minh, thêm website, gửi sitemap)", "search_console.disconnect": "Ngắt kết nối Google Search Console", "search_console.sitemap_remove": "Gỡ sơ đồ trang cũ khỏi Google Search Console",
   "user.login": "Đăng nhập", "user.login_failed": "Đăng nhập thất bại (sai mật khẩu)", "user.logout": "Đăng xuất",
   "backup.run": "Chạy sao lưu", "backup.restore": "Phục hồi dữ liệu", "backup.delete": "Xóa bản sao lưu", "backup.export": "Tải bản sao lưu về", "backup.upload": "Tải bản sao lưu lên",

@@ -36,8 +36,6 @@ const usageLinks = new Map<string, UsageLink>([
   ["site_profile", fixedLink("/admin/company-profile")],
   ["support_download", ({ entityId }) => `/admin/resources/${entityId}`],
   ["site_setting", fixedLink("/admin/seo")],
-  // Logo của website nhánh: `contentType` là mã nhánh.
-  ["branch_site", ({ contentType }) => contentType ? `/admin/branch-sites/${contentType}?tab=appearance` : "/admin/branch-sites"],
   ["user", fixedLink("/admin/users")],
   ["author", fixedLink("/admin/authors")],
 ]);

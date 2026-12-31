@@ -111,7 +111,7 @@ export async function searchAdminCms(rawKeyword: string, actor: CmsActor, limit 
     ...categoryRows.map((item) => ({ ...item, type: "Chuyên mục", href: "/admin/taxonomy" })),
     ...tagRows.map((item) => ({ ...item, type: "Thẻ", href: "/admin/taxonomy" })),
     ...supportRows.map((item) => ({ id: item.id, label: item.label, slug: item.slug ?? "tài-nguyên", type: "Tệp cài đặt", href: `/admin/resources/${item.id}` })),
-    // /admin/menu?location= chuyển tới đúng màn: menu website chính ở Giao diện & điều hướng, menu EV ở màn iOrder EV.
+    // /admin/menu?location= chuyển tới đúng tab ở Giao diện & điều hướng.
     ...menuRows.map(({ location, ...item }) => ({ ...item, type: "Menu & Điều hướng", href: `/admin/menu?location=${encodeURIComponent(location)}` })),
     ...redirectRows.map((item) => ({ ...item, type: "Chuyển hướng URL", href: "/admin/website/navigation?tab=redirects" })),
     ...mediaRows.map((item) => ({ ...item, type: "Thư viện media", href: "/admin/media" })),

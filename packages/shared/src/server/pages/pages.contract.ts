@@ -1,4 +1,3 @@
-import { branchSiteIdPattern } from "../shared/branch-site-paths";
 import { contentSeoSchema } from "../shared/content-seo";
 import { z } from "zod";
 import { richDocumentSchema } from "../shared/rich-text";
@@ -12,9 +11,7 @@ import type { CmsModuleKey, CmsPermissionCode } from "../auth/permissions";
 
 // `kind`: "custom" = trang admin tự tạo, "system" = trang có sẵn của website (route thuộc code, gồm Trang chủ);
 // màn "Trang tĩnh" dùng "static" (mọi trang trừ Trang chủ), "standard" (trang nội dung có sẵn trừ Trang chủ), "listing" (trang danh sách).
-// Mã một website nhánh (ev…): trang của nhánh đó (/ev…); custom và static không gồm trang của website nhánh.
-// Mã một website nhánh (vd. "ev") lọc trang của nhánh đó; mã không có nhánh nào thì không ra trang nào.
-export const pageKindFilterSchema = z.union([z.enum(["custom", "system", "static", "standard", "listing"]), z.string().regex(branchSiteIdPattern)]);
+export const pageKindFilterSchema = z.enum(["custom", "system", "static", "standard", "listing"]);
 export type PageKindFilter = z.infer<typeof pageKindFilterSchema>;
 export const pageListQuerySchema = adminListQuerySchema.extend({ status: z.enum(["draft", "review", "scheduled", "published", "archived"]).optional(), kind: pageKindFilterSchema.optional() });
 export const pageSaveRequestSchema = z.object({ id: z.string().uuid().nullable(), values: z.unknown(), expectedVersion: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional() }).strict().superRefine((value, context) => {

@@ -11,7 +11,7 @@ import { useT } from "./messages-provider";
 import { equipmentPriceText } from "../../lib/equipment-price";
 
 export type ExplorerEquipment = {
-  // href: trang chi tiết (máy chủ tính sẵn: website nhánh tạo ở CMS chỉ máy chủ biết đường dẫn).
+  // href: trang chi tiết.
   id: string; slug: string; href: string; name: string; modelCode: string | null; priceVnd: number; warrantyMonths: number | null; summary: string | null;
   groupName: string; coverUrl: string | null; coverAlt: string | null;
   specificationGroups: Array<{ title: string; items: Array<{ label: string; value: string }> }>;

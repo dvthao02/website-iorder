@@ -6,7 +6,7 @@ import { getT } from "@/lib/messages";
 
 export type CatalogCardData = { href: string; name: string; label: string | null; summary?: string | null; imageUrl: string | null; imageAlt?: string | null; chips?: Array<{ text: string; title?: string }> };
 
-// Thẻ kiểu catalogue (lưới sản phẩm website iOrder EV, kiểu "Lưới catalogue" của khối Danh sách nội dung): ảnh vuông nằm gọn trên nền nhạt,
+// Thẻ kiểu catalogue (kiểu "Lưới catalogue" của khối Danh sách nội dung): ảnh vuông nằm gọn trên nền nhạt,
 // dưới là nhãn, tên, tóm tắt ngắn và tối đa 3 viên thông số; rê chuột thì thẻ nhô lên, ảnh phóng nhẹ, dải chữ chuyển nền xanh iOrder.
 export async function CatalogCard({ card, Heading = "h3" }: { card: CatalogCardData; Heading?: "h2" | "h3" }) {
   const t = await getT();

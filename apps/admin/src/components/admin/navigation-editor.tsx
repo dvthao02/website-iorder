@@ -30,30 +30,15 @@ import { useNavigationGuard } from "./ui/use-navigation-guard";
 import { useRevisionRestore } from "./ui/use-revision-restore";
 import { useDragReorder } from "./ui/use-drag-reorder";
 import { AdminCheckbox } from "./ui/admin-checkbox";
-import { branchOfMenuLocation } from "@iorder/shared/server/shared/branch-site-paths";
 
-// Mỗi màn chỉ mở các vị trí của nó: website chính (đầu trang, nút tư vấn ở tab Header; menu chân trang ở tab Footer) và từng website nhánh
-// (menu riêng ở tab Giao diện & điều hướng của nhánh, vd. iOrder EV). Không trộn menu của hai website trên cùng một màn.
+// Mỗi màn chỉ mở các vị trí của nó: đầu trang và nút tư vấn ở tab Header; menu chân trang ở tab Footer.
 const mainLocations: NavigationLocation[] = ["header", "header_cta", "footer"];
-const mainLocationLabel: Record<string, string> = { header: "Menu đầu trang", header_cta: "Nút tư vấn", footer: "Menu chân trang" };
-const mainLocationPlace: Record<string, string> = {
+const locationLabel: Record<NavigationLocation, string> = { header: "Menu đầu trang", header_cta: "Nút tư vấn", footer: "Menu chân trang" };
+const locationPlace: Record<NavigationLocation, string> = {
   header: "Thanh trên cùng của mọi trang. Mục có menu con mở bảng thả xuống.",
   header_cta: "Nút bên phải thanh trên cùng, tối đa 2 nút.",
   footer: "Cuối mọi trang. Mục cấp 1 là tên cột, menu con là liên kết trong cột.",
 };
-// Tên và mô tả vị trí menu của website nhánh tính theo danh sách nhánh đang biết (kể cả nhánh tạo ở CMS).
-function locationLabel(location: NavigationLocation) {
-  const branch = branchOfMenuLocation(location);
-  if (!branch) return mainLocationLabel[location] ?? location;
-  return `${branch.part === "header" ? "Menu đầu trang" : "Menu chân trang"} ${branch.site.shortName}`;
-}
-function locationPlace(location: NavigationLocation) {
-  const branch = branchOfMenuLocation(location);
-  if (!branch) return mainLocationPlace[location] ?? "";
-  return branch.part === "header"
-    ? `Thanh trên cùng của website ${branch.site.name} (${branch.site.path}). Nút nổi bật và liên kết về iOrder sửa ở phần Đầu trang phía trên.`
-    : `Cuối các trang của website ${branch.site.name}. Mục cấp 1 là tên cột, menu con là liên kết trong cột.`;
-}
 
 function createKey() {
   return `menu-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`}`;
@@ -120,10 +105,6 @@ type NavigationEditorProps = {
   headingLevel?: 1 | 2;
   /** Ẩn khung xem trước khi màn đã có bản xem trước riêng (tab Footer). */
   showPreview?: boolean;
-  /** Lời giải thích khi menu trống (mặc định chung); website nhánh nêu rõ khách đang thấy gì. */
-  emptyDescription?: string;
-  /** Bảng menu gọn: tên mục kèm đường dẫn một dòng bên dưới | trạng thái | thao tác (bỏ cột đường dẫn và loại liên kết); website nhánh dùng. */
-  compact?: boolean;
 };
 
 type QuickAddState = { open: boolean; query: string; picked: string[] };
@@ -142,8 +123,6 @@ function editorOptions(props: NavigationEditorProps) {
     title: props.title ?? "Menu",
     headingLevel: props.headingLevel ?? 1,
     showPreview: props.showPreview ?? true,
-    emptyDescription: props.emptyDescription ?? "Menu này chưa có mục nào.",
-    compact: props.compact ?? false,
   };
 }
 
@@ -168,17 +147,13 @@ function menuStatusText(dirty: boolean, menuName: string, removedCount: number, 
 }
 
 function MenuPreview({ activeLocation, busy, documents, onEdit, previewHidden }: { activeLocation: NavigationLocation; busy: boolean; documents: MenuDocuments; onEdit: (item: NavigationItem) => void; previewHidden: boolean }) {
-  const activeBranch = branchOfMenuLocation(activeLocation);
   return <section className="admin-nav-preview">
     <div className="admin-nav-preview__head">
       <button aria-expanded={!previewHidden} className="admin-nav-preview__toggle" onClick={() => writePreviewHidden(!previewHidden)} type="button">{previewHidden ? <ChevronRight aria-hidden="true" size={16} /> : <ChevronDown aria-hidden="true" size={16} />}Xem trước trên website</button>
-      <span className="admin-help">{locationPlace(activeLocation)}</span>
+      <span className="admin-help">{locationPlace[activeLocation]}</span>
     </div>
     {previewHidden ? null : <div aria-label="Xem trước trên website" role="group">
-      {/* Website nhánh xem trước bằng chính menu của nó (không có nút tư vấn của website chính). */}
-      {activeBranch
-        ? <NavigationPreview branchName={activeBranch.site.shortName} buttons={[]} disabled={busy} footer={documents[activeBranch.site.menus.footer].items} header={documents[activeBranch.site.menus.header].items} key={activeLocation} location={activeBranch.part} onEdit={onEdit} />
-        : <NavigationPreview buttons={documents.header_cta.items} disabled={busy} footer={documents.footer.items} header={documents.header.items} key={activeLocation} location={activeLocation} onEdit={onEdit} />}
+      <NavigationPreview buttons={documents.header_cta.items} disabled={busy} footer={documents.footer.items} header={documents.header.items} key={activeLocation} location={activeLocation} onEdit={onEdit} />
     </div>}
   </section>;
 }
@@ -261,7 +236,7 @@ function EditorHeading({ busy, count, headingLevel, menuName, onAdd, title }: { 
 
 function EditorStatus({ busy, dirty, onDiscard, onSave, otherDirty, status }: { busy: boolean; dirty: boolean; onDiscard: () => void; onSave: () => void; otherDirty: NavigationLocation[]; status: string }) {
   return <AdminEditorActions>
-    <p className={dirty || otherDirty.length ? "admin-help admin-text-warning" : "admin-help"} role="status">{status}{otherDirty.length ? ` ${otherDirty.map((location) => locationLabel(location)).join(", ")} cũng có thay đổi chưa lưu.` : ""}</p>
+    <p className={dirty || otherDirty.length ? "admin-help admin-text-warning" : "admin-help"} role="status">{status}{otherDirty.length ? ` ${otherDirty.map((location) => locationLabel[location]).join(", ")} cũng có thay đổi chưa lưu.` : ""}</p>
     {dirty ? <AdminButton disabled={busy} onClick={onDiscard} variant="secondary"><RotateCcw aria-hidden="true" size={16} />Bỏ thay đổi</AdminButton> : null}
     <AdminButton disabled={busy || !dirty} onClick={onSave} permission="navigation.update"><Save aria-hidden="true" size={16} />{busy ? "Đang lưu…" : "Lưu thay đổi"}</AdminButton>
   </AdminEditorActions>;
@@ -269,7 +244,7 @@ function EditorStatus({ busy, dirty, onDiscard, onSave, otherDirty, status }: { 
 
 export function NavigationEditor(props: NavigationEditorProps) {
   const { menus, targets, initialLocation } = props;
-  const { locations, title, headingLevel, showPreview, emptyDescription, compact } = editorOptions(props);
+  const { locations, title, headingLevel, showPreview } = editorOptions(props);
   const previewHidden = usePreviewHidden();
   const { show: showToast } = useAdminToast();
   const { confirm } = useAdminConfirm();
@@ -289,8 +264,7 @@ export function NavigationEditor(props: NavigationEditorProps) {
   const currentDocument = documents[activeLocation];
   const items = currentDocument.items;
   const savedItems = savedDocuments[activeLocation].items;
-  // Chỉ hạ chữ đầu: giữ nguyên tên riêng như "iOrder EV".
-  const menuName = locationLabel(activeLocation).replace(/^./u, (letter) => letter.toLocaleLowerCase("vi"));
+  const menuName = locationLabel[activeLocation].toLocaleLowerCase("vi");
   const dirty = !sameItems(items, savedItems);
   const hasUnsavedChanges = useMemo(
     () => locations.some((location) => !sameItems(documents[location].items, savedDocuments[location].items)),
@@ -448,18 +422,18 @@ export function NavigationEditor(props: NavigationEditorProps) {
     {items.length ? <div className="admin-nav-table">
       <div aria-hidden="true" className="admin-nav-table__head"><span>Tên menu</span><span className="admin-nav-row__url">Đường dẫn</span><span className="admin-nav-row__type-cell">Loại liên kết</span><span className="admin-nav-row__status">Trạng thái</span><span className="admin-nav-row__actions">Thao tác</span></div>
       {items.map((item, index) => hiddenKeys.has(item.key) ? null : <NavRow actions={rowActions} activeLocation={activeLocation} busy={busy} collapsed={collapsed.has(item.key)} drag={drag} editing={editing?.item.key === item.key} index={index} item={item} items={items} key={item.key} savedItems={savedItems} targets={targets} typeLabel={typeOf(item)} />)}
-    </div> : <AdminEmptyState action={<span className="admin-empty-state__action--row"><AdminButton onClick={() => addItem()}>Thêm mục đầu tiên</AdminButton><AdminButton onClick={() => setQuickAdd((current) => ({ ...current, open: true }))} variant="secondary">Chọn từ trang có sẵn</AdminButton></span>} description={emptyDescription} icon={<Menu aria-hidden="true" size={18} />} title="Menu trống" />}
+    </div> : <AdminEmptyState action={<span className="admin-empty-state__action--row"><AdminButton onClick={() => addItem()}>Thêm mục đầu tiên</AdminButton><AdminButton onClick={() => setQuickAdd((current) => ({ ...current, open: true }))} variant="secondary">Chọn từ trang có sẵn</AdminButton></span>} description="Menu này chưa có mục nào." icon={<Menu aria-hidden="true" size={18} />} title="Menu trống" />}
   </div>;
 
   // Lịch sử là của cả menu (không phải của một mục) nên nằm dưới cây.
   const history = currentDocument.id ? <details className="admin-nav-editor__history"><summary>Lịch sử phiên bản menu</summary><RevisionHistory disabled={dirty || busy} expectedVersion={currentDocument.version} id={currentDocument.id} target="navigation" onRestorePendingChange={revisionRestore.onPendingChange} onRestored={revisionRestore.onRestored} /></details> : null;
 
-  return <AdminCard className={compact ? "admin-list-manager__card admin-nav-editor admin-nav-editor--compact" : "admin-list-manager__card admin-nav-editor"}>
+  return <AdminCard className="admin-list-manager__card admin-nav-editor">
     <EditorHeading busy={busy} count={items.length} headingLevel={headingLevel} menuName={menuName} onAdd={() => addItem()} title={title} />
-    {locations.length > 1 ? <AdminFilterTabs ariaLabel="Vị trí menu" disabled={busy} items={locations.map((location) => ({ label: `${locationLabel(location)} (${documents[location].items.length})${sameItems(documents[location].items, savedDocuments[location].items) ? "" : " • chưa lưu"}`, value: location }))} onValueChange={changeLocation} value={activeLocation} /> : null}
+    {locations.length > 1 ? <AdminFilterTabs ariaLabel="Vị trí menu" disabled={busy} items={locations.map((location) => ({ label: `${locationLabel[location]} (${documents[location].items.length})${sameItems(documents[location].items, savedDocuments[location].items) ? "" : " • chưa lưu"}`, value: location }))} onValueChange={changeLocation} value={activeLocation} /> : null}
     {showPreview ? <MenuPreview activeLocation={activeLocation} busy={busy} documents={documents} onEdit={openItem} previewHidden={previewHidden} /> : null}
     <div className="admin-nav-editor__body">{tree}{history}</div>
-    {editing ? <NavigationItemDrawer initial={editing.item} isNew={editing.isNew} items={items} key={editing.item.key} menuName={locationLabel(activeLocation)} onClose={() => setEditing(null)} onRemove={() => void removeItem(editing.item.key)} onSave={applyItem} targets={targets} /> : null}
+    {editing ? <NavigationItemDrawer initial={editing.item} isNew={editing.isNew} items={items} key={editing.item.key} menuName={locationLabel[activeLocation]} onClose={() => setEditing(null)} onRemove={() => void removeItem(editing.item.key)} onSave={applyItem} targets={targets} /> : null}
     <EditorStatus busy={busy} dirty={dirty} onDiscard={discardChanges} onSave={save} otherDirty={otherDirty} status={menuStatusText(dirty, menuName, removedCount, currentDocument.version)} />
   </AdminCard>;
 }

@@ -5,7 +5,6 @@ import { getAdminOfferingSummariesPage } from "../offerings/offerings.service";
 import { publicPostTypeSchema } from "../posts/posts.contract";
 import { getAdminPostSummariesPage } from "../posts/posts.service";
 import { getPartnersPage, getTestimonialsPage } from "../supporting/supporting.service";
-import { branchSiteIdPattern } from "../shared/branch-site-paths";
 import { buildXlsx } from "../shared/xlsx";
 import type { TransferDatasetId } from "./data-transfer.contract";
 import { equipmentGroupTransfer, equipmentTransfer } from "./equipment.transfer";
@@ -41,7 +40,6 @@ const exportFilterSchema = z.object({
   categoryId: z.string().uuid().optional().catch(undefined),
   tagId: z.string().uuid().optional().catch(undefined),
   groupId: z.string().uuid().optional().catch(undefined),
-  site: z.union([z.literal("main"), z.string().regex(branchSiteIdPattern)]).optional().catch(undefined),
   visibility: z.enum(["all", "enabled", "disabled"]).optional().catch(undefined),
   partnerKind: z.enum(["all", "partner", "customer"]).optional().catch(undefined),
 });
@@ -66,7 +64,7 @@ export async function filteredExportIds(id: TransferDatasetId, raw: Record<strin
     case "guides": return collectIds((page) => getAdminPostSummariesPage({ ...list, page, status: filter.status, type: "guide", categoryId: filter.categoryId, tagId: filter.tagId }));
     case "offerings-software":
     case "offerings-solution": return collectIds((page) => getAdminOfferingSummariesPage({ ...list, page, status: filter.status, type: id === "offerings-software" ? "software" : "solution" }));
-    case "equipment": return collectIds((page) => getEquipmentPage({ ...list, page, status: filter.status, groupId: filter.groupId, site: filter.site as Parameters<typeof getEquipmentPage>[0]["site"] }));
+    case "equipment": return collectIds((page) => getEquipmentPage({ ...list, page, status: filter.status, groupId: filter.groupId }));
     case "partners": return collectIds((page) => getPartnersPage({ ...list, page, visibility: filter.visibility, partnerKind: filter.partnerKind }));
     case "testimonials": return collectIds((page) => getTestimonialsPage({ ...list, page, visibility: filter.visibility }));
     // Các bảng còn lại lọc ngay trong trình duyệt: CMS gửi kèm danh sách mục.

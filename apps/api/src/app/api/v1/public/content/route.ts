@@ -9,10 +9,6 @@ import { getPublishedPage, getPublishedPageSummaries, systemPageExists } from "@
 import { getPublishedPostBySlug, getPublishedPostsByTaxonomy, getPublishedPostSummaries } from "@iorder/shared/server/posts/posts.service";
 import { getCatalogContent } from "@iorder/shared/server/settings/catalog-content.service";
 import { getConsultPopup } from "@iorder/shared/server/settings/consult-popup.service";
-import { getBranchSiteFrames } from "@iorder/shared/server/settings/branch-site-frame.service";
-import { listBranchSites } from "@iorder/shared/server/shared/branch-site-paths";
-import { isInactiveBranchPage, withoutInactiveBranchEquipment, withoutInactiveBranchPages } from "@iorder/shared/server/settings/branch-sites.contract";
-import { ensureBranchSiteRegistry, getBranchSiteRegistry, getBranchSiteStatuses } from "@iorder/shared/server/settings/branch-sites.service";
 import { getExternalLinks } from "@iorder/shared/server/settings/external-links.service";
 import { getFooterConfig } from "@iorder/shared/server/settings/footer-config.service";
 import { getListingContent } from "@iorder/shared/server/settings/listing-content.service";
@@ -55,19 +51,13 @@ function withSlug(message: string, handler: (context: Context, slug: string) => 
 }
 
 async function readShared({ json }: Context) {
-  // Danh sách nhánh (kể cả nhánh tạo ở CMS) đọc trước: menu và khung của từng nhánh theo danh sách này; website nạp lại khuôn từ `branchSiteList`.
-  const registry = await getBranchSiteRegistry();
-  const branchSites = registry.statuses;
-  const branchSiteList = registry.custom;
-  const [config, profile, externalLinks, footerConfig, consultPopup, catalogContent, listingContent, branchFrames, header, headerCta, footer, branchMenus] = await Promise.all([
-    getPublishingConfig(), getSiteProfile(), getExternalLinks(), getFooterConfig(), getConsultPopup(), getCatalogContent(), getListingContent(), getBranchSiteFrames(),
+  const [config, profile, externalLinks, footerConfig, consultPopup, catalogContent, listingContent, header, headerCta, footer] = await Promise.all([
+    getPublishingConfig(), getSiteProfile(), getExternalLinks(), getFooterConfig(), getConsultPopup(), getCatalogContent(), getListingContent(),
     getNavigation("header"), getNavigation("header_cta"), getNavigation("footer"),
-    // Hai menu riêng (đầu trang, chân trang) của từng website nhánh.
-    Promise.all(listBranchSites().map(async (site) => [site.id, { header: await getNavigation(site.menus.header), footer: await getNavigation(site.menus.footer) }] as const)).then(Object.fromEntries),
   ]);
   // Mã website Umami (không bí mật) để website gắn thẻ theo dõi: biến môi trường thắng, không có thì lấy mã Super Admin nhập ở CMS.
   const umamiId = process.env.UMAMI_WEBSITE_ID?.trim() || await getCmsSecret("umami_website_id").catch(() => undefined);
-  return json({ settings: { config, profile, externalLinks, footerConfig, consultPopup, catalogContent, listingContent, branchFrames, branchSites, branchSiteList }, navigation: { header, headerCta, footer, branches: branchMenus }, i18n: { defaultLocale, locales: await getSiteLocales() }, integrations: { umamiDomains: getTrackedHostname(), umamiWebsiteId: umamiId && /^[0-9a-f-]{36}$/i.test(umamiId) ? umamiId : null, ...googleAnalyticsConfig() } });
+  return json({ settings: { config, profile, externalLinks, footerConfig, consultPopup, catalogContent, listingContent }, navigation: { header, headerCta, footer }, i18n: { defaultLocale, locales: await getSiteLocales() }, integrations: { umamiDomains: getTrackedHostname(), umamiWebsiteId: umamiId && /^[0-9a-f-]{36}$/i.test(umamiId) ? umamiId : null, ...googleAnalyticsConfig() } });
 }
 
 // Google Analytics 4 theo môi trường: GA_MEASUREMENT_ID (G-XXXXXXX, không bí mật) chỉ đặt ở môi trường production để local/thử nghiệm không gửi số liệu.
@@ -83,18 +73,11 @@ const handlers: Record<PublicContentResource, Handler> = {
   // Bản dịch chữ cố định của giao diện website (nút, nhãn…): chỉ các khóa đã dịch; chưa có thì website dùng tiếng Việt trong code.
   messages: async ({ lang }) => NextResponse.json({ messages: await getUiMessages(lang) }),
   page: withSlug("Cần slug trang.", async ({ previewId, respond }, slug) => {
-    const previewing = previewId("page");
-    // Trang của website nhánh đang tắt/đã xóa không trả cho khách; xem trước bản nháp (người vận hành) vẫn được.
-    if (!previewing && isInactiveBranchPage(slug, await getBranchSiteStatuses())) return respond({ page: null, systemPageExists: false });
-    const page = await preferPreview(previewing, (id) => getPublishedPage(slug, id));
+    const page = await preferPreview(previewId("page"), (id) => getPublishedPage(slug, id));
     // Chỉ báo "đã tồn tại nhưng chưa xuất bản" cho slug hệ thống (đã công khai trong code), không dò slug tùy ý.
     return respond({ page, systemPageExists: page ? true : await systemPageExists(slug) });
   }),
-  // Website nhánh đang tắt/đã xóa: bỏ trang và sản phẩm của nhánh khỏi danh sách (sitemap, llms.txt, khối danh sách trên website).
-  "page-summaries": async ({ json }) => {
-    const [pages, branchSites] = await Promise.all([getPublishedPageSummaries(), getBranchSiteStatuses()]);
-    return json({ pages: withoutInactiveBranchPages(pages, branchSites) });
-  },
+  "page-summaries": async ({ json }) => json({ pages: await getPublishedPageSummaries() }),
   post: withSlug("Cần slug bài viết.", async ({ previewId, respond }, slug) => respond({ post: await preferPreview(previewId("post"), (id) => getPublishedPostBySlug(slug, id)) })),
   "post-summaries": async ({ json, postType }) => json({ posts: await getPublishedPostSummaries(postType) }),
   "post-taxonomy": withSlug("Cần slug phân loại bài viết.", async ({ json, params }, slug) => {
@@ -113,10 +96,7 @@ const handlers: Record<PublicContentResource, Handler> = {
   "offering-summaries": async ({ json, offeringType }) => offeringType
     ? json({ offerings: await getPublishedOfferingSummaries(offeringType) })
     : invalidRequest("Cần loại nội dung catalog."),
-  equipment: async ({ json }) => {
-    const [equipment, branchSites] = await Promise.all([getEquipment(true), getBranchSiteStatuses()]);
-    return json({ equipment: withoutInactiveBranchEquipment(equipment, branchSites) });
-  },
+  equipment: async ({ json }) => json({ equipment: await getEquipment(true) }),
   downloads: async ({ json }) => json({ downloads: await getEnabledSupportDownloads() }),
   partners: async ({ json }) => json({ partners: await getPartners(true) }),
   testimonials: async ({ json }) => json({ testimonials: await getTestimonials(true) }),
@@ -159,8 +139,6 @@ export async function GET(request: Request) {
 
   const context = createContext(parsed.query, params);
   try {
-    // Đường dẫn trang/sản phẩm của website nhánh tạo ở CMS cần danh sách nhánh mới nhất.
-    await ensureBranchSiteRegistry();
     return await builderPreviewResponse(context) ?? await handlers[context.resource](context);
   } catch (error) {
     logger.error("Đọc nội dung public thất bại.", { request, resource: context.resource, error });

@@ -1,7 +1,8 @@
-// Đọc tệp `file` từ biểu mẫu multipart nhưng dừng ngay khi vượt giới hạn, không nạp cả thân request vào bộ nhớ trước.
-export type UploadReadResult = { ok: true; file: File } | { ok: false; code: "INVALID_INPUT" | "PAYLOAD_TOO_LARGE"; message: string };
+// Đọc biểu mẫu multipart (hoặc riêng tệp `file` trong đó) nhưng dừng ngay khi vượt giới hạn, không nạp cả thân request vào bộ nhớ trước.
+type UploadReadError = { ok: false; code: "INVALID_INPUT" | "PAYLOAD_TOO_LARGE"; message: string };
+export type UploadReadResult = { ok: true; file: File } | UploadReadError;
 
-export async function readUploadedFile(request: Request, maxBytes: number, tooLargeMessage: string): Promise<UploadReadResult> {
+export async function readUploadForm(request: Request, maxBytes: number, tooLargeMessage: string): Promise<{ ok: true; form: FormData } | UploadReadError> {
   const contentType = request.headers.get("content-type") || "";
   if (!contentType.startsWith("multipart/form-data")) return { ok: false, code: "INVALID_INPUT", message: "Vui lòng gửi tệp bằng biểu mẫu tải lên." };
   const reader = request.body?.getReader();
@@ -21,9 +22,15 @@ export async function readUploadedFile(request: Request, maxBytes: number, tooLa
       }
       chunks.push(value);
     }
-    const file = (await new Response(Buffer.concat(chunks), { headers: { "content-type": contentType } }).formData()).get("file");
-    return file instanceof File ? { ok: true, file } : { ok: false, code: "INVALID_INPUT", message: "Chưa chọn tệp tải lên." };
+    return { ok: true, form: await new Response(Buffer.concat(chunks), { headers: { "content-type": contentType } }).formData() };
   } catch {
     return { ok: false, code: "INVALID_INPUT", message: "Không đọc được biểu mẫu tải lên." };
   }
+}
+
+export async function readUploadedFile(request: Request, maxBytes: number, tooLargeMessage: string): Promise<UploadReadResult> {
+  const read = await readUploadForm(request, maxBytes, tooLargeMessage);
+  if (!read.ok) return read;
+  const file = read.form.get("file");
+  return file instanceof File ? { ok: true, file } : { ok: false, code: "INVALID_INPUT", message: "Chưa chọn tệp tải lên." };
 }

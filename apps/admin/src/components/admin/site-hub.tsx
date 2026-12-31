@@ -7,7 +7,7 @@ import { AdminHelpTip } from "./ui/admin-help-tip";
 import { AdminStatusBadge, type AdminFeedbackTone } from "./ui/admin-feedback";
 import { AdminRouteTabs } from "./ui/admin-route-tabs";
 
-// Màn chính của một mục trên thanh bên (Sản phẩm, Giao diện & điều hướng, website nhánh iOrder EV…): cấp 4 là tab trong màn (?tab=),
+// Màn chính của một mục trên thanh bên (Sản phẩm, Giao diện & điều hướng, landing page…): cấp 4 là tab trong màn (?tab=),
 // cấp 5 là danh sách trang/mục trong tab. Mỗi dòng mở màn sửa riêng của trang đó (đường dẫn, trạng thái xuất bản riêng); màn sửa nhận
 // `?from=` để thanh vị trí và nút đóng quay về đúng tab này.
 

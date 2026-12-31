@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { publicContentCacheTag, verifyPublicCacheInvalidation } from "@iorder/shared/server/publishing/cache-invalidation";
 import { clearRedirectCache } from "@/lib/backend";
+import { clearLandingRegistry } from "@/lib/landing-registry";
 
 export const runtime = "nodejs";
 
@@ -41,5 +42,6 @@ export async function POST(request: Request) {
 
   revalidateTag(publicContentCacheTag, { expire: 0 });
   clearRedirectCache();
+  clearLandingRegistry();
   return NextResponse.json({ revalidated: true, tags: parsed.data.tags });
 }

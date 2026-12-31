@@ -86,9 +86,9 @@ function footerIdentity(profile: Profile, config: FooterConfig, seoDescription: 
   };
 }
 
-function CompanyBlock({ t, companyName, homeHref, logo, legalName, taxCode }: { t: Translate; companyName: string; homeHref: string; logo: Awaited<ReturnType<typeof getMediaById>>; legalName: string | null; taxCode: string | null }) {
+function CompanyBlock({ t, companyName, logo, legalName, taxCode }: { t: Translate; companyName: string; logo: Awaited<ReturnType<typeof getMediaById>>; legalName: string | null; taxCode: string | null }) {
   return <>
-    <Link aria-label={t("header.homeLink", { brand: companyName })} className="site-footer__logo" href={homeHref}>{logo ? <Image alt={logo.altText ?? companyName} height={96} src={logo.url} width={240} /> : <strong>{companyName}</strong>}</Link>
+    <Link aria-label={t("header.homeLink", { brand: companyName })} className="site-footer__logo" href="/">{logo ? <Image alt={logo.altText ?? companyName} height={96} src={logo.url} width={240} /> : <strong>{companyName}</strong>}</Link>
     {legalName || taxCode ? <p className="site-footer__legal">{legalName ? <LegalName value={legalName} /> : null}{legalName && taxCode ? <br /> : null}{taxCode ? <span className="site-footer__tax">{t("footer.taxCode", { code: taxCode })}</span> : null}</p> : null}
   </>;
 }
@@ -187,7 +187,7 @@ function Certification({ t, config }: { t: Translate; config: FooterConfig }) {
   return <p className="site-footer__certification">{t("footer.copyrightProtectedBy")} {config.dmcaUrl ? <a className="site-footer__dmca" href={config.dmcaUrl} rel="noopener noreferrer" target="_blank" title={t("footer.dmcaTitle")}>{config.dmcaLabel}</a> : <span>{config.dmcaLabel}</span>}</p>;
 }
 
-type FooterProps = { profile: Profile; navigation: NavigationItems; externalLinks: ExternalLinks | null; config: FooterConfig; seoDescription: string | null; homeHref?: string; extra?: ReactNode };
+type FooterProps = { profile: Profile; navigation: NavigationItems; externalLinks: ExternalLinks | null; config: FooterConfig; seoDescription: string | null };
 
 // Mọi dữ liệu của chân trang, đã lọc theo cấu hình (mục tắt hoặc chưa có dữ liệu thì rỗng).
 async function footerData({ profile, navigation, externalLinks, config, seoDescription }: FooterProps, t: Translate) {
@@ -211,10 +211,10 @@ function hasProfile(config: FooterConfig, data: FooterData) {
 }
 
 // Khối cột giới thiệu: thứ tự do CMS đặt (`profileOrder`); khối không có dữ liệu thì không hiện.
-function profileBlocksFor(data: FooterData, config: FooterConfig, externalLinks: ExternalLinks | null, homeHref: string, t: Translate): Record<FooterProfileBlock, ReactNode> {
+function profileBlocksFor(data: FooterData, config: FooterConfig, externalLinks: ExternalLinks | null, t: Translate): Record<FooterProfileBlock, ReactNode> {
   const { companyName, contacts, socials, otherLinks } = data;
   return {
-    company: config.showCompanyInfo ? <CompanyBlock companyName={companyName} homeHref={homeHref} legalName={data.legalName} logo={data.logo} t={t} taxCode={data.taxCode} /> : null,
+    company: config.showCompanyInfo ? <CompanyBlock companyName={companyName} legalName={data.legalName} logo={data.logo} t={t} taxCode={data.taxCode} /> : null,
     description: data.visibleDescription ? <p className="site-footer__tagline">{data.visibleDescription}</p> : null,
     contact: contacts.length ? <ContactList companyName={companyName} contacts={contacts} t={t} /> : null,
     socials: socials.length || otherLinks.length ? <SocialList externalLinks={externalLinks} otherLinks={otherLinks} socials={socials} t={t} /> : null,
@@ -237,10 +237,9 @@ function InfoStrip({ order, sections }: { order: FooterSubGroup[]; sections: Rec
   </div>;
 }
 
-function FooterBottom({ t, config, extra }: { t: Translate; config: FooterConfig; extra: ReactNode }) {
+function FooterBottom({ t, config }: { t: Translate; config: FooterConfig }) {
   return <div className="site-footer__bottom">
     <Copyright config={config} t={t} />
-    {extra}
     <Certification config={config} t={t} />
   </div>;
 }
@@ -251,14 +250,13 @@ function FooterBottom({ t, config, extra }: { t: Translate; config: FooterConfig
 // 2) dải thông tin: Hệ thống văn phòng (mỗi dòng địa chỉ trong Cài đặt một nơi, bấm mở bản đồ), Thông tin thanh toán (thẻ tài khoản
 //    có logo ngân hàng, nút sao chép và mã QR nhận tiền nếu đã tải lên) và Tải ứng dụng, theo thứ tự CMS đặt; nhóm chỉ hiện khi bật và có dữ liệu;
 // 3) dải cuối: bản quyền và chứng nhận DMCA.
-// Website iOrder EV dùng lại chân trang này với dữ liệu riêng (ev-site-footer.tsx): logo dẫn về `homeHref`, thêm liên kết `extra` (về iOrder) ở dòng cuối.
 export async function SiteFooter(props: FooterProps) {
-  const { externalLinks, config, homeHref = "/", extra = null } = props;
+  const { externalLinks, config } = props;
   const t = await getT();
   const data = await footerData(props, t);
   const showProfile = hasProfile(config, data);
-  const showBottom = config.showCopyright || config.showDmca || Boolean(extra);
-  const profileBlocks = profileBlocksFor(data, config, externalLinks, homeHref, t);
+  const showBottom = config.showCopyright || config.showDmca;
+  const profileBlocks = profileBlocksFor(data, config, externalLinks, t);
   const infoSections = infoSectionsFor(data, externalLinks, t);
   const infoOrder = (config.subOrder ?? footerSubGroups).filter((key) => infoSections[key]);
   if (!showProfile && !data.groups.length && !infoOrder.length && !showBottom) return null;
@@ -272,7 +270,7 @@ export async function SiteFooter(props: FooterProps) {
 
       <InfoStrip order={infoOrder} sections={infoSections} />
 
-      {showBottom ? <FooterBottom config={config} extra={extra} t={t} /> : null}
+      {showBottom ? <FooterBottom config={config} t={t} /> : null}
     </div>
   </footer>;
 }

@@ -30,8 +30,8 @@ const resourceModules: Record<string, CmsModuleKey> = {
   profile: "settings",
   "publishing-config": "settings",
   "footer-config": "settings",
-  // Website nhánh (danh sách, khung từng nhánh /[id]/frame): xem = settings.view, bật/tắt và lưu khung = settings.update; xóa hẳn (DELETE) không có quyền settings.delete nên chỉ Super Admin.
-  "branch-sites": "settings",
+  // Landing page chạy tên miền riêng (mã nguồn, tên miền, chuyển hướng): xem = settings.view; xóa hẳn (DELETE /[id]) không có quyền settings.delete nên chỉ Super Admin.
+  "landing-sites": "settings",
   "external-links": "settings",
   "consult-popup": "settings",
   "consult-form": "settings",
@@ -91,11 +91,8 @@ const onlyMethod = (request: AdminRequest, method: string, allowed: () => CmsPer
 // Luật xét trước khi đổi phương thức sang hành động (có cả route tự kiểm quyền).
 const routeRules: PermissionRule[] = [
   ({ resource }) => resource === "session" || resource === "account" ? null : undefined,
-  // Trạng thái bật/tắt website nhánh: thanh bên CMS của mọi người cần (ẩn nhánh đã xóa), website công khai cũng thể hiện nên không bí mật.
-  // Route tự kiểm đăng nhập; chỉ có GET.
-  ({ resource, sub, method }) => resource === "branch-sites" && sub === "status" ? (method === "GET" ? null : []) : undefined,
-  // Tạo website nhánh mới (POST /branch-sites): module settings không có quyền tạo riêng nên dùng quyền sửa cài đặt.
-  ({ resource, sub, method }) => resource === "branch-sites" && !sub && method === "POST" ? settingsUpdate() : undefined,
+  // Tạo landing, tải tệp, xuất bản, kiểm tra tên miền đều là POST nhưng là việc cấu hình website: module settings không có quyền tạo riêng nên dùng quyền sửa. Riêng xin liên kết xem trước chỉ cần quyền xem.
+  ({ resource, segments, method }) => resource === "landing-sites" && method === "POST" ? (segments[2] === "preview" ? settingsView() : settingsUpdate()) : undefined,
   (request) => request.resource === "builder-preview" ? onlyMethod(request, "POST", () => [...permissionsFor("pages", ["view", "create"]), ...permissionsFor("offerings", ["view", "create"]), ...permissionsFor("equipment", ["view", "create"]), ...permissionsFor("posts", ["view", "create"]), ...listingOwners("view")]) : undefined,
   // Hỏi Google tình trạng từng trang (màn Google Search Console): chỉ đọc trên Google nhưng tốn lượt gọi, nên cần quyền sửa cài đặt.
   (request) => request.resource === "search-console" && request.sub === "sitemaps" ? onlyMethod(request, "DELETE", settingsUpdate) : undefined,

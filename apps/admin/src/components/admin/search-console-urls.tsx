@@ -32,7 +32,7 @@ export const urlStatusMeta: Record<SearchConsoleIndexStatus, { label: string; to
 /** Danh mục suy ra từ phần đầu đường dẫn (URL công khai là tiếng Anh, trùng tên thư mục route của website). */
 const categoryBySegment: Record<string, string> = {
   news: "Tin tức", support: "Hỗ trợ", "online-support": "Hỗ trợ", equipment: "Thiết bị", software: "Phần mềm", solutions: "Giải pháp",
-  about: "Giới thiệu", contact: "Liên hệ", author: "Tác giả", pages: "Trang tự tạo", ev: "iOrder EV",
+  about: "Giới thiệu", contact: "Liên hệ", author: "Tác giả", pages: "Trang tự tạo",
   "privacy-policy": "Chính sách", "terms-of-use": "Chính sách", "payment-policy": "Chính sách", "complaint-policy": "Chính sách",
   "delivery-return-policy": "Chính sách", "pricing-policy": "Chính sách", "supply-conditions": "Chính sách",
 };

@@ -18,11 +18,11 @@ const navigationHubHref = "/admin/website/navigation";
 const tabs: ReadonlyArray<{ value: "header" | "footer" | "redirects"; label: string; permission: CmsPermissionCode[]; help: string }> = [
   { value: "header", label: "Header", permission: ["navigation.view"], help: "Thanh trên cùng của mọi trang website chính: menu đầu trang và nút tư vấn bên phải. Logo lấy từ Cài đặt website › Thông tin website. Menu chỉ đổi trên website sau khi bấm Lưu." },
   { value: "footer", label: "Footer", permission: ["settings.view", "navigation.view"], help: "Cuối mọi trang website chính: cột giới thiệu, menu chân trang, dải thông tin và dòng bản quyền. Thay đổi chỉ áp dụng sau khi bấm Lưu." },
-  { value: "redirects", label: "Chuyển hướng URL", permission: ["redirects.view"], help: "Đường dẫn cũ chuyển sang đường dẫn mới (301/302), dùng chung cho cả tên miền, gồm cả website nhánh." },
+  { value: "redirects", label: "Chuyển hướng URL", permission: ["redirects.view"], help: "Đường dẫn cũ chuyển sang đường dẫn mới (301/302), dùng chung cho cả tên miền." },
 ];
 
-// Website iOrder.vn › Giao diện & điều hướng: một mục trên thanh bên, cấp 4 là tab Header | Footer | Chuyển hướng URL. Menu của website
-// nhánh (iOrder EV) sửa ở màn của nhánh, không hiện ở đây. Đường dẫn cũ /admin/menu, /admin/footer, /admin/redirects chuyển về tab tương ứng.
+// Website iOrder.vn › Giao diện & điều hướng: một mục trên thanh bên, cấp 4 là tab Header | Footer | Chuyển hướng URL.
+// Đường dẫn cũ /admin/menu, /admin/footer, /admin/redirects chuyển về tab tương ứng.
 export default async function WebsiteNavigationPage({ searchParams }: { searchParams: Promise<{ tab?: string | string[]; location?: string | string[] }> }) {
   const administrator = await requireAdminPermission(["navigation.view", "settings.view", "redirects.view"]);
   const params = await searchParams;

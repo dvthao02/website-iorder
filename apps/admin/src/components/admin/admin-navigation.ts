@@ -9,12 +9,10 @@ import {
   Download,
   FileText,
   FileUp,
-  FolderTree,
   Globe,
   History,
   Home,
   Image,
-  
   Languages,
   LayoutDashboard,
   LayoutTemplate,
@@ -28,8 +26,8 @@ import {
   Package,
   PanelTop,
   PanelsTopLeft,
-  PlugZap,
   Plus,
+  Rocket,
   SearchCheck,
   Settings2,
   ShieldCheck,
@@ -42,27 +40,23 @@ import {
 } from "lucide-react";
 
 import { hasAnyCmsPermission, hasCmsPermission, isSuperAdmin, type CmsActor, type CmsPermissionCode } from "@iorder/shared/server/auth/permissions";
-import { branchSiteStatusOf, type BranchSiteId, type BranchSiteStatus } from "@iorder/shared/server/settings/branch-sites.contract";
-import { branchProductsPath, builtInBranchSites, listBranchSites, type BranchSite as BranchSiteConfigEntry } from "@iorder/shared/server/shared/branch-site-paths";
-import { branchAdminHref, branchPagesListHref, branchProductsAdminHref, branchSeoAdminHref } from "../../lib/branch-admin";
+import type { LandingSiteSummary } from "@iorder/shared/server/landing-sites/landing-sites.contract";
 
 // Mô hình thanh điều hướng của CMS: một nguồn duy nhất cho thanh bên, thanh vị trí và mọi nơi cần biết "người này mở được trang đó không"
 // (ví dụ lối tắt ở màn Tình trạng hệ thống). Không phụ thuộc React/trình duyệt nên test được trực tiếp.
 
-// `href` có thể kèm query (`/admin/pages?type=ev`): mục chỉ sáng khi URL có đủ các tham số đó, và mục khớp nhiều tham số hơn thắng
-// (mở /admin/pages?type=ev thì sáng "Trang nội dung EV", không sáng "Trang nội dung").
-// `hint`: chữ phụ nhạt bên phải tên (đường dẫn công khai của trang đó trên website).
+// `href` có thể kèm query (`/admin/media?type=images`): mục chỉ sáng khi URL có đủ các tham số đó, và mục khớp nhiều tham số hơn thắng.
+// `hint`: chữ phụ nhạt bên phải tên (đường dẫn công khai của trang đó trên website, tên miền của landing page).
 // `permission` may list several codes: the item shows when the user has any of them.
 // `subPages`: màn thuộc về mục này nhưng không có dòng riêng trên sidebar; vẫn làm sáng mục và thêm nhãn vào thanh vị trí.
 // `fallback`: người không có quyền của mục nhưng có quyền vào một màn con thì thấy mục trỏ thẳng tới màn con đó.
 export type NavigationItem = { href: string; label: string; hint?: string; icon: LucideIcon; matchesChildRoutes?: boolean; permission?: CmsPermissionCode | CmsPermissionCode[]; superAdminOnly?: boolean; subPages?: Array<{ href: string; label?: string }>; fallback?: { href: string; label: string; permission: CmsPermissionCode } };
 
-// Thư mục con trong một nhóm (Website nhánh, từng website nhánh, Cài đặt website): gập/mở được, các mục bên trong thụt vào một cấp.
-// `hint` là chữ phụ nhạt cạnh tên (đường dẫn của website nhánh); `badge` là nhãn trạng thái nhỏ (website nhánh đang tắt).
-export type NavigationFolder = { id: string; label: string; icon: LucideIcon; hint?: string; badge?: string; items: NavigationEntry[] };
+// Thư mục con trong một nhóm (Trang website, Cài đặt website): gập/mở được, các mục bên trong thụt vào một cấp.
+export type NavigationFolder = { id: string; label: string; icon: LucideIcon; items: NavigationEntry[] };
 export type NavigationEntry = NavigationItem | NavigationFolder;
 
-// `action`: nút biểu tượng nhỏ cạnh tên nhóm (Website nhánh › “+” mở màn thêm/quản lý nhánh), không chiếm một dòng của thanh bên.
+// `action`: nút biểu tượng nhỏ cạnh tên nhóm (Landing page › “+” mở màn thêm/quản lý), không chiếm một dòng của thanh bên.
 // Vẫn là một mục bình thường khi xét quyền, đường dẫn trùng và mục đang chọn.
 export type NavigationGroup = { id: string; label: string; icon: LucideIcon; items: NavigationEntry[]; action?: NavigationItem & { actionLabel: string } };
 
@@ -81,68 +75,15 @@ export function groupItems(group: NavigationGroup): NavigationItem[] {
 }
 
 /**
- * Website nhánh: website con nằm dưới một đường dẫn của iOrder.vn (iOrder EV ở /ev), không phải website độc lập. Trên thanh bên mỗi nhánh
- * là một thư mục (cấp 2) trong nhóm "Website nhánh" (ngang cấp Website iOrder.vn), các phần của nhánh là mục (cấp 3) giống website chính:
- * Trang website, Sản phẩm (nhánh có sản phẩm), Giao diện & điều hướng, Cài đặt website. Phần nằm trong màn chính của nhánh
- * (/admin/branch-sites/<id>) dùng `?tab=`. `subPages`: các màn dùng chung đã lọc theo nhánh (trang, thiết bị) hoặc mở từ nhánh
- * (`?from=<id>`), để mục của nhánh vẫn sáng và thanh vị trí dẫn về nhánh. Danh sách nhánh là khuôn ở shared (`listBranchSites()`: nhánh có sẵn
- * trong mã và nhánh tạo ở CMS › Website nhánh, nạp lại mỗi lượt vẽ trang); nhánh có sẵn có thể khai báo biểu tượng và mô tả riêng ở `branchSiteAppearance`.
+ * Landing page chạy tên miền riêng (ProEVC ở proevc.vn): không thuộc cây trang của iOrder.vn nên là nhóm ngang cấp "Website iOrder.vn". Mỗi landing là một
+ * mục mở /admin/landing-sites/<mã>, mọi phần quản lý nằm trong một màn. Danh sách lấy từ Backend mỗi lượt vẽ trang (layout).
  */
-export type BranchSection = { value: string; label: string; description: string; icon: LucideIcon; href: string; permission: CmsPermissionCode; matchesChildRoutes?: boolean; subPages?: Array<{ href: string; label?: string }> };
-export type BranchSite = { id: BranchSiteId; label: string; path: string; icon: LucideIcon; description: string; href: string; permission: CmsPermissionCode; sections: BranchSection[] };
+export type LandingNavigationSite = Pick<LandingSiteSummary, "code" | "name" | "domain" | "isEnabled">;
+export const landingAdminHref = (code: string) => `/admin/landing-sites/${code}`;
 
-/** Biểu tượng và mô tả của từng nhánh trên thanh bên và ở CMS › Website nhánh (nhánh chưa khai báo dùng mặc định). */
-const branchSiteAppearance: Partial<Record<BranchSiteId, { icon: LucideIcon; description: string }>> = {
-  ev: { icon: PlugZap, description: "Trạm sạc xe điện: trang giới thiệu, danh mục sản phẩm và đầu trang, chân trang riêng." },
-};
-
-function branchSiteNavigation(config: BranchSiteConfigEntry): BranchSite {
-  const appearance = branchSiteAppearance[config.id];
-  const products = branchProductsPath(config);
-  return {
-    id: config.id,
-    label: config.name,
-    path: config.path,
-    icon: appearance?.icon ?? Globe,
-    description: appearance?.description ?? `Website nhánh tại ${config.path}: trang, đầu trang và chân trang riêng.`,
-    href: branchAdminHref(config),
-    permission: "settings.view",
-    sections: [
-      // Không có Tổng quan (như website chính): màn chính của nhánh mở thẳng Trang website.
-      { value: "pages", label: "Trang website", description: `Trang chủ ${config.path} và các trang con`, icon: PanelsTopLeft, href: branchAdminHref(config, "pages"), permission: "settings.view", matchesChildRoutes: true, subPages: [
-        { href: branchAdminHref(config) }, { href: branchPagesListHref(config) }, { href: `/admin/pages?from=${config.id}` }, { href: `/admin/pages?site=${config.id}`, label: "Trang mới" },
-      ] },
-      ...(config.hasProducts ? [{ value: "products", label: `Sản phẩm ${config.shortName}`, description: `Sản phẩm và danh mục trên ${products}`, icon: Package, href: branchProductsAdminHref(config), permission: "equipment.view", matchesChildRoutes: true, subPages: [{ href: `/admin/equipment?from=${config.id}` }, { href: `/admin/equipment?site=${config.id}&tab=groups` }] } satisfies BranchSection] : []),
-      { value: "appearance", label: "Giao diện & điều hướng", description: "Logo, header, chân trang và menu riêng", icon: PanelTop, href: branchAdminHref(config, "appearance"), permission: "settings.view" },
-      { value: "settings", label: "Cài đặt website", description: `SEO và xuất bản trang chủ ${config.path}`, icon: Settings2, href: branchAdminHref(config, "settings"), permission: "settings.view", subPages: [{ href: branchSeoAdminHref(config), label: `SEO ${config.shortName}` }] },
-    ],
-  };
-}
-
-/** Mọi website nhánh đang biết (dựng lại mỗi lần gọi, vì CMS tạo thêm nhánh được). */
-export function branchSiteNavigationList(): BranchSite[] { return listBranchSites().map(branchSiteNavigation); }
-
-/** Thư mục của nhánh trên thanh bên. */
-export const branchFolderId = (id: BranchSiteId) => `branch-${id}`;
-
-function branchSiteFolder(site: BranchSite): NavigationFolder {
-  return { id: branchFolderId(site.id), label: site.label, hint: site.path, icon: site.icon, items: site.sections.map((section): NavigationItem => ({ href: section.href, label: section.label, icon: section.icon, permission: section.permission, matchesChildRoutes: section.matchesChildRoutes, subPages: section.subPages })) };
-}
-
-/**
- * Dựng lại thư mục các website nhánh theo danh sách nhánh đang biết (kể cả nhánh vừa tạo ở CMS) và áp trạng thái (CMS › Website nhánh):
- * nhánh đã xóa biến khỏi thanh bên của mọi người (nút “+” vẫn còn để tạo lại), nhánh đang tắt vẫn quản lý được nhưng có nhãn “Tắt”.
- */
-export function applyBranchSiteStatuses(groups: NavigationGroup[], statuses: Partial<Record<string, BranchSiteStatus>> | null | undefined): NavigationGroup[] {
-  return groups.map((group) => group.id !== "branch-sites" ? group : {
-    ...group,
-    items: branchSiteNavigationList().flatMap((site) => {
-      const status = branchSiteStatusOf(statuses, site.id);
-      if (status === "deleted") return [];
-      const folder = branchSiteFolder(site);
-      return [status === "disabled" ? { ...folder, badge: "Tắt" } : folder];
-    }),
-  });
+/** Thêm từng landing page vào nhóm "Landing page"; chữ phụ là tên miền, hoặc "Tắt" khi khách chưa mở được. */
+export function applyLandingSites(groups: NavigationGroup[], sites: readonly LandingNavigationSite[]): NavigationGroup[] {
+  return groups.map((group) => group.id === "landing-sites" ? { ...group, items: sites.map((site): NavigationItem => ({ href: landingAdminHref(site.code), label: site.name, icon: Rocket, hint: site.isEnabled ? site.domain ?? undefined : "Tắt", permission: "settings.view" })) } : group);
 }
 
 function ensureUniqueNavigationPaths(groups: NavigationGroup[]) {
@@ -158,7 +99,7 @@ function ensureUniqueNavigationPaths(groups: NavigationGroup[]) {
 }
 
 export const navigationGroups = ensureUniqueNavigationPaths([
-  // Thứ tự theo công việc của người vận hành: theo dõi → nội dung và cấu hình website iOrder.vn (kể cả các website nhánh dưới nó)
+  // Thứ tự theo công việc của người vận hành: theo dõi → nội dung và cấu hình website iOrder.vn → landing page tên miền riêng
   // → thư viện dùng chung → quản trị người dùng CMS → hệ thống.
   { id: "overview", label: "Tổng quan", icon: LayoutDashboard, items: [
     { href: "/admin", label: "Bảng điều khiển", icon: Home },
@@ -204,14 +145,12 @@ export const navigationGroups = ensureUniqueNavigationPaths([
     ],
   },
   {
-    // Ngang cấp với Website iOrder.vn để tách rõ website chính và các website nhánh (iOrder EV /ev…): mỗi nhánh một thư mục.
-    // Màn thêm/quản lý nhánh là nút “+” cạnh tên nhóm (ít dùng, không cần một dòng riêng).
-    id: "branch-sites",
-    label: "Website nhánh",
-    icon: FolderTree,
-    // Nhánh có sẵn trong mã; thanh bên dựng lại theo danh sách mới nhất (kể cả nhánh tạo ở CMS) bằng applyBranchSiteStatuses.
-    items: builtInBranchSites.map((site) => branchSiteFolder(branchSiteNavigation(site))),
-    action: { href: "/admin/branch-sites", label: "Website nhánh", actionLabel: "Thêm hoặc quản lý website nhánh", icon: Plus, permission: "settings.view" },
+    // Ngang cấp với Website iOrder.vn vì chạy tên miền riêng; các mục do applyLandingSites thêm vào. Màn thêm/quản lý là nút “+” cạnh tên nhóm.
+    id: "landing-sites",
+    label: "Landing page",
+    icon: Rocket,
+    items: [],
+    action: { href: "/admin/landing-sites", label: "Landing page", actionLabel: "Thêm hoặc quản lý landing page", icon: Plus, permission: "settings.view" },
   },
   {
     id: "library",
@@ -277,7 +216,7 @@ export function isActive(pathname: string, item: NavigationItem, search: URLSear
   return itemScore(pathname, typeof search === "string" ? new URLSearchParams(search) : search, item) >= 0;
 }
 
-/** Màn con (subPages) đang mở của mục, khớp cụ thể nhất: để thanh vị trí ghi "Sản phẩm › Thiết bị", "iOrder EV › Trang website". */
+/** Màn con (subPages) đang mở của mục, khớp cụ thể nhất: để thanh vị trí ghi "Sản phẩm › Thiết bị". */
 export function activeSubPage(pathname: string, search: URLSearchParams | string, item: NavigationItem) {
   const params = typeof search === "string" ? new URLSearchParams(search) : search;
   const childRoutes = item.matchesChildRoutes === true;

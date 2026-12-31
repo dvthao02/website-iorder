@@ -1,7 +1,6 @@
 "use client";
 import { ContentSeoEditor } from "./content-seo-editor";
 import { staticPageHints, staticPageProfile } from "@iorder/shared/server/pages/static-page-layout";
-import { BranchRegionEditor } from "./branch-region-editor";
 import { CmsPageBuilder } from "./cms-page-builder";
 import { adminApiError, readAdminJson } from "@/lib/admin-api";
 import { formatLocalDateTime } from "@/lib/local-date-time";
@@ -20,7 +19,7 @@ import { PublishedPreviewLink } from "./published-preview-link";
 import { RevisionHistory } from "./revision-history";
 import { AdminEditorActions } from "./ui/admin-editor-actions";
 import { AdminInput } from "./ui/admin-input";
-import { AdminEditorViewTabs, useEditorViews, type EditorView } from "./ui/admin-editor-views";
+import { AdminEditorViewTabs, useEditorViews } from "./ui/admin-editor-views";
 import { useUnsavedChanges } from "./ui/use-unsaved-changes";
 import { AdminDetailPanel, useEditPathRequest } from "./ui/admin-detail-panel";
 import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
@@ -33,59 +32,33 @@ import { ContentStatusChoice, contentSavedMessage, contentStatusBadge, contentSu
 import { SeoAssistant } from "./ui/seo-assistant";
 import { seoChecks, suggestPageSeoDescription } from "@iorder/shared/server/shared/seo";
 import { toSlug } from "@/lib/slug";
-import { branchAdminHref } from "@/lib/branch-admin";
-import { branchOfPageSlug, branchPagePath, branchSiteConfig, findBranchSite, type BranchSiteId } from "@iorder/shared/server/shared/branch-site-paths";
 import { AdminSlugField } from "./ui/admin-slug-field";
 
 function toForm(page: AdminPage | undefined) { return { title: page?.title ?? "", slug: page?.slug ?? "", template: page?.template ?? "default", status: page?.status ?? "draft", seoTitle: page?.seoTitle ?? "", seoDescription: page?.seoDescription ?? "", canonicalUrl: page?.canonicalUrl ?? "", seo: page?.seo ?? {}, scheduledAt: formatLocalDateTime(page?.scheduledAt), blocks: page?.blocks ?? [] }; }
 const pageDrafts = createTransientDraftStore<ReturnType<typeof toForm>>();
 
-// from: mở từ màn chính của Sản phẩm hoặc một website nhánh (?from=): thanh vị trí và nút đóng quay về đúng tab đó.
-// initialView: tab mở sẵn (SEO của nhánh mở thẳng tab Xuất bản & SEO của trang chủ nhánh).
-// branch: trang mới tạo cho một website nhánh (vd. iOrder EV), đường dẫn tự sinh theo tên giữ tiền tố của nhánh (`ev-`) để trang nằm dưới /ev.
-// home: trang mới là trang chủ của nhánh (đường dẫn bằng mã nhánh, vd. `ev` → /ev), điền sẵn tên và đường dẫn.
+// from: mở từ màn chính của Sản phẩm (?from=products): thanh vị trí và nút đóng quay về đúng tab đó.
 type PageForm = ReturnType<typeof toForm>;
 type SetField = <K extends keyof PageForm>(key: K, value: PageForm[K]) => void;
-type Branch = NonNullable<ReturnType<typeof branchOfPageSlug>>;
 
-// Trang chủ mới của nhánh điền sẵn tên và đường dẫn; trang đã có lấy từ máy chủ. Bản nháp chưa lưu giữ theo khóa riêng từng trang.
-function pageStart(page: AdminPage | undefined, home: boolean | undefined, newPageBranch: BranchSiteId | undefined, bfcacheId: unknown) {
-  const homeOf = !page && home && newPageBranch ? findBranchSite(newPageBranch) : undefined;
-  const draftKey = `${bfcacheId}:${page?.id ?? (homeOf ? `new-${homeOf.homeSlug}` : "new")}`;
-  const serverForm = homeOf ? { ...toForm(undefined), title: homeOf.name, slug: homeOf.homeSlug } : toForm(page);
-  return { homeOf, draftKey, serverForm };
-}
-
-// Trang hệ thống, trang danh sách hay trang tự tạo; thuộc website nào và địa chỉ trên website.
-function pagePlace(page: AdminPage | undefined, slug: string, newPageBranch: BranchSiteId | undefined) {
+// Trang hệ thống, trang danh sách hay trang tự tạo; địa chỉ trên website.
+function pagePlace(page: AdminPage | undefined, slug: string) {
   const fixedPage = page ? getFixedWebsitePage(page.slug) : undefined;
   const listingSlug = page && isListingPageSlug(page.slug) ? page.slug : undefined;
-  const branch = page ? branchOfPageSlug(page.slug) : newPageBranch ? branchSiteConfig(newPageBranch) : undefined;
   return {
-    fixedPage, listingSlug, branch,
+    fixedPage, listingSlug,
     canComposePage: !fixedPage && !listingSlug,
-    publicPath: fixedPage?.publicPath ?? branchPagePath(slug) ?? `/pages/${slug || "duong-dan"}`,
-    slugPrefix: !page && branch ? branch.slugPrefix : "",
+    publicPath: fixedPage?.publicPath ?? `/pages/${slug || "duong-dan"}`,
   };
 }
 
-// Bấm đầu trang / chân trang trên bản xem trước: báo đích sửa và đó là thành phần dùng chung (của website nhánh hoặc của website chính).
-// Website nhánh: có quyền sửa cài đặt thì mở khung sửa ngay tại trang này (không chuyển màn); không có quyền thì chỉ dẫn tới màn riêng.
-function previewRegionsFor(branch: Branch | undefined, canEditSettings: boolean, onEdit: (part: "header" | "footer") => void) {
-  if (!branch) return { header: { actionLabel: "Sửa Header", href: "/admin/website/navigation?tab=header", scope: "Dùng chung cho mọi trang của website iOrder.vn" }, footer: { actionLabel: "Sửa Footer", href: "/admin/website/navigation?tab=footer", scope: "Dùng chung cho mọi trang của website iOrder.vn" } };
-  const target = (part: "header" | "footer") => canEditSettings ? { onEdit: () => onEdit(part) } : { href: branchAdminHref(branch, "appearance") };
-  const scope = `Dùng chung cho mọi trang của website ${branch.name}`;
-  return { header: { actionLabel: `Sửa Header ${branch.shortName}`, ...target("header"), scope }, footer: { actionLabel: `Sửa Footer ${branch.shortName}`, ...target("footer"), scope } };
-}
+// Bấm đầu trang / chân trang trên bản xem trước: báo đích sửa và đó là thành phần dùng chung của cả website.
+const previewRegions = { header: { actionLabel: "Sửa Header", href: "/admin/website/navigation?tab=header", scope: "Dùng chung cho mọi trang của website iOrder.vn" }, footer: { actionLabel: "Sửa Footer", href: "/admin/website/navigation?tab=footer", scope: "Dùng chung cho mọi trang của website iOrder.vn" } };
 
 // Sửa được khi có quyền sửa trang (hoặc tạo trang mới); trang đang hiển thị hoặc hẹn giờ thì cần thêm quyền xuất bản.
 function canEditPage(page: AdminPage | undefined, permissions: { can: (code: "pages.create") => boolean; canAny: (codes: ReturnType<typeof pagePermissionCodes>) => boolean }, canPublish: boolean) {
   const allowed = page ? permissions.canAny(pagePermissionCodes(page.slug, "update")) : permissions.can("pages.create");
   return allowed && (canPublish || !["published", "scheduled"].includes(page?.status ?? "draft"));
-}
-
-function titleSlug(title: string, slugPrefix: string) {
-  return slugPrefix && title.trim() ? `${slugPrefix}${toSlug(title, 80 - slugPrefix.length)}` : toSlug(title, 80);
 }
 
 // Để trống mô tả SEO thì website tự lấy từ các khối chữ của trang (phần đầu trang, nội dung…); trợ lý SEO dùng đúng gợi ý đó.
@@ -139,11 +112,6 @@ function statusLine({ isUploading, busy, isDirty, message }: { isUploading: bool
 
 // Giữ trạng thái thì nút là "Lưu thay đổi"; đổi trạng thái thì nút nói rõ hành động (Xuất bản, Gửi duyệt…).
 // Trang đang đăng thì luôn nói "Cập nhật trang đã đăng", để không ai tưởng bấm lưu chỉ là lưu nháp.
-/** Đường dẫn và tên cho thanh vị trí: trang đang sửa, hoặc trang chủ nhánh đang tạo. */
-function pageIdentity(page: AdminPage | undefined, homeOf: ReturnType<typeof findBranchSite>) {
-  return { slug: page?.slug ?? homeOf?.homeSlug, title: page?.title ?? homeOf?.name };
-}
-
 function pageSubmit(page: AdminPage | undefined, status: PageForm["status"]) {
   const keepsHiddenStatus = Boolean(page && status === page.status && status !== "published");
   return { keepsHiddenStatus, submitText: keepsHiddenStatus ? "Lưu thay đổi" : contentSubmitLabel(status, page?.status, "trang") };
@@ -210,9 +178,11 @@ function SeoPanel({ form, set, seo, fixed, publicPath, disabled, onUploadingChan
   </details>;
 }
 
-export function PageEditorDetail({ page, branch: newPageBranch, home, initialView, from, section }: { page?: AdminPage; branch?: BranchSiteId; home?: boolean; initialView?: EditorView; from?: EditorFrom; section?: "settings" }) {
+export function PageEditorDetail({ page, from }: { page?: AdminPage; from?: EditorFrom }) {
   const router = useRouter();
-  const { homeOf, draftKey, serverForm } = pageStart(page, home, newPageBranch, router.bfcacheId);
+  // Bản nháp chưa lưu giữ theo khóa riêng từng trang.
+  const draftKey = `${router.bfcacheId}:${page?.id ?? "new"}`;
+  const serverForm = toForm(page);
   const serverBaseline = JSON.stringify(serverForm);
   const [form, setForm] = useState(() => pageDrafts.read(draftKey, serverBaseline) ?? serverForm);
   const [busy, setBusy] = useState(false);
@@ -244,22 +214,19 @@ export function PageEditorDetail({ page, branch: newPageBranch, home, initialVie
   const { confirm } = useAdminConfirm();
   useNavigationGuard(processing, () => showToast("Đang xử lý trang. Vui lòng chờ trước khi rời màn hình.", "info"));
   // Trang danh sách thuộc module của nó; Trang chủ mở từ sidebar; trang khác nằm trong "Trang website".
-  const { fixedPage, listingSlug, branch, canComposePage, publicPath, slugPrefix } = pagePlace(page, form.slug, newPageBranch);
+  const { fixedPage, listingSlug, canComposePage, publicPath } = pagePlace(page, form.slug);
   const { can, canAny } = useAdminPermissions();
-  const [regionEdit, setRegionEdit] = useState<"header" | "footer" | null>(null);
-  const [previewRefresh, setPreviewRefresh] = useState(0);
-  const previewRegions = previewRegionsFor(branch, can("settings.update"), setRegionEdit);
-  const { crumbs, back: backHref } = pageEditorContext({ from, ...pageIdentity(page, homeOf), listingSlug, branch, section });
+  const { crumbs, back: backHref } = pageEditorContext({ from, slug: page?.slug, listingSlug });
   const set = <K extends keyof typeof form>(key: K, value: typeof form[K]) => { if (canEdit) setForm(current => ({ ...current, [key]: value })); };
   const canPublish = canAny(pagePermissionCodes(page?.slug, "publish"));
   const canEdit = canEditPage(page, { can, canAny }, canPublish);
   const [editingSlug, setEditingSlug] = useState(false);
-  const { view, setView, onInvalid } = useEditorViews(initialView);
+  const { view, setView, onInvalid } = useEditorViews();
   useEditPathRequest(() => { setView("content"); setEditingSlug(true); });
   const [historyOpen, setHistoryOpen] = useState(false);
   // Trang mới: slug tự theo tiêu đề cho tới khi người dùng tự sửa. Trang đã có giữ slug (đổi slug làm hỏng liên kết).
-  const [slugTouched, setSlugTouched] = useState(Boolean(page || homeOf));
-  const changeTitle = (title: string) => { if (canEdit) setForm(current => ({ ...current, title, ...(slugTouched || fixedPage ? {} : { slug: titleSlug(title, slugPrefix) }) })); };
+  const [slugTouched, setSlugTouched] = useState(Boolean(page));
+  const changeTitle = (title: string) => { if (canEdit) setForm(current => ({ ...current, title, ...(slugTouched || fixedPage ? {} : { slug: toSlug(title, 80) }) })); };
   const seo = pageSeo(form, Boolean(fixedPage));
   const { keepsHiddenStatus, submitText } = pageSubmit(page, form.status);
   const formRef = useRef<HTMLFormElement>(null);
@@ -335,7 +302,7 @@ export function PageEditorDetail({ page, branch: newPageBranch, home, initialVie
         {/* Trang hệ thống: tên và đường dẫn cố định, header đã hiển thị nên không lặp lại card này. */}
         <TitleSection editingSlug={editingSlug} form={form} hidden={Boolean(fixedPage)} onEditingSlug={setEditingSlug} onSlug={(slug) => { setSlugTouched(true); set("slug", slug); }} onTitle={changeTitle} publicPath={publicPath} savedStatus={page?.status} slugTouched={slugTouched} />
         <section className="admin-content-section" data-editor-view="content">
-          <CmsPageBuilder previewRefresh={previewRefresh} regions={previewRegions} readOnly={!canEdit} documentId={page?.id ?? null} document={{ kind: "page", values: pageValues(form) }} blocks={form.blocks as PageBlock[]} disabled={processing} listing={Boolean(listingSlug)} onChange={blocks => set("blocks", blocks)} onOpenIndexChange={setOpenBlock} onUploadingChange={handleUploadingChange} openIndex={openBlock} showGroupPicker={canComposePage} />
+          <CmsPageBuilder regions={previewRegions} readOnly={!canEdit} documentId={page?.id ?? null} document={{ kind: "page", values: pageValues(form) }} blocks={form.blocks as PageBlock[]} disabled={processing} listing={Boolean(listingSlug)} onChange={blocks => set("blocks", blocks)} onOpenIndexChange={setOpenBlock} onUploadingChange={handleUploadingChange} openIndex={openBlock} showGroupPicker={canComposePage} />
         </section>
         <SeoPanel disabled={processing || !canEdit} fixed={Boolean(fixedPage)} form={form} onUploadingChange={handleUploadingChange} publicPath={publicPath} seo={seo} set={set} />
         <HistoryPanel disabled={processing || isDirty} onRestorePendingChange={handleRestorePendingChange} onRestored={() => router.refresh()} onToggle={setHistoryOpen} open={historyOpen} page={page} savedVersion={savedVersion} visible={can("pages.view")} />
@@ -344,7 +311,5 @@ export function PageEditorDetail({ page, branch: newPageBranch, home, initialVie
       </fieldset>
       <ActionsBar canEdit={canEdit} onDiscard={discard} permission={page ? pagePermissionCodes(page.slug, "update") : "pages.create"} processing={processing} state={{ isUploading, busy, isDirty, message }} submitText={submitText} />
     </form>
-    {/* Khung sửa nhanh Header/Footer của nhánh: đặt ngoài <form> trang để sự kiện gửi biểu mẫu của nó không lan sang lưu trang. */}
-    {regionEdit && branch ? <BranchRegionEditor onClose={() => setRegionEdit(null)} onSaved={() => { setRegionEdit(null); setPreviewRefresh((value) => value + 1); }} part={regionEdit} siteId={branch.id} /> : null}
   </AdminDetailPanel>;
 }

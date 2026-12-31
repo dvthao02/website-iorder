@@ -17,8 +17,6 @@ import { adminApiError, readAdminJson, requestAdminJson } from "@/lib/admin-api"
 import { parseSavedEntityId, parseSavedEntityVersion } from "@/lib/admin-detail-payload";
 import { formatLocalDateTime } from "@/lib/local-date-time";
 import { toSlug } from "@/lib/slug";
-import { siteSlugProblem, slugForSite, type ContentSite } from "@/lib/site-slug";
-import { branchSiteConfig, listBranchSites } from "@iorder/shared/server/shared/branch-site-paths";
 import { equipmentPublicPath } from "@iorder/shared/server/shared/content-paths";
 
 import { EquipmentSpecsEditor } from "./equipment-specs-editor";
@@ -61,11 +59,6 @@ function itemToForm(item: EquipmentItem): EquipmentInput {
   return { groupId: item.groupId, name: item.name, slug: item.slug, modelCode: item.modelCode, brand: item.brand ?? null, coverMediaId: item.coverMediaId, priceVnd: item.priceVnd, warrantyMonths: item.warrantyMonths, summary: item.summary, specificationGroups: specificationsForForm(item.specificationGroups), status: item.status, scheduledAt: item.scheduledAt, sortOrder: item.sortOrder, isFeatured: item.isFeatured, availability: item.availability ?? "in_stock", seoTitle: item.seoTitle, seoDescription: item.seoDescription, canonicalUrl: item.canonicalUrl, seo: item.seo ?? {}, blocks: item.blocks ?? [], pageLayout: item.pageLayout ?? null };
 }
 
-// Gợi ý đường dẫn: tiền tố của từng website nhánh có sản phẩm (vd. ev- là sản phẩm của iOrder EV); tính lúc vẽ vì CMS tạo thêm nhánh được.
-const branchSlugHint = () => listBranchSites().filter((branch) => branch.hasProducts).map((branch) => `bắt đầu bằng ${branch.slugPrefix} là sản phẩm của website ${branch.name}`).join("; ");
-
-// site: website của thiết bị. Thiết bị mới tạo cho website nhánh (vd. iOrder EV) có đường dẫn tự sinh theo tên giữ tiền tố của nhánh (`ev-`)
-// để thiết bị nằm dưới trang sản phẩm của nhánh (/ev/products).
 type Layout = EquipmentInput["pageLayout"];
 type LayoutSection = "specs" | "related" | "consult";
 type Update = <Field extends keyof EquipmentInput>(field: Field, value: EquipmentInput[Field]) => void;
@@ -76,15 +69,6 @@ type SeoState = ReturnType<typeof equipmentSeo>;
 // Trạng thái ban đầu theo thiết bị đang mở (chưa có thì là thiết bị mới).
 function editorStart(item?: EquipmentItem) {
   return { id: item?.id ?? null, version: item?.version, status: item?.status };
-}
-
-// Thiết bị mới của website nhánh giữ tiền tố đường dẫn của nhánh (vd. ev-).
-function slugPrefixFor(item: EquipmentItem | undefined, site: ContentSite) {
-  return !item && site !== "main" ? branchSiteConfig(site).slugPrefix : "";
-}
-
-function nameSlug(name: string, slugPrefix: string) {
-  return slugPrefix && name.trim() ? `${slugPrefix}${toSlug(name, 80 - slugPrefix.length)}` : toSlug(name, 80);
 }
 
 // Sửa được khi có quyền tạo/sửa; nội dung đang hiển thị hoặc hẹn giờ thì cần thêm quyền xuất bản.
@@ -248,12 +232,11 @@ function submitText({ isUploading, isSaving, status, savedStatus }: { isUploadin
   return isSaving ? "Đang lưu..." : contentSubmitLabel(status, savedStatus, noun);
 }
 
-export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved, site }: { groups: EquipmentGroup[]; item?: EquipmentItem; site: ContentSite; onDirtyChange?: (dirty: boolean) => void; onError: (message: string) => void; onSaved: (savedId: string, created: boolean, status: EquipmentInput["status"]) => void }) {
+export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved }: { groups: EquipmentGroup[]; item?: EquipmentItem; onDirtyChange?: (dirty: boolean) => void; onError: (message: string) => void; onSaved: (savedId: string, created: boolean, status: EquipmentInput["status"]) => void }) {
   const { can } = useAdminPermissions();
   const canPublish = can("equipment.publish");
   const start = editorStart(item);
   const [form, setForm] = useState<EquipmentInput>(() => item ? itemToForm(item) : blankItem(groups[0]?.id ?? ""));
-  const slugPrefix = slugPrefixFor(item, site);
   const [id, setId] = useState<string | null>(start.id);
   const [version, setVersion] = useState<number | undefined>(start.version);
   const [savedStatus, setSavedStatus] = useState(start.status);
@@ -294,16 +277,14 @@ export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved,
   }
   function changeName(name: string) {
     if (!canEdit || saving.current) return;
-    setForm((current) => ({ ...current, name, ...(slugTouched ? {} : { slug: nameSlug(name, slugPrefix) }) }));
+    setForm((current) => ({ ...current, name, ...(slugTouched ? {} : { slug: toSlug(name, 80) }) }));
   }
 
   // Nhóm vừa tạo ngay trong form: hiện luôn trong danh sách và được chọn sẵn.
   const [createdGroups, setCreatedGroups] = useState<EquipmentGroup[]>([]);
   const allGroups = [...groups, ...createdGroups.filter((group) => !groups.some((existing) => existing.id === group.id))];
   async function createGroup(name: string, slug: string) {
-    // Nhóm tạo nhanh thuộc cùng website với thiết bị: danh mục của nhánh có tiền tố của nhánh (vd. ev-), nhóm website chính thì không.
-    const siteSlug = slugForSite(slug, site);
-    const values: EquipmentGroupInput = { ...blankGroup, name, slug: siteSlug, isEnabled: canPublish };
+    const values: EquipmentGroupInput = { ...blankGroup, name, slug, isEnabled: canPublish };
     const payload = await requestAdminJson("/api/v1/admin/equipment", "POST", { kind: "groups", id: null, values }, "Không thể tạo nhóm thiết bị.");
     const groupId = parseSavedEntityId(payload, undefined);
     setCreatedGroups((current) => [...current, { id: groupId, version: 0, ...values }]);
@@ -312,8 +293,6 @@ export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved,
 
   // Kiểm tra trước khi gửi: ở tab Bố cục các ô nhập không có trên màn hình nên trình duyệt không tự nhắc được. Trả về true khi được gửi.
   function checkBeforeSave(values: EquipmentInput) {
-    const siteProblem = siteSlugProblem(values.slug, site, "Sản phẩm");
-    if (siteProblem) { onError(siteProblem); return false; }
     const problem = equipmentSaveProblem(values);
     if (!problem) return true;
     onError(problem.message);
@@ -353,7 +332,7 @@ export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved,
   }
 
   const summary = form.summary ?? "";
-  const publicPath = equipmentPublicPath(form.slug || `${slugPrefix}duong-dan`);
+  const publicPath = equipmentPublicPath(form.slug || "duong-dan");
   // Nội dung chỉ nhập ở một chỗ là tab Thông tin thiết bị; tab Bố cục trang chỉ chỉnh giao diện.
   function openContent(anchorId: string) {
     flushSync(() => setView("content"));
@@ -380,9 +359,8 @@ export function EquipmentEditor({ groups, item, onDirtyChange, onError, onSaved,
   }
   const seo = equipmentSeo(form, summary);
   const kit: EditorKit = { form, layout: form.pageLayout, update, processing, canEdit, canPublish, onUploadingChange: handleUploadingChange };
-  const slugHint = branchSlugHint();
   const content = view === "content";
-  const slugField = <AdminSlugField currentStatus={form.status} editing={editingSlug} id="equipment-slug" maxLength={180} onEditingChange={setEditingSlug} onValueChange={(slug) => { setSlugTouched(true); update("slug", slug); }} pathHint={`Địa chỉ không dấu trên website${slugHint ? ` (${slugHint})` : ""}: `} publicPath={publicPath} publishedLead="Thiết bị đang hiển thị" savedStatus={savedStatus} sourceNoun="tên" sourceText={form.name} touched={slugTouched} value={form.slug} />;
+  const slugField = <AdminSlugField currentStatus={form.status} editing={editingSlug} id="equipment-slug" maxLength={180} onEditingChange={setEditingSlug} onValueChange={(slug) => { setSlugTouched(true); update("slug", slug); }} pathHint="Địa chỉ không dấu trên website: " publicPath={publicPath} publishedLead="Thiết bị đang hiển thị" savedStatus={savedStatus} sourceNoun="tên" sourceText={form.name} touched={slugTouched} value={form.slug} />;
 
   return (
     <form className={content ? "admin-post-editor admin-post-editor--split" : "admin-post-editor"} data-view={view} onSubmit={submit} ref={formRef}>

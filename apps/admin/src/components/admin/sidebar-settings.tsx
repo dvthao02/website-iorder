@@ -95,7 +95,7 @@ export function SidebarSettings() {
       if (!isNavigationFolder(entry)) return renderItem(entry, handle);
       const FolderIcon = entry.icon;
       return <div className="admin-sidebar-settings__folder">
-        <div className="admin-sidebar-settings__folder-name">{handle}<FolderIcon aria-hidden="true" size={15} /><span>{entry.label}</span>{entry.hint ? <small>{entry.hint}</small> : null}</div>
+        <div className="admin-sidebar-settings__folder-name">{handle}<FolderIcon aria-hidden="true" size={15} /><span>{entry.label}</span></div>
         <SortableList className="admin-sidebar-settings__folder-items" items={entry.items} keyOf={entryKey} labelOf={(child) => child.label} onReorder={setOrder(entry.id)} renderItem={(child, childHandle) => isNavigationFolder(child) ? null : renderItem(child, childHandle)} />
       </div>;
     }} />;
@@ -120,7 +120,7 @@ export function SidebarSettings() {
         </section>;
       }} />
       <aside className="admin-sidebar-settings__side">
-        <AdminSwitch checked={preferences.showHints} description="Chữ nhạt bên phải tên mục, ví dụ /news, /ev." label="Hiện đường dẫn website" onChange={(showHints) => update((current) => ({ ...current, showHints }))} />
+        <AdminSwitch checked={preferences.showHints} description="Chữ nhạt bên phải tên mục, ví dụ /news, proevc.vn." label="Hiện đường dẫn website" onChange={(showHints) => update((current) => ({ ...current, showHints }))} />
         <section className="admin-sidebar-settings__pinned" aria-labelledby="cms-sidebar-pinned-title">
           <h4 id="cms-sidebar-pinned-title">Đã ghim</h4>
           {pinnedItems.length

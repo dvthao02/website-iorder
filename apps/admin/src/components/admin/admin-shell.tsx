@@ -16,10 +16,8 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import { activeNavigationItem, activeSubPage, applyBranchSiteStatuses, canAccessNavigation, folderPathOf, groupItems, isNavigationFolder, navigationGroups, visibleNavigationEntries, type NavigationEntry, type NavigationFolder, type NavigationGroup, type NavigationItem } from "@/components/admin/admin-navigation";
+import { activeNavigationItem, activeSubPage, applyLandingSites, canAccessNavigation, folderPathOf, groupItems, isNavigationFolder, navigationGroups, visibleNavigationEntries, type LandingNavigationSite, type NavigationEntry, type NavigationFolder, type NavigationGroup, type NavigationItem } from "@/components/admin/admin-navigation";
 import { customizeNavigation, type SidebarGroup, type SidebarPreferences } from "@/components/admin/sidebar-preferences";
-import type { BranchSiteRegistry, BranchSiteStatusMap } from "@iorder/shared/server/settings/branch-sites.contract";
-import { setBranchSites } from "@iorder/shared/server/shared/branch-site-paths";
 import { SidebarNavigationContext, SidebarPreferencesProvider, useSidebarPreferences } from "@/components/admin/sidebar-preferences-provider";
 
 import { LogoutButton } from "@/app/admin/(protected)/logout-button";
@@ -42,26 +40,23 @@ type Administrator = { fullName: string; username: string; email?: string | null
 
 // Màn chỉnh sửa (tạo mới hoặc theo id) có header riêng kèm nút lưu/đóng nên không dùng thanh vị trí chung.
 function isEditorRoute(pathname: string) {
-  return pathname === "/admin/homepage" || /^\/admin\/branch-sites\/[^/]+\/seo$/.test(pathname) || /\/(moi|new)$/.test(pathname) || /\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pathname) || pathname.startsWith("/admin/equipment/groups");
+  return pathname === "/admin/homepage" || /\/(moi|new)$/.test(pathname) || /\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pathname) || pathname.startsWith("/admin/equipment/groups");
 }
 
 // Màn không thuộc mục nào của thanh bên. Màn con có trang cha kèm liên kết quay về (mục cuối là màn đang mở).
 const extraPageCrumbs: Record<string, Array<{ label: string; href?: string }>> = {
   "/admin/appearance": [{ label: "Giao diện CMS" }],
-  "/admin/branch-sites": [{ label: "Website nhánh" }],
+  "/admin/landing-sites": [{ label: "Landing page" }],
   "/admin/forbidden": [{ label: "Không có quyền truy cập" }],
 };
 
 // Chỉ tên trang (kèm trang cha khi đang ở trang con, có link quay về); tên nhóm thanh bên không lặp lại ở đây.
 function pageBarCrumbs(pathname: string, search: string, current: { group: NavigationGroup; entries: NavigationEntry[]; item: NavigationItem } | undefined): Array<{ label: string; href?: string }> {
   if (current) {
-    const branchFolder = current.group.id === "branch-sites" ? current.entries.find((entry): entry is NavigationFolder => isNavigationFolder(entry) && entry.items.includes(current.item)) : undefined;
-    const firstItem = branchFolder?.items.find((entry): entry is NavigationItem => !isNavigationFolder(entry));
-    const prefix = branchFolder ? [{ label: branchFolder.label, href: firstItem && firstItem !== current.item ? firstItem.href : undefined }] : [];
-    // Màn con của mục (Sản phẩm › Thiết bị, iOrder EV › Menu EV): tên mục dẫn về màn chính của mục, rồi tên màn con.
+    // Màn con của mục (Sản phẩm › Thiết bị): tên mục dẫn về màn chính của mục, rồi tên màn con.
     const subPage = activeSubPage(pathname, search, current.item);
     const itemCrumb = { label: current.item.label, href: subPage?.label ? current.item.href : undefined };
-    return [...prefix, ...(subPage?.label ? [itemCrumb, { label: subPage.label }] : [itemCrumb])];
+    return subPage?.label ? [itemCrumb, { label: subPage.label }] : [itemCrumb];
   }
   return extraPageCrumbs[pathname] ?? [{ label: "iOrder CMS" }];
 }
@@ -82,18 +77,17 @@ function legacyAccountTab(pathname: string): AccountTab | null {
 
 /**
  * Trạng thái cây điều hướng: nhóm/thư mục người này thấy (theo quyền, rồi áp tùy chỉnh thanh bên của trình duyệt: ẩn, ghim), mục đang chọn (khớp cụ thể nhất kể cả query), nhóm gập và thư mục mở.
- * Thư mục con (Website nhánh, từng nhánh, Cài đặt website) mặc định mở khi chứa mục đang chọn, gập khi không; bấm thì ghi đè lựa chọn đó.
+ * Thư mục con (Trang website, Cài đặt website) mặc định mở khi chứa mục đang chọn, gập khi không; bấm thì ghi đè lựa chọn đó.
  */
-function useNavigationTree(administrator: Administrator, pathname: string, search: string, branchStatuses: BranchSiteStatusMap) {
+function useNavigationTree(administrator: Administrator, pathname: string, search: string, landingSites: readonly LandingNavigationSite[]) {
   const [collapsedNavigationGroups, setCollapsedNavigationGroups] = useState<Set<string>>(() => new Set());
   const [folderOverrides, setFolderOverrides] = useState<Record<string, boolean>>({});
   const { preferences } = useSidebarPreferences();
-  // Nhánh đã xóa (CMS › Website nhánh) biến khỏi thanh bên, nhánh đang tắt có nhãn “Tắt”.
-  const permittedGroups: SidebarGroup[] = applyBranchSiteStatuses(navigationGroups, branchStatuses)
+  const permittedGroups: SidebarGroup[] = applyLandingSites(navigationGroups, landingSites)
     .map((group) => ({ group: { ...group, action: group.action && canAccessNavigation(administrator, group.action) ? group.action : undefined }, entries: visibleNavigationEntries(administrator, group.items) }))
     .filter(({ group, entries }) => entries.length > 0 || group.action);
   const itemsOf = ({ group, entries }: SidebarGroup) => groupItems({ ...group, items: entries });
-  // Mục khớp cụ thể nhất với URL (kể cả query: /admin/pages?type=ev sáng Trang nội dung EV chứ không sáng Trang nội dung). Tìm trên cây
+  // Mục khớp cụ thể nhất với URL (kể cả query). Tìm trên cây
   // đầy đủ trước khi áp tùy chỉnh, để mục của trang đang mở vẫn hiện dù đã bị ẩn.
   const activeHref = activeNavigationItem(pathname, search, permittedGroups.flatMap(itemsOf))?.href;
   const visibleGroups = customizeNavigation(permittedGroups, preferences, activeHref);
@@ -121,19 +115,16 @@ function useNavigationTree(administrator: Administrator, pathname: string, searc
   return { permittedGroups, preferences, visibleGroups, activeItem, currentNavigation, activeFolderIds, isFolderOpen, toggleNavigationFolder, collapsedNavigationGroups, setCollapsedNavigationGroups };
 }
 
-type AdminShellProps = { administrator: Administrator; branchSites: BranchSiteRegistry; children: ReactNode; notifications: AdminNotification[]; sidebarPreferences: SidebarPreferences };
+type AdminShellProps = { administrator: Administrator; landingSites: readonly LandingNavigationSite[]; children: ReactNode; notifications: AdminNotification[]; sidebarPreferences: SidebarPreferences };
 
 // Các phạm vi dùng chung của CMS bọc ngoài khung, để chính khung (thanh bên) cũng dùng được toast và tùy chỉnh thanh bên của tài khoản.
-export function AdminShell({ branchSites, sidebarPreferences, ...props }: AdminShellProps) {
-  // Nạp danh sách website nhánh (kể cả nhánh tạo ở CMS) vào khuôn đường dẫn ở trình duyệt trước khi vẽ thanh bên và màn bên trong:
-  // đường dẫn, nhãn và thư mục của nhánh tính từ đó. Layout tải lại (router.refresh) sau khi tạo nhánh nên danh sách luôn mới.
-  setBranchSites(branchSites.custom);
+export function AdminShell({ sidebarPreferences, ...props }: AdminShellProps) {
   return <AdminToastProvider><AdminPermissionsProvider actor={props.administrator}><AdminConfirmProvider><CmsThemeProvider><SidebarPreferencesProvider initial={sidebarPreferences}>
-    <AdminShellFrame {...props} branchStatuses={branchSites.statuses} />
+    <AdminShellFrame {...props} />
   </SidebarPreferencesProvider></CmsThemeProvider></AdminConfirmProvider></AdminPermissionsProvider></AdminToastProvider>;
 }
 
-function AdminShellFrame({ administrator, branchStatuses, children, notifications }: Omit<AdminShellProps, "sidebarPreferences" | "branchSites"> & { branchStatuses: BranchSiteStatusMap }) {
+function AdminShellFrame({ administrator, children, landingSites, notifications }: Omit<AdminShellProps, "sidebarPreferences">) {
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const websiteUrl = useWebsiteUrl();
@@ -175,7 +166,7 @@ function AdminShellFrame({ administrator, branchStatuses, children, notification
     observer.observe(nav);
     return () => observer.disconnect();
   });
-  const { permittedGroups, preferences, visibleGroups, activeItem, currentNavigation, activeFolderIds, isFolderOpen, toggleNavigationFolder, collapsedNavigationGroups, setCollapsedNavigationGroups } = useNavigationTree(administrator, pathname, search, branchStatuses);
+  const { permittedGroups, preferences, visibleGroups, activeItem, currentNavigation, activeFolderIds, isFolderOpen, toggleNavigationFolder, collapsedNavigationGroups, setCollapsedNavigationGroups } = useNavigationTree(administrator, pathname, search, landingSites);
 
   function toggleMobileNavigation() {
     if (!isMobileNavigationOpen) {
@@ -208,25 +199,23 @@ function AdminShellFrame({ administrator, branchStatuses, children, notification
   }
 
   // Thư mục: nút gập/mở cùng cỡ với một mục, các mục con thụt vào một cấp có vạch dọc. Thư mục chứa mục đang chọn tô màu nhấn
-  // (kể cả khi đang gập) để vẫn thấy mình đang ở nhánh nào.
+  // (kể cả khi đang gập) để vẫn thấy mình đang ở mục nào.
   function renderNavigationFolder(folder: NavigationFolder) {
     const open = isFolderOpen(folder.id);
     const current = activeFolderIds.includes(folder.id);
     const FolderIcon = folder.icon;
-    const label = `${folder.label}${folder.hint ? ` (${folder.hint})` : ""}${folder.badge ? `, ${folder.badge.toLowerCase()}` : ""}`;
+    const { label } = folder;
     return <div className="admin-navigation__folder" key={folder.id}>
       <button aria-controls={`admin-navigation-folder-${folder.id}`} aria-expanded={open} aria-label={isSidebarCollapsed ? `${open ? "Gập" : "Mở"} ${label}` : undefined} className={current ? "admin-navigation__folder-toggle admin-navigation__folder-toggle--current" : "admin-navigation__folder-toggle"} onBlur={() => setSidebarTooltip(null)} onClick={() => toggleNavigationFolder(folder.id)} onFocus={(event) => showSidebarTooltip(label, event.currentTarget)} onMouseEnter={(event) => showSidebarTooltip(label, event.currentTarget)} onMouseLeave={() => setSidebarTooltip(null)} type="button">
         <span aria-hidden="true" className="admin-navigation__item-icon"><FolderIcon size={16} /></span>
-        <span className="admin-navigation__label">{folder.label}</span>
-        {folder.hint ? <span className="admin-navigation__hint">{folder.hint}</span> : null}
-        {folder.badge ? <span className="admin-navigation__badge">{folder.badge}</span> : null}
+        <span className="admin-navigation__label">{label}</span>
         <ChevronDown aria-hidden="true" className="admin-navigation__folder-chevron" size={14} />
       </button>
       <div className="admin-navigation__folder-items" hidden={!open} id={`admin-navigation-folder-${folder.id}`}>{renderNavigationEntries(folder.items)}</div>
     </div>;
   }
 
-  // Nút nhỏ cạnh tên nhóm (Website nhánh › “+”): sáng khi đang ở màn của nó.
+  // Nút nhỏ cạnh tên nhóm (Landing page › “+”): sáng khi đang ở màn của nó.
   function renderGroupAction(action: NonNullable<NavigationGroup["action"]>) {
     const ActionIcon = action.icon;
     const active = action === activeItem;

@@ -35,7 +35,7 @@ const shown = (value: string) => !value ? "(trống)" : /^\d{4,}$/.test(value) ?
 /**
  * Phạm vi xuất của màn danh sách. Đã chọn: các dòng đang tick. Đang lọc: mọi mục khớp bộ lọc (không chỉ trang đang xem) —
  * danh sách phân trang ở máy chủ gửi `filter` (cùng tên tham số với API danh sách), danh sách lọc trong trình duyệt gửi `ids`.
- * `base`: bộ lọc luôn kèm theo (ví dụ website nhánh của Thiết bị), để "Tất cả" là tất cả của màn này.
+ * `base`: bộ lọc luôn kèm theo (ví dụ loại Phần mềm/Giải pháp), để "Tất cả" là tất cả của màn này.
  */
 export type TransferScope = {
   selectedIds?: readonly string[];
