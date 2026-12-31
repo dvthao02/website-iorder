@@ -12,7 +12,7 @@ export const landingApi = (id: string, path = "") => `/api/v1/admin/landing-site
 /** Đưa bản nháp lên mạng thành phiên bản mới; `note` ghi bản này từ đâu ra (tên gói .zip, tệp vừa sửa). Lần đầu máy chủ tự bật landing. */
 export const publishLanding = ({ id, version }: Pick<LandingSiteDetail, "id" | "version">, note = "") => requestAdminJson(landingApi(id, "/releases"), "POST", { action: "publish", expectedVersion: version, note: note.slice(0, 300) }, "Chưa đưa lên mạng được.");
 export const publishedMessage = (site: LandingSiteDetail) => site.liveReleaseNumber !== null && !site.isEnabled ? "Đã lưu bản mới. Landing page đang tắt nên khách chưa thấy."
-  : site.domainVerified ? "Đã đưa lên mạng. Khách thấy bản mới ngay." : `Đã đưa lên mạng. Khách mở được khi ${site.domain ?? "tên miền"} trỏ về máy chủ.`;
+  : site.domainVerified ? "Đã đưa lên mạng. Khách thấy bản mới ngay." : `Đã đưa lên mạng. Khách mở được khi ${site.domain ?? "tên miền"} nối xong với máy chủ.`;
 
 /** Chạy một thao tác của màn Landing page: chặn bấm hai lần, báo kết quả bằng thông báo nổi rồi tải lại dữ liệu màn. Trả về true khi xong. */
 export function useLandingAction() {

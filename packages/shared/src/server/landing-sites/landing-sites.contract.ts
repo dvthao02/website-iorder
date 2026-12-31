@@ -183,12 +183,15 @@ export const landingDomainCheckSchema = z.object({
   ok: z.boolean(),
   /** Máy chủ tên miền (nơi quản lý bản ghi DNS). */
   nameservers: z.array(z.string()),
-  records: z.array(z.object({ host: z.string(), addresses: z.array(z.string()), matches: z.boolean() })),
-  target: z.object({ host: z.string().nullable(), addresses: z.array(z.string()) }),
+  records: z.array(z.object({ host: z.string(), addresses: z.array(z.string()) })),
   https: z.object({ ok: z.boolean(), message: z.string() }),
 });
 export type LandingDomainCheck = z.infer<typeof landingDomainCheckSchema>;
-export const landingTargetSchema = z.object({ target: landingDomainCheckSchema.shape.target });
+
+/** Website trong mạng Docker của máy chủ, nơi Cloudflare Tunnel chuyển khách của landing tới (ô Service URL của route). */
+export const landingTunnelService = "http://website:3000";
+/** Tên miền đã giao cho Cloudflare quản lý DNS chưa: Tunnel chỉ nhận được tên miền khi mọi nameserver là của Cloudflare. */
+export const usesCloudflareDns = (nameservers: readonly string[]) => nameservers.length > 0 && nameservers.every((name) => /\.ns\.cloudflare\.com\.?$/i.test(name));
 
 export const landingReleaseSchema = z.object({ number: z.number().int().positive(), fileCount: z.number().int(), totalBytes: z.number().int(), note: z.string(), createdAt: z.string(), createdByName: z.string().nullable() });
 export type LandingRelease = z.infer<typeof landingReleaseSchema>;

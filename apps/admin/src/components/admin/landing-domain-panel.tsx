@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
 
-import { landingDomainCheckSchema, landingDomainSchema, landingTargetSchema, type LandingDomainCheck, type LandingSiteDetail } from "@iorder/shared/server/landing-sites/landing-sites.contract";
+import { landingDomainCheckSchema, landingDomainSchema, landingTunnelService, usesCloudflareDns, type LandingDomainCheck, type LandingSiteDetail } from "@iorder/shared/server/landing-sites/landing-sites.contract";
 import { requestAdminJson } from "@/lib/admin-api";
 import { formatDisplayDateTime } from "@/lib/local-date-time";
 import { AdminButton } from "./ui/admin-button";
 import { AdminCard, AdminCardTitle } from "./ui/admin-card";
-import { AdminNotice, AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
+import { AdminStatusBadge, useAdminToast } from "./ui/admin-feedback";
 import { AdminFormField } from "./ui/admin-form-field";
 import { AdminIconButton } from "./ui/admin-icon-button";
 import { AdminInput } from "./ui/admin-input";
@@ -19,41 +19,42 @@ import { useAdminFormValidation } from "./ui/use-admin-form-validation";
 import { useUnsavedChanges } from "./ui/use-unsaved-changes";
 import { landingApi, landingSettingsOf, useLandingAction } from "./use-landing-action";
 
-type Target = LandingDomainCheck["target"];
-
-/** Bản ghi cần tạo cho tên miền: tên gốc và www cùng trỏ về nơi website iOrder đang chạy. */
-export function landingDnsRecords(domain: string, addresses: readonly string[]) {
-  return ["@", "www"].flatMap((host) => addresses.map((address) => ({ host, name: host === "@" ? domain : `www.${domain}`, type: address.includes(":") ? "AAAA" : "A", value: address })));
-}
-
 const checkDomain = async (id: string) => z.object({ check: landingDomainCheckSchema }).parse(await requestAdminJson(landingApi(id, "/domain-check"), "POST", undefined, "Chưa kiểm tra được tên miền.")).check;
 
-function DnsRecordBadge({ check, name }: { check: LandingDomainCheck | null; name: string }) {
-  const record = check?.records.find((item) => item.host === name);
-  if (!check || !record) return <AdminStatusBadge>Chưa kiểm tra</AdminStatusBadge>;
-  if (!record.addresses.length) return <AdminStatusBadge tone="warning">Chưa có bản ghi</AdminStatusBadge>;
-  if (record.matches) return <AdminStatusBadge tone="success">Trỏ đúng</AdminStatusBadge>;
-  return check.ok ? <AdminStatusBadge tone="success">Đi qua proxy</AdminStatusBadge> : <AdminStatusBadge tone="warning">Đang trỏ {record.addresses.join(", ")}</AdminStatusBadge>;
+type StepState = "done" | "todo" | "unknown";
+function StepBadge({ done, state, todo }: { done: string; state: StepState; todo: string }) {
+  if (state === "unknown") return <AdminStatusBadge>Chưa kiểm tra</AdminStatusBadge>;
+  return state === "done" ? <AdminStatusBadge tone="success">{done}</AdminStatusBadge> : <AdminStatusBadge tone="warning">{todo}</AdminStatusBadge>;
 }
 
-/** Việc phải làm ở nơi quản lý tên miền, kèm tình trạng đo được của từng bản ghi. */
-function DnsGuide({ check, domain, target, targetFailed }: { check: LandingDomainCheck | null; domain: string; target: Target | null; targetFailed: boolean }) {
+/** Ba việc để tên miền chạy qua Cloudflare Tunnel của máy chủ, kèm tình trạng đo được. Làm một lần, sau đó chỉ quản lý nội dung trong CMS. */
+function TunnelGuide({ check, domain }: { check: LandingDomainCheck | null; domain: string }) {
   const { show } = useAdminToast();
-  const records = target ? landingDnsRecords(domain, target.addresses) : [];
   async function copy(value: string) {
     try { await navigator.clipboard.writeText(value); show(`Đã sao chép ${value}.`, "success"); }
     catch { show("Trình duyệt không cho sao chép. Hãy bôi đen rồi sao chép.", "error"); }
   }
-  if (!records.length) return target || targetFailed ? <AdminNotice tone="warning">Chưa tra được địa chỉ máy chủ của website iOrder. Kiểm tra “Địa chỉ website” ở Tên miền &amp; SEO, hoặc hỏi người quản trị máy chủ.</AdminNotice> : <p>Đang tra địa chỉ máy chủ…</p>;
-  const dnsReady = check?.records.every((record) => record.matches) ?? false;
+  const stateOf = (done: boolean): StepState => !check ? "unknown" : done ? "done" : "todo";
+  const onCloudflare = usesCloudflareDns(check?.nameservers ?? []);
+  // Chưa về Cloudflare thì bản ghi đang thấy là của nơi quản lý cũ, không phải route của Tunnel.
+  const missing = [domain, `www.${domain}`].filter((host) => !onCloudflare || !check?.records.some((record) => record.host === host && record.addresses.length));
   return <>
-    <p>Tạo các bản ghi sau ở trang quản lý tên miền{check?.nameservers.length ? <> (<code>{check.nameservers.join(", ")}</code>)</> : null}:</p>
-    <div className="admin-landing-scroll"><table className="admin-landing-table"><thead><tr><th>Loại</th><th>Tên</th><th>Giá trị</th><th>Tình trạng</th></tr></thead><tbody>{records.map((record) => <tr key={`${record.name}-${record.value}`}>
-      <td>{record.type}</td><td><code>{record.host}</code></td>
-      <td><span className="admin-landing-file"><code>{record.value}</code><AdminIconButton aria-label={`Sao chép ${record.value}`} onClick={() => void copy(record.value)}><Copy aria-hidden="true" size={14} /></AdminIconButton></span></td>
-      <td><DnsRecordBadge check={check} name={record.name} /></td>
-    </tr>)}</tbody></table></div>
-    <p className="admin-landing-note">{dnsReady && check ? `${check.https.message} Nhờ người quản trị máy chủ thêm ${domain} và www.${domain} rồi cấp SSL.` : "Bản ghi mới có hiệu lực sau vài phút đến 24 giờ. Người quản trị máy chủ cũng cần thêm tên miền này và cấp SSL."}</p>
+    <p>Tên miền chạy qua Cloudflare Tunnel có sẵn của máy chủ. Chỉ làm một lần:</p>
+    <div className="admin-landing-scroll"><table className="admin-landing-table"><thead><tr><th>Việc cần làm</th><th>Tình trạng</th></tr></thead><tbody>
+      <tr>
+        <td><strong>1. Chuyển tên miền về Cloudflare</strong><br />Cloudflare (tài khoản đang quản lý tên miền của CMS) → Add a domain → <code>{domain}</code>, gói Free. Xóa bản ghi A, AAAA, CNAME cũ của tên gốc và www. Rồi vào nơi đăng ký tên miền, đổi nameserver sang hai tên Cloudflare đưa.{check?.nameservers.length && !onCloudflare ? <><br />Nameserver hiện tại: <code>{check.nameservers.join(", ")}</code></> : null}</td>
+        <td><StepBadge done="Đã chuyển" state={stateOf(onCloudflare)} todo="Chưa chuyển" /></td>
+      </tr>
+      <tr>
+        <td><strong>2. Thêm hai route vào Tunnel</strong><br />Networking → Tunnels → tunnel đang chạy CMS → Routes → Add route → Published application. Domain chọn <code>{domain}</code>; Subdomain một route để trống, một route điền <code>www</code>; Path để trống.<br /><span className="admin-landing-file">Service URL: <code>{landingTunnelService}</code><AdminIconButton aria-label={`Sao chép ${landingTunnelService}`} onClick={() => void copy(landingTunnelService)}><Copy aria-hidden="true" size={14} /></AdminIconButton></span></td>
+        <td><StepBadge done="Đã có bản ghi" state={stateOf(!missing.length)} todo={onCloudflare ? `Thiếu ${missing.join(", ")}` : "Chờ bước 1"} /></td>
+      </tr>
+      <tr>
+        <td><strong>3. Chờ chứng chỉ SSL</strong><br />Cloudflare tự cấp. Khi SSL/TLS → Edge Certificates hiện Active, bật Always Use HTTPS ở cùng trang.</td>
+        <td><StepBadge done="Đang chạy" state={stateOf(Boolean(check?.ok))} todo="Chưa chạy" /></td>
+      </tr>
+    </tbody></table></div>
+    <p className="admin-landing-note">{check && onCloudflare ? check.https.message : "Đổi nameserver có hiệu lực sau vài phút đến 24 giờ. Tên miền có dùng email thì tạo lại bản ghi MX, TXT ở Cloudflare trước khi đổi."}</p>
   </>;
 }
 
@@ -91,17 +92,12 @@ export function LandingDomainPanel({ site }: { site: LandingSiteDetail }) {
   const waiting = Boolean(domain) && !domainVerified;
   const [editing, setEditing] = useState(false);
   const [autoChecking, setAutoChecking] = useState(waiting && canEdit);
-  const [target, setTarget] = useState<Target | null>(check?.target.addresses.length ? check.target : null);
-  const [targetFailed, setTargetFailed] = useState(false);
 
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting || !canEdit) return;
     let active = true;
-    requestAdminJson(landingApi(site.id, "/domain-check"), "GET", undefined, "Chưa tra được địa chỉ máy chủ.", { cache: "no-store" })
-      .then((payload) => { if (active) setTarget(landingTargetSchema.parse(payload).target); })
-      .catch(() => { if (active) setTargetFailed(true); });
     // Kiểm tra tự động hỏng (mất mạng, DNS không trả lời) thì giữ kết quả cũ; bấm Kiểm tra lại sẽ thấy lý do.
-    if (canEdit) checkDomain(site.id).then(() => { if (active) router.refresh(); }).catch(() => undefined).finally(() => { if (active) setAutoChecking(false); });
+    checkDomain(site.id).then(() => { if (active) router.refresh(); }).catch(() => undefined).finally(() => { if (active) setAutoChecking(false); });
     return () => { active = false; };
   }, [canEdit, router, site.id, waiting]);
 
@@ -121,6 +117,6 @@ export function LandingDomainPanel({ site }: { site: LandingSiteDetail }) {
         <AdminButton disabled={checking || Boolean(busy)} leadingIcon={<RefreshCw aria-hidden="true" size={16} />} onClick={() => void verify()} variant="secondary">Kiểm tra lại</AdminButton>
       </div> : null}
     </header>
-    {!domain || editing ? <DomainForm onCancel={domain ? () => setEditing(false) : undefined} site={site} /> : waiting ? <DnsGuide check={check} domain={domain} target={target} targetFailed={targetFailed} /> : null}
+    {!domain || editing ? <DomainForm onCancel={domain ? () => setEditing(false) : undefined} site={site} /> : waiting ? <TunnelGuide check={check} domain={domain} /> : null}
   </AdminCard>;
 }
