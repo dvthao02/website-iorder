@@ -11,6 +11,7 @@ import {
   pages,
   partners,
   postAuthors,
+  smartQrCodes,
   posts,
   salesEquipment,
   siteProfile,
@@ -125,7 +126,7 @@ export async function collectMediaUsage(mediaId: string): Promise<MediaUsage[]> 
     getDb().select({ id: pageBlocks.id, pageId: pageBlocks.pageId, label: pages.title }).from(pageBlocks).innerJoin(pages, eq(pageBlocks.pageId, pages.id))
       .where(and(isNull(pages.deletedAt), sql<boolean>`position(${url} in ${pageBlocks.data}::text) > 0`)),
   ]) : [[], []];
-  const [pageRows, postRows, offeringRows, groupRows, equipmentRows, partnerRows, testimonialRows, profileRows, downloadRows, publishingRows, userRows, authorRows] = await Promise.all([
+  const [pageRows, postRows, offeringRows, groupRows, equipmentRows, partnerRows, testimonialRows, profileRows, downloadRows, publishingRows, userRows, authorRows, smartQrRows] = await Promise.all([
     getDb().select({ id: pageBlocks.id, pageId: pageBlocks.pageId, label: pages.title }).from(pageBlocks).innerJoin(pages, eq(pageBlocks.pageId, pages.id))
       // Mã tệp có thể nằm ở bất kỳ đâu trong dữ liệu khối (ảnh minh họa, slide của phần đầu trang…); UUID là duy nhất nên dò chuỗi là đủ.
       // Ảnh nền của khối nằm ở vỏ chung (appearance), nên dò cả hai cột.
@@ -145,6 +146,7 @@ export async function collectMediaUsage(mediaId: string): Promise<MediaUsage[]> 
     getDb().select({ id: users.id, label: users.fullName }).from(users).where(and(eq(users.avatarMediaId, mediaId), isNull(users.deletedAt), visibleUser())),
     // Ảnh đại diện của tác giả bài viết (dòng "Tác giả" trên bài và trang /author).
     getDb().select({ id: postAuthors.id, label: postAuthors.name }).from(postAuthors).where(eq(postAuthors.avatarMediaId, mediaId)),
+    getDb().select({ id: smartQrCodes.id, label: smartQrCodes.name }).from(smartQrCodes).where(eq(smartQrCodes.logoMediaId, mediaId)),
   ]);
 
   const seoRows = await Promise.all([
@@ -167,6 +169,7 @@ export async function collectMediaUsage(mediaId: string): Promise<MediaUsage[]> 
     ...publishingRows.map((row) => ({ entityType: "site_setting", entityId: row.id, label: "Cấu hình SEO & Xuất bản", location: "Ảnh chia sẻ mặc định" })),
     ...userRows.map((row) => ({ entityType: "user", entityId: row.id, label: row.label, location: "Ảnh đại diện tài khoản CMS" })),
     ...authorRows.map((row) => ({ entityType: "author", entityId: row.id, label: row.label, location: "Ảnh đại diện tác giả bài viết" })),
+    ...smartQrRows.map((row) => ({ entityType: "smart_qr", entityId: row.id, label: row.label, location: "Logo giữa mã Smart QR" })),
     ...postContentRows.map((row) => ({ entityType: "post_content", entityId: row.id, label: row.label, location: "Ảnh trong nội dung bài viết", contentType: row.contentType })),
     ...richBlockRows.map((row) => ({ entityType: "page_block_content", entityId: row.id, label: row.label, location: "Ảnh trong khối văn bản của trang", pageId: row.pageId })),
   ];

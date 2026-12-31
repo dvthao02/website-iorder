@@ -4,7 +4,7 @@ export const auditEntityLabels: Record<string, string> = {
   partner: "Đối tác", testimonial: "Đánh giá", support_download: "Tệp hỗ trợ",
   contact_lead: "Liên hệ khách hàng", user: "Tài khoản", menu: "Menu điều hướng",
   category: "Chuyên mục", tag: "Thẻ", author: "Tác giả", redirect: "Chuyển hướng",
-  site_setting: "Cấu hình website", site_profile: "Thông tin doanh nghiệp", backup: "Sao lưu & phục hồi", audit: "Nhật ký hoạt động", error_log: "Nhật ký lỗi", maintenance: "Dọn dữ liệu", translation: "Bản dịch", role: "Vai trò", secure_setting: "Khóa API", seo_target_keyword: "Từ khóa mục tiêu", landing_site: "Landing page",
+  site_setting: "Cấu hình website", site_profile: "Thông tin doanh nghiệp", backup: "Sao lưu & phục hồi", audit: "Nhật ký hoạt động", error_log: "Nhật ký lỗi", maintenance: "Dọn dữ liệu", translation: "Bản dịch", role: "Vai trò", secure_setting: "Khóa API", seo_target_keyword: "Từ khóa mục tiêu", landing_site: "Landing page", smart_qr: "Smart QR",
 };
 const actionSubjects: Record<string, string> = {
   ...auditEntityLabels, lead: "Liên hệ khách hàng", navigation: "Menu điều hướng",
@@ -46,6 +46,7 @@ export function auditLabelSearchCodes(query: string) {
 
 const fieldLabels: Record<string, string> = {
   site: "Website nhánh", path: "Đường dẫn", shortName: "Tên ngắn", hasProducts: "Có mục sản phẩm", pages: "Trang", products: "Sản phẩm", groups: "Nhóm", menuItems: "Mục menu", redirects: "Chuyển hướng", links: "Liên kết nội bộ",
+  androidUrl: "Link Android", iosUrl: "Link iOS", defaultUrl: "URL mặc định", style: "Kiểu mã QR",
   title: "Tiêu đề", name: "Tên", slug: "Đường dẫn", status: "Trạng thái", summary: "Tóm tắt", excerpt: "Mô tả ngắn",
   content: "Nội dung", body: "Nội dung", blocks: "Khối nội dung", seoTitle: "Tiêu đề SEO", seoDescription: "Mô tả SEO",
   canonicalUrl: "URL chuẩn", coverMediaId: "Ảnh bìa", mediaId: "Tệp", publishedAt: "Ngày xuất bản", scheduledAt: "Hẹn giờ",

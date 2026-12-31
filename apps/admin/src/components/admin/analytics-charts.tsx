@@ -88,7 +88,7 @@ export function AnalyticsDonut({ slices, total, unit, label, centerUnit = "ngư�
  * Biểu đồ cột một chuỗi cho số liệu theo giờ trong ngày hoặc thứ trong tuần. Cột mảnh, bo 4px đầu cột; rê chuột hoặc Tab thì cột sáng lên (cột khác mờ nhẹ)
  * và có chữ nổi trên con trỏ, bấm hoặc chạm hiện thêm thông báo nổi (toast). Nhãn trục chỉ ghi mỗi `axisEvery` cột cho khỏi đè nhau; bảng bên dưới có đủ số liệu từng cột.
  */
-export function AnalyticsColumns({ values, labels, axisLabels, axisEvery = 1, unit, label, rowLabel, height = 150 }: { values: number[]; labels: string[]; axisLabels: string[]; axisEvery?: number; unit: string; label: string; /** Tên cột đầu của bảng ở dạng xem bảng ("Giờ", "Thứ"). */ rowLabel: string; height?: number }) {
+export function AnalyticsColumns({ values, labels, axisLabels, axisEvery = 1, unit, label, rowLabel, valueLabel = "Lượt xem", height = 150 }: { values: number[]; labels: string[]; axisLabels: string[]; axisEvery?: number; unit: string; label: string; /** Tên cột đầu của bảng ở dạng xem bảng ("Giờ", "Thứ"). */ rowLabel: string; /** Tên cột số của bảng. */ valueLabel?: string; height?: number }) {
   const [active, setActive] = useState<number | null>(null);
   const toast = useAdminToast();
   const { bind, node, hide } = useChartTip();
@@ -123,7 +123,7 @@ export function AnalyticsColumns({ values, labels, axisLabels, axisEvery = 1, un
       <summary>Xem dạng bảng</summary>
       <table>
         <caption className="sr-only">{label}</caption>
-        <thead><tr><th>{rowLabel}</th><th>Lượt xem</th></tr></thead>
+        <thead><tr><th>{rowLabel}</th><th>{valueLabel}</th></tr></thead>
         <tbody>{values.map((value, index) => <tr key={labels[index]}><td>{labels[index]}</td><td>{number.format(value)}</td></tr>)}</tbody>
       </table>
     </details>

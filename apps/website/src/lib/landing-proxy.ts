@@ -12,7 +12,8 @@ const bareHost = (host: string) => host.split(",")[0].trim().toLowerCase().repla
 /** Tên miền thật mới có thể là landing; localhost, địa chỉ IP và tên container thì khỏi hỏi. */
 const mayBeLandingHost = (host: string) => /\.[a-z][a-z0-9-]*$/.test(host);
 
-function plainPage(title: string, message: string, status: number) {
+/** Trang thông báo tối giản trả thẳng từ proxy, không cần Backend. */
+export function plainPage(title: string, message: string, status: number) {
   return new NextResponse(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.6 system-ui,sans-serif;color:#1f2937;background:#fff}main{padding:24px;text-align:center;max-width:32rem}h1{font-size:1.5rem;margin:0 0 .5rem}p{margin:0;color:#4b5563}a{color:inherit}</style></head><body><main><h1>${title}</h1><p>${message}</p></main></body></html>`, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
 }
 

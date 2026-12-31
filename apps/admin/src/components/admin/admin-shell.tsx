@@ -40,7 +40,7 @@ type Administrator = { fullName: string; username: string; email?: string | null
 
 // Màn chỉnh sửa (tạo mới hoặc theo id) có header riêng kèm nút lưu/đóng nên không dùng thanh vị trí chung.
 function isEditorRoute(pathname: string) {
-  return pathname === "/admin/homepage" || /\/(moi|new)$/.test(pathname) || /\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pathname) || pathname.startsWith("/admin/equipment/groups");
+  return pathname === "/admin/homepage" || /\/(moi|new)$/.test(pathname) || /\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/stats)?$/i.test(pathname) || pathname.startsWith("/admin/equipment/groups");
 }
 
 // Màn không thuộc mục nào của thanh bên. Màn con có trang cha kèm liên kết quay về (mục cuối là màn đang mở).

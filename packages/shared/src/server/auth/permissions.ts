@@ -27,6 +27,7 @@ export const cmsModules = [
   { key: "navigation", name: "Menu & Điều hướng", actions: ["view", "update"] },
   { key: "settings", name: "Cài đặt website", actions: ["view", "update"] },
   { key: "redirects", name: "Chuyển hướng URL", actions: ["view", "create", "update", "delete"] },
+  { key: "smart_qr", name: "Smart QR", actions: ["view", "create", "update", "delete"] },
   {
     key: "leads", name: "Khách hàng tiềm năng", actions: ["view", "update", "delete"],
     hint: "Sửa: đổi trạng thái, ghi chú, giao việc, sửa thông tin khách. Xóa: xóa liên hệ rác (xóa cả thông tin khách) và gộp liên hệ trùng. Người được giao liên hệ cần quyền Sửa.",
@@ -68,11 +69,11 @@ const contentModules = ["pages", "posts", "offerings", "equipment", "support_dow
 // Defaults are created once; after that admins own each role's permissions.
 export const defaultCmsRoles: ReadonlyArray<{ code: string; name: string; description: string; permissions: readonly CmsPermissionCode[] }> = [
   { code: superAdminRoleCode, name: "Super Admin", description: "Toàn quyền hệ thống. Không thể sửa hoặc xóa.", permissions: cmsPermissions.map((permission) => permission.code) },
-  { code: "content_manager", name: "Quản lý nội dung", description: "Soạn, xuất bản nội dung và quản lý cấu hình website.", permissions: [...only(["view"], "dashboard"), ...all(...contentModules, "navigation", "settings", "redirects")] },
+  { code: "content_manager", name: "Quản lý nội dung", description: "Soạn, xuất bản nội dung và quản lý cấu hình website.", permissions: [...only(["view"], "dashboard"), ...all(...contentModules, "navigation", "settings", "redirects", "smart_qr")] },
   { code: "content_lead", name: "Trưởng nhóm nội dung", description: "Soạn, duyệt, xuất bản và khóa/mở khóa mọi nội dung; không đụng cấu hình hệ thống, người dùng, vai trò.", permissions: [...only(["view"], "dashboard"), ...all(...contentModules), ...only(["view"], "navigation", "redirects")] },
   { code: "editor", name: "Biên tập viên", description: "Soạn và sửa bản nháp, không xuất bản.", permissions: [...only(["view"], "dashboard"), ...only(["view", "create", "update", "delete"], ...contentModules)] },
   { code: "publisher", name: "Xuất bản viên", description: "Duyệt và xuất bản nội dung.", permissions: [...only(["view"], "dashboard", ...contentModules), ...only(["update", "publish"], "pages", "posts", "offerings", "equipment", "support_downloads")] },
-  { code: "marketing", name: "Marketing & SEO", description: "Nội dung, menu, cấu hình và chuyển hướng.", permissions: [...only(["view"], "dashboard"), ...all("pages", "posts", "offerings", "media", "navigation", "settings", "redirects")] },
+  { code: "marketing", name: "Marketing & SEO", description: "Nội dung, menu, cấu hình và chuyển hướng.", permissions: [...only(["view"], "dashboard"), ...all("pages", "posts", "offerings", "media", "navigation", "settings", "redirects", "smart_qr")] },
   { code: "support", name: "Chăm sóc khách hàng", description: "Xử lý khách hàng tiềm năng.", permissions: [...only(["view"], "dashboard", "media"), ...all("leads")] },
   { code: "analyst", name: "Phân tích", description: "Chỉ xem.", permissions: only(["view"], ...cmsModules.map((module) => module.key).filter((key) => key !== "users" && key !== "roles" && key !== "system")) },
   // Chỉ theo dõi: thấy tình trạng hệ thống, sao lưu (xem lịch sử; chạy/phục hồi vẫn chỉ Super Admin) và nhật ký; không sửa nội dung, không quản lý người dùng hay vai trò.

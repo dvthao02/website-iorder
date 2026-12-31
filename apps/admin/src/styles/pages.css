@@ -696,4 +696,42 @@
     .admin-analytics-facts { grid-template-columns: minmax(0, 1fr); }
     .admin-journey__step { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   }
+
+  /* Smart QR: biểu mẫu bên trái, mã xem trước bên phải dính theo khi cuộn; màn hẹp thì mã lên trên. */
+  .admin-smart-qr { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: var(--cms-block-gap) 24px; }
+  /* Thanh tab liền dưới thanh tiêu đề như các màn có tab khác. */
+  .admin-detail-panel__content:has(> :is(.admin-smart-qr, .admin-smart-qr__stats)) > .admin-view-tabs-wrap { margin: calc(-1 * var(--cms-page-gutter)) calc(-1 * var(--cms-page-gutter)) 0; background: var(--cms-card); box-shadow: 0 1px 0 var(--cms-border); }
+  .admin-detail-panel__content:has(> :is(.admin-smart-qr, .admin-smart-qr__stats)) > .admin-view-tabs-wrap > .admin-view-tabs { border-top: 0; padding-inline: calc(var(--cms-page-gutter) - 4px); }
+  /* Công tắc đã nằm trong thẻ nên không thêm khung. */
+  .admin-smart-qr__form .admin-switch-row { border: 0; padding: 0; }
+  .admin-smart-qr__form { display: grid; min-width: 0; gap: var(--cms-block-gap); margin: 0; border: 0; padding: 0; }
+  .admin-smart-qr__preview { position: sticky; top: 0; display: grid; min-width: 0; gap: 12px; }
+  .admin-smart-qr__image { display: block; width: 100%; height: auto; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-card); }
+  .admin-smart-qr__image[data-draft] { opacity: 0.25; }
+  .admin-smart-qr__url { margin: 0; color: var(--cms-text); font-size: var(--cms-text-sm); font-weight: 500; text-align: center; overflow-wrap: anywhere; }
+  .admin-smart-qr__buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .admin-smart-qr__buttons > .admin-button { justify-content: center; }
+  .admin-smart-qr__note { margin: 0; color: var(--cms-muted); font-size: var(--cms-text-sm); text-align: center; }
+  .admin-smart-qr__hint { color: var(--cms-muted); font-size: var(--cms-text-xs); font-weight: 400; }
+  .admin-smart-qr__slug { display: flex; min-width: 0; align-items: center; gap: 6px; }
+  .admin-smart-qr__slug > span { color: var(--cms-muted); font-weight: 400; }
+  .admin-smart-qr__slug > input { min-width: 0; flex: 1 1 auto; font-weight: 400; }
+  .admin-smart-qr__slug > input:read-only { background: var(--cms-subtle); color: var(--cms-muted); }
+  .admin-smart-qr__color { display: flex; min-width: 0; gap: 8px; }
+  .admin-smart-qr__color > input[type="color"] { width: 44px; height: var(--cms-control-height); flex: none; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-component); background: var(--cms-card); padding: 3px; cursor: pointer; }
+  .admin-smart-qr__color > .admin-input { min-width: 0; flex: 1 1 auto; font-weight: 400; }
+  .admin-smart-qr__targets { display: grid; min-width: 0; gap: 1px; font-size: var(--cms-text-xs); }
+  .admin-smart-qr__targets > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .admin-smart-qr__targets b { display: inline-block; min-width: 50px; color: var(--cms-muted); font-weight: 400; }
+  .admin-smart-qr__scans { font-variant-numeric: tabular-nums; }
+  .admin-smart-qr__scans:hover { color: var(--cms-primary); text-decoration: underline; }
+  .admin-smart-qr__stats { display: grid; min-width: 0; gap: var(--cms-block-gap); }
+  .admin-smart-qr__stats > .admin-range-filter { justify-self: start; }
+  .admin-smart-qr__kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 1100px) { .admin-smart-qr__kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 960px) {
+    .admin-smart-qr { grid-template-columns: minmax(0, 1fr); }
+    .admin-smart-qr__preview { position: static; order: -1; width: 100%; max-width: 360px; justify-self: center; }
+    .admin-smart-qr__image { width: min(100%, 220px); justify-self: center; }
+  }
 }

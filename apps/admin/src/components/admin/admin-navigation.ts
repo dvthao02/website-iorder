@@ -27,6 +27,7 @@ import {
   PanelTop,
   PanelsTopLeft,
   Plus,
+  QrCode,
   Rocket,
   SearchCheck,
   Settings2,
@@ -132,6 +133,7 @@ export const navigationGroups = ensureUniqueNavigationPaths([
       ] },
       // Một mục, các phần là tab trong màn: Header (menu đầu trang, nút tư vấn) | Footer (chân trang, menu chân trang) | Chuyển hướng URL.
       { href: "/admin/website/navigation", label: "Giao diện & điều hướng", icon: PanelTop, permission: ["navigation.view", "settings.view", "redirects.view"] },
+      { href: "/admin/smart-qr", label: "Smart QR", icon: QrCode, matchesChildRoutes: true, permission: "smart_qr.view" },
       { id: "website-marketing", label: "Tư vấn & quảng cáo", icon: Megaphone, items: [
         { href: "/admin/consult-popup", label: "Biểu mẫu tư vấn", icon: MessageSquareText, permission: "settings.view" },
         { href: "/admin/promotion-popup", label: "Quảng cáo", icon: Megaphone, permission: "settings.view" },

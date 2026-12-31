@@ -94,7 +94,7 @@ export function landingDomainProblem(domain: string | null, taken: readonly (str
 
 // Địa chỉ đầu tiên đang dùng trên website iOrder.vn: đường dẫn vào landing (/proevc) không được trùng, nếu không trang đó biến mất.
 const reservedSegments = new Set([
-  "admin", "api", "author", "cms-preview", "dang-nhap", "favicon", "feed", "icon", "apple-icon", "indexnow", "landing-host", "landing-preview", "llms", "login", "manifest", "media", "news", "og", "pages", "products", "robots", "sitemap", "stats", "support",
+  "admin", "api", "author", "cms-preview", "dang-nhap", "favicon", "feed", "icon", "apple-icon", "indexnow", "landing-host", "landing-preview", "llms", "login", "manifest", "media", "news", "og", "pages", "products", "qr", "robots", "sitemap", "stats", "support",
   ...fixedWebsitePages.map((page) => page.publicPath.split("/")[1]), ...legacyPaths.map(([path]) => path.split("/")[1]),
 ].filter(Boolean));
 export const isReservedWebsiteSegment = (segment: string) => reservedSegments.has(segment);

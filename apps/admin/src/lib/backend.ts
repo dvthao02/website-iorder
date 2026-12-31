@@ -11,6 +11,7 @@ import { mediaListQuerySchema, mediaListResponseSchema, type MediaListQuery } fr
 import { cmsUserListPageSchema, cmsUserListQuerySchema, cmsUserRoleOptionsSchema, type CmsUserListQuery } from "@iorder/shared/server/users/users.contract";
 import { readSidebarPreferences, type SidebarPreferences } from "@iorder/shared/server/auth/cms-preferences.contract";
 import { landingSiteDetailSchema, landingSiteSummarySchema, type LandingSiteDetail, type LandingSiteSummary } from "@iorder/shared/server/landing-sites/landing-sites.contract";
+import { smartQrSchema, smartQrStatsSchema, type SmartQr, type SmartQrStats } from "@iorder/shared/server/smart-qr/smart-qr.contract";
 import { cmsRoleListSchema } from "@iorder/shared/server/roles/roles.contract";
 import type { CmsAction } from "@iorder/shared/server/auth/permissions";
 import type { MatrixModule } from "@/components/admin/ui/role-permission-matrix";
@@ -184,6 +185,17 @@ export const getLandingSites = cache(async (): Promise<LandingSiteSummary[]> => 
 export async function getLandingSite(id: string): Promise<LandingSiteDetail | undefined> {
   const payload = plainJson(await getData<unknown>(`/api/v1/admin/landing-sites/${encodeURIComponent(id)}`));
   return payload == null ? undefined : z.object({ site: landingSiteDetailSchema }).parse(payload).site;
+}
+export async function getSmartQrs(): Promise<SmartQr[]> {
+  return z.object({ codes: z.array(smartQrSchema) }).parse(plainJson(await getData<unknown>("/api/v1/admin/smart-qr"))).codes;
+}
+export async function getSmartQr(id: string): Promise<SmartQr | undefined> {
+  const payload = plainJson(await getData<unknown>(`/api/v1/admin/smart-qr/${encodeURIComponent(id)}`));
+  return payload == null ? undefined : z.object({ code: smartQrSchema }).parse(payload).code;
+}
+export async function getSmartQrStats(id: string, days: number): Promise<SmartQrStats | undefined> {
+  const payload = plainJson(await getData<unknown>(`/api/v1/admin/smart-qr/${encodeURIComponent(id)}/stats?days=${days}`));
+  return payload == null ? undefined : z.object({ stats: smartQrStatsSchema }).parse(payload).stats;
 }
 export async function getAdminNotifications(): Promise<AdminNotifications> {
   try {

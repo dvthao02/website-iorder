@@ -23,6 +23,7 @@ const resourceModules: Record<string, CmsModuleKey> = {
   taxonomy: "taxonomy",
   navigation: "navigation",
   redirects: "redirects",
+  "smart-qr": "smart_qr",
   leads: "leads",
   audit: "audit",
   users: "users",

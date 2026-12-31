@@ -38,6 +38,7 @@ const usageLinks = new Map<string, UsageLink>([
   ["site_setting", fixedLink("/admin/seo")],
   ["user", fixedLink("/admin/users")],
   ["author", fixedLink("/admin/authors")],
+  ["smart_qr", ({ entityId }) => `/admin/smart-qr/${entityId}`],
 ]);
 
 export function mediaUsageHref(target: MediaUsageTarget): string | undefined {

@@ -64,6 +64,13 @@
       "when": 1798704389935,
       "tag": "0008_landing_sites",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798724981073,
+      "tag": "0009_smart_qr",
+      "breakpoints": true
     }
   ]
 }

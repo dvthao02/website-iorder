@@ -8,6 +8,7 @@ import { isSiteLocale } from "@iorder/shared/server/translations/locales";
 import { canonicalHostRedirect, parseAliasHosts } from "@/lib/canonical-host-redirect";
 import { landingEntryResponse, landingHostResponse, landingPreviewResponse } from "@/lib/landing-proxy";
 import { landingHostRoute, landingPreviewPrefix, landingTargetHeader } from "@/lib/landing-target";
+import { smartQrResponse, smartQrStateHeader } from "@/lib/smart-qr-proxy";
 
 const aliasHosts = parseAliasHosts(process.env.SITE_ALIAS_HOSTS);
 
@@ -81,6 +82,7 @@ export async function proxy(request: NextRequest) {
   const forwarded = new Headers(request.headers);
   forwarded.delete(builderPreviewHeader);
   forwarded.delete(landingTargetHeader);
+  forwarded.delete(smartQrStateHeader);
 
   // Landing page chạy tên miền riêng (proevc.vn) dùng chung máy chủ này: tên miền quyết định trước mọi đường dẫn của website iOrder.
   const landing = await landingHostResponse(request, forwarded, pathname, aliasHosts);
@@ -105,6 +107,10 @@ export async function proxy(request: NextRequest) {
   // API calls are proxied to the backend through next.config.ts and never
   // participate in CMS URL redirects.
   if (pathname.startsWith("/api")) return NextResponse.next({ request: { headers: forwarded } });
+
+  // Mã QR đã in (/qr/<slug>) đứng trước mọi chuyển hướng khác để không dòng nào ở CMS chiếm mất địa chỉ này.
+  const smartQr = await smartQrResponse(request, forwarded, pathname);
+  if (smartQr) return smartQr;
 
   const landingEntry = await landingEntryResponse(request, pathname);
   if (landingEntry) return landingEntry;

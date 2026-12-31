@@ -6,6 +6,9 @@ import { visitBeaconSchema } from "./visits.contract";
 // Trình thu thập và công cụ tự động không phải khách: không ghi để danh sách IP không ngập bot.
 const automatedClient = /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|monitor|uptime|curl|wget|python|httpclient|axios|node-fetch|undici|go-http|java\/|preview/i;
 
+/** Bot, công cụ tự động hoặc trình tạo bản xem trước liên kết; User-Agent trống cũng không phải trình duyệt của khách. */
+export const isAutomatedClient = (userAgent: string | null) => !userAgent?.trim() || automatedClient.test(userAgent);
+
 export type VisitSource = { ipAddress: string | null; userAgent: string | null; country: string | null };
 
 /** Chỉ giữ tên miền của trang trước đó; trang của chính website không phải nguồn. */
